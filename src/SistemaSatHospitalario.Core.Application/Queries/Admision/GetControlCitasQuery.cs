@@ -35,6 +35,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 .Include(c => c.Medico)
                     .ThenInclude(m => m.Especialidad)
                 .Include(c => c.CuentaServicio)
+                    .ThenInclude(cs => cs.TipoIngresoNav)
                 .Where(c => c.HoraPautada.Date == date)
                 .OrderBy(c => c.HoraPautada)
                 .ToListAsync(cancellationToken);
@@ -111,7 +112,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     Observaciones = cita.Comentario ?? "",
                     Turno = turnosContador[cita.MedicoId],
                     CuentaServicioId = cita.CuentaServicioId,
-                    TipoIngreso = cita.CuentaServicio?.TipoIngresoNav.Nombre ?? "Particular"
+                    TipoIngreso = cita.CuentaServicio?.TipoIngresoNav?.Nombre ?? "Particular"
                 });
             }
 

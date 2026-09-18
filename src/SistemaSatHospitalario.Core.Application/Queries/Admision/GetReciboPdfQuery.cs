@@ -28,13 +28,14 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
         public async Task<ReciboPdfDto> Handle(GetReciboPdfQuery request, CancellationToken cancellationToken)
         {
             var recibo = await _context.RecibosFactura
-                .Include(r => r.DetallesPago)
+                .Include(r => r.DetallesPago).ThenInclude(dp => dp.MetodoPagoNav)
                 .FirstOrDefaultAsync(r => r.Id == request.ReciboId, cancellationToken);
 
             if (recibo == null) return null;
 
             var cuenta = await _context.CuentasServicios
                 .Include(c => c.Detalles)
+                .Include(c => c.TipoIngresoNav)
                 .FirstOrDefaultAsync(c => c.Id == recibo.CuentaServicioId, cancellationToken);
 
             var paciente = await _context.PacientesAdmision
@@ -48,7 +49,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 FechaEmision = recibo.FechaEmision,
                 PacienteNombre = recibo.PacienteId == Guid.Empty ? EstadoConstants.Particular : (paciente?.NombreCorto ?? EstadoConstants.Desconocido),
                 PacienteCedula = paciente?.CedulaPasaporte ?? EstadoConstants.Desconocido,
-                TipoIngreso = cuenta?.TipoIngresoNav.Nombre ?? EstadoConstants.Particular,
+                TipoIngreso = cuenta?.TipoIngresoNav?.Nombre ?? EstadoConstants.Particular,
                 TotalUSD = recibo.TotalFacturadoUSD,
                 TasaBcv = recibo.TasaBcvUsada,
                 TotalBS = recibo.TotalFacturadoUSD * recibo.TasaBcvUsada,
@@ -61,7 +62,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 }).ToList() ?? new List<ReciboDetallePdfDto>(),
                 Pagos = recibo.DetallesPago.Select(p => new PagoDetallePdfDto
                 {
-                    MetodoPago = p.MetodoPagoNav.Nombre,
+                    MetodoPago = p.MetodoPagoNav?.Nombre ?? "Efectivo",
                     MontoOriginal = p.MontoAbonadoMoneda,
                     EquivalenteBase = p.EquivalenteAbonadoBase,
                     Referencia = p.ReferenciaBancaria

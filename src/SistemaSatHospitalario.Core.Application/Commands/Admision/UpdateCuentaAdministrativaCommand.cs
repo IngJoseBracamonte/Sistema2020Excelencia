@@ -48,9 +48,10 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             using var transaction = await _context.BeginTransactionAsync(cancellationToken);
             try
             {
-                // 1. Cargar cuenta de servicios con sus detalles
+                // 1. Cargar cuenta de servicios con sus detalles y tipo de ingreso
                 var cuenta = await _context.CuentasServicios
                     .Include(c => c.Detalles)
+                    .Include(c => c.TipoIngresoNav)
                     .FirstOrDefaultAsync(c => c.Id == request.CuentaId, cancellationToken);
 
                 if (cuenta == null)
@@ -62,7 +63,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 Guid pacienteAnteriorId = cuenta.PacienteId;
                 string? pacienteAnteriorNombre = (await _context.PacientesAdmision.AsNoTracking().FirstOrDefaultAsync(p => p.Id == pacienteAnteriorId, cancellationToken))?.NombreCompleto;
                 
-                string tipoIngresoAnterior = cuenta.TipoIngresoNav.Nombre;
+                string tipoIngresoAnterior = cuenta.TipoIngresoNav?.Nombre ?? EstadoConstants.Particular;
                 int? convenioAnteriorId = cuenta.ConvenioId;
                 string? convenioAnteriorNombre = convenioAnteriorId.HasValue 
                     ? (await _context.SegurosConvenios.AsNoTracking().FirstOrDefaultAsync(c => c.Id == convenioAnteriorId.Value, cancellationToken))?.Nombre 
@@ -285,7 +286,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 await _context.SaveChangesAsync(cancellationToken);
 
                 // --- CAPTURAR ESTADO NUEVO Y AGREGAR LOG DE AUDITORÍA ---
-                string tipoIngresoNuevo = cuenta.TipoIngresoNav.Nombre;
+                string tipoIngresoNuevo = cuenta.TipoIngresoNav?.Nombre ?? EstadoConstants.Particular;
                 int? convenioNuevoIdVal = cuenta.ConvenioId;
                 string? convenioNuevoNombreVal = "PARTICULAR";
 

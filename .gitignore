@@ -484,7 +484,8 @@ TestResults/
 instalacion/
 
 # Documentation & Deployment & Agent directories
-docs/
+docs/*
+!docs/architecture/
 deploy/
 agent/
 Agent/

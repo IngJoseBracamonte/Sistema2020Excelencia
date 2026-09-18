@@ -59,7 +59,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
                                     OrderId = o.Id,
                                     CuentaId = o.CuentaId,
                                     PacienteId = o.PacienteId,
-                                    PacienteNombre =p.NombreCompleto,
+                                    PacienteNombre = p != null ? p.NombreCorto : "N/A",
                                     PacienteCedula = p != null ? p.CedulaPasaporte : "N/A",
                                     Estudio = o.Estudio,
                                     TipoServicio = o.TipoServicio,
@@ -116,12 +116,11 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
             {
                 var searchLower = search.ToLower();
                 var pacIds = await _context.PacientesAdmision
-                    .Where(p => p.CedulaPasaporte.Contains(searchLower))
+                    .Where(p => p.CedulaPasaporte.ToLower().Contains(searchLower) || p.NombreCorto.ToLower().Contains(searchLower))
                     .Select(p => p.Id)
                     .ToListAsync();
 
-                query = query.Where(o => o.Paciente.NombreCompleto.ToLower().Contains(searchLower) || 
-                                         o.Estudio.ToLower().Contains(searchLower) || 
+                query = query.Where(o => o.Estudio.ToLower().Contains(searchLower) || 
                                          pacIds.Contains(o.PacienteId));
             }
 
@@ -134,7 +133,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
                                     OrderId = o.Id,
                                     CuentaId = o.CuentaId,
                                     PacienteId = o.PacienteId,
-                                    PacienteNombre = o.Paciente.NombreCompleto,
+                                    PacienteNombre = p != null ? p.NombreCorto : "N/A",
                                     PacienteCedula = p != null ? p.CedulaPasaporte : "N/A",
                                     Estudio = o.Estudio,
                                     TipoServicio = o.TipoServicio,
@@ -175,7 +174,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
                                     Id = o.Id,
                                     CuentaId = o.CuentaId,
                                     PacienteId = o.PacienteId,
-                                    PacienteNombre = o.Paciente.NombreCompleto,
+                                    PacienteNombre = p != null ? p.NombreCorto : "N/A",
                                     PacienteCedula = p != null ? p.CedulaPasaporte : "N/A",
                                     Estudio = o.Estudio,
                                     TipoServicio = o.TipoServicio,
@@ -282,17 +281,17 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
             await _context.SaveChangesAsync(default);
 
             // Broadcast real vía SignalR
-            var patientCedula = (await _context.PacientesAdmision.AsNoTracking()
+            var patientData = await _context.PacientesAdmision.AsNoTracking()
                 .Where(p => p.Id == order.PacienteId)
-                .Select(p => p.CedulaPasaporte)
-                .FirstOrDefaultAsync()) ?? "N/A";
+                .Select(p => new { p.CedulaPasaporte, NombreCompleto = p.NombreCorto })
+                .FirstOrDefaultAsync();
 
             await _hubContext.Clients.All.SendAsync("ReceiveTicketUpdate", new
             {
                 orderId = order.Id,
                 status = order.Estado,
-                patientName = order.Paciente.NombreCompleto,
-                patientCedula = patientCedula,
+                patientName = patientData?.NombreCompleto ?? "N/A",
+                patientCedula = patientData?.CedulaPasaporte ?? "N/A",
                 servicioNombre = order.Estudio,
                 tipoServicio = order.TipoServicio,
                 informe = order.Informe
@@ -315,16 +314,16 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
             await _context.SaveChangesAsync(default);
 
             // Broadcast real vía SignalR
-            var patientCedula = (await _context.PacientesAdmision.AsNoTracking()
+            var patientData = await _context.PacientesAdmision.AsNoTracking()
                 .Where(p => p.Id == order.PacienteId)
-                .Select(p => p.CedulaPasaporte)
-                .FirstOrDefaultAsync()) ?? "N/A";
+                .Select(p => new { p.CedulaPasaporte, NombreCompleto = p.NombreCorto })
+                .FirstOrDefaultAsync();
 
             await _hubContext.Clients.All.SendAsync("ReceiveTicketUpdate", new {
                 orderId = order.Id,
                 status = order.Estado.ToString(),
-                patientName = order.Paciente.NombreCompleto,
-                patientCedula = patientCedula,
+                patientName = patientData?.NombreCompleto ?? "N/A",
+                patientCedula = patientData?.CedulaPasaporte ?? "N/A",
                 servicioNombre = order.Estudio,
                 tipoServicio = order.TipoServicio,
                 informe = order.Informe
@@ -403,7 +402,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
             {
                 // 1. Crear Notificación Persistente para Administradores, Supervisores y Asistente de Seguros
                 await _notificationService.CreatePersistentNotificationAsync(
-                    $"Nueva Orden Directa de RX: {order.Paciente.NombreCompleto}",
+                    $"Nueva Orden Directa de RX: {request.PacienteNombre}",
                     $"Se requiere validación del estudio de RX '{order.Estudio}' registrado por la estación.",
                     "Warning",
                     targetUserGuidId: null,
@@ -414,8 +413,8 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
 
                 // 2. Alertar al grupo en tiempo real
                 await _notificationService.SendValidationAlertAsync(
-                    $"Nueva Orden Directa de RX ({order.Paciente.NombreCompleto})",
-                    $"Se requiere validación administrativa para el estudio de RX '{order.Estudio}' del paciente {order.Paciente.NombreCompleto}.",
+                    $"Nueva Orden Directa de RX ({request.PacienteNombre})",
+                    $"Se requiere validación administrativa para el estudio de RX '{order.Estudio}' del paciente {request.PacienteNombre}.",
                     "RX",
                     new { orderId = order.Id },
                     default
@@ -425,7 +424,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
                 await _hubContext.Clients.All.SendAsync("ReceiveTicketUpdate", new {
                     orderId = order.Id,
                     status = order.Estado,
-                    patientName = order.Paciente.NombreCompleto,
+                    patientName = request.PacienteNombre,
                     patientCedula = patientCedula,
                     servicioNombre = order.Estudio,
                     tipoServicio = order.TipoServicio,
@@ -459,7 +458,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
                                     OrderId = o.Id,
                                     CuentaId = o.CuentaId,
                                     PacienteId = o.PacienteId,
-                                    PacienteNombre =  p.NombreCompleto,
+                                    PacienteNombre = p != null ? p.NombreCorto : "N/A",
                                     PacienteCedula = p != null ? p.CedulaPasaporte : "N/A",
                                     Estudio = o.Estudio,
                                     TipoServicio = o.TipoServicio,
@@ -534,10 +533,10 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
             CuentaServicios? cuenta = null;
             if (request.CuentaId.HasValue && request.CuentaId.Value != Guid.Empty)
             {
-                cuenta = await _context.CuentasServicios.Include(c => c.Detalles)
+                cuenta = await _context.CuentasServicios.Include(c => c.Detalles).Include(c => c.EstadoNav).Include(c => c.TipoIngresoNav)
                     .FirstOrDefaultAsync(c => c.Id == request.CuentaId.Value);
                 if (cuenta == null) return NotFound(new { Message = "La cuenta especificada no existe." });
-                if (cuenta.EstadoNav.Nombre != EstadoConstants.Abierta) return BadRequest(new { Message = "La cuenta seleccionada no está abierta." });
+                if (cuenta.EstadoNav?.Nombre != EstadoConstants.Abierta) return BadRequest(new { Message = "La cuenta seleccionada no está abierta." });
             }
             else
             {
@@ -545,7 +544,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
                 var targetTipo = request.TipoIngreso ?? EstadoConstants.Particular;
                 if (targetTipo == EstadoConstants.Hospitalizacion || targetTipo == EstadoConstants.Emergencia || targetTipo == EstadoConstants.UCI)
                 {
-                    cuenta = await _context.CuentasServicios.Include(c => c.Detalles)
+                    cuenta = await _context.CuentasServicios.Include(c => c.Detalles).Include(c => c.EstadoNav).Include(c => c.TipoIngresoNav)
                         .FirstOrDefaultAsync(c => c.PacienteId == order.PacienteId 
                                                && c.EstadoNav.Nombre == EstadoConstants.Abierta 
                                                && c.TipoIngresoNav.Nombre == targetTipo);

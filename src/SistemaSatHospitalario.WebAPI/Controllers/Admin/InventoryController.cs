@@ -282,7 +282,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
                                 sedeId,
                                 TipoMovimientoInsumo.TransferenciaEntrada,
                                 cant,
-                               (UnidadMedidaEnum)det.Insumo.UnidadMedidaNav.Id,
+                                (UnidadMedidaEnum)(det.Insumo.UnidadMedidaNav != null ? det.Insumo.UnidadMedidaNav.Id : det.Insumo.UnidadMedidaId),
                                 cant,
                                 $"Recepción por despacho de pedido inter-sede {ped.Correlativo}",
                                 _currentUserService.UserId
@@ -326,7 +326,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
                             SeedConstants.SedeId_Principal,
                             TipoMovimientoInsumo.Ingreso,
                             dev.CantidadDevuelta,
-                            (UnidadMedidaEnum)dev.Insumo.UnidadMedidaNav.Id,
+                            (UnidadMedidaEnum)(dev.Insumo.UnidadMedidaNav != null ? dev.Insumo.UnidadMedidaNav.Id : dev.Insumo.UnidadMedidaId),
                             dev.CantidadDevuelta,
                             $"Devolución de sobrante de cirugía reconciliada (Cuenta: {dev.CuentaServicioId})",
                             _currentUserService.UserId  
@@ -915,7 +915,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
                     principalSedeId,
                     TipoMovimientoInsumo.Ingreso,
                     item.Cantidad,
-                    (UnidadMedidaEnum)insumo.UnidadMedidaNav.Id,
+                    (UnidadMedidaEnum)(insumo.UnidadMedidaNav != null ? insumo.UnidadMedidaNav.Id : insumo.UnidadMedidaId),
                     item.Cantidad,
                     $"Compra de insumos registrada a costo unitario ${item.PrecioCostoUSD} USD.{descPres} Prov: {dto.ProveedorNombre ?? "General"}",
                     _currentUserService.UserId

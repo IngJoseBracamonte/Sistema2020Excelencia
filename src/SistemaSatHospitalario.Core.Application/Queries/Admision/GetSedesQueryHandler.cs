@@ -20,29 +20,31 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
 
         public async Task<List<SedeDto>> Handle(GetSedesQuery request, CancellationToken cancellationToken)
         {
-            return await _context.Sedes
+            var sedes = await _context.Sedes
                 .AsNoTracking()
-                .Select(s => new SedeDto
-                {
-                    Id = s.Id,
-                    Codigo = s.Codigo,
-                    Nombre = s.Nombre,
-                    EsPrincipal = s.EsPrincipal,
-                    Activo = s.Activo,
-                    AreasClinicas = _context.AreasClinicas
-                        .Where(a => a.SedeId == s.Id && a.Activo)
-                        .Select(a => new AreaClinicaDto
-                        {
-                            Id = a.Id,
-                            SedeId = a.SedeId,
-                            Codigo = a.Codigo,
-                            Nombre = a.Nombre,
-                            Activo = a.Activo,
-                            SedeNombre = s.Nombre
-                        })
-                        .ToList()
-                })
+                .Include(s => s.AreasClinicas)
                 .ToListAsync(cancellationToken);
+
+            return sedes.Select(s => new SedeDto
+            {
+                Id = s.Id,
+                Codigo = s.Codigo,
+                Nombre = s.Nombre,
+                EsPrincipal = s.EsPrincipal,
+                Activo = s.Activo,
+                AreasClinicas = s.AreasClinicas
+                    .Where(a => a.Activo)
+                    .Select(a => new AreaClinicaDto
+                    {
+                        Id = a.Id,
+                        SedeId = a.SedeId,
+                        Codigo = a.Codigo,
+                        Nombre = a.Nombre,
+                        Activo = a.Activo,
+                        SedeNombre = s.Nombre
+                    })
+                    .ToList()
+            }).ToList();
         }
     }
 }
