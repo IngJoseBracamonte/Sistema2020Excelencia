@@ -4,8 +4,9 @@
     <Project Path="src/SistemaSatHospitalario.Core.Domain/SistemaSatHospitalario.Core.Domain.csproj" />
     <Project Path="src/SistemaSatHospitalario.Infrastructure/SistemaSatHospitalario.Infrastructure.csproj" />
     <Project Path="src/SistemaSatHospitalario.WebAPI/SistemaSatHospitalario.WebAPI.csproj" />
+    <Project Path="src/SistemaSatHospitalario.UnitTests/SistemaSatHospitalario.UnitTests.csproj" />
   </Folder>
   <Folder Name="/tests/">
-    <Project Path="tests/SistemaSatHospitalario.Tests.Unit/SistemaSatHospitalario.Tests.Unit.csproj" />
+    <Project Path="tests/SistemaSatHospitalario.IntegrationTests/SistemaSatHospitalario.IntegrationTests.csproj" />
   </Folder>
 </Solution>

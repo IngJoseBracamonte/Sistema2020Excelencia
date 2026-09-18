@@ -38,7 +38,10 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Repositories
         {
             return await _context.CuentasServicios
                 .AsNoTracking()
+                .Include(c => c.EstadoNav)
+                .Include(c => c.TipoIngresoNav)
                 .Include(c => c.Detalles)
+                    .ThenInclude(d => d.TipoServicioNav)
                 .Where(c => c.PacienteId == pacienteId)
                 .OrderByDescending(c => c.FechaCarga)
                 .ToListAsync(cancellationToken);
@@ -57,16 +60,12 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Repositories
 
         public async Task ForzarCierreCuentaAsync(Guid cuentaId, DateTime fechaCierre, string? destinoPaciente, string? personalRelevo, CancellationToken cancellationToken)
         {
-            // Senior Standard: Use named parameters in raw SQL for clarity and safety (Phase 4)
+            // Senior Standard: Database-agnostic parameterization for cross-provider support (MySQL & SQLite)
             // 3FN: la tabla moderna usa EstadoId (FK a EstadosCuenta), no la columna legacy 'Estado'.
-            string sql = "UPDATE CuentasServicios SET EstadoId = @estado, FechaCierre = @fecha, DestinoPaciente = @destino, PersonalRelevo = @relevo WHERE Id = @id";
-            await _context.Database.ExecuteSqlRawAsync(sql, new object[] {
-                new MySqlConnector.MySqlParameter("@estado", EstadoCuentaConstants.FacturadaId),
-                new MySqlConnector.MySqlParameter("@fecha", fechaCierre),
-                new MySqlConnector.MySqlParameter("@destino", (object?)destinoPaciente ?? DBNull.Value),
-                new MySqlConnector.MySqlParameter("@relevo", (object?)personalRelevo ?? DBNull.Value),
-                new MySqlConnector.MySqlParameter("@id", cuentaId)
-            }, cancellationToken);
+            int estadoId = EstadoCuentaConstants.FacturadaId;
+            await _context.Database.ExecuteSqlInterpolatedAsync(
+                $"UPDATE CuentasServicios SET EstadoId = {estadoId}, FechaCierre = {fechaCierre}, DestinoPaciente = {destinoPaciente}, PersonalRelevo = {personalRelevo} WHERE Id = {cuentaId}",
+                cancellationToken);
         }
 
         public async Task AgregarCitaMedicaAsync(CitaMedica cita, CancellationToken cancellationToken)

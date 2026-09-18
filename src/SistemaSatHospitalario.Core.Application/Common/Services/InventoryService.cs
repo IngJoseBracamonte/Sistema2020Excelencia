@@ -84,6 +84,7 @@ namespace SistemaSatHospitalario.Core.Application.Common.Services
             {
                 var cuenta = await _context.CuentasServicios
                     .Include(c => c.AreaClinica)
+                    .Include(c => c.TipoIngresoNav)
                     .FirstOrDefaultAsync(c => c.Id == cuentaId, cancellationToken);
 
                 if (cuenta != null)
@@ -94,7 +95,7 @@ namespace SistemaSatHospitalario.Core.Application.Common.Services
                     }
                     else
                     {
-                        targetSedeId = SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.ResolveSedeInventario(cuenta.TipoIngresoNav.Nombre, cuenta.SubAreaClinica);
+                        targetSedeId = SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.ResolveSedeInventario(cuenta.TipoIngresoNav?.Nombre ?? "General", cuenta.SubAreaClinica);
                     }
                 }
 

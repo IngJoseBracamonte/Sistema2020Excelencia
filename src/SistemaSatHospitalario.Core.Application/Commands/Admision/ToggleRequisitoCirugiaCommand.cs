@@ -37,7 +37,8 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
 
             var itemReq = await _context.OrdenesCirugiaRequisitos
                 .Include(r => r.RequisitoCirugia)
-                .FirstOrDefaultAsync(r => r.OrdenCirugiaId == request.OrdenCirugiaId && r.RequisitoCirugiaId == request.RequisitoCirugiaId, cancellationToken);
+                .FirstOrDefaultAsync(r => r.OrdenCirugiaId == request.OrdenCirugiaId && 
+                                         (r.RequisitoCirugiaId == request.RequisitoCirugiaId || r.Id == request.RequisitoCirugiaId), cancellationToken);
 
             if (itemReq == null)
             {
