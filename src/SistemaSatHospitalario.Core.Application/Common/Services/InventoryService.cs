@@ -112,11 +112,6 @@ namespace SistemaSatHospitalario.Core.Application.Common.Services
 
             for (int attempt = 1; attempt <= maxRetries; attempt++)
             {
-                var hasExistingTransaction = _context.Database?.CurrentTransaction != null;
-                var isInMemory = _context.Database?.ProviderName == "Microsoft.EntityFrameworkCore.InMemory";
-                var transaction = (hasExistingTransaction || isInMemory)
-                    ? null
-                    : await _context.BeginTransactionAsync(cancellationToken);
                 try
                 {
                     foreach (var recipe in recipes)
@@ -168,18 +163,10 @@ namespace SistemaSatHospitalario.Core.Application.Common.Services
                     }
 
                     await _context.SaveChangesAsync(cancellationToken);
-                    if (transaction != null)
-                    {
-                        await transaction.CommitAsync(cancellationToken);
-                    }
                     break;
                 }
                 catch (DbUpdateConcurrencyException)
                 {
-                    if (transaction != null)
-                    {
-                        await transaction.RollbackAsync(cancellationToken);
-                    }
                     if (attempt == maxRetries)
                     {
                         _logger.LogError("Se agotaron los {MaxRetries} reintentos de concurrencia al deducir inventario para la cuenta {CuentaId}", maxRetries, cuentaId);
@@ -190,10 +177,6 @@ namespace SistemaSatHospitalario.Core.Application.Common.Services
                 }
                 catch (Exception ex)
                 {
-                    if (transaction != null)
-                    {
-                        await transaction.RollbackAsync(cancellationToken);
-                    }
                     _logger.LogError(ex, "Fallo no recuperable al deducir inventario para la cuenta {CuentaId}", cuentaId);
                     throw;
                 }

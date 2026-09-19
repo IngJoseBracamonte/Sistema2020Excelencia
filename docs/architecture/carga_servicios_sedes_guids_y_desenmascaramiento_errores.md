@@ -37,6 +37,16 @@ En la operación hospitalaria asistencial (especialmente en Enfermería, Emergen
      }
      ```
 
+5. **Compatibilidad con `MySqlRetryingExecutionStrategy` en `InventoryService`**:
+   - `MySqlRetryingExecutionStrategy` en EF Core prohíbe transacciones manuales iniciadas por el usuario (`BeginTransactionAsync`) a menos que se ejecuten dentro de `CreateExecutionStrategy().ExecuteAsync(...)`.
+   - Dado que `SaveChangesAsync()` en EF Core ya envuelve atómicamente todas las mutaciones pendientes dentro de una transacción interna en base de datos, las llamadas manuales a `BeginTransactionAsync`, `CommitAsync` y `RollbackAsync` en `InventoryService.DeductInventoryForServiceDetailAsync` eran redundantes y provocaban la excepción:
+     `The configured execution strategy 'MySqlRetryingExecutionStrategy' does not support user-initiated transactions. Use the execution strategy returned by 'DbContext.Database.CreateExecutionStrategy()' to execute all the operations in the transaction as a retriable unit`.
+   - **Solución**: Se removió la transacción manual redundante en `InventoryService`, permitiendo que `SaveChangesAsync()` garantice la atomicidad de la deducción de inventario y el registro de movimientos respetando la estrategia de reintentos por fallas transitorias de MySQL.
+
+6. **Ocultamiento de GUIDs Técnicos en la Interfaz de Usuario (UI Limpia)**:
+   - Siguiendo la regla de formularios limpios de `AGENTS.md`, el personal asistencial no debe ver identificadores técnicos GUID en pantalla.
+   - **Solución**: Se eliminó la visualización de `GUID: {{ selectedSedeId() }}` en `enfermeria.component.html`, mostrando exclusivamente el nombre legible de la sede operativa activa, manteniendo la vinculación relacional intacta en memoria mediante Signals.
+
 ## 2. Diagrama de Flujo (Frontend a Persistencia)
 
 ```mermaid
@@ -70,10 +80,20 @@ sequenceDiagram
 ```
 
 ## 3. Pruebas y Validación
-- **TDD Primero**: Se escribieron pruebas unitarias en `CargarServicioACuentaCommandHandlerTests`:
-  - `Handle_Should_ChargeService_Without_SupervisorKey_EvenIfPriceDiffers`: Valida que la carga procede sin requerir clave de supervisor.
-  - `Handle_Should_Use_Exact_SedeId_For_Inventory_Deduction_When_SedeId_Is_Provided`: Valida que el SedeId exacto provisto en el comando es utilizado para la deducción en inventario.
-  - `Handle_Should_Pass_Exact_SedeId_To_SingleCommand` en `CargarServiciosMasivoCommandHandlerTests`: Valida la propagación íntegra del `SedeId` a cada subcomando.
-- **Compilación**:
+- **TDD Primero y Contrato JSON ↔ Model Binding**:
+  - Se escribieron pruebas unitarias en `CargarServicioACuentaCommandHandlerTests`:
+    - `Handle_Should_ChargeService_Without_SupervisorKey_EvenIfPriceDiffers`: Valida que la carga procede sin requerir clave de supervisor.
+    - `Handle_Should_Use_Exact_SedeId_For_Inventory_Deduction_When_SedeId_Is_Provided`: Valida que el SedeId exacto provisto en el comando es utilizado para la deducción en inventario.
+    - `Handle_Should_Pass_Exact_SedeId_To_SingleCommand` en `CargarServiciosMasivoCommandHandlerTests`: Valida la propagación íntegra del `SedeId` a cada subcomando.
+  - **Cierre de la Zona Muerta (Contrato HTTP & Model Binding)**:
+    - **Backend (`BillingModelBindingContractTests.cs`)**:
+      - Ejecución vía `WebApplicationFactory<Program>` enviando payloads JSON crudos (`application/json`).
+      - Valida que `NullableGuidJsonConverter` convierta strings vacíos `""` a `null` para todos los identificadores relacionales (`Guid?`), evitando que ASP.NET `[ApiController]` genere un `400 Bad Request` previo al controlador.
+      - Valida deserialización transparente tanto para `null` explícito como para `""` en items y cabeceras.
+    - **Frontend (`enfermeria.component.spec.ts`)**:
+      - Suite dedicada que intercepta `submitAllCartItems()` y verifica que ningún campo relacional (`cuentaId`, `convenioId`, `sedeId`, `medicoId`, `areaClinicaId`) serialice `""`, forzando `null` o un GUID válido.
+- **Compilación y Verificación**:
+  - `dotnet test tests/SistemaSatHospitalario.IntegrationTests/SistemaSatHospitalario.IntegrationTests.csproj --filter "FullyQualifiedName~BillingModelBindingContractTests"`: 2/2 pruebas superadas.
   - `dotnet build src/SistemaSatHospitalario.WebAPI/SistemaSatHospitalario.WebAPI.csproj -c Release`: 0 errores, 0 advertencias.
-  - `npm run build`: Validación completa de tipos y templates de Angular.
+  - `npm run build`: Compilación limpia en modo producción / docker.
+
