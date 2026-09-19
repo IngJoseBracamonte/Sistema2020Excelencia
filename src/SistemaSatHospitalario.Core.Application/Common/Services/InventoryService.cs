@@ -46,7 +46,8 @@ namespace SistemaSatHospitalario.Core.Application.Common.Services
 
             // Fetch recipes through the normalized service relationship.
             var recipes = await _context.ServiciosInsumoRecetas
-                .Include(r => r.Insumo.UnidadMedidaNav)
+                .Include(r => r.Insumo)
+                    .ThenInclude(i => i.UnidadMedidaNav)
                 .Where(r => serviceId != Guid.Empty && r.ServicioClinicoId == serviceId)
                 .ToListAsync(cancellationToken);
 
