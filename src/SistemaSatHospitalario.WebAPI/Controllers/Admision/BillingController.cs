@@ -82,7 +82,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
                     Resultados = result
                 });
             }
-            catch (InvalidOperationException ex)
+            catch (InvalidOperationException ex) when (!ex.Message.Contains("Sequence contains"))
             {
                 _logger.LogWarning(ex, "Validación de negocio fallida en CargarServiciosMasivo");
                 return BadRequest(new { Error = ex.Message });
@@ -94,7 +94,10 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
                     command.PacienteId,
                     command.CuentaId,
                     command.Items?.Count ?? 0);
-                return StatusCode(StatusCodes.Status500InternalServerError, new { Error = "Ha ocurrido un error inesperado al procesar los servicios." });
+                var errorDetail = ex.InnerException != null
+                    ? $"{ex.Message} -> {ex.InnerException.Message}"
+                    : ex.Message;
+                return StatusCode(StatusCodes.Status500InternalServerError, new { Error = $"Error al procesar servicios: {errorDetail}" });
             }
         }
 

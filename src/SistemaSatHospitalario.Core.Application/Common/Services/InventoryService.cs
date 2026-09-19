@@ -38,7 +38,7 @@ namespace SistemaSatHospitalario.Core.Application.Common.Services
 
             // Check if the service requires inventory deduction
             var baseService = await _context.ServiciosClinicos
-                .FirstOrDefaultAsync(s => s.Id == serviceId || s.Codigo == serviceCodigo, cancellationToken);
+                .FirstOrDefaultAsync(s => s.Id == serviceId || (!string.IsNullOrEmpty(serviceCodigo) && s.Codigo == serviceCodigo), cancellationToken);
             if (baseService != null && !baseService.RequiereInventario)
             {
                 return; // Omit inventory deduction as requested

@@ -1082,12 +1082,12 @@ export class EnfermeriaComponent implements OnInit {
     const targetSedeId = this.selectedSedeId() || this.currentAreaSedeId();
 
     const payload = {
-      cuentaId: active.cuentaId, // Vinculación directa con la cuenta abierta
+      cuentaId: active.cuentaId || null, // Vinculación directa con la cuenta abierta
       pacienteId: active.pacienteId,
       tipoIngreso: active.tipoIngreso,
-      convenioId: active.convenioId,
+      convenioId: active.convenioId || null,
       origenCarga: active.subAreaClinica || active.tipoIngreso,
-      sedeId: targetSedeId,
+      sedeId: targetSedeId || null,
       items: items.map(item => ({
         servicioId: item.servicioId,
         descripcion: item.descripcion,
@@ -1095,11 +1095,10 @@ export class EnfermeriaComponent implements OnInit {
         honorario: item.honorario,
         cantidad: item.cantidad,
         tipoServicio: item.classification === ITEM_CLASSIFICATIONS.CONSULTA ? 'Medico' : item.classification,
-        medicoId: item.medicoId,
-        horaCita: item.medicoId ? new Date().toISOString() : undefined,
-        areaClinicaId: item.areaClinicaId,
-        sedeId: item.sedeId || targetSedeId,
-        usuarioCarga: ''
+        medicoId: item.medicoId || null,
+        horaCita: item.medicoId ? new Date().toISOString() : null,
+        areaClinicaId: item.areaClinicaId || null,
+        sedeId: item.sedeId || targetSedeId || null
       }))
     };
 
