@@ -1,28 +1,67 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterOutlet } from '@angular/router';
 import { SidebarComponent } from '../../components/sidebar/sidebar.component';
 import { NotificationCenterComponent } from '../../components/notification-center/notification-center.component';
-
+import { LayoutService } from '../../../core/services/layout.service';
+import { LucideAngularModule, Menu, X } from 'lucide-angular';
 
 @Component({
     selector: 'app-user-layout',
     standalone: true,
-    imports: [CommonModule, RouterOutlet, SidebarComponent, NotificationCenterComponent],
+    imports: [CommonModule, RouterOutlet, SidebarComponent, NotificationCenterComponent, LucideAngularModule],
 
     template: `
     <div class="flex h-screen bg-surface overflow-hidden">
-      <!-- Sidebar fijo -->
-      <app-sidebar class="flex-shrink-0 animate-slide-in"></app-sidebar>
+      <!-- Desktop Sidebar (>= 1024px: siempre en flujo con transición de colapso) -->
+      <aside class="hidden lg:block flex-shrink-0 transition-all duration-300 ease-in-out z-30"
+             [class.w-64]="!layoutService.sidebarCollapsed()"
+             [class.w-0]="layoutService.sidebarCollapsed()"
+             [class.overflow-hidden]="layoutService.sidebarCollapsed()">
+        <app-sidebar class="block w-64"></app-sidebar>
+      </aside>
+
+      <!-- Mobile/Tablet Off-Canvas Drawer Backdrop (< 1024px) -->
+      @if (layoutService.sidebarOpen()) {
+        <div class="fixed inset-0 bg-black/70 backdrop-blur-sm z-40 lg:hidden transition-opacity duration-300"
+             (click)="layoutService.closeSidebar()"></div>
+      }
+
+      <!-- Mobile/Tablet Off-Canvas Drawer (< 1024px) -->
+      <aside class="fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] bg-surface-card border-r border-glass-border shadow-2xl lg:hidden transform transition-transform duration-300 ease-in-out"
+             [class.-translate-x-full]="!layoutService.sidebarOpen()"
+             [class.translate-x-0]="layoutService.sidebarOpen()">
+        <div class="relative h-full flex flex-col">
+          <!-- Botón cerrar drawer en móvil/tablet -->
+          <button (click)="layoutService.closeSidebar()"
+                  class="absolute top-4 right-4 z-50 p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white transition-colors cursor-pointer"
+                  aria-label="Cerrar Menú">
+            <lucide-icon [name]="icons.X" class="w-5 h-5"></lucide-icon>
+          </button>
+          <app-sidebar class="block w-full h-full overflow-hidden"></app-sidebar>
+        </div>
+      </aside>
 
       <!-- Main Content Area -->
       <main class="flex-1 flex flex-col min-w-0 overflow-hidden relative">
         <!-- Top Bar / Header -->
-        <header class="h-16 flex items-center justify-between px-6 md:px-12 bg-surface/50 backdrop-blur-md border-b border-white/5 z-10">
-          <div class="flex items-center gap-4">
+        <header class="h-14 sm:h-16 flex items-center justify-between px-3 sm:px-6 md:px-8 bg-surface/50 backdrop-blur-md border-b border-white/5 z-10">
+          <div class="flex items-center gap-3">
+            <!-- Botón para esconder/mostrar Sidebar (Móvil, Tablet y Desktop) -->
+            <button (click)="layoutService.toggle()"
+                    class="p-2 sm:p-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-white border border-white/10 transition-all active:scale-95 flex items-center justify-center cursor-pointer shadow-sm hover:border-primary/40"
+                    [attr.aria-label]="layoutService.sidebarOpen() ? 'Cerrar Menú' : 'Abrir Menú'"
+                    title="Alternar Menú Lateral">
+              <lucide-icon [name]="icons.Menu" class="w-5 h-5"></lucide-icon>
+            </button>
+
+            <!-- Logotipo / Título rápido para pantallas móviles -->
+            <span class="text-sm font-black text-white tracking-tight uppercase lg:hidden">
+              SAT <span class="text-primary-glow">Hosp</span>
+            </span>
           </div>
           
-          <div class="flex items-center gap-6">
+          <div class="flex items-center gap-3 sm:gap-6">
             <app-notification-center></app-notification-center>
             
             <!-- Perfil de usuario simplificado -->
@@ -33,8 +72,7 @@ import { NotificationCenterComponent } from '../../components/notification-cente
         </header>
         
         <!-- Vista de contenido con scroll -->
-        <div class="flex-1 overflow-y-auto pt-4 px-2 md:px-6 pb-6 relative z-20">
-
+        <div class="flex-1 overflow-y-auto pt-2 sm:pt-4 px-2 sm:px-4 md:px-6 pb-6 relative z-20">
           <div class="max-w-7xl mx-auto animate-fade-in-up">
             <router-outlet></router-outlet>
           </div>
@@ -67,4 +105,10 @@ import { NotificationCenterComponent } from '../../components/notification-cente
     }
   `]
 })
-export class UserLayoutComponent { }
+export class UserLayoutComponent {
+  layoutService = inject(LayoutService);
+  icons = {
+    Menu,
+    X
+  };
+}
