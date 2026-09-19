@@ -116,7 +116,69 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
             }
             catch (global::System.Exception ex)
             {
-                _logger.LogError(ex, "[LEGACY EXCLUSIVE SEARCH ERROR] {Message}", ex.Message);
+                _logger.LogError(ex, "[LEGACY SEARCH ERROR] {Message}", ex.Message);
+            }
+
+            // 2. Búsqueda en Sistema Nativo (PacientesAdmision) para garantizar que pacientes registrados
+            // o ingresados en el sistema moderno siempre sean encontrados por Cédula o Nombre.
+            try
+            {
+                var existingCedulas = results.Select(r => r.Cedula).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                var existingIds = results.Select(r => r.Id).ToHashSet();
+
+                var cleanTerm = term.Replace(".", "").Replace("-", "").Trim();
+
+                var nativeQuery = _context.PacientesAdmision.AsNoTracking();
+                if (!string.IsNullOrEmpty(cleanTerm) && cleanTerm != term)
+                {
+                    nativeQuery = nativeQuery.Where(p =>
+                        p.CedulaPasaporte.Contains(term) ||
+                        p.CedulaPasaporte.Contains(cleanTerm) ||
+                        p.NombreCorto.Contains(term));
+                }
+                else
+                {
+                    nativeQuery = nativeQuery.Where(p =>
+                        p.CedulaPasaporte.Contains(term) ||
+                        p.NombreCorto.Contains(term));
+                }
+
+                var nativePatients = await nativeQuery
+                    .OrderBy(p => p.NombreCorto)
+                    .Take(20)
+                    .ToListAsync(cancellationToken);
+
+                foreach (var np in nativePatients)
+                {
+                    if (existingCedulas.Contains(np.CedulaPasaporte) || existingIds.Contains(np.Id))
+                    {
+                        continue;
+                    }
+
+                    results.Add(new PatientDto
+                    {
+                        Id = np.Id,
+                        IdPacienteLegacy = np.IdPacienteLegacy,
+                        Cedula = np.CedulaPasaporte,
+                        Nombre = np.NombreCorto,
+                        Apellidos = "",
+                        Sexo = "ND",
+                        Correo = "",
+                        TipoCorreo = "",
+                        Celular = np.TelefonoContact ?? "",
+                        CodigoCelular = "",
+                        Telefono = np.TelefonoContact ?? "",
+                        CodigoTelefono = "",
+                        FechaNacimiento = np.FechaNacimiento?.ToString("yyyy-MM-dd") ?? "",
+                        Direccion = np.Direccion ?? "",
+                        Source = "Nativo",
+                        EsLegacy = np.IdPacienteLegacy.HasValue
+                    });
+                }
+            }
+            catch (global::System.Exception ex)
+            {
+                _logger.LogError(ex, "[NATIVE PATIENT SEARCH ERROR] {Message}", ex.Message);
             }
 
             return results;

@@ -61,12 +61,19 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Legacy
         public async Task<List<DatosPersonalesLegacy>> SearchPatientsLimitedAsync(string term, CancellationToken cancellationToken)
         {
             var cacheKey = $"PatientSearch_{term.ToLower().Trim()}";
-            
-            return await _cache.GetOrCreateAsync(cacheKey, async entry =>
+
+            if (_cache.TryGetValue(cacheKey, out List<DatosPersonalesLegacy>? cached) && cached != null && cached.Count > 0)
             {
-                entry.AbsoluteExpirationRelativeToNow = ShortCacheDuration;
-                return await _innerRepository.SearchPatientsLimitedAsync(term, cancellationToken);
-            }) ?? new List<DatosPersonalesLegacy>();
+                return cached;
+            }
+
+            var results = await _innerRepository.SearchPatientsLimitedAsync(term, cancellationToken);
+            if (results != null && results.Count > 0)
+            {
+                _cache.Set(cacheKey, results, ShortCacheDuration);
+            }
+
+            return results ?? new List<DatosPersonalesLegacy>();
         }
 
         public async Task<List<PerfilLegacy>> GetAvailableProfilesAsync(CancellationToken cancellationToken)
