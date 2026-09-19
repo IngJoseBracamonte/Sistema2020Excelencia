@@ -76,6 +76,68 @@ namespace SistemaSatHospitalario.IntegrationTests.Features
         }
 
         [Fact]
+        public async Task CreateAreaClinica_WhenClasificacionNotSpecified_ShouldDefaultToCamaAndAppearInMonitoreo()
+        {
+            // Arrange
+            var client = await GetAuthenticatedClientAsync(AuthorizationConstants.Administrador);
+            Guid sedeId = SeedConstants.SedeId_Hospitalizacion;
+            var uniqueCode = $"CAMA-{Guid.NewGuid():N}"[..8].ToUpper();
+            var uniqueName = $"CAMA TEST {uniqueCode}";
+
+            // Act 1: Crear Cama sin especificar ClasificacionId
+            var createCmd = new CreateAreaClinicaCommand
+            {
+                SedeId = sedeId,
+                Codigo = uniqueCode,
+                Nombre = uniqueName,
+                EsAreaAdmision = true
+            };
+            var createRes = await client.PostAsJsonAsync("/api/AreaClinica", createCmd);
+            Assert.True(createRes.IsSuccessStatusCode);
+            var areaId = await createRes.Content.ReadFromJsonAsync<Guid>();
+
+            // Act 2: Verificar que aparece en Monitoreo de Camas
+            var monRes = await client.GetAsync("/api/AreaClinica/monitoreo");
+            monRes.EnsureSuccessStatusCode();
+            var camas = await monRes.Content.ReadFromJsonAsync<List<CamaMonitoreoDto>>();
+            Assert.NotNull(camas);
+            var nuevaCama = camas.FirstOrDefault(c => c.CamaId == areaId);
+            Assert.NotNull(nuevaCama);
+            Assert.Equal(SeedConstants.ClasificacionId_Cama, nuevaCama.ClasificacionId);
+            Assert.True(nuevaCama.EsAreaAdmision);
+        }
+
+        [Fact]
+        public async Task CreateAreaClinica_WhenSedeIsCirugia_ShouldDefaultToQuirofano()
+        {
+            // Arrange
+            var client = await GetAuthenticatedClientAsync(AuthorizationConstants.Administrador);
+            Guid sedeId = SeedConstants.SedeId_Cirugia;
+            var uniqueCode = $"QX-{Guid.NewGuid():N}"[..8].ToUpper();
+            var uniqueName = $"QUIROFANO TEST {uniqueCode}";
+
+            // Act: Crear Área en Sede Cirugía sin clasificacion explicita
+            var createCmd = new CreateAreaClinicaCommand
+            {
+                SedeId = sedeId,
+                Codigo = uniqueCode,
+                Nombre = uniqueName
+            };
+            var createRes = await client.PostAsJsonAsync("/api/AreaClinica", createCmd);
+            Assert.True(createRes.IsSuccessStatusCode);
+            var areaId = await createRes.Content.ReadFromJsonAsync<Guid>();
+
+            // Assert: Verificar en listado de áreas que tiene ClasificacionId de Quirofano
+            var listRes = await client.GetAsync($"/api/AreaClinica?sedeId={sedeId}");
+            listRes.EnsureSuccessStatusCode();
+            var areas = await listRes.Content.ReadFromJsonAsync<List<AreaClinicaDto>>();
+            Assert.NotNull(areas);
+            var nuevoQx = areas.FirstOrDefault(a => a.Id == areaId);
+            Assert.NotNull(nuevoQx);
+            Assert.Equal(SeedConstants.ClasificacionId_Quirofano, nuevoQx.ClasificacionId);
+        }
+
+        [Fact]
         public async Task Enfermeria_CambioCama_ShouldSwitchBedsWithoutFinancialCharges()
         {
             // Arrange

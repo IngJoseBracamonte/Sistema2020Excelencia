@@ -276,7 +276,8 @@ export class HospitalizacionComponent implements OnInit, OnDestroy {
       sedeId: this.nuevaCama.sedeId,
       codigo: this.nuevaCama.codigo.trim().toUpperCase(),
       nombre: this.nuevaCama.nombre.trim(),
-      esAreaAdmision: this.nuevaCama.esAreaAdmision
+      esAreaAdmision: this.nuevaCama.esAreaAdmision,
+      clasificacionId: '60000000-0000-0000-0000-000000000001'
     };
 
     this.sedeService.crearCama(payload).subscribe({
@@ -325,7 +326,8 @@ export class HospitalizacionComponent implements OnInit, OnDestroy {
     this.sedeService.createAreaClinica({
       sedeId,
       codigo: cod,
-      nombre: nom
+      nombre: nom,
+      clasificacionId: '60000000-0000-0000-0000-000000000002'
     }).subscribe({
       next: () => {
         this.isSavingQuirofano.set(false);

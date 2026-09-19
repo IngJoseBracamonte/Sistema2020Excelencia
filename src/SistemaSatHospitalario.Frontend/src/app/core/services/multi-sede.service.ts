@@ -167,7 +167,7 @@ export class MultiSedeService {
     return this.areasCache.get(key)!;
   }
 
-  createAreaClinica(dto: { sedeId: string; codigo: string; nombre: string }): Observable<string> {
+  createAreaClinica(dto: { sedeId: string; codigo: string; nombre: string; clasificacionId?: string; esAreaAdmision?: boolean }): Observable<string> {
     return this.http.post<string>(`${environment.apiUrl}/api/AreaClinica`, dto).pipe(
       tap(() => {
         this.sedesCache$ = null;   // Invalida caché de sedes (incluye areasClinicas)
@@ -242,7 +242,15 @@ export class MultiSedeService {
     return this.http.get<any[]>(`${environment.apiUrl}/api/AreaClinica/monitoreo`);
   }
 
-  crearCama(dto: { sedeId: string; codigo: string; nombre: string }): Observable<string> {
-    return this.http.post<string>(`${environment.apiUrl}/api/AreaClinica`, dto);
+  crearCama(dto: { sedeId: string; codigo: string; nombre: string; clasificacionId?: string; esAreaAdmision?: boolean }): Observable<string> {
+    return this.http.post<string>(`${environment.apiUrl}/api/AreaClinica`, {
+      ...dto,
+      clasificacionId: dto.clasificacionId || '60000000-0000-0000-0000-000000000001'
+    }).pipe(
+      tap(() => {
+        this.sedesCache$ = null;
+        this.areasCache.clear();
+      })
+    );
   }
 }

@@ -30,7 +30,11 @@ else
 }
 try 
 {
-    Log.Information("Iniciando Sistema Sat Hospitalario v3.1.12 (Cloud-Native Mode)...");
+    Log.Information("Iniciando Sistema Sat Hospitalario v{Version} (Cloud-Native Mode)...", SistemaSatHospitalario.Core.Domain.Constants.SystemVersionInfo.Version);
+    Log.Information("Último cambio aplicado: [{Version}] {LastChange} ({Date})", 
+        SistemaSatHospitalario.Core.Domain.Constants.SystemVersionInfo.Version, 
+        SistemaSatHospitalario.Core.Domain.Constants.SystemVersionInfo.LastChange,
+        SistemaSatHospitalario.Core.Domain.Constants.SystemVersionInfo.ReleaseDate);
     
     var builder = WebApplication.CreateBuilder(args);
     builder.Host.UseSerilog();

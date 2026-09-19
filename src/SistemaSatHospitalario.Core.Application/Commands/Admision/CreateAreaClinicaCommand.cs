@@ -8,6 +8,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
         public Guid SedeId { get; set; }
         public string Codigo { get; set; }
         public string Nombre { get; set; }
+        public bool EsAreaAdmision { get; set; }
         public Guid? ClasificacionId { get; set; }
     }
 }
