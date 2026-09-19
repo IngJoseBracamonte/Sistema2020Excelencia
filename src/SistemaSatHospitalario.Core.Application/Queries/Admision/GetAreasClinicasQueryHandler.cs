@@ -47,6 +47,8 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     SedeNombre = a.Sede != null ? a.Sede.Nombre : string.Empty,
                     EsSubAreaAlmacenPrincipal = a.EsSubAreaAlmacenPrincipal,
                     AreaPadreId = a.AreaPadreId,
+                    ClasificacionId = a.ClasificacionId,
+                    EsAreaAdmision = a.EsAreaAdmision,
                     ServicioTarifaBaseId = a.ServicioTarifaBaseId,
                     TarifaBasePrecioUsd = a.ServicioTarifaBase != null ? a.ServicioTarifaBase.PrecioBase : 0m,
                     TarifaBaseHonorarioUsd = a.ServicioTarifaBase != null ? a.ServicioTarifaBase.HonorarioBase : 0m
