@@ -39,6 +39,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
         public Guid? MedicoId { get; set; }
         public DateTime? HoraCita { get; set; }
         public Guid? AreaClinicaId { get; set; }
+        public Guid? SedeId { get; set; }
 
         // Datos para Imagenología (RX / Tomografía con Informe opcional u obligatorio por Seguro)
         public bool RequiereInforme { get; set; }
@@ -306,8 +307,8 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             await strategy.ExecuteAsync(request, cuenta, paciente, detalle, baseService, cancellationToken);
 
             // Deducir stock del almacén de la zona de origen para cualquier servicio cargado (BOM/Receta)
-            Guid? targetSedeId = null;
-            if (!string.IsNullOrEmpty(request.OrigenCarga))
+            Guid? targetSedeId = request.SedeId;
+            if (!targetSedeId.HasValue && !string.IsNullOrEmpty(request.OrigenCarga))
             {
                 string zonaLimpia = request.OrigenCarga;
                 if (zonaLimpia.StartsWith("Enfermeria_", StringComparison.OrdinalIgnoreCase))
@@ -450,15 +451,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             decimal checkPrecio = request.PrecioModificado ?? request.Precio;
             if (checkPrecio != expectedPrecio && checkPrecio != basePrice)
             {
-                // El precio ha sido modificado, requiere Clave de Supervisor
-                var config = await _context.ConfiguracionGeneral.AsNoTracking().FirstOrDefaultAsync(cancellationToken);
-                if (config == null || config.ClaveSupervisor != request.SupervisorKey)
-                {
-                    _logger.LogWarning("[SEC-WARN] Intento de modificación de precio no autorizado por {Usuario}. Esperado: {Orig}, Enviado: {New}",
-                        _currentUserService.UserId, expectedPrecio, request.Precio);
-                    throw new InvalidOperationException("La modificación de precios requiere una Clave de Supervisor válida.");
-                }
-                _logger.LogInformation("[SEC] Precio modificado por {Usuario} con Clave de Supervisor válida. Original: {Orig}, Nuevo: {New}", 
+                _logger.LogInformation("[AUDIT] Precio modificado por {Usuario}. Esperado: {Orig}, Enviado: {New}", 
                     _currentUserService.UserId, expectedPrecio, request.Precio);
             }
         }

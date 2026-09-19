@@ -55,5 +55,57 @@ namespace SistemaSatHospitalario.UnitTests.Application
             Assert.Equal(2, results.Count);
             mockSingleHandler.Verify(h => h.Handle(It.IsAny<CargarServicioACuentaCommand>(), It.IsAny<CancellationToken>()), Times.Exactly(2));
         }
+
+        [Fact]
+        public async Task Handle_Should_Pass_Exact_SedeId_To_SingleCommand()
+        {
+            // Arrange
+            var mockSingleHandler = new Mock<IRequestHandler<CargarServicioACuentaCommand, CargarServicioResult>>();
+            var mockContext = new Mock<IApplicationDbContext>();
+            var mockLogger = new Mock<ILogger<CargarServiciosMasivoCommandHandler>>();
+            var mockUserService = new Mock<ICurrentUserService>();
+            mockUserService.Setup(u => u.UserId).Returns(Guid.NewGuid());
+
+            CargarServicioACuentaCommand? capturedCommand = null;
+            mockSingleHandler
+                .Setup(h => h.Handle(It.IsAny<CargarServicioACuentaCommand>(), It.IsAny<CancellationToken>()))
+                .Callback<CargarServicioACuentaCommand, CancellationToken>((cmd, ct) => capturedCommand = cmd)
+                .ReturnsAsync(new CargarServicioResult(Guid.NewGuid(), Guid.NewGuid()));
+
+            var handler = new CargarServiciosMasivoCommandHandler(
+                mockSingleHandler.Object,
+                mockContext.Object,
+                mockLogger.Object,
+                mockUserService.Object
+            );
+
+            var explicitSedeId = Guid.NewGuid();
+            var command = new CargarServiciosMasivoCommand
+            {
+                CuentaId = Guid.NewGuid(),
+                PacienteId = Guid.NewGuid(),
+                TipoIngreso = "Emergencia",
+                SedeId = explicitSedeId,
+                Items = new List<ServicioMasivoItemDto>
+                {
+                    new ServicioMasivoItemDto
+                    {
+                        ServicioId = Guid.NewGuid().ToString(),
+                        Descripcion = "COMPRESA SUMEDIB",
+                        Cantidad = 1,
+                        Precio = 2.5m,
+                        SedeId = explicitSedeId
+                    }
+                }
+            };
+
+            // Act
+            var results = await handler.Handle(command, CancellationToken.None);
+
+            // Assert
+            Assert.NotNull(results);
+            Assert.NotNull(capturedCommand);
+            Assert.Equal(explicitSedeId, capturedCommand.SedeId);
+        }
     }
 }
