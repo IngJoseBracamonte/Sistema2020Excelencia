@@ -418,5 +418,63 @@ describe('EnfermeriaComponent - Ordenamiento de Pacientes Activos por fecha más
     expect(resultado[0].cuentaId).toBe('acc-jose-2');
     expect(resultado[1].cuentaId).toBe('acc-jose-1');
   });
+
+  describe('submitAllCartItems - Contrato de Serialización JSON / Model Binding', () => {
+    it('debe sanitizar campos Guid? y NUNCA enviar strings vacios "" en cuentaId, convenioId, sedeId, medicoId o areaClinicaId', () => {
+      const httpPostSpy = spyOn((component as any).http, 'post').and.returnValue(of({ message: 'ok' }));
+
+      // Configuramos una cuenta activa donde convenioId es null o vacío
+      component.selectedAccount.set({
+        cuentaId: 'e207908b-c66a-4d7c-bb23-e2ef64cefd07',
+        pacienteId: '984eb83b-93ff-4112-9c96-03f1eb9c9b68',
+        tipoIngreso: 'Emergencia',
+        convenioId: null,
+        subAreaClinica: ''
+      } as any);
+
+      // Sede sin seleccionar o con fallback en blanco
+      (component as any).selectedSedeId.set('');
+      (component as any).currentAreaSedeId.set('');
+
+      // Carrito con items sin médico ni área clínica seleccionados
+      component.cartItems.set([
+        {
+          servicioId: 'serv-1',
+          descripcion: 'Inyección',
+          precioBase: 10,
+          honorario: 0,
+          cantidad: 1,
+          classification: 'Medicamento',
+          medicoId: '',
+          areaClinicaId: '',
+          sedeId: ''
+        } as any
+      ]);
+
+      component.submitAllCartItems();
+
+      expect(httpPostSpy).toHaveBeenCalled();
+      const calledUrl = httpPostSpy.calls.mostRecent().args[0];
+      const payload = httpPostSpy.calls.mostRecent().args[1] as any;
+
+      expect(calledUrl).toContain('/api/Billing/CargarServiciosMasivo');
+
+      // Validaciones estrictas de contrato de datos para evitar HTTP 400 Bad Request por Model Binding
+      expect(payload.cuentaId).toBe('e207908b-c66a-4d7c-bb23-e2ef64cefd07');
+      expect(payload.convenioId).toBeNull();
+      expect(payload.sedeId).toBeNull();
+      expect(payload.sedeId).not.toBe('');
+      expect(payload.convenioId).not.toBe('');
+
+      expect(payload.items.length).toBe(1);
+      const itemPayload = payload.items[0];
+      expect(itemPayload.medicoId).toBeNull();
+      expect(itemPayload.medicoId).not.toBe('');
+      expect(itemPayload.areaClinicaId).toBeNull();
+      expect(itemPayload.areaClinicaId).not.toBe('');
+      expect(itemPayload.sedeId).toBeNull();
+      expect(itemPayload.sedeId).not.toBe('');
+    });
+  });
 });
 
