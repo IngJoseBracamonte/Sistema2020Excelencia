@@ -1,0 +1,23 @@
+# ═══════════════════════════════════════════════════════════
+# Dockerfile.dev — Sistema Sat Hospitalario Frontend (Angular 19)
+# Entorno de Desarrollo Local con Live Reload (ng serve --poll)
+# ═══════════════════════════════════════════════════════════
+
+FROM node:22-alpine
+
+WORKDIR /app
+
+# Instalar curl para healthcheck nativo de Docker
+RUN apk add --no-cache curl
+
+COPY package*.json ./
+RUN npm ci --ignore-scripts --prefer-offline --no-audit --legacy-peer-deps
+
+COPY . .
+
+ENV CHOKIDAR_USEPOLLING=true
+ENV WATCHPACK_POLLING=true
+
+EXPOSE 80 4200
+
+ENTRYPOINT ["npm", "start", "--", "--host", "0.0.0.0", "--port", "80", "--poll", "2000", "--ssl=false", "--disable-host-check"]

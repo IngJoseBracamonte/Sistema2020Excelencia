@@ -1,6 +1,6 @@
 import { Component, EventEmitter, Input, Output, inject, computed, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { LucideAngularModule, User, Edit3, Check, X, ShieldCheck, Slash, Trash2, RefreshCcw, ShieldCheck as ShieldCheckIcon } from 'lucide-angular';
+import { LucideAngularModule, User, Edit3, Check, X, ShieldCheck, Slash, Trash2, RefreshCcw, ChevronDown, ShieldCheck as ShieldCheckIcon } from 'lucide-angular';
 import { FormsModule } from '@angular/forms';
 import { BillingFacadeService } from '../../../../../core/services/billing-facade.service';
 import { CurrencyBsPipe } from '../../../../../shared/pipes/currency-bs.pipe';
@@ -211,5 +211,30 @@ export class BillingCartComponent {
     });
   }
 
-  readonly icons = { User, Edit3, Check, X, ShieldCheck, Slash, Trash2, RefreshCcw };
+  // --- Estado del Combobox de Acciones de Cierre ---
+  public isComboOpen = signal<boolean>(false);
+
+  public toggleCombo() {
+    if (this.isLoading || this.currentStep < 2 || !this.pacienteSeleccionado || this.serviciosCargados().length === 0) {
+      return;
+    }
+    this.isComboOpen.update(v => !v);
+  }
+
+  public closeCombo() {
+    this.isComboOpen.set(false);
+  }
+
+  public ejecutarAccionCombo(accion: 'comprobante' | 'compromiso' | 'omitir') {
+    this.isComboOpen.set(false);
+    if (accion === 'comprobante') {
+      this.procesar.emit();
+    } else if (accion === 'compromiso') {
+      this.omitir.emit(true);
+    } else if (accion === 'omitir') {
+      this.omitir.emit(false);
+    }
+  }
+
+  readonly icons = { User, Edit3, Check, X, ShieldCheck, Slash, Trash2, RefreshCcw, ChevronDown };
 }

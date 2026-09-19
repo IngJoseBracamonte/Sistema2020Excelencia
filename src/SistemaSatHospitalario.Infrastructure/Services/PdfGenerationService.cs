@@ -199,22 +199,22 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                             });
 
                             table.Cell().Element(LabelStyle).Text("Nombre Responsable:");
-                            table.Cell().Element(ValueStyle).Text(data.NombreResponsable);
+                            table.Cell().Element(ValueStyle).Text(data.NombreResponsable ?? "No especificado");
                             table.Cell().Element(LabelStyle).Text("C.I. / RIF:");
-                            table.Cell().Element(ValueStyle).Text(data.CedulaResponsable);
+                            table.Cell().Element(ValueStyle).Text(data.CedulaResponsable ?? "N/A");
 
                             table.Cell().Element(LabelStyle).Text("Teléfono:");
-                            table.Cell().Element(ValueStyle).Text(data.TelefonoResponsable);
+                            table.Cell().Element(ValueStyle).Text(data.TelefonoResponsable ?? "No especificado");
                             table.Cell().Element(LabelStyle).Text("Dirección Domicilio:");
-                            table.Cell().Element(ValueStyle).Text(data.DireccionResponsable);
+                            table.Cell().Element(ValueStyle).Text(data.DireccionResponsable ?? "No especificada");
 
                             table.Cell().Element(LabelStyle).Text("Nombre Paciente:");
-                            table.Cell().Element(ValueStyle).Text(data.NombrePaciente);
+                            table.Cell().Element(ValueStyle).Text(data.NombrePaciente ?? "No especificado");
                             table.Cell().Element(LabelStyle).Text("C.I. Paciente:");
-                            table.Cell().Element(ValueStyle).Text(data.CedulaPaciente);
+                            table.Cell().Element(ValueStyle).Text(data.CedulaPaciente ?? "N/A");
 
                             table.Cell().Element(LabelStyle).Text("Carácter:");
-                            table.Cell().Element(ValueStyle).Text(esMismoPaciente ? "Titular (El Paciente)" : $"Familiar Responsable ({data.RelacionResponsable})");
+                            table.Cell().Element(ValueStyle).Text(esMismoPaciente ? "Titular (El Paciente)" : $"Familiar Responsable ({data.RelacionResponsable ?? "Garante"})");
                             table.Cell().Element(LabelStyle).Text("Edad / Teléfono Paciente:");
                             table.Cell().Element(ValueStyle).Text($"{data.EdadPaciente} años / {data.TelefonoPaciente ?? "N/A"}");
 
@@ -244,14 +244,14 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                             text.Span(" una deuda líquida y exigible con LA CLÍNICA por la cantidad de ");
                             text.Span($"${data.MontoTotal:N2}").Bold();
                             text.Span(", originada por el servicio médico/estudio realizado: ");
-                            text.Span($"{data.Conceptos}").Bold();
+                            text.Span($"{data.Conceptos ?? "Servicios Médicos"}").Bold();
                             
                             if (!esMismoPaciente)
                             {
                                 text.Span(" realizado al paciente ");
-                                text.Span($"{data.NombrePaciente}").Bold();
+                                text.Span($"{data.NombrePaciente ?? "El Paciente"}").Bold();
                                 text.Span(", portador de la cédula de identidad ");
-                                text.Span($"{data.CedulaPaciente}").Bold();
+                                text.Span($"{data.CedulaPaciente ?? "N/A"}").Bold();
                             }
                             text.Span(".");
                         });
@@ -570,12 +570,12 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                                 table.Cell().Element(ValueStyle).Text(!string.IsNullOrWhiteSpace(data.DireccionFiador) ? data.DireccionFiador : data.DireccionResponsable);
 
                                 table.Cell().Element(LabelStyle).Text("Nombre Paciente:");
-                                table.Cell().Element(ValueStyle).Text(data.NombrePaciente);
+                                table.Cell().Element(ValueStyle).Text(data.NombrePaciente ?? "No especificado");
                                 table.Cell().Element(LabelStyle).Text("C.I. Paciente:");
-                                table.Cell().Element(ValueStyle).Text(data.CedulaPaciente);
+                                table.Cell().Element(ValueStyle).Text(data.CedulaPaciente ?? "N/A");
 
                                 table.Cell().Element(LabelStyle).Text("Relación con Paciente:");
-                                table.Cell().Element(ValueStyle).Text(esMismoPaciente ? "Titular (El Paciente)" : data.RelacionResponsable);
+                                table.Cell().Element(ValueStyle).Text(esMismoPaciente ? "Titular (El Paciente)" : (data.RelacionResponsable ?? "Familiar"));
                                 table.Cell().Element(LabelStyle).Text("Edad / Teléfono Paciente:");
                                 table.Cell().Element(ValueStyle).Text($"{data.EdadPaciente} años / {data.TelefonoPaciente ?? "N/A"}");
 
@@ -797,12 +797,12 @@ text.Span($"${data.MontoTotal:N2}").Bold();
                             table.Cell().Element(ValueStyle).Text(!string.IsNullOrWhiteSpace(data.DireccionFiador) ? data.DireccionFiador : data.DireccionResponsable);
 
                             table.Cell().Element(LabelStyle).Text("Nombre Paciente:");
-                            table.Cell().Element(ValueStyle).Text(data.NombrePaciente);
+                            table.Cell().Element(ValueStyle).Text(data.NombrePaciente ?? "No especificado");
                             table.Cell().Element(LabelStyle).Text("C.I. Paciente:");
-                            table.Cell().Element(ValueStyle).Text(data.CedulaPaciente);
+                            table.Cell().Element(ValueStyle).Text(data.CedulaPaciente ?? "N/A");
 
                             table.Cell().Element(LabelStyle).Text("Relación con Paciente:");
-                            table.Cell().Element(ValueStyle).Text(esMismoPaciente ? "Titular (El Paciente)" : data.RelacionResponsable);
+                            table.Cell().Element(ValueStyle).Text(esMismoPaciente ? "Titular (El Paciente)" : (data.RelacionResponsable ?? "Familiar"));
                             table.Cell().Element(LabelStyle).Text("Edad / Teléfono Paciente:");
                             table.Cell().Element(ValueStyle).Text($"{data.EdadPaciente} años / {data.TelefonoPaciente ?? "N/A"}");
 

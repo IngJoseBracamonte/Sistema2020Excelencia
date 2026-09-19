@@ -54,6 +54,8 @@ import {
   Layout,
   ShieldAlert,
   Shield,
+  ShieldCheck,
+  FileText,
   CalendarCheck,
   Edit3,
   Sparkles
@@ -101,6 +103,8 @@ export class FacturacionComponent {
     Layout,
     ShieldAlert,
     Shield,
+    ShieldCheck,
+    FileText,
     CalendarCheck,
     Edit3,
     Sparkles
@@ -466,7 +470,54 @@ export class FacturacionComponent {
 
   public pendingCheckoutAction = signal<'comprobante' | 'compromiso' | 'omitir' | null>(null);
   public showARWarningModal = signal<boolean>(false);
+  public showCompromisoModal = signal<boolean>(false);
   public saldoPendiente = computed(() => Math.max(0, this.totalCargadoUSD() - this.billingFacade.totalFacturadoUSD()));
+
+  public modalErrorMessage = signal<string | null>(null);
+
+  public setDiasLiquidar(dias: number) {
+    this.docMetadata.update(m => ({ ...m, diasLiquidar: dias }));
+  }
+
+  public getFechaVencimiento(): Date {
+    const dias = this.docMetadata().diasLiquidar || 1;
+    return new Date(Date.now() + (dias * 24 * 60 * 60 * 1000));
+  }
+
+  public cancelarCompromisoModal() {
+    this.modalErrorMessage.set(null);
+    this.showCompromisoModal.set(false);
+  }
+
+  public validarCompromisoForm(): { valido: boolean; mensaje?: string } {
+    const meta = this.docMetadata();
+    if (!meta.diasLiquidar || meta.diasLiquidar < 1) {
+      return { valido: false, mensaje: 'Debe indicar al menos 1 día como plazo para liquidar el compromiso.' };
+    }
+    if (!meta.cuotas || meta.cuotas < 1) {
+      return { valido: false, mensaje: 'Debe indicar al menos 1 cuota para el financiamiento.' };
+    }
+    if (meta.esResponsableParticular) {
+      if (!meta.nombreResponsable || meta.nombreResponsable.trim() === '') {
+        return { valido: false, mensaje: 'Ha activado Garante Solidario: ingrese el Nombre Completo del Garante.' };
+      }
+      if (!meta.cedulaResponsable || meta.cedulaResponsable.trim() === '') {
+        return { valido: false, mensaje: 'Ha activado Garante Solidario: ingrese la Cédula de Identidad del Garante.' };
+      }
+    }
+    return { valido: true };
+  }
+
+  public async confirmarCompromisoYPagar() {
+    const v = this.validarCompromisoForm();
+    if (!v.valido) {
+      this.modalErrorMessage.set(v.mensaje!);
+      return;
+    }
+    this.modalErrorMessage.set(null);
+    this.showCompromisoModal.set(false);
+    await this.ejecutarOmitirComprobante(true);
+  }
 
   public confirmarCheckoutAction() {
     const action = this.pendingCheckoutAction();
@@ -764,7 +815,22 @@ export class FacturacionComponent {
         this.editandoTasa.set(false);
         this.actionMessage.set(`Tasa actualizada a Bs. ${newTasa}`);
       },
-      error: () => this.errorMessage.set('Error al actualizar la tasa.')
+      error: (err) => {
+        let errorMsg = 'Error al actualizar la tasa.';
+        if (err.error?.error) {
+          errorMsg = err.error.error;
+        } else if (err.error?.Error) {
+          errorMsg = err.error.Error;
+        } else if (err.error?.message) {
+          errorMsg = err.error.message;
+        } else if (err.error?.errors && typeof err.error.errors === 'object') {
+          const errList = Object.values(err.error.errors).flat();
+          errorMsg = errList.join(' | ');
+        } else if (err.message) {
+          errorMsg = err.message;
+        }
+        this.errorMessage.set(errorMsg);
+      }
     });
   }
 
@@ -1342,7 +1408,10 @@ export class FacturacionComponent {
       usuarioCajero: this.user()?.username || '',
       usuarioId: this.user()?.id || '',
       tasaCambio: this.tasaCambioDia(),
-      pagos: this.pagos()
+      pagos: this.pagos(),
+      quienAutorizo: this.docMetadata().quienAutorizo,
+      doctorProcedimiento: this.docMetadata().doctorProcedimiento,
+      informacionAdicional: this.docMetadata().informacionAdicional
     }).subscribe({
       next: (res: any) => {
         const p: any = this.selectedPatientData();
@@ -1385,11 +1454,20 @@ export class FacturacionComponent {
       return;
     }
 
+    if (autoPrintCompromiso) {
+      if (this.saldoPendiente() <= 0.01) {
+        this.actionMessage.set("Esta cuenta no tiene saldo pendiente. Utilice 'Emitir Comprobante Final'.");
+        return;
+      }
+      this.showCompromisoModal.set(true);
+      return;
+    }
+
     if (this.saldoPendiente() > 0.01) {
-      this.pendingCheckoutAction.set(autoPrintCompromiso ? 'compromiso' : 'omitir');
+      this.pendingCheckoutAction.set('omitir');
       this.showARWarningModal.set(true);
     } else {
-      await this.ejecutarOmitirComprobante(autoPrintCompromiso);
+      await this.ejecutarOmitirComprobante(false);
     }
   }
 
@@ -1429,7 +1507,10 @@ export class FacturacionComponent {
       usuarioCajero: this.user()?.username || '',
       usuarioId: this.user()?.id || '',
       tasaCambio: this.tasaCambioDia(),
-      pagos: this.pagos()
+      pagos: this.pagos(),
+      quienAutorizo: this.docMetadata().quienAutorizo,
+      doctorProcedimiento: this.docMetadata().doctorProcedimiento,
+      informacionAdicional: this.docMetadata().informacionAdicional
     }).subscribe({
       next: (res: any) => {
         const p: any = this.selectedPatientData();
@@ -1617,15 +1698,18 @@ export class FacturacionComponent {
 
     const res = this.lastBillResult();
     const p: any = this.selectedPatientData();
-    if (!res || !p) return;
+    if (!p && !res) {
+      this.errorMessage.set('⚠️ No hay datos disponibles para generar el compromiso de pago.');
+      return;
+    }
 
-    const nombre = p.nombre || p.Nombre || '';
-    const apellidos = p.apellidos || p.Apellidos || '';
-    const cedula = p.cedula || p.Cedula || '';
-    const direccion = p.direccion || p.Direccion || '';
-    const celular = p.celular || p.Celular || '';
-    const telefono = p.telefono || p.Telefono || '';
-    const fechaNacimiento = p.fechaNacimiento || p.FechaNacimiento || '';
+    const nombre = p ? (p.nombre || p.Nombre || '') : '';
+    const apellidos = p ? (p.apellidos || p.Apellidos || '') : '';
+    const cedula = p ? (p.cedula || p.Cedula || '') : (res?.pacienteCedula || '');
+    const direccion = p ? (p.direccion || p.Direccion || '') : 'No especificada';
+    const celular = p ? (p.celular || p.Celular || '') : '';
+    const telefono = p ? (p.telefono || p.Telefono || '') : '';
+    const fechaNacimiento = p ? (p.fechaNacimiento || p.FechaNacimiento || '') : '';
 
     const validItems = (this.tipoIngreso() === 'Particular' ? this.garantiasItems() : [])
       .filter(i => i.descripcion && i.descripcion.trim() !== '');
@@ -1642,31 +1726,34 @@ export class FacturacionComponent {
     const direccionResp = isParticularResp && meta.direccionResponsable ? meta.direccionResponsable.trim() : (direccion || 'No especificada');
     const telefonoResp = isParticularResp && meta.telefonoResponsable ? meta.telefonoResponsable.trim() : (celular || telefono || 'No especificado');
 
+    const dias = meta.diasLiquidar > 0 ? meta.diasLiquidar : 21;
+    const cuotas = meta.cuotas > 0 ? meta.cuotas : 1;
+
     const dto = {
-      cuentaPorCobrarId: res.cuentaPorCobrarId,
-      nombreResponsable: nombreResp,
-      relacionResponsable: relacionResp,
-      cedulaResponsable: cedulaResp,
-      direccionResponsable: direccionResp,
-      telefonoResponsable: telefonoResp,
-      conceptos: this.serviciosCargados().map(s => s.descripcion || s.Descripcion).join(', '),
-      nombrePaciente: `${nombre} ${apellidos}`.trim(),
+      cuentaPorCobrarId: res?.cuentaPorCobrarId || null,
+      nombreResponsable: nombreResp || 'Paciente Titular',
+      relacionResponsable: relacionResp || 'Titular',
+      cedulaResponsable: cedulaResp || 'N/A',
+      direccionResponsable: direccionResp || 'No especificada',
+      telefonoResponsable: telefonoResp || 'No especificado',
+      conceptos: this.serviciosCargados().map(s => s.descripcion || s.Descripcion).join(', ') || 'Servicios Clínicos y Hospitalarios',
+      nombrePaciente: `${nombre} ${apellidos}`.trim() || 'Paciente',
       edadPaciente: this.calcularEdad(fechaNacimiento || ''),
-      cedulaPaciente: cedula,
-      direccionPaciente: direccion,
-      telefonoPaciente: celular || telefono,
-      montoTotal: this.totalCargadoUSD(),
-      diasLiquidar: this.docMetadata().diasLiquidar,
-      cuotas: this.docMetadata().cuotas,
+      cedulaPaciente: cedula || 'N/A',
+      direccionPaciente: direccion || 'No especificada',
+      telefonoPaciente: celular || telefono || 'No especificado',
+      montoTotal: this.totalCargadoUSD() > 0 ? this.totalCargadoUSD() : (res?.montoTotal || 0),
+      diasLiquidar: dias,
+      cuotas: cuotas,
       montoGarantia: validMontoGarantia,
       descripcionGarantia: validDescripcionGarantia,
       garantiasItems: validItems,
-      quienAutorizo: this.docMetadata().quienAutorizo,
-      doctorProcedimiento: this.docMetadata().doctorProcedimiento,
-      informacionAdicional: this.docMetadata().informacionAdicional,
-      esPagoCompletado: this.lastBillResult()?.totalPagado >= this.lastBillResult()?.montoTotal,
+      quienAutorizo: meta.quienAutorizo || null,
+      doctorProcedimiento: meta.doctorProcedimiento || null,
+      informacionAdicional: meta.informacionAdicional || null,
+      esPagoCompletado: (this.lastBillResult()?.totalPagado ?? 0) >= (this.lastBillResult()?.montoTotal ?? 1),
       fechaCompromiso: new Date().toISOString(),
-      fechaVencimiento: new Date(Date.now() + (this.docMetadata().diasLiquidar * 24 * 60 * 60 * 1000)).toISOString(),
+      fechaVencimiento: new Date(Date.now() + (dias * 24 * 60 * 60 * 1000)).toISOString(),
       anexarGarantia: this.tipoIngreso() === 'Particular' && this.anexarGarantia()
     };
 
@@ -1676,8 +1763,12 @@ export class FacturacionComponent {
         window.open(url, '_blank');
         this.isGeneratingPdf.set(false);
       },
-      error: () => {
-        this.errorMessage.set('Error al generar compromiso de pago');
+      error: (err) => {
+        let errMsg = 'Error al generar compromiso de pago';
+        if (err.error?.message) errMsg = err.error.message;
+        else if (err.error?.error) errMsg = err.error.error;
+        else if (err.message) errMsg = err.message;
+        this.errorMessage.set(errMsg);
         this.isGeneratingPdf.set(false);
       }
     });

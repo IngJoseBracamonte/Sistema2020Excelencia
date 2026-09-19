@@ -141,7 +141,6 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 recibo.AgregarDetallePago(item.MetodoPago.Valor, item.MetodoPago.Id, item.Pago.ReferenciaBancaria, item.Pago.MontoAbonadoMoneda, item.Equivalente, item.Tasa, _currentUserService.UserId);
             }
 
-            using var transaction = await _context.BeginTransactionAsync(cancellationToken);
             CuentaPorCobrar? ar = null;
             try
             {
@@ -154,6 +153,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 if (totalPagado < totalCuenta)
                 {
                     ar = new CuentaPorCobrar(cuenta.Id, cuenta.PacienteId, totalCuenta, totalPagado);
+                    ar.ActualizarMetadataDocumentos(request.QuienAutorizo, request.DoctorProcedimiento, request.InformacionAdicional);
                     if (cuenta.ConvenioId == null)
                     {
                         ar.MarcarComoAuditada(_currentUserService.UserId);
@@ -230,12 +230,10 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 var itemsImaging = accountsToBill.SelectMany(c => c.Detalles).ToList();
                 await ProcessImagingOrders(cuenta.PacienteId, itemsImaging, cancellationToken);
 
-                await transaction.CommitAsync(cancellationToken);
                 _logger.LogTrace($"[CLOSE-ACCOUNT] Cuenta cerrada exitosamente: {cuenta.Id}");
             }
             catch (Exception ex)
             {
-                await transaction.RollbackAsync(cancellationToken);
                 _logger.LogError($"[CLOSE-ACCOUNT] Error Crítico en Cuenta {request.CuentaId}", ex);
 
                 string errorMsg = ex.InnerException is InvalidOperationException

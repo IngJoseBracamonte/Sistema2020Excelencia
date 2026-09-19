@@ -1,10 +1,10 @@
-import { Component, Input, Output, EventEmitter, signal, computed, inject } from '@angular/core';
+import { Component, Input, Output, EventEmitter, signal, computed, inject, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../../../environments/environment';
 import { LucideAngularModule, AlertCircle, CheckCircle, AlertTriangle, X, LogOut, ArrowRight } from 'lucide-angular';
-import { AreaClinica } from '../../../../core/services/multi-sede.service';
+import { AreaClinica, SedeDto } from '../../../../core/services/multi-sede.service';
 
 export enum TipoAltaEnum {
   Normal = 0,
@@ -18,7 +18,7 @@ export enum TipoAltaEnum {
   imports: [CommonModule, FormsModule, LucideAngularModule],
   templateUrl: './traslados-destino.component.html'
 })
-export class TrasladosDestinoComponent {
+export class TrasladosDestinoComponent implements OnInit {
   private http = inject(HttpClient);
 
   readonly icons = { AlertCircle, CheckCircle, AlertTriangle, X, LogOut, ArrowRight };
@@ -32,8 +32,9 @@ export class TrasladosDestinoComponent {
   @Input() camasDisponibles: any[] = [];
   @Input() medicos: any[] = [];
 
-  // DB-Driven: Arreglo de áreas clínicas cargado dinámicamente desde la BD
+  // DB-Driven: Arreglo de áreas clínicas y sedes cargadas dinámicamente desde la BD
   @Input() areasClinicas: AreaClinica[] = [];
+  @Input() sedes: SedeDto[] = [];
 
   @Output() transferCompleted = new EventEmitter<string>();
   @Output() dischargeCompleted = new EventEmitter<string>();
@@ -41,6 +42,17 @@ export class TrasladosDestinoComponent {
   @Output() trasladoCompletado = new EventEmitter<string>();
   @Output() altaCompletada = new EventEmitter<string>();
   @Output() errorOcurrido = new EventEmitter<string>();
+
+  ngOnInit(): void {
+    if (!this.sedes || this.sedes.length === 0) {
+      this.http.get<SedeDto[]>(`${environment.apiUrl}/api/Sede`).subscribe({
+        next: (res) => {
+          this.sedes = res.filter(s => s.activo);
+        },
+        error: (err) => console.error('[TRASLADOS-DESTINO] Error loading sedes:', err)
+      });
+    }
+  }
 
   public getEffectiveCuentaId(): string | null {
     return this.selectedAccount?.cuentaId || this.selectedAccount?.id || this.cuentaId;
@@ -97,61 +109,139 @@ export class TrasladosDestinoComponent {
   public observacionTraslado = signal<string>('');
   public isSavingTransfer = signal<boolean>(false);
 
+  /**
+   * Determina el identificador de la Sede/Área en la que actualmente está el paciente
+   */
+  public currentSedeId = computed<string | null>(() => {
+    const acc = this.selectedAccount;
+    if (!acc) return null;
+
+    // 1. Si la cuenta tiene cama asignada (areaClinicaId), buscar la sede de esa cama
+    if (acc.areaClinicaId) {
+      const cama = (this.camasDisponibles || []).find((c: any) => c.camaId === acc.areaClinicaId || c.id === acc.areaClinicaId)
+        || (this.areasClinicas || []).find((a: any) => a.id === acc.areaClinicaId);
+      if (cama?.sedeId) return cama.sedeId;
+    }
+
+    // 2. Buscar por coincidencia con tipoIngreso o subAreaClinica
+    const currentText = (acc.subAreaClinica || acc.tipoIngreso || acc.areaClinicaNombre || '').toUpperCase();
+    if (!currentText) return null;
+
+    const matchedSede = (this.sedes || []).find(s => {
+      const cod = (s.codigo || '').toUpperCase();
+      const nom = (s.nombre || '').toUpperCase();
+      return (cod && currentText.includes(cod)) || (nom && currentText.includes(nom)) ||
+        (currentText.includes('EMERG') && (cod.includes('EMERG') || nom.includes('EMERG'))) ||
+        ((currentText.includes('HOSP') || currentText.includes('PISO')) && (cod.includes('HOSP') || nom.includes('HOSP'))) ||
+        ((currentText.includes('UCI') || currentText.includes('INTENSIV')) && (cod.includes('UCI') || nom.includes('UCI'))) ||
+        ((currentText.includes('CIRUG') || currentText.includes('QUIROF')) && (cod.includes('CIRUG') || nom.includes('CIRUG')));
+    });
+
+    return matchedSede?.id || null;
+  });
+
+  /**
+   * Áreas Médico-Clínicas destino disponibles (Sedes asistenciales)
+   * REGLA: Excluye Almacén Principal y excluye el Área actual en la que está el paciente
+   */
+  public areasDestinoDisponibles = computed<SedeDto[]>(() => {
+    const allSedes = (this.sedes || []).filter(s => s.activo && !s.esPrincipal);
+    const currId = this.currentSedeId();
+
+    if (!currId) {
+      const acc = this.selectedAccount;
+      const currentText = (acc?.subAreaClinica || acc?.tipoIngreso || '').toUpperCase();
+      if (!currentText) return allSedes;
+
+      return allSedes.filter(s => {
+        const cod = (s.codigo || '').toUpperCase();
+        const nom = (s.nombre || '').toUpperCase();
+        const isCurrent = (cod && currentText.includes(cod)) || (nom && currentText.includes(nom)) ||
+          (currentText.includes('EMERG') && (cod.includes('EMERG') || nom.includes('EMERG'))) ||
+          ((currentText.includes('HOSP') || currentText.includes('PISO')) && (cod.includes('HOSP') || nom.includes('HOSP'))) ||
+          ((currentText.includes('UCI') || currentText.includes('INTENSIV')) && (cod.includes('UCI') || nom.includes('UCI'))) ||
+          ((currentText.includes('CIRUG') || currentText.includes('QUIROF')) && (cod.includes('CIRUG') || nom.includes('CIRUG')));
+        return !isCurrent;
+      });
+    }
+
+    return allSedes.filter(s => s.id !== currId);
+  });
+
+  /**
+   * Relación 1:N entre Área y Camas:
+   * - En TRASLADO_AREA: Muestra las camas disponibles exclusivamente del Área Destino seleccionada.
+   * - En CAMBIO_CAMA: Muestra las camas disponibles dentro del Área Actual del paciente.
+   */
   public filteredCamas = computed(() => {
     const allCamas = this.camasDisponibles || [];
     if (this.modoTraslado() === 'CAMBIO_CAMA') {
-      const currentArea = this.selectedAccount?.subAreaClinica || this.selectedAccount?.areaClinicaNombre;
-      if (!currentArea) return allCamas;
+      const currId = this.currentSedeId();
+      const currentArea = this.selectedAccount?.subAreaClinica || this.selectedAccount?.areaClinicaNombre || '';
       const normCurrent = currentArea.toUpperCase();
-      const filtered = allCamas.filter((c: any) =>
-        (c.areaClinicaNombre && c.areaClinicaNombre.toUpperCase().includes(normCurrent)) ||
-        (c.nombre && c.nombre.toUpperCase().includes(normCurrent)) ||
-        (c.subAreaClinica && c.subAreaClinica.toUpperCase().includes(normCurrent))
-      );
-      return filtered.length > 0 ? filtered : allCamas;
+
+      return allCamas.filter((c: any) => {
+        // Excluir la cama actual que ya ocupa el paciente
+        if (this.selectedAccount?.areaClinicaId && (c.camaId === this.selectedAccount.areaClinicaId || c.id === this.selectedAccount.areaClinicaId)) {
+          return false;
+        }
+        if (currId && c.sedeId && c.sedeId.toLowerCase() === currId.toLowerCase()) {
+          return true;
+        }
+        if (normCurrent) {
+          return (c.sedeNombre && c.sedeNombre.toUpperCase().includes(normCurrent)) ||
+            (c.areaClinicaNombre && c.areaClinicaNombre.toUpperCase().includes(normCurrent)) ||
+            (c.nombre && c.nombre.toUpperCase().includes(normCurrent));
+        }
+        return true;
+      });
     } else {
       const areaId = this.areaDestinoId();
-      if (!areaId) return allCamas;
-      const areaObj = (this.areasClinicas || []).find(a => a.id === areaId);
-      if (!areaObj) {
-        const norm = areaId.toUpperCase();
-        const filtered = allCamas.filter((c: any) =>
-          (c.areaClinicaNombre && c.areaClinicaNombre.toUpperCase().includes(norm)) ||
-          (c.nombre && c.nombre.toUpperCase().includes(norm)) ||
-          (c.subAreaClinica && c.subAreaClinica.toUpperCase().includes(norm)) ||
-          (c.codigo && c.codigo.toUpperCase().includes(norm))
-        );
-        return filtered.length > 0 ? filtered : allCamas;
-      }
-      const normArea = areaObj.nombre.toUpperCase();
-      const filtered = allCamas.filter((c: any) =>
-        c.areaClinicaId === areaId ||
-        c.areaPadreId === areaId ||
-        (c.areaClinicaNombre && c.areaClinicaNombre.toUpperCase().includes(normArea)) ||
-        (c.nombre && c.nombre.toUpperCase().includes(normArea))
-      );
-      return filtered.length > 0 ? filtered : allCamas;
+      if (!areaId) return [];
+
+      const sedeSeleccionada = (this.sedes || []).find(s => s.id === areaId || s.codigo === areaId);
+
+      return allCamas.filter((c: any) => {
+        // Excluir la cama actual que ya ocupa el paciente si coincidiera
+        if (this.selectedAccount?.areaClinicaId && (c.camaId === this.selectedAccount.areaClinicaId || c.id === this.selectedAccount.areaClinicaId)) {
+          return false;
+        }
+        // Coincidencia estricta por SedeId
+        if (c.sedeId && c.sedeId.toLowerCase() === areaId.toLowerCase()) {
+          return true;
+        }
+        if (sedeSeleccionada) {
+          if (c.sedeId && c.sedeId.toLowerCase() === sedeSeleccionada.id.toLowerCase()) return true;
+          if (c.sedeNombre && sedeSeleccionada.nombre && c.sedeNombre.toUpperCase() === sedeSeleccionada.nombre.toUpperCase()) return true;
+          if (c.sedeCodigo && sedeSeleccionada.codigo && c.sedeCodigo.toUpperCase() === sedeSeleccionada.codigo.toUpperCase()) return true;
+        }
+        return false;
+      });
     }
   });
 
   /**
-   * Asignación dinámica de tarifa derivada del ServicioClinico base vinculado al Área
+   * Asignación dinámica de tarifa sugerida según el Área Destino seleccionada
    */
   public onAreaDestinoChange(areaId: string): void {
     this.areaDestinoId.set(areaId);
     this.selectedCamaId.set(null);
 
-    const areaSeleccionada = (this.areasClinicas || []).find(a =>
-      a.id === areaId ||
-      a.nombre.toUpperCase().includes((areaId || '').toUpperCase()) ||
-      a.codigo?.toUpperCase() === (areaId || '').toUpperCase()
-    );
-    if (!areaSeleccionada) return;
+    const sedeSeleccionada = (this.sedes || []).find(s => s.id === areaId || s.codigo === areaId);
+    if (!sedeSeleccionada) return;
 
-    // Si no está en modo de edición manual, asigna las tarifas oficiales del catálogo maestro
+    // Si no está en modo de edición manual, asigna las tarifas sugeridas del catálogo
     if (!this.modoEdicionTarifa()) {
-      this.montoTrasladoInput.set(areaSeleccionada.tarifaBasePrecioUsd ?? 0);
-      this.honorarioTrasladoInput.set(areaSeleccionada.tarifaBaseHonorarioUsd ?? 0);
+      const textUpper = (sedeSeleccionada.codigo + ' ' + sedeSeleccionada.nombre).toUpperCase();
+      if (textUpper.includes('UCI') || textUpper.includes('INTENSIV')) {
+        this.montoTrasladoInput.set(600);
+      } else if (textUpper.includes('HOSP')) {
+        this.montoTrasladoInput.set(450);
+      } else if (textUpper.includes('EMERG')) {
+        this.montoTrasladoInput.set(300);
+      } else {
+        this.montoTrasladoInput.set(450);
+      }
     }
   }
 
@@ -286,15 +376,31 @@ export class TrasladosDestinoComponent {
       const nuevoMedicoIdSaneado = (medicoIdRaw && medicoIdRaw.trim() !== '') ? medicoIdRaw.trim() : null;
 
       const areaId = this.areaDestinoId();
-      const areaObj = (this.areasClinicas || []).find(a => a.id === areaId);
-      const filtered = this.filteredCamas();
-      const effectiveCamaId = this.selectedCamaId() || (filtered.length > 0 ? filtered[0].camaId : null) || areaId;
+      if (!areaId) {
+        this.isSavingTransfer.set(false);
+        const err = 'Debe seleccionar un área clínica de destino.';
+        this.actionErrorMessage.emit(err);
+        this.errorOcurrido.emit(err);
+        return;
+      }
+
+      const camaId = this.selectedCamaId();
+      if (!camaId) {
+        this.isSavingTransfer.set(false);
+        const err = 'Debe seleccionar una cama disponible en el área destino.';
+        this.actionErrorMessage.emit(err);
+        this.errorOcurrido.emit(err);
+        return;
+      }
+
+      const sedeObj = (this.sedes || []).find(s => s.id === areaId || s.codigo === areaId);
+      const areaDestinoNombre = sedeObj?.nombre || areaId;
 
       const payload = {
         cuentaId: cuentaId,
-        areaDestino: areaObj?.nombre || areaId || 'ÁREA DESTINO',
-        camaDestinoId: effectiveCamaId,
-        cantidadHoras: Number(this.cantidadHoras()) || 1,
+        areaDestino: areaDestinoNombre,
+        camaDestinoId: camaId,
+        cantidadHoras: Number(this.cantidadHoras()) || 24,
         cambiaMedicoTratante: Boolean(this.cambiaMedico()),
         nuevoMedicoId: nuevoMedicoIdSaneado,
         observacion: (this.observacionTraslado() || '').trim(),
@@ -304,7 +410,7 @@ export class TrasladosDestinoComponent {
       this.http.post(`${environment.apiUrl}/api/Enfermeria/TrasladoArea`, payload).subscribe({
         next: () => {
           this.isSavingTransfer.set(false);
-          const msg = `Traslado a ${areaObj?.nombre || 'Área'} procesado con éxito ($${this.montoTrasladoInput()} USD).`;
+          const msg = `Traslado a ${areaDestinoNombre} procesado con éxito ($${this.montoTrasladoInput()} USD).`;
           this.transferCompleted.emit(msg);
           this.trasladoCompletado.emit(msg);
         },

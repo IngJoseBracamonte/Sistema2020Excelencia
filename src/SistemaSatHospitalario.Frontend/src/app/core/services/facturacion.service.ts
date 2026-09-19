@@ -135,6 +135,9 @@ export interface CloseAccountRequest {
   personalRelevo?: string;
   mantenerCuentaAbierta?: boolean;
   cerrarConSaldoPendiente?: boolean;
+  quienAutorizo?: string;
+  doctorProcedimiento?: string;
+  informacionAdicional?: string;
 }
 
 @Injectable({

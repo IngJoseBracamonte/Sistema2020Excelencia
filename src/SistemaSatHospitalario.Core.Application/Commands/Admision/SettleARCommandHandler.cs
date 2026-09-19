@@ -50,7 +50,6 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             if (tasaActual == null || tasaActual.Monto <= 0)
                 throw new Exception("No existe una tasa de cambio activa configurada.");
 
-            using var transaction = await _context.BeginTransactionAsync(cancellationToken);
             try
             {
                 var recibo = await _context.RecibosFactura
@@ -139,8 +138,6 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                     }
                 }
 
-                await transaction.CommitAsync(cancellationToken);
-
                 // [PRO-FEATURE] Notificación Silenciosa de Liquidación
                 if (nuevoEstado == EstadoConstants.Cobrada)
                 {
@@ -158,7 +155,6 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             }
             catch (Exception ex)
             {
-                await transaction.RollbackAsync(cancellationToken);
                 throw new Exception($"Fallo crítico en el motor de liquidación: {ex.Message}", ex);
             }
         }

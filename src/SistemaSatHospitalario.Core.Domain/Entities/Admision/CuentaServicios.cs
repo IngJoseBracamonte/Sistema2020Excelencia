@@ -113,7 +113,7 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
                 _ => Constants.TipoServicioConstants.Insumo
             });
 
-            var detalle = new DetalleServicioCuenta(Id, servicioId, descripcion, precio, honorario, cantidad, tipoServicio, legacyMappingId, areaClinicaId, null, resolvedTipoServicioId);
+            var detalle = new DetalleServicioCuenta(Id, servicioId, descripcion, precio, honorario, cantidad, tipoServicio, legacyMappingId, areaClinicaId, null, resolvedTipoServicioId, usuarioAuditoriaId);
             _detalles.Add(detalle);
             return detalle;
         }

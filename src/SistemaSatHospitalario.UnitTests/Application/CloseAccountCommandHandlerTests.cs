@@ -1,0 +1,110 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using MockQueryable.Moq;
+using Moq;
+using SistemaSatHospitalario.Core.Application.Commands.Admision;
+using SistemaSatHospitalario.Core.Application.Common.Interfaces;
+using SistemaSatHospitalario.Core.Application.DTOs.Admision;
+using SistemaSatHospitalario.Core.Domain.Constants;
+using SistemaSatHospitalario.Core.Domain.Entities.Admision;
+using SistemaSatHospitalario.Core.Domain.Interfaces;
+using SistemaSatHospitalario.Core.Domain.Interfaces.Legacy;
+using Xunit;
+
+namespace SistemaSatHospitalario.UnitTests.Application
+{
+    public class CloseAccountCommandHandlerTests
+    {
+        [Fact]
+        public async Task Handle_Should_CloseAccount_And_PersistMetadataInCuentaPorCobrar_Without_Manual_Transaction()
+        {
+            // Arrange
+            var mockContext = new Mock<IApplicationDbContext>();
+            var mockBillingRepo = new Mock<IBillingRepository>();
+            var mockLegacyRepo = new Mock<ILegacyLabRepository>();
+            var mockCajaRepo = new Mock<ICajaAdministrativaRepository>();
+            var mockCurrentUser = new Mock<ICurrentUserService>();
+            var mockLogger = new Mock<ILegacyErrorReportingService>();
+            var mockOrdenExterna = new Mock<IOrdenExternaService>();
+
+            mockCurrentUser.Setup(u => u.UserId).Returns(Guid.NewGuid());
+
+            // 1. Cuenta con servicio
+            var pacienteId = Guid.NewGuid();
+            var cuenta = new CuentaServicios(pacienteId, "Particular");
+            cuenta.AgregarServicio(Guid.NewGuid(), "Consulta General", 165.0m, 0m, 1m, "CONSULTA", Guid.NewGuid());
+            var cuentasList = new List<CuentaServicios> { cuenta };
+            var cuentasDbSet = cuentasList.BuildMockDbSet();
+            mockContext.Setup(c => c.CuentasServicios).Returns(cuentasDbSet.Object);
+
+            // 2. Catálogo Métodos de Pago
+            var metodoEfectivo = new CatalogoMetodoPago("Efectivo USD", "EFECTIVO_USD", 1);
+            var metodosDbSet = new List<CatalogoMetodoPago> { metodoEfectivo }.BuildMockDbSet();
+            mockContext.Setup(c => c.CatalogoMetodosPago).Returns(metodosDbSet.Object);
+
+            // 3. Recibos Factura y Cuentas Por Cobrar
+            var recibosList = new List<ReciboFactura>();
+            var recibosDbSet = recibosList.BuildMockDbSet();
+            mockContext.Setup(c => c.RecibosFactura).Returns(recibosDbSet.Object);
+
+            var arList = new List<CuentaPorCobrar>();
+            var arDbSet = arList.BuildMockDbSet();
+            mockContext.Setup(c => c.CuentasPorCobrar).Returns(arDbSet.Object);
+
+            // Capture added CuentaPorCobrar
+            CuentaPorCobrar? addedAR = null;
+            mockContext.Setup(c => c.CuentasPorCobrar.Add(It.IsAny<CuentaPorCobrar>()))
+                       .Callback<CuentaPorCobrar>(ar => addedAR = ar);
+
+            mockContext.Setup(c => c.SaveChangesAsync(It.IsAny<CancellationToken>()))
+                       .ReturnsAsync(1);
+
+            var handler = new CloseAccountCommandHandler(
+                mockContext.Object,
+                mockLegacyRepo.Object,
+                mockCajaRepo.Object,
+                mockBillingRepo.Object,
+                mockLogger.Object,
+                mockOrdenExterna.Object,
+                mockCurrentUser.Object
+            );
+
+            var command = new CloseAccountCommand
+            {
+                CuentaId = cuenta.Id,
+                TasaCambio = 849.56m,
+                UsuarioCajero = "admin",
+                UsuarioId = Guid.NewGuid().ToString(),
+                CerrarConSaldoPendiente = true,
+                Pagos = new List<DetallePagoDto>(), // Sin pagos -> saldo pendiente = 165.0m
+                QuienAutorizo = "Dr. Perez (Director)",
+                DoctorProcedimiento = "Dr. Gomez (Cardiólogo)",
+                InformacionAdicional = "Compromiso a 30 días"
+            };
+
+            // Act
+            var result = await handler.Handle(command, CancellationToken.None);
+
+            // Assert
+            Assert.NotNull(result);
+            Assert.Equal(cuenta.Id, result.CuentaId);
+
+            // 1. Debe haber guardado cambios con SaveChangesAsync
+            mockContext.Verify(c => c.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.AtLeastOnce);
+
+            // 2. NUNCA debe haber llamado a BeginTransactionAsync (violación de MySqlRetryingExecutionStrategy)
+            mockContext.Verify(c => c.BeginTransactionAsync(It.IsAny<CancellationToken>()), Times.Never);
+
+            // 3. Debe haber persistido la metadata de documentos en CuentaPorCobrar
+            Assert.NotNull(addedAR);
+            Assert.Equal("Dr. Perez (Director)", addedAR!.QuienAutorizo);
+            Assert.Equal("Dr. Gomez (Cardiólogo)", addedAR.DoctorProcedimiento);
+            Assert.Equal("Compromiso a 30 días", addedAR.InformacionAdicional);
+            Assert.Equal(165.0m, addedAR.MontoTotalBase);
+            Assert.Equal(0m, addedAR.MontoPagadoBase);
+        }
+    }
+}

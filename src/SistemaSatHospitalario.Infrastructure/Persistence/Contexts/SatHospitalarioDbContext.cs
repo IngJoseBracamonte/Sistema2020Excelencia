@@ -1308,7 +1308,9 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Contexts
                 entity.Property(o => o.ObservacionesMedico).HasMaxLength(1000);
                 entity.Property(o => o.Informe).HasColumnType("text");
 
-                entity.Property(o => o.Estado).HasConversion<int>().IsRequired();
+                entity.Property(o => o.Estado)
+                    .HasConversion<string>()
+                    .HasMaxLength(50);
                 entity.Property(o => o.EsDirecta).IsRequired().HasDefaultValue(false);
                 entity.Property(o => o.RequiereValidacion).IsRequired().HasDefaultValue(false);
                 entity.Property(o => o.Validada).IsRequired().HasDefaultValue(false);

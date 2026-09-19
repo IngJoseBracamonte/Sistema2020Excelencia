@@ -1,0 +1,21 @@
+# ═══════════════════════════════════════════════════════════
+# Dockerfile.dev — Sistema Sat Hospitalario WebAPI (.NET 9)
+# Entorno de Desarrollo Local con Live Reload (dotnet watch)
+# ═══════════════════════════════════════════════════════════
+
+FROM mcr.microsoft.com/dotnet/sdk:9.0
+
+WORKDIR /app
+
+# Instalar curl (healthcheck), tzdata (zona horaria) y libfontconfig1 para QuestPDF (SkiaSharp)
+RUN apt-get update && apt-get install -y --no-install-recommends curl tzdata libfontconfig1 \
+    && rm -rf /var/lib/apt/lists/*
+
+ENV TZ=America/Caracas
+ENV ASPNETCORE_ENVIRONMENT=Development
+ENV ASPNETCORE_URLS=http://+:8080
+ENV DOTNET_USE_POLLING_FILE_WATCHER=1
+
+EXPOSE 8080
+
+ENTRYPOINT ["dotnet", "watch", "--project", "SistemaSatHospitalario.WebAPI/SistemaSatHospitalario.WebAPI.csproj", "run", "--no-launch-profile", "--urls", "http://0.0.0.0:8080"]
