@@ -26,7 +26,7 @@ import {
   Search, RefreshCcw, Check, CheckCircle, X, ChevronRight, ChevronDown,
   AlertCircle, AlertTriangle, Info, Calendar, User, Plus, Stethoscope,
   LogOut, Activity, FileText, Heart, Clipboard, Thermometer, Droplet,
-  Shuffle, Edit, UserPlus
+  Shuffle, Edit, UserPlus, Building2
 } from 'lucide-angular';
 
 export interface CuentaAdministrativa {
@@ -87,6 +87,8 @@ export interface CartItem {
   medicoNombre: string | null;
   areaClinicaId: string | null;
   areaClinicaNombre: string | null;
+  sedeId?: string | null;
+  sedeNombre?: string | null;
   unidadMedida: string;
 }
 
@@ -224,7 +226,7 @@ export class EnfermeriaComponent implements OnInit {
     Search, RefreshCcw, Check, CheckCircle, X, ChevronRight, ChevronDown,
     AlertCircle, AlertTriangle, Info, Calendar, User, Plus, Stethoscope,
     LogOut, Activity, FileText, Heart, Clipboard, Thermometer, Droplet,
-    Shuffle, Edit, UserPlus
+    Shuffle, Edit, UserPlus, Building2
   };
 
   // Flow State
@@ -1002,6 +1004,8 @@ export class EnfermeriaComponent implements OnInit {
       medicoNombre: this.getMedicoNombre(this.selectedMedicoId()),
       areaClinicaId: this.selectedSedeId(),
       areaClinicaNombre: this.getSedeNombre(this.selectedSedeId()),
+      sedeId: this.selectedSedeId(),
+      sedeNombre: this.getSedeNombre(this.selectedSedeId()),
       unidadMedida: service.unidadMedida || 'UD'
     };
 
@@ -1026,6 +1030,8 @@ export class EnfermeriaComponent implements OnInit {
           medicoNombre: null,
           areaClinicaId: this.selectedSedeId(),
           areaClinicaNombre: this.getSedeNombre(this.selectedSedeId()),
+          sedeId: this.selectedSedeId(),
+          sedeNombre: this.getSedeNombre(this.selectedSedeId()),
           unidadMedida: sug.unidadMedida || 'UD'
         });
       }
@@ -1053,7 +1059,11 @@ export class EnfermeriaComponent implements OnInit {
       this.selectedMedicoId.set(item.medicoId);
       this.customPrecio.set(item.precioBase);
       this.customHonorario.set(item.honorario);
-      this.selectedSedeId.set(item.areaClinicaId);
+      if (item.sedeId) {
+        this.selectedSedeId.set(item.sedeId);
+      } else if (item.areaClinicaId) {
+        this.selectedSedeId.set(item.areaClinicaId);
+      }
 
       const classification = classifyService(catalogItem);
       this.activeStepperMode.set(this.mapClassificationToMode(classification));
@@ -1069,12 +1079,15 @@ export class EnfermeriaComponent implements OnInit {
 
     this.isSavingFastCharge.set(true);
 
+    const targetSedeId = this.selectedSedeId() || this.currentAreaSedeId();
+
     const payload = {
       cuentaId: active.cuentaId, // Vinculación directa con la cuenta abierta
       pacienteId: active.pacienteId,
       tipoIngreso: active.tipoIngreso,
       convenioId: active.convenioId,
       origenCarga: active.subAreaClinica || active.tipoIngreso,
+      sedeId: targetSedeId,
       items: items.map(item => ({
         servicioId: item.servicioId,
         descripcion: item.descripcion,
@@ -1085,6 +1098,7 @@ export class EnfermeriaComponent implements OnInit {
         medicoId: item.medicoId,
         horaCita: item.medicoId ? new Date().toISOString() : undefined,
         areaClinicaId: item.areaClinicaId,
+        sedeId: item.sedeId || targetSedeId,
         usuarioCarga: ''
       }))
     };
@@ -1099,7 +1113,20 @@ export class EnfermeriaComponent implements OnInit {
           this.refreshAccounts();
         },
         error: (err: any) => {
-          alert('Error al cargar servicios: ' + (err.error?.Error || err.error?.message || err.message));
+          let errorMsg = 'Error al procesar la solicitud.';
+          if (err.error?.error) {
+            errorMsg = err.error.error;
+          } else if (err.error?.Error) {
+            errorMsg = err.error.Error;
+          } else if (err.error?.message) {
+            errorMsg = err.error.message;
+          } else if (err.error?.errors && typeof err.error.errors === 'object') {
+            const errList = Object.values(err.error.errors).flat();
+            errorMsg = errList.join(' | ');
+          } else if (err.message) {
+            errorMsg = err.message;
+          }
+          alert('Error al cargar servicios: ' + errorMsg);
           this.isSavingFastCharge.set(false);
         }
       });

@@ -16,6 +16,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
         public string TipoIngreso { get; set; } = string.Empty;
         public int? ConvenioId { get; set; }
         public string? OrigenCarga { get; set; } // "Enfermeria", "Hospitalizacion", "UCI", "Emergencia", etc.
+        public Guid? SedeId { get; set; }
         public List<ServicioMasivoItemDto> Items { get; set; } = new List<ServicioMasivoItemDto>();
     }
 
@@ -30,6 +31,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
         public Guid? MedicoId { get; set; }
         public DateTime? HoraCita { get; set; }
         public Guid? AreaClinicaId { get; set; }
+        public Guid? SedeId { get; set; }
         public decimal? PrecioModificado { get; set; }
         public decimal? HonorarioModificado { get; set; }
         public string? SupervisorKey { get; set; }
@@ -83,6 +85,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                         MedicoId = item.MedicoId,
                         HoraCita = item.HoraCita,
                         AreaClinicaId = item.AreaClinicaId,
+                        SedeId = item.SedeId ?? request.SedeId,
                         PrecioModificado = item.PrecioModificado,
                         HonorarioModificado = item.HonorarioModificado,
                         SupervisorKey = item.SupervisorKey,

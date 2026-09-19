@@ -46,7 +46,7 @@ namespace SistemaSatHospitalario.Core.Application.Common.Services
 
             // Fetch recipes through the normalized service relationship.
             var recipes = await _context.ServiciosInsumoRecetas
-                .Include(r => r.Insumo)
+                .Include(r => r.Insumo.UnidadMedidaNav)
                 .Where(r => serviceId != Guid.Empty && r.ServicioClinicoId == serviceId)
                 .ToListAsync(cancellationToken);
 
@@ -56,6 +56,7 @@ namespace SistemaSatHospitalario.Core.Application.Common.Services
                 if (_context.Insumos != null)
                 {
                     directInsumo = await _context.Insumos
+                        .Include(i => i.UnidadMedidaNav)
                         .FirstOrDefaultAsync(i => (serviceId != Guid.Empty && i.Id == serviceId) ||
                                                   (!string.IsNullOrEmpty(serviceCodigo) && i.Codigo == serviceCodigo), cancellationToken);
                 }
@@ -139,8 +140,9 @@ namespace SistemaSatHospitalario.Core.Application.Common.Services
 
                         if (stockSede.StockActual < 0)
                         {
+                            var unidadMedidaNombre = recipe.Insumo.UnidadMedidaNav?.Nombre ?? "UND";
                             _logger.LogWarning("ALERTA DE STOCK INSUFICIENTE EN SEDE: El insumo '{InsumoNombre}' ({InsumoCodigo}) ha quedado en stock negativo ({StockActual} {UnidadMedida}) tras consumir {Consumido} {UnidadMedida} para el servicio '{ServicioDescripcion}' (Detalle Cuenta: {DetalleId}) en Sede {SedeId}.",
-                                recipe.Insumo.Nombre, recipe.Insumo.Codigo, stockSede.StockActual, recipe.Insumo.UnidadMedidaNav.Nombre, qtyBaseNeeded, recipe.Insumo.UnidadMedidaNav.Nombre, serviceDescripcion, detalleId, targetSedeId);
+                                recipe.Insumo.Nombre, recipe.Insumo.Codigo, stockSede.StockActual, unidadMedidaNombre, qtyBaseNeeded, unidadMedidaNombre, serviceDescripcion, detalleId, targetSedeId);
                         }
 
                         decimal costTotalUSD = recipe.Insumo.CostoUnitarioBaseUSD * qtyBaseNeeded;
