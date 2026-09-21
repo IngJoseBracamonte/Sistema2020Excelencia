@@ -163,6 +163,21 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Contexts
 
             builder.Ignore<DomainEvent>();
 
+            builder.Entity<Medico>(entity =>
+            {
+                entity.ToTable("Medicos");
+                entity.HasKey(m => m.Id);
+                entity.Property(m => m.Nombre).HasMaxLength(150).IsRequired();
+                entity.Property(m => m.Activo).IsRequired().HasDefaultValue(true).ValueGeneratedNever();
+                entity.Property(m => m.HonorarioBase).HasPrecision(18, 2).HasDefaultValue(0m).ValueGeneratedNever();
+                entity.Property(m => m.IntervaloTurnoMinutos).HasDefaultValue(30).ValueGeneratedNever();
+                entity.Property(m => m.Telefono).HasMaxLength(30);
+                entity.HasOne(m => m.Especialidad)
+                    .WithMany()
+                    .HasForeignKey(m => m.EspecialidadId)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
             builder.Entity<CajaDiaria>(entity =>
             {
                 entity.ToTable("CajasDiarias");

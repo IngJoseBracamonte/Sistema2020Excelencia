@@ -47,6 +47,10 @@ export class MedicoManagementComponent implements OnInit {
     honorarioBase: 0,
     telefono: ''
   });
+
+  patch(field: keyof Medico, value: unknown) {
+    this.currentMedico.update(m => ({ ...m, [field]: value }));
+  }
   // Schedule State
   public showScheduleView = signal<boolean>(false);
   public medicosHorarios = signal<any[]>([]);
