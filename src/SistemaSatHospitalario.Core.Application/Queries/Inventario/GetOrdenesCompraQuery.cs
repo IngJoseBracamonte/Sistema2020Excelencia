@@ -65,31 +65,39 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Inventario
                     .OrderByDescending(o => o.FechaEmision)
                     .ToListAsync(cancellationToken);
 
-                return ordenes.Select(o => new OrdenCompraInventarioDto
+                return ordenes.Select(o =>
                 {
-                    Id = o.Id,
-                    NumeroFactura = o.NumeroFactura,
-                    ProveedorId = o.ProveedorId,
-                    ProveedorNombre = o.Proveedor?.RazonSocial ?? string.Empty,
-                    FechaEmision = o.FechaEmision,
-                    MontoTotalUSD = o.MontoTotalUSD,
-                    Estado = o.Estado,
-                    Observaciones = o.Observaciones,
-                    Pagos = (o.Pagos ?? new List<PagoProveedor>()).Select(p => new PagoProveedorDto
+                    var totalAbonado = (o.Pagos ?? Enumerable.Empty<PagoProveedor>())
+                        .Sum(p => p.MontoAbonadoUSD);
+
+                    return new OrdenCompraInventarioDto
                     {
-                        Id = p.Id,
-                        OrdenCompraId = o.Id,
+                        Id = o.Id,
                         NumeroFactura = o.NumeroFactura,
+                        ProveedorId = o.ProveedorId,
                         ProveedorNombre = o.Proveedor?.RazonSocial ?? string.Empty,
-                        FechaPago = p.FechaPago,
-                        MontoAbonadoUSD = p.MontoAbonadoUSD,
-                        TasaCambio = p.TasaCambio,
-                        MontoAbonadoBs = p.MontoAbonadoBs,
-                        MetodoPago = p.MetodoPago,
-                        Referencia = p.Referencia,
-                        UsuarioId = p.UsuarioIdentityId?.ToString() ?? "",
-                        Observaciones = p.Observaciones
-                    }).OrderByDescending(p => p.FechaPago).ToList()
+                        FechaEmision = o.FechaEmision,
+                        MontoTotalUSD = o.MontoTotalUSD,
+                        TotalAbonadoUSD = totalAbonado,
+                        SaldoPendienteUSD = Math.Max(0m, o.MontoTotalUSD - totalAbonado),
+                        Estado = o.Estado,
+                        Observaciones = o.Observaciones,
+                        Pagos = (o.Pagos ?? new List<PagoProveedor>()).Select(p => new PagoProveedorDto
+                        {
+                            Id = p.Id,
+                            OrdenCompraId = o.Id,
+                            NumeroFactura = o.NumeroFactura,
+                            ProveedorNombre = o.Proveedor?.RazonSocial ?? string.Empty,
+                            FechaPago = p.FechaPago,
+                            MontoAbonadoUSD = p.MontoAbonadoUSD,
+                            TasaCambio = p.TasaCambio,
+                            MontoAbonadoBs = p.MontoAbonadoBs,
+                            MetodoPago = p.MetodoPago,
+                            Referencia = p.Referencia,
+                            UsuarioId = p.UsuarioIdentityId?.ToString() ?? "",
+                            Observaciones = p.Observaciones
+                        }).OrderByDescending(p => p.FechaPago).ToList()
+                    };
                 }).ToList();
             }
             catch (Exception)
