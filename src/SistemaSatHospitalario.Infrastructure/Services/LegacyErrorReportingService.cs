@@ -11,7 +11,9 @@ namespace SistemaSatHospitalario.Infrastructure.Services
         public LegacyErrorReportingService()
         {
             // Ubicación en la raíz del proyecto para fácil acceso del usuario (V12.3)
-            _logPath = @"c:\Src\src\Sistema2020Excelencia\legacy_sync_log.txt";
+            _logPath = OperatingSystem.IsWindows()
+                ? @"c:\Src\src\Sistema2020Excelencia\legacy_sync_log.txt"
+                : Path.Combine(AppContext.BaseDirectory, "legacy_sync_log.txt");
         }
 
         public void LogTrace(string message)

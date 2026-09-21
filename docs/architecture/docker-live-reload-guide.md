@@ -79,12 +79,16 @@ Si prefieres compilar Angular desde tu terminal local para máxima velocidad:
 
 ---
 
-## 3. Configuración en los Dockerfiles
+## 3. Configuración y Segregación de Dockerfiles
 
-### [SistemaSatHospitalario.WebAPI/Dockerfile](file:///c:/Src/src/Sistema2020Excelencia/src/SistemaSatHospitalario.WebAPI/Dockerfile)
-- **Target `dev`**:
+Para garantizar que el código enviado a GitHub y a producción permanezca inalterado y optimizado, se mantiene una separación estricta:
+
+### A. Entorno de Desarrollo Local (`Dockerfile.dev`)
+Utilizado exclusivamente por `docker-compose.dev.yml` para sincronización en caliente desde el host:
+
+- **[SistemaSatHospitalario.WebAPI/Dockerfile.dev](file:///c:/Src/src/Sistema2020Excelencia/src/SistemaSatHospitalario.WebAPI/Dockerfile.dev)**:
   ```dockerfile
-  FROM mcr.microsoft.com/dotnet/sdk:9.0 AS dev
+  FROM mcr.microsoft.com/dotnet/sdk:9.0
   WORKDIR /app
   ENV ASPNETCORE_ENVIRONMENT=Development
   ENV ASPNETCORE_URLS=http://+:8080
@@ -93,24 +97,32 @@ Si prefieres compilar Angular desde tu terminal local para máxima velocidad:
   ENTRYPOINT ["dotnet", "watch", "--project", "SistemaSatHospitalario.WebAPI/SistemaSatHospitalario.WebAPI.csproj", "run", "--no-launch-profile", "--urls", "http://0.0.0.0:8080"]
   ```
 
-### [SistemaSatHospitalario.Frontend/Dockerfile](file:///c:/Src/src/Sistema2020Excelencia/src/SistemaSatHospitalario.Frontend/Dockerfile)
-- **Target `dev`**:
+- **[SistemaSatHospitalario.Frontend/Dockerfile.dev](file:///c:/Src/src/Sistema2020Excelencia/src/SistemaSatHospitalario.Frontend/Dockerfile.dev)**:
   ```dockerfile
-  FROM node:22-alpine AS dev
+  FROM node:22-alpine
   WORKDIR /app
   COPY package*.json ./
   RUN npm ci --ignore-scripts --prefer-offline --no-audit --legacy-peer-deps
   COPY . .
   ENV CHOKIDAR_USEPOLLING=true
+  ENV WATCHPACK_POLLING=true
   EXPOSE 80 4200
   ENTRYPOINT ["npm", "start", "--", "--host", "0.0.0.0", "--port", "80", "--poll", "2000"]
   ```
 
+### B. Entorno de Producción GitHub (`Dockerfile`)
+- **[SistemaSatHospitalario.WebAPI/Dockerfile](file:///c:/Src/src/Sistema2020Excelencia/src/SistemaSatHospitalario.WebAPI/Dockerfile)** y **[SistemaSatHospitalario.Frontend/Dockerfile](file:///c:/Src/src/Sistema2020Excelencia/src/SistemaSatHospitalario.Frontend/Dockerfile)** permanecen como los Dockerfiles de producción estándar subidos a GitHub.
+- Configuración multi-stage con binarios precompilados en modo Release, ejecución como usuario no-root por seguridad (`USER app` / `nginx:nginx`), imágenes mínimas de runtime y healthchecks integrados.
+- **Regla inviolable**: No se agregan ni mezclan parámetros de hot-reload o desarrollo en los Dockerfiles de producción.
+
 ---
 
-## 4. Archivos Modificados / Creados
-1. [docker-compose.dev.yml](file:///c:/Src/src/Sistema2020Excelencia/docker-compose.dev.yml): Orquestación de desarrollo con monturas de volúmenes y variables de polling.
-2. [docker-compose.yml](file:///c:/Src/src/Sistema2020Excelencia/docker-compose.yml): Reglas `develop.watch` y bind-mount en vivo de `dist/.../browser`.
-3. [SistemaSatHospitalario.WebAPI/Dockerfile](file:///c:/Src/src/Sistema2020Excelencia/src/SistemaSatHospitalario.WebAPI/Dockerfile): Target `dev` con `dotnet watch`.
-4. [SistemaSatHospitalario.Frontend/Dockerfile](file:///c:/Src/src/Sistema2020Excelencia/src/SistemaSatHospitalario.Frontend/Dockerfile): Target `dev` con polling en dev server.
-5. [.dockerignore](file:///c:/Src/src/Sistema2020Excelencia/.dockerignore): Optimizado para evitar envío de binarios y dumps grandes (>1.6GB).
+## 4. Archivos de la Solución
+1. [docker-compose.dev.yml](file:///c:/Src/src/Sistema2020Excelencia/docker-compose.dev.yml): Orquestación de desarrollo apuntando a `Dockerfile.dev` con monturas de volúmenes y variables de polling.
+2. [docker-compose.yml](file:///c:/Src/src/Sistema2020Excelencia/docker-compose.yml): Orquestación base y reglas `develop.watch` de producción.
+3. [SistemaSatHospitalario.WebAPI/Dockerfile.dev](file:///c:/Src/src/Sistema2020Excelencia/src/SistemaSatHospitalario.WebAPI/Dockerfile.dev): Imagen de desarrollo con `dotnet watch` y SDK completo.
+4. [SistemaSatHospitalario.Frontend/Dockerfile.dev](file:///c:/Src/src/Sistema2020Excelencia/src/SistemaSatHospitalario.Frontend/Dockerfile.dev): Imagen de desarrollo con `ng serve --poll` y Node 22.
+5. [SistemaSatHospitalario.WebAPI/Dockerfile](file:///c:/Src/src/Sistema2020Excelencia/src/SistemaSatHospitalario.WebAPI/Dockerfile): Dockerfile de producción para GitHub y despliegue real.
+6. [SistemaSatHospitalario.Frontend/Dockerfile](file:///c:/Src/src/Sistema2020Excelencia/src/SistemaSatHospitalario.Frontend/Dockerfile): Dockerfile de producción para GitHub y despliegue real (Nginx Alpine).
+7. [.dockerignore](file:///c:/Src/src/Sistema2020Excelencia/.dockerignore): Optimizado para evitar envío de binarios y dumps grandes (>1.6GB).
+

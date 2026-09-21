@@ -17,7 +17,7 @@ import { ActivatedRoute } from '@angular/router';
 import { CatalogService } from '../../../core/services/catalog.service';
 import { CatalogItem } from '../../../core/models/priced-item.model';
 import { BillingFacadeService } from '../../../core/services/billing-facade.service';
-import { PatientSelectorComponent } from './components/patient-selector/patient-selector.component';
+import { PatientSelectorComponent } from '../../../shared/components/patient-selector/patient-selector.component';
 import { ServiceCatalogComponent } from './components/service-catalog/service-catalog.component';
 import { BillingCartComponent } from './components/billing-cart/billing-cart.component';
 import { PaymentModuleComponent } from './components/payment-module/payment-module.component';
@@ -27,6 +27,12 @@ import { PrintService } from '../../../core/services/print.service';
 import { ConveniosService } from '../../../core/services/convenios.service';
 import { SettingsService } from '../../../core/services/settings.service';
 import { generateSecureUuid } from '../../../core/utils/secure-id';
+import { resolverDetallesInformeServicio, esEstudioTecnico, permiteRepeticionEnCarrito } from '../../../core/utils/servicio-informe.resolver';
+import { TipoServicioEnum } from '../../../core/models/tipo-servicio.enum';
+import { TIPO_INGRESO, esTipoIngresoAcumulativo } from '../../../core/constants/tipo-ingreso.constants';
+import { ACCIONES_CIERRE, AccionCierreType } from '../../../core/constants/billing-action.constants';
+import { getDayFromDate, getDayName, formatHoraRango } from '../../../core/utils/date-time.util';
+import { resolveItemPriceBs, resolveItemPriceUsd } from '../../../core/utils/currency.util';
 import { SupervisorAuthDialogComponent } from '../../../shared/components/supervisor-auth-dialog/supervisor-auth-dialog.component';
 import { FilterByDayPipe } from '../../../shared/pipes/filter-by-day.pipe';
 import { ViewChild } from '@angular/core';
@@ -54,6 +60,8 @@ import {
   Layout,
   ShieldAlert,
   Shield,
+  ShieldCheck,
+  FileText,
   CalendarCheck,
   Edit3,
   Sparkles
@@ -101,6 +109,8 @@ export class FacturacionComponent {
     Layout,
     ShieldAlert,
     Shield,
+    ShieldCheck,
+    FileText,
     CalendarCheck,
     Edit3,
     Sparkles
@@ -136,7 +146,7 @@ export class FacturacionComponent {
   public isAssistantOnly = computed(() => 
     (this.isHospitalAssistant() || this.isEmergencyAssistant()) && !this.permissionService.can('Permissions.Facturacion.Particular')
   );
-  public maxSteps = computed(() => (this.tipoIngreso() === 'Particular' || this.isAssistantOnly()) ? 2 : 3);
+  public maxSteps = computed(() => (this.tipoIngreso() === TIPO_INGRESO.PARTICULAR || this.isAssistantOnly()) ? 2 : 3);
 
   // --- Estados de Cuenta y Carrito (Delegados al Facade V11.1 Guid) ---
   public pacienteId = signal<string | null>(null);
@@ -151,7 +161,7 @@ export class FacturacionComponent {
   public totalCargadoUSD = this.billingFacade.totalCargadoUSD;
   public totalCargadoBS = this.billingFacade.totalCargadoBS;
 
-  public tipoIngreso = signal<string>('Particular');
+  public tipoIngreso = signal<string>(TIPO_INGRESO.PARTICULAR);
   public convenioId = signal<number | null>(null);
   public modalidadIngreso = signal<'Particular' | 'Convenio'>('Particular');
   public tasaCambioDia = this.billingFacade.tasaCambioDia;
@@ -201,15 +211,15 @@ export class FacturacionComponent {
       const oldType = this.tipoIngreso();
       
       if (this.isHospitalAssistant() && !this.isAdmin()) {
-        this.tipoIngreso.set('Hospitalizacion');
+        this.tipoIngreso.set(TIPO_INGRESO.HOSPITALIZACION);
       } else if (this.isEmergencyAssistant() && !this.isAdmin()) {
-        this.tipoIngreso.set('Emergencia');
+        this.tipoIngreso.set(TIPO_INGRESO.EMERGENCIA);
       } else if (typeParam) {
         this.tipoIngreso.set(typeParam);
       } else if (this.isInsuranceAssistant()) {
-        this.tipoIngreso.set('Seguro');
+        this.tipoIngreso.set(TIPO_INGRESO.SEGURO);
       } else if (this.isParticularAssistant()) {
-        this.tipoIngreso.set('Particular');
+        this.tipoIngreso.set(TIPO_INGRESO.PARTICULAR);
       }
 
       // Si el tipo cambió o es la primera carga, reseteamos al paso 1 del flujo correspondiente
@@ -218,7 +228,7 @@ export class FacturacionComponent {
           this.billingFacade.resetCart();
           
           // Forzar recarga de catálogo con el nuevo contexto
-          const currentConv = typeParam === 'Seguro' ? this.convenioId() : null;
+          const currentConv = typeParam === TIPO_INGRESO.SEGURO ? this.convenioId() : null;
           this.refreshCatalog(currentConv);
       }
     });
@@ -250,7 +260,7 @@ export class FacturacionComponent {
     // 8.5 Reaccionar a cambios en modalidadIngreso para limpiar convenioId
     effect(() => {
       const mod = this.modalidadIngreso();
-      if (mod === 'Particular') {
+      if (mod === TIPO_INGRESO.PARTICULAR) {
         this.convenioId.set(null);
       }
     });
@@ -259,7 +269,7 @@ export class FacturacionComponent {
     effect(() => {
       const pId = this.pacienteId();
       const tipo = this.tipoIngreso();
-      if (pId && (tipo === 'Hospitalizacion' || tipo === 'Emergencia')) {
+      if (pId && esTipoIngresoAcumulativo(tipo)) {
         setTimeout(() => {
           this.billingFacade.loadOpenAccountForPatient(pId, tipo).subscribe({
             next: (cuenta) => {
@@ -270,7 +280,7 @@ export class FacturacionComponent {
                   this.modalidadIngreso.set('Convenio');
                 } else {
                   this.convenioId.set(null);
-                  this.modalidadIngreso.set('Particular');
+                  this.modalidadIngreso.set(TIPO_INGRESO.PARTICULAR as any);
                 }
               }
             },
@@ -375,49 +385,15 @@ export class FacturacionComponent {
     return m ? (m.telefono || (m as any).Telefono || '') : '';
   });
 
-  public getHoraRango(hora: string): string {
-    if (!hora) return '--:--';
-
-    // Si viene como ISO (2026-03-23T08:00:00), extraer la parte de la hora
-    let timePart = hora;
-    if (hora.includes('T')) {
-      timePart = hora.split('T')[1].substring(0, 5); // "08:00"
-    } else if (hora.length > 5 && hora.includes(':')) {
-      // Por si viene como "08:00:00"
-      timePart = hora.substring(0, 5);
-    }
-
-    if (!timePart.includes(':')) return timePart;
-
-    const [h, m] = timePart.split(':').map(Number);
-    const endH = m >= 30 ? (h + 1) % 24 : h;
-    const endM = m >= 30 ? '00' : '30';
-    const endStr = String(endH).padStart(2, '0') + ':' + endM;
-
-    return `${timePart} - ${endStr}`;
-  }
-
-  public getDayFromDate(dateStr: string): number {
-    const d = new Date(dateStr + 'T00:00:00');
-    return d.getDay(); // 0-6 (Dom-Sab)
-  }
-
-  public getDayName(day: number): string {
-    const days = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
-    return days[day];
-  }
-
-  // Helpers de Precio para Template (Fix micro-ciclo 34)
+  // Helpers de Fecha, Hora y Precio delegados a utilidades globales (SRP & DRY)
+  public getHoraRango = formatHoraRango;
+  public getDayFromDate = getDayFromDate;
+  public getDayName = getDayName;
   public getFormattedBs(item: any): string {
-    const tasa = this.tasaCambioDia();
-    const usd = item.precioUsd ?? item.PrecioUsd ?? 0;
-    const priceBs = usd > 0 ? (usd * tasa) : (item.precioBs ?? item.PrecioBs ?? item.precio ?? 0);
-    return priceBs.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return resolveItemPriceBs(item, this.tasaCambioDia());
   }
-
   public getDisplayPriceUsd(item: any): string {
-    const usd = item.precioUsd ?? item.PrecioUsd ?? 0;
-    return usd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return resolveItemPriceUsd(item);
   }
 
   // Feedback UI (Sistema de Toasts Premium V2.5)
@@ -464,21 +440,72 @@ export class FacturacionComponent {
     this.garantiasItems.update(items => items.filter((_, i) => i !== index));
   }
 
-  public pendingCheckoutAction = signal<'comprobante' | 'compromiso' | 'omitir' | null>(null);
+  public pendingCheckoutAction = signal<AccionCierreType | null>(null);
   public showARWarningModal = signal<boolean>(false);
+  public showCompromisoModal = signal<boolean>(false);
   public saldoPendiente = computed(() => Math.max(0, this.totalCargadoUSD() - this.billingFacade.totalFacturadoUSD()));
+
+  public modalErrorMessage = signal<string | null>(null);
+
+  public setDiasLiquidar(dias: number) {
+    this.docMetadata.update(m => ({ ...m, diasLiquidar: dias }));
+  }
+
+  public getFechaVencimiento(): Date {
+    const dias = this.docMetadata().diasLiquidar || 1;
+    return new Date(Date.now() + (dias * 24 * 60 * 60 * 1000));
+  }
+
+  public cancelarCompromisoModal() {
+    this.modalErrorMessage.set(null);
+    this.showCompromisoModal.set(false);
+  }
+
+  public validarCompromisoForm(): { valido: boolean; mensaje?: string } {
+    const meta = this.docMetadata();
+    if (!meta.diasLiquidar || meta.diasLiquidar < 1) {
+      return { valido: false, mensaje: 'Debe indicar al menos 1 día como plazo para liquidar el compromiso.' };
+    }
+    if (!meta.cuotas || meta.cuotas < 1) {
+      return { valido: false, mensaje: 'Debe indicar al menos 1 cuota para el financiamiento.' };
+    }
+    if (meta.esResponsableParticular) {
+      if (!meta.nombreResponsable || meta.nombreResponsable.trim() === '') {
+        return { valido: false, mensaje: 'Ha activado Garante Solidario: ingrese el Nombre Completo del Garante.' };
+      }
+      if (!meta.cedulaResponsable || meta.cedulaResponsable.trim() === '') {
+        return { valido: false, mensaje: 'Ha activado Garante Solidario: ingrese la Cédula de Identidad del Garante.' };
+      }
+    }
+    return { valido: true };
+  }
+
+  public async confirmarCompromisoYPagar() {
+    const v = this.validarCompromisoForm();
+    if (!v.valido) {
+      this.modalErrorMessage.set(v.mensaje!);
+      return;
+    }
+    this.modalErrorMessage.set(null);
+    this.showCompromisoModal.set(false);
+    await this.ejecutarOmitirComprobante(true);
+  }
 
   public confirmarCheckoutAction() {
     const action = this.pendingCheckoutAction();
     this.showARWarningModal.set(false);
     this.pendingCheckoutAction.set(null);
     
-    if (action === 'comprobante') {
-      this.ejecutarProcesarCobro();
-    } else if (action === 'compromiso') {
-      this.ejecutarOmitirComprobante(true);
-    } else if (action === 'omitir') {
-      this.ejecutarOmitirComprobante(false);
+    switch (action) {
+      case ACCIONES_CIERRE.COMPROBANTE:
+        this.ejecutarProcesarCobro();
+        break;
+      case ACCIONES_CIERRE.COMPROMISO:
+        this.ejecutarOmitirComprobante(true);
+        break;
+      case ACCIONES_CIERRE.OMITIR:
+        this.ejecutarOmitirComprobante(false);
+        break;
     }
   }
 
@@ -764,7 +791,22 @@ export class FacturacionComponent {
         this.editandoTasa.set(false);
         this.actionMessage.set(`Tasa actualizada a Bs. ${newTasa}`);
       },
-      error: () => this.errorMessage.set('Error al actualizar la tasa.')
+      error: (err) => {
+        let errorMsg = 'Error al actualizar la tasa.';
+        if (err.error?.error) {
+          errorMsg = err.error.error;
+        } else if (err.error?.Error) {
+          errorMsg = err.error.Error;
+        } else if (err.error?.message) {
+          errorMsg = err.error.message;
+        } else if (err.error?.errors && typeof err.error.errors === 'object') {
+          const errList = Object.values(err.error.errors).flat();
+          errorMsg = errList.join(' | ');
+        } else if (err.message) {
+          errorMsg = err.message;
+        }
+        this.errorMessage.set(errorMsg);
+      }
     });
   }
 
@@ -1129,10 +1171,13 @@ export class FacturacionComponent {
 
     const pId = this.pacienteId();
 
+    const { isImaging, reqInforme, interprete } = resolverDetallesInformeServicio(s, this.selectedMedicoId());
+
     // Si no hay paciente, agregar al carrito local (No bloqueante)
     if (pId === null) {
-      const esAcumulativo = this.tipoIngreso() === 'Hospitalizacion' || this.tipoIngreso() === 'Emergencia';
-      const yaEnCarrito = !esAcumulativo && this.carritoLocal().some(x => x.id === s.id);
+      const esAcumulativo = esTipoIngresoAcumulativo(this.tipoIngreso());
+      const sePuedeRepetir = esAcumulativo || permiteRepeticionEnCarrito(s);
+      const yaEnCarrito = !sePuedeRepetir && this.carritoLocal().some(x => x.id === s.id);
       if (!yaEnCarrito) {
         this.carritoLocal.update(prev => [...prev, new CatalogItem({
           ...s,
@@ -1145,7 +1190,9 @@ export class FacturacionComponent {
           medicoId: (esConsulta || (s.honorarioBase ?? 0) > 0) ? this.selectedMedicoId() : undefined,
           medicoNombre: (esConsulta || (s.honorarioBase ?? 0) > 0) ? this.nombreMedicoSeleccionado() : undefined,
           horaCita: esConsulta ? this.horaCita() : undefined,
-          comentario: this.comentarioCita()
+          comentario: this.comentarioCita(),
+          requiereInforme: reqInforme,
+          medicoInterpreteId: interprete
         })]);
         this.resetCitaSelection();
         this.actionMessage.set(`Servicio "${finalDescripcion}" añadido al carrito temporal.`);
@@ -1183,7 +1230,9 @@ export class FacturacionComponent {
       usuarioCarga: this.user()?.username || '',
       medicoId: (esConsulta || (s.honorarioBase ?? 0) > 0) ? this.selectedMedicoId() || undefined : undefined,
       horaCita: fullHoraCita,
-      comentario: this.comentarioCita() || undefined
+      comentario: this.comentarioCita() || undefined,
+      requiereInforme: reqInforme,
+      medicoInterpreteId: interprete
     };
 
     const idempotencyKey = generateSecureUuid();
@@ -1201,7 +1250,9 @@ export class FacturacionComponent {
         precioBs: payload.precio * this.tasaCambioDia(),
         precioUsd: payload.precio,
         honorarioUsd: payload.honorario,
-        honorarioBase: esConsulta ? doctorHonorary : s.honorarioBase
+        honorarioBase: esConsulta ? doctorHonorary : s.honorarioBase,
+        requiereInforme: reqInforme,
+        medicoInterpreteId: interprete
       })]);
       this.resetCitaSelection();
       this.actionMessage.set("Servicio cargado exitosamente.");
@@ -1222,19 +1273,35 @@ export class FacturacionComponent {
 
   private triggerSuggestion(s: CatalogItem) {
     console.log("DEBUG-SUGGESTION: triggerSuggestion called for:", s.codigo, s.descripcion);
-    const sugIds = s.sugerenciasIds || s.SugerenciasIds || [];
+    const sugIds = [...(s.sugerenciasIds || s.SugerenciasIds || [])];
+
+    // 1. Vinculación Inteligente por Maestro de Servicios (ServicioInformeId)
+    const infId = s.servicioInformeId || (s as any).ServicioInformeId;
+    if (infId && !sugIds.includes(infId)) {
+      sugIds.push(infId);
+    }
+
+    // 2. Si es estudio técnico de Imagenología (RX o TOMO según TipoServicioEnum) y no tiene sugIds configurados:
+    // Sugerencia dinámica inteligente buscando el informe médico en el catálogo
+    const esImagen = esEstudioTecnico(s.tipoServicioId, s.servicioInformeId);
+    if (esImagen && sugIds.length === 0) {
+      const informeService = this.billingFacade.servicesCatalog().find(item =>
+        item.activo !== false && (item.esServicioInforme || item.tipoServicioId === TipoServicioEnum.Informe || item.codigo === 'S006' || item.descripcion.toUpperCase().includes('INFORME'))
+      );
+      if (informeService && !sugIds.includes(informeService.id)) {
+        sugIds.push(informeService.id);
+      }
+    }
+
     console.log("DEBUG-SUGGESTION: sugIds for item:", JSON.stringify(sugIds));
     if (sugIds.length > 0) {
       console.log("DEBUG-SUGGESTION: servicesCatalog count:", this.billingFacade.servicesCatalog().length);
       const matches = this.billingFacade.servicesCatalog().filter(item => 
-        sugIds.includes(item.id)
+        item.activo !== false && sugIds.includes(item.id)
       );
       console.log("DEBUG-SUGGESTION: matches found in catalog:", JSON.stringify(matches.map(m => ({ id: m.id, codigo: m.codigo, descripcion: m.descripcion }))));
       
-      // Filtrar las que ya están en el carrito (V12.5 Robustness)
-      const serviciosCargadosIds = this.serviciosCargados().map(c => c.id);
-      console.log("DEBUG-SUGGESTION: serviciosCargados ids:", JSON.stringify(serviciosCargadosIds));
-      const filteredMatches = matches.filter(m => !this.serviciosCargados().some(c => c.id === m.id));
+      const filteredMatches = matches;
       console.log("DEBUG-SUGGESTION: filteredMatches:", JSON.stringify(filteredMatches.map(m => ({ id: m.id, codigo: m.codigo, descripcion: m.descripcion }))));
       
       if (filteredMatches.length > 0) {
@@ -1297,7 +1364,7 @@ export class FacturacionComponent {
     }
 
     if (this.saldoPendiente() > 0.01) {
-      this.pendingCheckoutAction.set('comprobante');
+      this.pendingCheckoutAction.set(ACCIONES_CIERRE.COMPROBANTE);
       this.showARWarningModal.set(true);
     } else {
       await this.ejecutarProcesarCobro();
@@ -1342,7 +1409,10 @@ export class FacturacionComponent {
       usuarioCajero: this.user()?.username || '',
       usuarioId: this.user()?.id || '',
       tasaCambio: this.tasaCambioDia(),
-      pagos: this.pagos()
+      pagos: this.pagos(),
+      quienAutorizo: this.docMetadata().quienAutorizo,
+      doctorProcedimiento: this.docMetadata().doctorProcedimiento,
+      informacionAdicional: this.docMetadata().informacionAdicional
     }).subscribe({
       next: (res: any) => {
         const p: any = this.selectedPatientData();
@@ -1385,11 +1455,20 @@ export class FacturacionComponent {
       return;
     }
 
+    if (autoPrintCompromiso) {
+      if (this.saldoPendiente() <= 0.01) {
+        this.actionMessage.set("Esta cuenta no tiene saldo pendiente. Utilice 'Emitir Comprobante Final'.");
+        return;
+      }
+      this.showCompromisoModal.set(true);
+      return;
+    }
+
     if (this.saldoPendiente() > 0.01) {
-      this.pendingCheckoutAction.set(autoPrintCompromiso ? 'compromiso' : 'omitir');
+      this.pendingCheckoutAction.set(ACCIONES_CIERRE.OMITIR);
       this.showARWarningModal.set(true);
     } else {
-      await this.ejecutarOmitirComprobante(autoPrintCompromiso);
+      await this.ejecutarOmitirComprobante(false);
     }
   }
 
@@ -1429,7 +1508,10 @@ export class FacturacionComponent {
       usuarioCajero: this.user()?.username || '',
       usuarioId: this.user()?.id || '',
       tasaCambio: this.tasaCambioDia(),
-      pagos: this.pagos()
+      pagos: this.pagos(),
+      quienAutorizo: this.docMetadata().quienAutorizo,
+      doctorProcedimiento: this.docMetadata().doctorProcedimiento,
+      informacionAdicional: this.docMetadata().informacionAdicional
     }).subscribe({
       next: (res: any) => {
         const p: any = this.selectedPatientData();
@@ -1610,31 +1692,34 @@ export class FacturacionComponent {
   }
 
   imprimirCompromiso() {
-    if (this.isInsuranceFlow() || this.tipoIngreso() === 'Seguro' || this.isPdvsaConvenio()) {
+    if (this.isInsuranceFlow() || this.tipoIngreso() === TIPO_INGRESO.SEGURO || this.isPdvsaConvenio()) {
       this.imprimirConformidad();
       return;
     }
 
     const res = this.lastBillResult();
     const p: any = this.selectedPatientData();
-    if (!res || !p) return;
+    if (!p && !res) {
+      this.errorMessage.set('⚠️ No hay datos disponibles para generar el compromiso de pago.');
+      return;
+    }
 
-    const nombre = p.nombre || p.Nombre || '';
-    const apellidos = p.apellidos || p.Apellidos || '';
-    const cedula = p.cedula || p.Cedula || '';
-    const direccion = p.direccion || p.Direccion || '';
-    const celular = p.celular || p.Celular || '';
-    const telefono = p.telefono || p.Telefono || '';
-    const fechaNacimiento = p.fechaNacimiento || p.FechaNacimiento || '';
+    const nombre = p ? (p.nombre || p.Nombre || '') : '';
+    const apellidos = p ? (p.apellidos || p.Apellidos || '') : '';
+    const cedula = p ? (p.cedula || p.Cedula || '') : (res?.pacienteCedula || '');
+    const direccion = p ? (p.direccion || p.Direccion || '') : 'No especificada';
+    const celular = p ? (p.celular || p.Celular || '') : '';
+    const telefono = p ? (p.telefono || p.Telefono || '') : '';
+    const fechaNacimiento = p ? (p.fechaNacimiento || p.FechaNacimiento || '') : '';
 
-    const validItems = (this.tipoIngreso() === 'Particular' ? this.garantiasItems() : [])
+    const validItems = (this.tipoIngreso() === TIPO_INGRESO.PARTICULAR ? this.garantiasItems() : [])
       .filter(i => i.descripcion && i.descripcion.trim() !== '');
     const validMontoGarantia = validItems.reduce((acc, curr) => acc + (curr.valorEstimado || 0), 0);
     const validDescripcionGarantia = validItems.map(i => i.descripcion).join(', ');
 
     this.isGeneratingPdf.set(true);
     const meta = this.docMetadata();
-    const isParticularResp = this.tipoIngreso() === 'Particular' && meta.esResponsableParticular;
+    const isParticularResp = this.tipoIngreso() === TIPO_INGRESO.PARTICULAR && meta.esResponsableParticular;
 
     const nombreResp = isParticularResp && meta.nombreResponsable ? meta.nombreResponsable.trim() : `${nombre} ${apellidos}`.trim();
     const cedulaResp = isParticularResp && meta.cedulaResponsable ? meta.cedulaResponsable.trim() : cedula;
@@ -1642,31 +1727,34 @@ export class FacturacionComponent {
     const direccionResp = isParticularResp && meta.direccionResponsable ? meta.direccionResponsable.trim() : (direccion || 'No especificada');
     const telefonoResp = isParticularResp && meta.telefonoResponsable ? meta.telefonoResponsable.trim() : (celular || telefono || 'No especificado');
 
+    const dias = meta.diasLiquidar > 0 ? meta.diasLiquidar : 21;
+    const cuotas = meta.cuotas > 0 ? meta.cuotas : 1;
+
     const dto = {
-      cuentaPorCobrarId: res.cuentaPorCobrarId,
-      nombreResponsable: nombreResp,
-      relacionResponsable: relacionResp,
-      cedulaResponsable: cedulaResp,
-      direccionResponsable: direccionResp,
-      telefonoResponsable: telefonoResp,
-      conceptos: this.serviciosCargados().map(s => s.descripcion || s.Descripcion).join(', '),
-      nombrePaciente: `${nombre} ${apellidos}`.trim(),
+      cuentaPorCobrarId: res?.cuentaPorCobrarId || null,
+      nombreResponsable: nombreResp || 'Paciente Titular',
+      relacionResponsable: relacionResp || 'Titular',
+      cedulaResponsable: cedulaResp || 'N/A',
+      direccionResponsable: direccionResp || 'No especificada',
+      telefonoResponsable: telefonoResp || 'No especificado',
+      conceptos: this.serviciosCargados().map(s => s.descripcion || s.Descripcion).join(', ') || 'Servicios Clínicos y Hospitalarios',
+      nombrePaciente: `${nombre} ${apellidos}`.trim() || 'Paciente',
       edadPaciente: this.calcularEdad(fechaNacimiento || ''),
-      cedulaPaciente: cedula,
-      direccionPaciente: direccion,
-      telefonoPaciente: celular || telefono,
-      montoTotal: this.totalCargadoUSD(),
-      diasLiquidar: this.docMetadata().diasLiquidar,
-      cuotas: this.docMetadata().cuotas,
+      cedulaPaciente: cedula || 'N/A',
+      direccionPaciente: direccion || 'No especificada',
+      telefonoPaciente: celular || telefono || 'No especificado',
+      montoTotal: this.totalCargadoUSD() > 0 ? this.totalCargadoUSD() : (res?.montoTotal || 0),
+      diasLiquidar: dias,
+      cuotas: cuotas,
       montoGarantia: validMontoGarantia,
       descripcionGarantia: validDescripcionGarantia,
       garantiasItems: validItems,
-      quienAutorizo: this.docMetadata().quienAutorizo,
-      doctorProcedimiento: this.docMetadata().doctorProcedimiento,
-      informacionAdicional: this.docMetadata().informacionAdicional,
-      esPagoCompletado: this.lastBillResult()?.totalPagado >= this.lastBillResult()?.montoTotal,
+      quienAutorizo: meta.quienAutorizo || null,
+      doctorProcedimiento: meta.doctorProcedimiento || null,
+      informacionAdicional: meta.informacionAdicional || null,
+      esPagoCompletado: (this.lastBillResult()?.totalPagado ?? 0) >= (this.lastBillResult()?.montoTotal ?? 1),
       fechaCompromiso: new Date().toISOString(),
-      fechaVencimiento: new Date(Date.now() + (this.docMetadata().diasLiquidar * 24 * 60 * 60 * 1000)).toISOString(),
+      fechaVencimiento: new Date(Date.now() + (dias * 24 * 60 * 60 * 1000)).toISOString(),
       anexarGarantia: this.tipoIngreso() === 'Particular' && this.anexarGarantia()
     };
 
@@ -1676,8 +1764,12 @@ export class FacturacionComponent {
         window.open(url, '_blank');
         this.isGeneratingPdf.set(false);
       },
-      error: () => {
-        this.errorMessage.set('Error al generar compromiso de pago');
+      error: (err) => {
+        let errMsg = 'Error al generar compromiso de pago';
+        if (err.error?.message) errMsg = err.error.message;
+        else if (err.error?.error) errMsg = err.error.error;
+        else if (err.message) errMsg = err.message;
+        this.errorMessage.set(errMsg);
         this.isGeneratingPdf.set(false);
       }
     });

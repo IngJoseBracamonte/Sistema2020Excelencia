@@ -33,6 +33,25 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
         [HttpPost("compromiso-pago")]
         public async Task<IActionResult> GenerarCompromisoPago([FromBody] CompromisoPagoDto dto)
         {
+            if (dto == null)
+            {
+                return BadRequest(new { Message = "Los datos del compromiso de pago no pueden ser nulos." });
+            }
+
+            // Normalización defensiva para garantizar completitud del documento
+            dto.NombrePaciente = !string.IsNullOrWhiteSpace(dto.NombrePaciente) ? dto.NombrePaciente : "Paciente";
+            dto.CedulaPaciente = !string.IsNullOrWhiteSpace(dto.CedulaPaciente) ? dto.CedulaPaciente : "N/A";
+            dto.NombreResponsable = !string.IsNullOrWhiteSpace(dto.NombreResponsable) ? dto.NombreResponsable : dto.NombrePaciente;
+            dto.CedulaResponsable = !string.IsNullOrWhiteSpace(dto.CedulaResponsable) ? dto.CedulaResponsable : dto.CedulaPaciente;
+            dto.TelefonoResponsable = !string.IsNullOrWhiteSpace(dto.TelefonoResponsable) ? dto.TelefonoResponsable : (dto.TelefonoPaciente ?? "No especificado");
+            dto.DireccionResponsable = !string.IsNullOrWhiteSpace(dto.DireccionResponsable) ? dto.DireccionResponsable : (dto.DireccionPaciente ?? "No especificada");
+            dto.RelacionResponsable = !string.IsNullOrWhiteSpace(dto.RelacionResponsable) ? dto.RelacionResponsable : "Titular";
+            dto.Conceptos = !string.IsNullOrWhiteSpace(dto.Conceptos) ? dto.Conceptos : "Servicios Clínicos y Hospitalarios";
+            dto.DiasLiquidar = dto.DiasLiquidar > 0 ? dto.DiasLiquidar : 21;
+            dto.Cuotas = dto.Cuotas > 0 ? dto.Cuotas : 1;
+            if (dto.FechaCompromiso == default) dto.FechaCompromiso = DateTime.UtcNow;
+            if (dto.FechaVencimiento == default) dto.FechaVencimiento = dto.FechaCompromiso.AddDays(dto.DiasLiquidar);
+
             var config = await _context.ConfiguracionGeneral.FirstOrDefaultAsync();
             var logoBase64 = config?.LogoBase64;
 

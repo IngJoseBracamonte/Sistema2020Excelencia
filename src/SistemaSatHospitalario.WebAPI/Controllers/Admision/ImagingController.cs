@@ -650,16 +650,16 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
             await _context.SaveChangesAsync(default);
 
             // Broadcast real vía SignalR
-            var patientCedula = (await _context.PacientesAdmision.AsNoTracking()
+            var patientData = await _context.PacientesAdmision.AsNoTracking()
                 .Where(p => p.Id == order.PacienteId)
-                .Select(p => p.CedulaPasaporte)
-                .FirstOrDefaultAsync()) ?? "N/A";
+                .Select(p => new { p.CedulaPasaporte, NombreCompleto = p.NombreCorto })
+                .FirstOrDefaultAsync();
 
             await _hubContext.Clients.All.SendAsync("ReceiveTicketUpdate", new {
                 orderId = order.Id,
                 status = order.Estado.ToString(),
-                patientName = order.Paciente.NombreCompleto,
-                patientCedula = patientCedula,
+                patientName = patientData?.NombreCompleto ?? "N/A",
+                patientCedula = patientData?.CedulaPasaporte ?? "N/A",
                 servicioNombre = order.Estudio,
                 tipoServicio = order.TipoServicio,
                 informe = order.Informe

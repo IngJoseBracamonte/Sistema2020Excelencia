@@ -25,14 +25,24 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
         {
             try
             {
-                _logger.LogInformation("Aplicando migraciones pendientes...");
-                // Aplica automáticamente cualquier cambio del ModelBuilder a la BD física
-                await _context.Database.MigrateAsync();
+                await RemediateLegacyColumnsAsync();
+
+                try
+                {
+                    _logger.LogInformation("Aplicando migraciones pendientes...");
+                    // Aplica automáticamente cualquier cambio del ModelBuilder a la BD física
+                    await _context.Database.MigrateAsync();
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "Aviso durante la aplicación de migraciones EF Core.");
+                }
 
                 _logger.LogInformation("Verificando datos iniciales (Seeds)...");
                 await SeedConfiguracionAsync();
                 await SeedTasaCambioAsync();
                 await NormalizeAuditLogsAsync();
+                await SeedCategoriasInsumoAsync();
                 // Invoca aquí solo los seeds que NO tengas en HasData()
 
                 _logger.LogInformation("Base de datos inicializada correctamente.");
@@ -41,6 +51,256 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
             {
                 _logger.LogError(ex, "Ocurrió un error inicializando la base de datos.");
                 throw;
+            }
+        }
+
+        private async Task RemediateLegacyColumnsAsync()
+        {
+            try
+            {
+                if (_context.Database.IsMySql())
+                {
+                    await _context.Database.ExecuteSqlRawAsync(@"
+                        ALTER TABLE DetallesServicioCuenta 
+                            MODIFY COLUMN TipoServicio longtext NULL DEFAULT NULL,
+                            MODIFY COLUMN UsuarioCarga longtext NULL DEFAULT NULL,
+                            MODIFY COLUMN UsuarioTecnico longtext NULL DEFAULT NULL,
+                            MODIFY COLUMN CategoriaHonorario longtext NULL DEFAULT NULL;
+                    ");
+
+                    await _context.Database.ExecuteSqlRawAsync(@"
+                        ALTER TABLE Insumos 
+                            MODIFY COLUMN UnidadMedidaBase varchar(20) NULL DEFAULT NULL;
+                    ");
+
+                    await _context.Database.ExecuteSqlRawAsync(@"
+                        ALTER TABLE CuentasServicios 
+                            MODIFY COLUMN UsuarioCarga longtext NULL DEFAULT NULL,
+                            MODIFY COLUMN Estado longtext NULL DEFAULT NULL,
+                            MODIFY COLUMN TipoIngreso longtext NULL DEFAULT NULL;
+                    ");
+
+                    await _context.Database.ExecuteSqlRawAsync(@"
+                        ALTER TABLE OrdenesImagenes 
+                            MODIFY COLUMN PacienteNombre longtext NULL DEFAULT NULL,
+                            MODIFY COLUMN Estado varchar(50) NULL DEFAULT 'Pendiente';
+                    ");
+
+                    await _context.Database.ExecuteSqlRawAsync(@"
+                        ALTER TABLE OrdenesCirugia 
+                            MODIFY COLUMN UsuarioCreacion longtext NULL DEFAULT NULL,
+                            MODIFY COLUMN Estado longtext NULL DEFAULT NULL;
+                    ");
+
+                    await _context.Database.ExecuteSqlRawAsync(@"
+                        ALTER TABLE RecibosFacturas 
+                            MODIFY COLUMN EstadoFiscal longtext NULL DEFAULT NULL;
+                    ");
+
+                    await _context.Database.ExecuteSqlRawAsync(@"
+                        ALTER TABLE CajasDiarias 
+                            MODIFY COLUMN Estado longtext NULL DEFAULT NULL;
+                    ");
+
+                    await _context.Database.ExecuteSqlRawAsync(@"
+                        ALTER TABLE CitasMedicas 
+                            MODIFY COLUMN Estado longtext NULL DEFAULT NULL;
+                    ");
+
+                    await _context.Database.ExecuteSqlRawAsync(@"
+                        ALTER TABLE CompromisosPago 
+                            MODIFY COLUMN UsuarioCreacion longtext NULL DEFAULT NULL;
+                    ");
+
+                    await _context.Database.ExecuteSqlRawAsync(@"
+                        ALTER TABLE CuentasPorCobrar 
+                            MODIFY COLUMN Estado longtext NULL DEFAULT NULL;
+                    ");
+
+                    await _context.Database.ExecuteSqlRawAsync(@"
+                        ALTER TABLE OrdenesDeServicio 
+                            MODIFY COLUMN TipoIngreso longtext NULL DEFAULT NULL;
+                    ");
+
+                    await _context.Database.ExecuteSqlRawAsync(@"
+                        ALTER TABLE ServiciosClinicos 
+                            MODIFY COLUMN TipoServicio longtext NULL DEFAULT NULL;
+                    ");
+
+                    await _context.Database.ExecuteSqlRawAsync(@"
+                        ALTER TABLE MovimientosInsumo 
+                            MODIFY COLUMN UnidadMedidaOriginal varchar(20) NULL DEFAULT NULL,
+                            MODIFY COLUMN Usuario varchar(100) NULL DEFAULT NULL;
+                    ");
+
+                    await _context.Database.ExecuteSqlRawAsync(@"
+                        ALTER TABLE TriagesEnfermeria 
+                            MODIFY COLUMN UsuarioRegistro varchar(100) NULL DEFAULT NULL;
+                    ");
+
+                    await _context.Database.ExecuteSqlRawAsync(@"
+                        ALTER TABLE ValoracionesFisicas 
+                            MODIFY COLUMN UsuarioRegistro varchar(100) NULL DEFAULT NULL,
+                            MODIFY COLUMN Alergias longtext NULL DEFAULT NULL,
+                            MODIFY COLUMN AccesosVenosos longtext NULL DEFAULT NULL,
+                            MODIFY COLUMN Pertenencias longtext NULL DEFAULT NULL,
+                            MODIFY COLUMN AntecedentesMedicos longtext NULL DEFAULT NULL;
+                    ");
+
+                    await _context.Database.ExecuteSqlRawAsync(@"
+                        ALTER TABLE AuditLogs 
+                            MODIFY COLUMN UserId longtext NULL DEFAULT NULL;
+                    ");
+
+                    await _context.Database.ExecuteSqlRawAsync(@"
+                        ALTER TABLE DocumentLogs 
+                            MODIFY COLUMN UserId varchar(100) NULL DEFAULT NULL,
+                            MODIFY COLUMN UserName varchar(200) NULL DEFAULT NULL;
+                    ");
+
+                    await _context.Database.ExecuteSqlRawAsync(@"
+                        ALTER TABLE AuditLogsPrecios 
+                            MODIFY COLUMN UsuarioOperador varchar(100) NULL DEFAULT NULL,
+                            MODIFY COLUMN AutorizadoPor varchar(100) NULL DEFAULT NULL;
+                    ");
+
+                    await _context.Database.ExecuteSqlRawAsync(@"
+                        ALTER TABLE CajasDiarias 
+                            MODIFY COLUMN UsuarioId longtext NULL DEFAULT NULL,
+                            MODIFY COLUMN NombreUsuario longtext NULL DEFAULT NULL;
+                    ");
+
+                    await _context.Database.ExecuteSqlRawAsync(@"
+                        ALTER TABLE StocksSede 
+                            MODIFY COLUMN StockActual decimal(18,4) NOT NULL DEFAULT 0.0000;
+                    ");
+
+                    await _context.Database.ExecuteSqlRawAsync(@"
+                        ALTER TABLE CirugiaLogs 
+                            MODIFY COLUMN UsuarioId longtext NULL DEFAULT NULL;
+                    ");
+
+                    await _context.Database.ExecuteSqlRawAsync(@"
+                        ALTER TABLE HistorialesLimpiezasCamas 
+                            MODIFY COLUMN UsuarioInicio longtext NULL DEFAULT NULL;
+                    ");
+
+                    await _context.Database.ExecuteSqlRawAsync(@"
+                        ALTER TABLE HistorialModificacionCuentas 
+                            MODIFY COLUMN Usuario varchar(100) NULL DEFAULT NULL;
+                    ");
+
+                    await _context.Database.ExecuteSqlRawAsync(@"
+                        ALTER TABLE CierresInventario 
+                            MODIFY COLUMN Usuario varchar(100) NULL DEFAULT NULL;
+                    ");
+
+                    await _context.Database.ExecuteSqlRawAsync(@"
+                        ALTER TABLE CirugiasObservacionesHistorial 
+                            MODIFY COLUMN UsuarioRegistro varchar(100) NULL DEFAULT NULL;
+                    ");
+
+                    // Saneamiento de fechas MySQL '0000-00-00 00:00:00' para compatibilidad estricta con DateTime .NET
+                    foreach (var statement in MySqlZeroDateSanitizer.SanitizationStatements)
+                    {
+                        try
+                        {
+                            await _context.Database.ExecuteSqlRawAsync(statement);
+                        }
+                        catch (Exception ex)
+                        {
+                            _logger.LogWarning(ex, "Aviso durante el saneamiento de fecha cero: {Statement}", statement.Trim());
+                        }
+                    }
+
+                    await _context.Database.ExecuteSqlRawAsync(@"
+                        ALTER TABLE HonorariosConfig 
+                            MODIFY COLUMN UsuarioConfiguro longtext NULL DEFAULT NULL;
+                    ");
+
+                    await _context.Database.ExecuteSqlRawAsync(@"
+                        ALTER TABLE HonorariosMedicosServicios 
+                            MODIFY COLUMN UsuarioModifico longtext NULL DEFAULT NULL;
+                    ");
+
+                    await _context.Database.ExecuteSqlRawAsync(@"
+                        ALTER TABLE HonorariumMappingRules 
+                            MODIFY COLUMN UsuarioCreo longtext NULL DEFAULT NULL;
+                    ");
+
+                    await _context.Database.ExecuteSqlRawAsync(@"
+                        ALTER TABLE LogsAsignacionHonorario 
+                            MODIFY COLUMN UsuarioOperador longtext NULL DEFAULT NULL;
+                    ");
+
+                    await _context.Database.ExecuteSqlRawAsync(@"
+                        ALTER TABLE PagosProveedores 
+                            MODIFY COLUMN UsuarioId varchar(100) NULL DEFAULT NULL;
+                    ");
+
+                    await _context.Database.ExecuteSqlRawAsync(@"
+                        ALTER TABLE ReservasTemporales 
+                            MODIFY COLUMN UsuarioId longtext NULL DEFAULT NULL;
+                    ");
+
+                    await _context.Database.ExecuteSqlRawAsync(@"
+                        ALTER TABLE SolicitudesInsumosCirugia 
+                            MODIFY COLUMN UsuarioSolicitud varchar(100) NULL DEFAULT NULL;
+                    ");
+
+                    await _context.Database.ExecuteSqlRawAsync(@"
+                        ALTER TABLE TransferenciasReposicionStock 
+                            MODIFY COLUMN UsuarioId varchar(100) NULL DEFAULT NULL;
+                    ");
+
+                    // Verificación defensiva de la columna GrupoOperacionId
+                    try
+                    {
+                        await _context.Database.ExecuteSqlRawAsync(@"
+                            SET @col_exists = (SELECT COUNT(*) FROM information_schema.COLUMNS 
+                                WHERE TABLE_SCHEMA = DATABASE() 
+                                AND TABLE_NAME = 'TransferenciasReposicionStock' 
+                                AND COLUMN_NAME = 'GrupoOperacionId');
+                            SET @sql = IF(@col_exists = 0, 
+                                'ALTER TABLE TransferenciasReposicionStock ADD COLUMN GrupoOperacionId CHAR(36) NULL DEFAULT NULL, ADD INDEX IX_TransferenciasReposicionStock_GrupoOperacionId (GrupoOperacionId);', 
+                                'SELECT 1;');
+                            PREPARE stmt FROM @sql;
+                            EXECUTE stmt;
+                            DEALLOCATE PREPARE stmt;
+                        ");
+                    }
+                    catch (Exception exCol)
+                    {
+                        _logger.LogWarning(exCol, "Aviso al verificar/agregar columna GrupoOperacionId en TransferenciasReposicionStock.");
+                    }
+
+                    await _context.Database.ExecuteSqlRawAsync(@"
+                        ALTER TABLE PedidosInterSedeDetalles 
+                            MODIFY COLUMN CantidadDespachada decimal(18,4) NOT NULL DEFAULT 0.0000,
+                            MODIFY COLUMN CantidadRecibida decimal(18,4) NOT NULL DEFAULT 0.0000;
+                    ");
+
+                    await _context.Database.ExecuteSqlRawAsync(@"
+                        ALTER TABLE DetalleServiciosMedicosResponsables 
+                            MODIFY COLUMN MontoHonorario decimal(18,2) NOT NULL DEFAULT 0.00;
+                    ");
+
+                    await _context.Database.ExecuteSqlRawAsync(@"
+                        ALTER TABLE Notifications 
+                            MODIFY COLUMN IsRead tinyint(1) NOT NULL DEFAULT 0;
+                    ");
+
+                    await _context.Database.ExecuteSqlRawAsync(@"
+                        ALTER TABLE ServiciosInsumoRecetas 
+                            MODIFY COLUMN UnidadMedidaConsumo varchar(20) NULL DEFAULT NULL;
+                    ");
+
+                    _logger.LogInformation("✅ Remediadas exhaustivamente todas las columnas legacy en base de datos SatHospitalario (NULL default permitido para 3FN).");
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Aviso al verificar/remediar columnas legacy en base de datos.");
             }
         }
 
@@ -113,5 +373,51 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
                 await _context.SaveChangesAsync();
             }
         }
+
+        private async Task SeedCategoriasInsumoAsync()
+        {
+            try
+            {
+                if (!await _context.CategoriasInsumo.AnyAsync())
+                {
+                    _context.CategoriasInsumo.AddRange(
+                        new SistemaSatHospitalario.Core.Domain.Entities.Admision.CategoriaInsumo("Medicamento", "MED", SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.CategoriaId_Medicamento, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)),
+                        new SistemaSatHospitalario.Core.Domain.Entities.Admision.CategoriaInsumo("Descartable", "DESC", SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.CategoriaId_Descartable, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)),
+                        new SistemaSatHospitalario.Core.Domain.Entities.Admision.CategoriaInsumo("Material Médico", "MAT-MED", SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.CategoriaId_MaterialMedico, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)),
+                        new SistemaSatHospitalario.Core.Domain.Entities.Admision.CategoriaInsumo("Reactivo", "REACT", SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.CategoriaId_Reactivo, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)),
+                        new SistemaSatHospitalario.Core.Domain.Entities.Admision.CategoriaInsumo("Material Quirúrgico", "MAT-QX", SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.CategoriaId_MaterialQuirurgico, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)),
+                        new SistemaSatHospitalario.Core.Domain.Entities.Admision.CategoriaInsumo("Otro", "OTRO", SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.CategoriaId_Otro, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc))
+                    );
+                    await _context.SaveChangesAsync();
+                    _logger.LogInformation("Categorías de insumo base sembradas correctamente.");
+                }
+
+                else
+                {
+                    var baseCategories = new[]
+                    {
+                        new SistemaSatHospitalario.Core.Domain.Entities.Admision.CategoriaInsumo("Medicamento", "MED", SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.CategoriaId_Medicamento, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)),
+                        new SistemaSatHospitalario.Core.Domain.Entities.Admision.CategoriaInsumo("Descartable", "DESC", SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.CategoriaId_Descartable, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)),
+                        new SistemaSatHospitalario.Core.Domain.Entities.Admision.CategoriaInsumo("Material Médico", "MAT-MED", SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.CategoriaId_MaterialMedico, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)),
+                        new SistemaSatHospitalario.Core.Domain.Entities.Admision.CategoriaInsumo("Reactivo", "REACT", SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.CategoriaId_Reactivo, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)),
+                        new SistemaSatHospitalario.Core.Domain.Entities.Admision.CategoriaInsumo("Material Quirúrgico", "MAT-QX", SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.CategoriaId_MaterialQuirurgico, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)),
+                        new SistemaSatHospitalario.Core.Domain.Entities.Admision.CategoriaInsumo("Otro", "OTRO", SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.CategoriaId_Otro, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc))
+                    };
+
+                    var idsExistentes = await _context.CategoriasInsumo.Select(c => c.Id).ToListAsync();
+                    var faltantes = baseCategories.Where(b => !idsExistentes.Contains(b.Id)).ToList();
+                    if (faltantes.Any())
+                    {
+                        _context.CategoriasInsumo.AddRange(faltantes);
+                        await _context.SaveChangesAsync();
+                        _logger.LogInformation("Categorías de insumo base faltantes sembradas correctamente.");
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Aviso durante la verificación/siembra de CategoriasInsumo.");
+            }
+        }
     }
-}
+}

@@ -69,6 +69,42 @@ describe('InventoryService', () => {
     req.flush({ success: true });
   });
 
+  it('procesarReposicion should post batch items with individual observations', () => {
+    const batchRequest: ProcesarReposicionRequest = {
+      sedeOrigenId: 'sede-orig-1',
+      sedeDestinoId: 'sede-dest-2',
+      motivo: 'Devolución por Talla / Calibre Incorrecto',
+      items: [
+        {
+          insumoId: 'ins-1',
+          insumoNombre: 'Guantes Talla 7.5',
+          insumoCodigo: 'GUA75',
+          cantidad: 2,
+          observaciones: 'Cambio a 8.0'
+        },
+        {
+          insumoId: 'ins-2',
+          insumoNombre: 'Jeringa 10ml',
+          insumoCodigo: 'JER10',
+          cantidad: 5,
+          observaciones: 'Sobrante de pabellon'
+        }
+      ]
+    };
+
+    service.procesarReposicion(batchRequest).subscribe(res => {
+      expect(res.success).toBeTrue();
+    });
+
+    const req = httpMock.expectOne(`${environment.apiUrl}/api/Inventario/Reposicion`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual(batchRequest);
+    expect(req.request.body.items.length).toBe(2);
+    expect(req.request.body.items[0].observaciones).toBe('Cambio a 8.0');
+    expect(req.request.body.items[1].observaciones).toBe('Sobrante de pabellon');
+    req.flush({ success: true });
+  });
+
   it('getReposicionesHistorial should fetch and update reposicionesHistorial signal', () => {
     const mockHistorial: TransferenciaReposicionItem[] = [
       {

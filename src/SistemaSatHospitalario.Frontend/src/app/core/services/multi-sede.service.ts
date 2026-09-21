@@ -77,6 +77,7 @@ export interface SedeDto {
   id: string;
   nombre: string;
   codigo: string;
+  esPrincipal: boolean;
   activo: boolean;
 }
 @Injectable({ providedIn: 'root' })

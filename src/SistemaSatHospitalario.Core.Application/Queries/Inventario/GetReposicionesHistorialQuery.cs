@@ -24,6 +24,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Inventario
         public DateTime FechaTransferencia { get; set; }
         public string UsuarioId { get; set; } = string.Empty;
         public string? Observaciones { get; set; }
+        public Guid? GrupoOperacionId { get; set; }
     }
 
     public class GetReposicionesHistorialQuery : IRequest<List<TransferenciaReposicionDto>>
@@ -95,7 +96,8 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Inventario
                     Motivo = t.Motivo,
                     FechaTransferencia = t.FechaTransferencia,
                     UsuarioId = t.UsuarioIdentityId.ToString(),
-                    Observaciones = t.Observaciones
+                    Observaciones = t.Observaciones,
+                    GrupoOperacionId = t.GrupoOperacionId
                 })
                 .ToListAsync(cancellationToken);
         }

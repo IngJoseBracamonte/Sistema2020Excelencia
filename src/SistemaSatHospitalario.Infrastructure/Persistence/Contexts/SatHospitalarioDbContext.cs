@@ -146,11 +146,37 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Contexts
             }
         }
 
+        protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+        {
+            base.ConfigureConventions(configurationBuilder);
+
+            configurationBuilder.Properties<DateTime?>()
+                .HaveConversion<SistemaSatHospitalario.Infrastructure.Persistence.Conventions.NullableDateTimeZeroConverter>();
+
+            configurationBuilder.Properties<DateTime>()
+                .HaveConversion<SistemaSatHospitalario.Infrastructure.Persistence.Conventions.DateTimeZeroConverter>();
+        }
+
         protected override void OnModelCreating(ModelBuilder builder)
         {
             base.OnModelCreating(builder);
 
             builder.Ignore<DomainEvent>();
+
+            builder.Entity<Medico>(entity =>
+            {
+                entity.ToTable("Medicos");
+                entity.HasKey(m => m.Id);
+                entity.Property(m => m.Nombre).HasMaxLength(150).IsRequired();
+                entity.Property(m => m.Activo).IsRequired().HasDefaultValue(true).ValueGeneratedNever();
+                entity.Property(m => m.HonorarioBase).HasPrecision(18, 2).HasDefaultValue(0m).ValueGeneratedNever();
+                entity.Property(m => m.IntervaloTurnoMinutos).HasDefaultValue(30).ValueGeneratedNever();
+                entity.Property(m => m.Telefono).HasMaxLength(30);
+                entity.HasOne(m => m.Especialidad)
+                    .WithMany()
+                    .HasForeignKey(m => m.EspecialidadId)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
 
             builder.Entity<CajaDiaria>(entity =>
             {
@@ -1308,7 +1334,9 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Contexts
                 entity.Property(o => o.ObservacionesMedico).HasMaxLength(1000);
                 entity.Property(o => o.Informe).HasColumnType("text");
 
-                entity.Property(o => o.Estado).HasConversion<int>().IsRequired();
+                entity.Property(o => o.Estado)
+                    .HasConversion<string>()
+                    .HasMaxLength(50);
                 entity.Property(o => o.EsDirecta).IsRequired().HasDefaultValue(false);
                 entity.Property(o => o.RequiereValidacion).IsRequired().HasDefaultValue(false);
                 entity.Property(o => o.Validada).IsRequired().HasDefaultValue(false);
@@ -2361,11 +2389,13 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Contexts
                     .OnDelete(DeleteBehavior.Restrict);
 
                 entity.Property(t => t.UsuarioIdentityId).HasColumnType("char(36)");
+                entity.Property(t => t.GrupoOperacionId).HasColumnType("char(36)");
 
                 entity.HasIndex(t => t.InsumoId);
                 entity.HasIndex(t => t.SedeOrigenId);
                 entity.HasIndex(t => t.SedeDestinoId);
                 entity.HasIndex(t => t.UsuarioIdentityId);
+                entity.HasIndex(t => t.GrupoOperacionId);
                 entity.HasIndex(t => t.FechaTransferencia);
                 entity.HasIndex(t => new { t.SedeOrigenId, t.SedeDestinoId, t.FechaTransferencia });
             });

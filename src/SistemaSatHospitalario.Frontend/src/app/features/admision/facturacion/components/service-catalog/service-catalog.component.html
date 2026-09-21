@@ -132,6 +132,16 @@
                                         <lucide-icon name="zap" class="w-2.5 h-2.5"></lucide-icon>
                                         Sugerido
                                     </div>
+                                    <div *ngIf="s.esServicioInforme"
+                                        class="bg-sky-500/10 text-sky-400 text-[7px] px-2 py-0.5 rounded-lg font-black uppercase tracking-tighter flex items-center gap-1 border border-sky-500/20">
+                                        <lucide-icon name="file-text" class="w-2.5 h-2.5"></lucide-icon>
+                                        Informe
+                                    </div>
+                                    <div *ngIf="!s.esServicioInforme && (s.requiereInforme || s.isImagingStudy)"
+                                        class="bg-amber-500/10 text-amber-400 text-[7px] px-2 py-0.5 rounded-lg font-black uppercase tracking-tighter flex items-center gap-1 border border-amber-500/20">
+                                        <lucide-icon name="file-text" class="w-2.5 h-2.5"></lucide-icon>
+                                        Requiere Informe
+                                    </div>
                                 </div>
                                 <div class="flex items-center gap-3 mt-1">
                                     <p class="text-[9px] text-muted font-bold uppercase tracking-widest">{{ s.tipo }}

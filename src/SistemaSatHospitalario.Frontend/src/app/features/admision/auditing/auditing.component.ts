@@ -29,6 +29,8 @@ import { ReceivablesService, PendingAR } from '../../../core/services/receivable
 import { ConveniosService } from '../../../core/services/convenios.service';
 import { MedicoService } from '../../../core/services/medico.service';
 import { environment } from '../../../../environments/environment';
+import { AUDITING_TABS, AuditingTabType } from '../../../core/constants/module-tabs.constants';
+import { TIPO_INGRESO, TipoIngresoType, esTipoIngresoAcumulativo } from '../../../core/constants/tipo-ingreso.constants';
 
 @Component({
   selector: 'app-auditing',
@@ -38,6 +40,9 @@ import { environment } from '../../../../environments/environment';
   styleUrl: './auditing.component.css'
 })
 export class AuditingComponent implements OnInit {
+  // Constantes de tabs disponibles para template
+  public readonly TABS = AUDITING_TABS;
+
   readonly icons = {
     DollarSign,
     Search,
@@ -67,7 +72,7 @@ export class AuditingComponent implements OnInit {
   private route = inject(ActivatedRoute);
 
   // Tabs layout
-  public currentTab = signal<'cuentas' | 'ordenes-directas' | 'cargas-enfermeria'>('cuentas');
+  public currentTab = signal<AuditingTabType>(AUDITING_TABS.CUENTAS);
 
   // --- TAB 3: CARGAS DE ENFERMERÍA ---
   public nurseAuditData = signal<any[]>([]);
@@ -103,6 +108,9 @@ export class AuditingComponent implements OnInit {
   public filterDirectType = signal<string>('ALL'); // ALL, RX, TOMO
   public expandedDirectRows = signal<Set<number>>(new Set<number>());
 
+  // Constantes de tipos de ingreso disponibles para template
+  public readonly TIPOS_INGRESO = TIPO_INGRESO;
+
   // Modal de Validación
   public showValidationModal = signal<boolean>(false);
   public selectedDirectOrder = signal<any | null>(null);
@@ -110,7 +118,7 @@ export class AuditingComponent implements OnInit {
   public selectedService = signal<any | null>(null);
   public overridePrecio = signal<number | null>(null);
   public overrideHonorario = signal<number | null>(null);
-  public tipoIngresoVal = signal<string>('Particular'); // Particular, Seguro, Hospitalizacion, Emergencia
+  public tipoIngresoVal = signal<TipoIngresoType>(TIPO_INGRESO.PARTICULAR);
   public modalidadIngresoVal = signal<'Particular' | 'Convenio'>('Particular');
   public convenioIdVal = signal<number | null>(null);
   public convenios = signal<any[]>([]);
@@ -151,17 +159,21 @@ export class AuditingComponent implements OnInit {
     });
   }
 
-  public setTab(tab: 'cuentas' | 'ordenes-directas' | 'cargas-enfermeria') {
+  public setTab(tab: AuditingTabType) {
     this.currentTab.set(tab);
     this.expandedRows.set(new Set());
     this.expandedDirectRows.set(new Set());
     
-    if (tab === 'cuentas') {
-      this.refresh();
-    } else if (tab === 'ordenes-directas') {
-      this.loadPendingDirectOrders();
-    } else if (tab === 'cargas-enfermeria') {
-      this.loadNurseAuditReport();
+    switch (tab) {
+      case AUDITING_TABS.CUENTAS:
+        this.refresh();
+        break;
+      case AUDITING_TABS.ORDENES_DIRECTAS:
+        this.loadPendingDirectOrders();
+        break;
+      case AUDITING_TABS.CARGAS_ENFERMERIA:
+        this.loadNurseAuditReport();
+        break;
     }
   }
 
@@ -336,8 +348,8 @@ export class AuditingComponent implements OnInit {
       payload.cuentaId = null;
       payload.tipoIngreso = this.tipoIngresoVal();
       
-      const isSeguro = this.tipoIngresoVal() === 'Seguro';
-      const isCumulative = this.tipoIngresoVal() === 'Hospitalizacion' || this.tipoIngresoVal() === 'Emergencia';
+      const isSeguro = this.tipoIngresoVal() === TIPO_INGRESO.SEGURO;
+      const isCumulative = esTipoIngresoAcumulativo(this.tipoIngresoVal());
       const hasConvenio = isSeguro || (isCumulative && this.modalidadIngresoVal() === 'Convenio');
       
       if (hasConvenio && this.convenioIdVal()) {

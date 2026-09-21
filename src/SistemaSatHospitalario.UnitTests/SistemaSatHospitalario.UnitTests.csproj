@@ -13,6 +13,7 @@
     <ProjectReference Include="..\SistemaSatHospitalario.Core.Domain\SistemaSatHospitalario.Core.Domain.csproj" />
     <ProjectReference Include="..\SistemaSatHospitalario.Infrastructure\SistemaSatHospitalario.Infrastructure.csproj" />
     <ProjectReference Include="..\SistemaSatHospitalario.ServiceDefaults\SistemaSatHospitalario.ServiceDefaults.csproj" />
+    <ProjectReference Include="..\SistemaSatHospitalario.WebAPI\SistemaSatHospitalario.WebAPI.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -26,38 +26,34 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
 
         public async Task<bool> Handle(UpdateTasaCambioCommand request, CancellationToken cancellationToken)
         {
-            using var transaction = await _context.BeginTransactionAsync(cancellationToken);
-            try
+            if (request.Monto <= 0)
             {
-                // 1. Sanear base de datos: desactivar todas las previas (independientemente de estado actual)
-                var todasLasTasas = await _context.TasaCambio
-                    .ToListAsync(cancellationToken);
-
-                foreach (var t in todasLasTasas)
-                {
-                    t.Deactivate();
-                }
-
-                // 2. Agregar nueva tasa
-                var nuevaTasa = new TasaCambio(request.Monto);
-                _context.TasaCambio.Add(nuevaTasa);
-
-                var success = await _context.SaveChangesAsync(cancellationToken) > 0;
-                
-                if (success)
-                {
-                    await transaction.CommitAsync(cancellationToken);
-                    await _notificationService.NotifyTasaUpdatedAsync(request.Monto, cancellationToken);
-                    return true;
-                }
-
-                return false;
+                throw new ArgumentException("El monto de la tasa de cambio debe ser mayor a cero.", nameof(request.Monto));
             }
-            catch
+
+            // 1. Sanear base de datos: desactivar todas las previas (independientemente de estado actual)
+            var todasLasTasas = await _context.TasaCambio
+                .ToListAsync(cancellationToken);
+
+            foreach (var t in todasLasTasas)
             {
-                await transaction.RollbackAsync(cancellationToken);
-                throw;
+                t.Deactivate();
             }
+
+            // 2. Agregar nueva tasa
+            var nuevaTasa = new TasaCambio(request.Monto);
+            _context.TasaCambio.Add(nuevaTasa);
+
+            // 3. Persistencia atómica inherente de EF Core (compatible con MySqlRetryingExecutionStrategy)
+            var success = await _context.SaveChangesAsync(cancellationToken) > 0;
+            
+            if (success)
+            {
+                await _notificationService.NotifyTasaUpdatedAsync(request.Monto, cancellationToken);
+                return true;
+            }
+
+            return false;
         }
     }
 }

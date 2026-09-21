@@ -20,7 +20,7 @@ import { LucideAngularModule } from 'lucide-angular';
         
         <div class="flex flex-col items-center text-center space-y-6">
           <div class="p-5 bg-rose-500/10 rounded-full">
-            <lucide-icon name="shield-lock" class="w-12 h-12 text-rose-500"></lucide-icon>
+            <lucide-icon name="shield-alert" class="w-12 h-12 text-rose-500"></lucide-icon>
           </div>
           
           <div class="space-y-2">

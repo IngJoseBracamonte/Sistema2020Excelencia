@@ -89,24 +89,27 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                     return cuentaId;
                 }
 
-                var cuentaAbierta = await _context.CuentasServicios
-                    .FirstOrDefaultAsync(cuenta => cuenta.PacienteId == request.PacienteId && cuenta.EstadoId == EstadoCuentaConstants.AbiertaId, cancellationToken);
-                if (cuentaAbierta != null)
+                var cuentaAbiertaId = await _context.CuentasServicios
+                    .Where(cuenta => cuenta.PacienteId == request.PacienteId && cuenta.EstadoId == EstadoCuentaConstants.AbiertaId)
+                    .Select(cuenta => (Guid?)cuenta.Id)
+                    .FirstOrDefaultAsync(cancellationToken);
+
+                if (cuentaAbiertaId.HasValue && cuentaAbiertaId.Value != Guid.Empty)
                 {
-                    return cuentaAbierta.Id;
+                    return cuentaAbiertaId.Value;
                 }
 
-            var nuevaCuenta = new CuentaServicios(
-             pacienteId: request.PacienteId,
-             tipoIngreso: "Hospitalizacion", // o "Cirugia" si tu catálogo lo contempla
-             convenioId: null,
-             areaClinicaId: request.AreaClinicaId,
-             subAreaClinica: "Pabellón Quirúrgico",
-             medicoId: request.MedicoId != Guid.Empty ? request.MedicoId : null,
-             usuarioCargaId: _currentUserService.UserId
-            );
+                var nuevaCuenta = new CuentaServicios(
+                    pacienteId: request.PacienteId,
+                    tipoIngreso: "Hospitalizacion",
+                    convenioId: null,
+                    areaClinicaId: request.AreaClinicaId,
+                    subAreaClinica: "Pabellón Quirúrgico",
+                    medicoId: request.MedicoId != Guid.Empty ? request.MedicoId : null,
+                    usuarioCargaId: _currentUserService.UserId
+                );
 
-            _context.CuentasServicios.Add(nuevaCuenta);
+                _context.CuentasServicios.Add(nuevaCuenta);
                 await _context.SaveChangesAsync(cancellationToken);
                 return nuevaCuenta.Id;
             }
@@ -133,14 +136,16 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                     return;
                 }
 
-                var medico = await _context.Medicos
-                    .Include(item => item.Especialidad)
-                    .FirstOrDefaultAsync(item => item.Id == request.MedicoId, cancellationToken);
-                var especialidadId = medico?.EspecialidadId ?? Guid.Empty;
+                var especialidadId = await _context.Medicos
+                    .Where(item => item.Id == request.MedicoId)
+                    .Select(item => item.EspecialidadId)
+                    .FirstOrDefaultAsync(cancellationToken);
 
                 if (especialidadId == Guid.Empty)
                 {
-                    especialidadId = (await _context.Especialidades.FirstOrDefaultAsync(cancellationToken))?.Id ?? Guid.Empty;
+                    especialidadId = await _context.Especialidades
+                        .Select(e => e.Id)
+                        .FirstOrDefaultAsync(cancellationToken);
                 }
 
                 if (especialidadId != Guid.Empty)
@@ -161,13 +166,14 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
 
             private async Task AgregarRequisitosActivosAsync(OrdenCirugia orden, CancellationToken cancellationToken)
             {
-                var requisitos = await _context.RequisitosCirugia
+                var requisitosIds = await _context.RequisitosCirugia
                     .Where(requisito => requisito.EsActivo)
+                    .Select(requisito => requisito.Id)
                     .ToListAsync(cancellationToken);
 
-                foreach (var requisito in requisitos)
+                foreach (var requisitoId in requisitosIds)
                 {
-                    orden.AgregarRequisito(requisito.Id, cumplido: false);
+                    orden.AgregarRequisito(requisitoId, cumplido: false);
                 }
             }
 

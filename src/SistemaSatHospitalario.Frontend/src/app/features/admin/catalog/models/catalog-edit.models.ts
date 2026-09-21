@@ -1,12 +1,62 @@
-export type CatalogEditorType = 
-  | 'SERVICIO'
-  | 'CONSULTA'
-  | 'MEDICAMENTO'
-  | 'TOMOGRAFIA'
-  | 'PROCEDIMIENTO'
-  | 'CIRUGIA'
-  | 'LABORATORIO'
-  | 'HOSPITALARIO';
+export const CATALOG_EDITOR_TYPES = {
+  SERVICIO: 'SERVICIO',
+  CONSULTA: 'CONSULTA',
+  MEDICAMENTO: 'MEDICAMENTO',
+  TOMOGRAFIA: 'TOMOGRAFIA',
+  PROCEDIMIENTO: 'PROCEDIMIENTO',
+  CIRUGIA: 'CIRUGIA',
+  LABORATORIO: 'LABORATORIO',
+  HOSPITALARIO: 'HOSPITALARIO',
+  RX: 'RX',
+  INFORME: 'INFORME'
+} as const;
+
+export type CatalogEditorType = typeof CATALOG_EDITOR_TYPES[keyof typeof CATALOG_EDITOR_TYPES];
+
+export interface CatalogItemPayload {
+  descripcion: string;
+  codigo: string;
+  precioUsd: number;
+  honorarioBase: number;
+  tipo: CatalogEditorType | string;
+  activo: boolean;
+  honorariosMedicos: { medicoId: string; honorario: number }[];
+  sugerenciasIds: string[];
+  requiereInventario: boolean;
+  [key: string]: any;
+}
+
+export function formatAndSanitizeCatalogItem(raw: {
+  nombre?: string;
+  descripcion?: string;
+  codigo?: string;
+  precioBaseUsd?: number;
+  precioUsd?: number;
+  honorarioBase?: number;
+  tipo?: string;
+  activo?: boolean;
+  honorariosMedicos?: any[];
+  sugerenciasIds?: string[];
+  bomLines?: any[];
+  requiereInventario?: boolean;
+  [key: string]: any;
+}, defaultTipo: CatalogEditorType): CatalogItemPayload {
+  return {
+    ...raw,
+    descripcion: (raw.descripcion || raw.nombre || '').trim(),
+    codigo: (raw.codigo || '').trim().toUpperCase(),
+    precioUsd: Math.max(0, Number(raw.precioUsd ?? raw.precioBaseUsd ?? 0) || 0),
+    honorarioBase: Math.max(0, Number(raw.honorarioBase ?? 0) || 0),
+    tipo: raw.tipo || defaultTipo,
+    activo: raw.activo ?? true,
+    honorariosMedicos: (raw.honorariosMedicos || []).map((h: any) => ({
+      medicoId: h.medicoId,
+      honorario: Math.max(0, Number(h.honorario ?? h.honorarioUsd ?? 0) || 0)
+    })),
+    sugerenciasIds: (raw.sugerenciasIds || []).filter((id: any) => !!id),
+    requiereInventario: (raw.bomLines?.length ?? 0) > 0 || Boolean(raw.requiereInventario)
+  };
+}
 
 export type AreaHospitalaria = 'EMERGENCIA' | 'HOSPITALIZACION' | 'UCI';
 

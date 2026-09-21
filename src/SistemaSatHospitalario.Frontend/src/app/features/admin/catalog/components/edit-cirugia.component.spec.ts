@@ -80,5 +80,23 @@ describe('EditCirugiaComponent (Surgical & Operating Room Flow)', () => {
     expect(component.codigo()).toBe('CIR-APP-01');
     expect(component.precioBaseUsd()).toBe(450);
   });
+
+  it('debería sanitizar los datos antes de guardar con CATALOG_EDITOR_TYPES.CIRUGIA', () => {
+    component.nombre.set('  Cirugia Test  ');
+    component.codigo.set('  cir-test  ');
+    component.precioBaseUsd.set(300);
+    component.honorarioBase.set(100);
+
+    component.save();
+
+    expect(mockCatalogService.createItem).toHaveBeenCalledWith(jasmine.objectContaining({
+      descripcion: 'Cirugia Test',
+      codigo: 'CIR-TEST',
+      precioUsd: 300,
+      honorarioBase: 100,
+      tipo: 'CIRUGIA',
+      activo: true
+    }));
+  });
 });
 

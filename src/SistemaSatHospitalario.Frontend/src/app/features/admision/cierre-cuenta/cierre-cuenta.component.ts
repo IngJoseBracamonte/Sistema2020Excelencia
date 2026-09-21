@@ -896,7 +896,22 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
         this.actionMessage.set('Tasa de cambio actualizada con éxito.');
         setTimeout(() => this.actionMessage.set(null), 3000);
       },
-      error: () => this.errorMessage.set('Error al actualizar la tasa de cambio.')
+      error: (err) => {
+        let errorMsg = 'Error al actualizar la tasa de cambio.';
+        if (err.error?.error) {
+          errorMsg = err.error.error;
+        } else if (err.error?.Error) {
+          errorMsg = err.error.Error;
+        } else if (err.error?.message) {
+          errorMsg = err.error.message;
+        } else if (err.error?.errors && typeof err.error.errors === 'object') {
+          const errList = Object.values(err.error.errors).flat();
+          errorMsg = errList.join(' | ');
+        } else if (err.message) {
+          errorMsg = err.message;
+        }
+        this.errorMessage.set(errorMsg);
+      }
     });
   }
 

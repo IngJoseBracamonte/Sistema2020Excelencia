@@ -29,6 +29,7 @@ export interface Insumo {
   costoUnitarioBaseUSD: number;
   permiteFraccionamiento?: boolean;
   categoria?: string;
+  categoriaInsumoId?: string;
   isDeleted?: boolean;
   fechaInactivacion?: string;
   ocultoEnTraslados?: boolean;
@@ -104,6 +105,7 @@ export interface CreateInsumo {
   costoUnitarioBaseUSD: number;
   permiteFraccionamiento?: boolean;
   categoria?: string;
+  categoriaInsumoId?: string;
   reactivosCombinados?: string;
   indicaciones?: string;
   fechaVencimiento?: string;
@@ -115,6 +117,7 @@ export interface UpdateInsumo {
   costoUnitarioBaseUSD: number;
   permiteFraccionamiento?: boolean;
   categoria?: string;
+  categoriaInsumoId?: string;
   reactivosCombinados?: string;
   indicaciones?: string;
   fechaVencimiento?: string;
@@ -177,6 +180,14 @@ export interface RecordPurchase {
   items: PurchaseItem[];
 }
 
+export interface ItemTransferenciaReposicion {
+  insumoId: string;
+  insumoNombre: string;
+  insumoCodigo: string;
+  cantidad: number;
+  observaciones?: string;
+}
+
 export interface TransferenciaReposicionItem {
   id: string;
   insumoId: string;
@@ -191,14 +202,17 @@ export interface TransferenciaReposicionItem {
   fechaTransferencia: string;
   usuarioId: string;
   observaciones?: string;
+  grupoOperacionId?: string;
 }
 
 export interface ProcesarReposicionRequest {
-  insumoId: string;
   sedeOrigenId: string;
   sedeDestinoId: string;
-  cantidad: number;
   motivo?: string;
+  items?: ItemTransferenciaReposicion[];
+  // Campos opcionales para compatibilidad hacia atrás
+  insumoId?: string;
+  cantidad?: number;
   observaciones?: string;
 }
 

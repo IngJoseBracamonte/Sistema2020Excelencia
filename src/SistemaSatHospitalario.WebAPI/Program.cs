@@ -74,6 +74,9 @@ try
         {
             options.JsonSerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter());
             options.JsonSerializerOptions.Converters.Add(new NullableGuidJsonConverter());
+            options.JsonSerializerOptions.Converters.Add(new GuidJsonConverter());
+            options.JsonSerializerOptions.Converters.Add(new NullableDateTimeJsonConverter());
+            options.JsonSerializerOptions.Converters.Add(new DateTimeJsonConverter());
         });
 
     // Business & Data Layers

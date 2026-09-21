@@ -1,0 +1,167 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { TrasladosDestinoComponent } from './traslados-destino.component';
+import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
+import { SedeDto } from '../../../../core/services/multi-sede.service';
+
+describe('TrasladosDestinoComponent - Relación 1:N y Exclusión de Área Actual', () => {
+  let component: TrasladosDestinoComponent;
+  let fixture: ComponentFixture<TrasladosDestinoComponent>;
+  let httpMock: HttpTestingController;
+
+  const mockSedes: SedeDto[] = [
+    {
+      id: 'sede-principal-1',
+      codigo: 'PRINCIPAL',
+      nombre: 'Almacen Principal',
+      esPrincipal: true,
+      activo: true
+    },
+    {
+      id: 'sede-emergencia-2',
+      codigo: 'EMERGENCIA',
+      nombre: 'Área de Emergencia',
+      esPrincipal: false,
+      activo: true
+    },
+    {
+      id: 'sede-hosp-3',
+      codigo: 'HOSPITALIZACION',
+      nombre: 'Área de Hospitalización',
+      esPrincipal: false,
+      activo: true
+    },
+    {
+      id: 'sede-uci-4',
+      codigo: 'UCI',
+      nombre: 'Unidad de Cuidados Intensivos',
+      esPrincipal: false,
+      activo: true
+    }
+  ];
+
+  const mockCamasDisponibles = [
+    {
+      camaId: 'cama-emg-01',
+      codigo: 'BOX-01',
+      nombre: 'Box Emergencia 1',
+      sedeId: 'sede-emergencia-2',
+      sedeNombre: 'Área de Emergencia',
+      estado: 'Disponible'
+    },
+    {
+      camaId: 'cama-hosp-101',
+      codigo: 'HAB-101',
+      nombre: 'Habitación 101',
+      sedeId: 'sede-hosp-3',
+      sedeNombre: 'Área de Hospitalización',
+      estado: 'Disponible'
+    },
+    {
+      camaId: 'cama-hosp-102',
+      codigo: 'HAB-102',
+      nombre: 'Habitación 102',
+      sedeId: 'sede-hosp-3',
+      sedeNombre: 'Área de Hospitalización',
+      estado: 'Disponible'
+    },
+    {
+      camaId: 'cama-uci-01',
+      codigo: 'UCI-01',
+      nombre: 'Cama UCI 1',
+      sedeId: 'sede-uci-4',
+      sedeNombre: 'Unidad de Cuidados Intensivos',
+      estado: 'Disponible'
+    }
+  ];
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [TrasladosDestinoComponent, HttpClientTestingModule]
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(TrasladosDestinoComponent);
+    component = fixture.componentInstance;
+    httpMock = TestBed.inject(HttpTestingController);
+
+    component.sedes = [...mockSedes];
+    component.camasDisponibles = [...mockCamasDisponibles];
+    component.modoTraslado.set('TRASLADO_AREA');
+  });
+
+  afterEach(() => {
+    httpMock.verify();
+  });
+
+  it('debe excluir el área actual del paciente y el almacén principal de areasDestinoDisponibles', () => {
+    // Paciente actualmente en Emergencia
+    component.selectedAccount = {
+      cuentaId: 'cuenta-100',
+      tipoIngreso: 'Emergencia',
+      subAreaClinica: 'Área de Emergencia',
+      areaClinicaId: 'cama-emg-01'
+    };
+    fixture.detectChanges();
+
+    const destinos = component.areasDestinoDisponibles();
+
+    // No debe contener Almacen Principal ni Emergencia
+    expect(destinos.some(d => d.codigo === 'PRINCIPAL')).toBeFalse();
+    expect(destinos.some(d => d.codigo === 'EMERGENCIA')).toBeFalse();
+
+    // Debe contener Hospitalización y UCI
+    expect(destinos.some(d => d.codigo === 'HOSPITALIZACION')).toBeTrue();
+    expect(destinos.some(d => d.codigo === 'UCI')).toBeTrue();
+  });
+
+  it('debe filtrar las camas disponibles en relación 1:N al seleccionar un área destino', () => {
+    component.selectedAccount = {
+      cuentaId: 'cuenta-100',
+      tipoIngreso: 'Emergencia',
+      subAreaClinica: 'Área de Emergencia',
+      areaClinicaId: 'cama-emg-01'
+    };
+    fixture.detectChanges();
+
+    // Antes de seleccionar área, no hay camas en filteredCamas para TRASLADO_AREA
+    expect(component.filteredCamas().length).toBe(0);
+
+    // Selecciona Hospitalización (sede-hosp-3)
+    component.onAreaDestinoChange('sede-hosp-3');
+    fixture.detectChanges();
+
+    const camasHosp = component.filteredCamas();
+    expect(camasHosp.length).toBe(2);
+    expect(camasHosp.every(c => c.sedeId === 'sede-hosp-3')).toBeTrue();
+    expect(camasHosp.some(c => c.camaId === 'cama-hosp-101')).toBeTrue();
+    expect(camasHosp.some(c => c.camaId === 'cama-hosp-102')).toBeTrue();
+
+    // Cambia a UCI (sede-uci-4)
+    component.onAreaDestinoChange('sede-uci-4');
+    fixture.detectChanges();
+
+    const camasUci = component.filteredCamas();
+    expect(camasUci.length).toBe(1);
+    expect(camasUci[0].camaId).toBe('cama-uci-01');
+  });
+
+  it('debe emitir error si se intenta trasladar sin seleccionar una cama destino', () => {
+    spyOn(component.actionErrorMessage, 'emit');
+    spyOn(component.errorOcurrido, 'emit');
+
+    component.selectedAccount = {
+      cuentaId: 'cuenta-100',
+      tipoIngreso: 'Emergencia',
+      subAreaClinica: 'Área de Emergencia',
+      total: 0,
+      totalPagado: 0
+    };
+    component.onAreaDestinoChange('sede-hosp-3');
+    component.selectedCamaId.set(null); // No seleccionó cama
+
+    component.solicitarTraslado();
+
+    expect(component.actionErrorMessage.emit).toHaveBeenCalledWith(
+      jasmine.stringMatching(/Debe seleccionar una cama disponible/i)
+    );
+  });
+});

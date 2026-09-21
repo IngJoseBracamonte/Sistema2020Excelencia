@@ -561,14 +561,25 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
 
         private async Task ProcesarCitaMedicaAsync(ServicioCarritoDto item, Guid pacienteId, Guid cuentaId, CancellationToken ct)
         {
+            // 1. Si la cita ya existe para esta cuenta y este médico, evitar duplicados y omitir
+            bool yaExisteEnCuenta = await _context.CitasMedicas.AnyAsync(
+                c => c.CuentaServicioId == cuentaId && c.MedicoId == item.MedicoId!.Value, ct);
+            if (yaExisteEnCuenta)
+            {
+                _logger.LogInformation("[SYNC] Cita médica ya registrada para la cuenta {CuentaId} y médico {MedicoId}. Omitiendo duplicado.", cuentaId, item.MedicoId!.Value);
+                return;
+            }
+
             // Normalización de Horario (V3.1)
             var horaNormalizada = new DateTime(
                 item.HoraCita!.Value.Year, item.HoraCita.Value.Month, item.HoraCita.Value.Day,
-                item.HoraCita.Value.Hour, item.HoraCita.Value.Minute, 0);
+                item.HoraCita.Value.Hour, item.HoraCita.Value.Minute, 0, DateTimeKind.Unspecified);
 
-            // Validar disponibilidad
-            if (await _repository.ExisteCitaSimultaneaAsync(item.MedicoId!.Value, horaNormalizada, ct))
-                throw new InvalidOperationException($"El médico ya tiene una cita ocupada a las {horaNormalizada:HH:mm}.");
+            // Validar disponibilidad: si el médico ya tiene turno a esa hora, desplazar por minutos hasta hallar un slot disponible
+            while (await _repository.ExisteCitaSimultaneaAsync(item.MedicoId!.Value, horaNormalizada, ct))
+            {
+                horaNormalizada = horaNormalizada.AddMinutes(1);
+            }
 
             var cita = new CitaMedica(item.MedicoId.Value, pacienteId, cuentaId, horaNormalizada, item.Comentario);
             await _repository.AgregarCitaMedicaAsync(cita, ct);

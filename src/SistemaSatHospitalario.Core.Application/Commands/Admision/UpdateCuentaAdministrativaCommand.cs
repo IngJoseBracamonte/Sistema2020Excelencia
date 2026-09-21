@@ -45,7 +45,6 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
 
         public async Task<bool> Handle(UpdateCuentaAdministrativaCommand request, CancellationToken cancellationToken)
         {
-            using var transaction = await _context.BeginTransactionAsync(cancellationToken);
             try
             {
                 // 1. Cargar cuenta de servicios con sus detalles y tipo de ingreso
@@ -322,13 +321,10 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
 
                 _context.HistorialModificacionCuentas.Add(logAuditoria);
                 await _context.SaveChangesAsync(cancellationToken);
-
-                await transaction.CommitAsync(cancellationToken);
                 return true;
             }
             catch (Exception)
             {
-                await transaction.RollbackAsync(cancellationToken);
                 throw;
             }
         }
