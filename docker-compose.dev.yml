@@ -39,6 +39,8 @@ services:
       dockerfile: Dockerfile.dev
     entrypoint: ["npm", "start", "--", "--host", "0.0.0.0", "--port", "80", "--poll", "2000", "--ssl=false"]
     command: []
+    stdin_open: true   # Mantiene stdin abierto → evita deadlock de goroutines de esbuild
+    tty: true          # Asigna pseudo-TTY → live-reload WebSocket funciona correctamente
     ports:
       - "${HOST_PORT:-80}:80"
       - "4200:4200"

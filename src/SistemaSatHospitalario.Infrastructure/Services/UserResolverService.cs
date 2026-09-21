@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using SistemaSatHospitalario.Core.Application.Common.Interfaces;
 using SistemaSatHospitalario.Core.Domain.Constants;
 using SistemaSatHospitalario.Infrastructure.Identity.Models; // <-- Namespace de UsuarioHospital
@@ -91,19 +92,47 @@ public sealed class UserResolverService : IUserResolverService
     }
 
     /// <inheritdoc />
-    public Task<Dictionary<Guid, string>> GetDisplayNameMapAsync(
+    public async Task<Dictionary<Guid, string>> GetDisplayNameMapAsync(
         IEnumerable<Guid> userIds,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(userIds);
 
-        var result = userIds
-            .Distinct()
-            .ToDictionary(
-                id => id,
-                id => $"User_{id}");
+        var distinctIds = userIds.Distinct().ToList();
+        if (distinctIds.Count == 0)
+        {
+            return new Dictionary<Guid, string>();
+        }
 
-        return Task.FromResult(result);
+        var users = await _userManager.Users
+            .Where(u => distinctIds.Contains(u.Id))
+            .Select(u => new
+            {
+                u.Id,
+                u.UserName,
+                u.NombreReal,
+                u.ApellidoReal
+            })
+            .ToListAsync(cancellationToken);
+
+        var result = new Dictionary<Guid, string>();
+        foreach (var id in distinctIds)
+        {
+            var user = users.FirstOrDefault(u => u.Id == id);
+            if (user != null)
+            {
+                var fullName = $"{user.NombreReal} {user.ApellidoReal}".Trim();
+                result[id] = !string.IsNullOrWhiteSpace(fullName)
+                    ? fullName
+                    : (!string.IsNullOrWhiteSpace(user.UserName) ? user.UserName : $"User_{id}");
+            }
+            else
+            {
+                result[id] = $"User_{id}";
+            }
+        }
+
+        return result;
     }
 
     private ClaimsPrincipal GetAuthenticatedUser()
