@@ -38,7 +38,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Inventario
         {
             try
             {
-                command.UsuarioId = CurrentUser;
+                command.UsuarioId = User.GetUserId();
                 var result = await _mediator.Send(command);
                 return Ok(new { success = result });
             }

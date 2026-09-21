@@ -146,6 +146,17 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Contexts
             }
         }
 
+        protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+        {
+            base.ConfigureConventions(configurationBuilder);
+
+            configurationBuilder.Properties<DateTime?>()
+                .HaveConversion<SistemaSatHospitalario.Infrastructure.Persistence.Conventions.NullableDateTimeZeroConverter>();
+
+            configurationBuilder.Properties<DateTime>()
+                .HaveConversion<SistemaSatHospitalario.Infrastructure.Persistence.Conventions.DateTimeZeroConverter>();
+        }
+
         protected override void OnModelCreating(ModelBuilder builder)
         {
             base.OnModelCreating(builder);
@@ -2363,11 +2374,13 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Contexts
                     .OnDelete(DeleteBehavior.Restrict);
 
                 entity.Property(t => t.UsuarioIdentityId).HasColumnType("char(36)");
+                entity.Property(t => t.GrupoOperacionId).HasColumnType("char(36)");
 
                 entity.HasIndex(t => t.InsumoId);
                 entity.HasIndex(t => t.SedeOrigenId);
                 entity.HasIndex(t => t.SedeDestinoId);
                 entity.HasIndex(t => t.UsuarioIdentityId);
+                entity.HasIndex(t => t.GrupoOperacionId);
                 entity.HasIndex(t => t.FechaTransferencia);
                 entity.HasIndex(t => new { t.SedeOrigenId, t.SedeDestinoId, t.FechaTransferencia });
             });

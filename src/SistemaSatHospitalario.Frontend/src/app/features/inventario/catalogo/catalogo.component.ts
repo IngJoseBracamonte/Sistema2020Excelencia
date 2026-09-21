@@ -71,7 +71,7 @@ export class CatalogoComponent implements OnInit {
     unidadMedidaBase: string;
     costoUnitarioBaseUSD: number;
     permiteFraccionamiento: boolean;
-    categoria: string;
+    categoriaInsumoId: string;
     stockInicial: number;
   }>({
     codigo: '',
@@ -79,7 +79,7 @@ export class CatalogoComponent implements OnInit {
     unidadMedidaBase: 'UNIDAD',
     costoUnitarioBaseUSD: 0,
     permiteFraccionamiento: true,
-    categoria: 'Medicamento',
+    categoriaInsumoId: '',
     stockInicial: 0
   });
 
@@ -154,41 +154,57 @@ export class CatalogoComponent implements OnInit {
       next: (res) => this.principiosActivosList.set(res)
     });
 
-    // 3FN: categorías desde el catálogo cacheado (fallback al servicio legacy si falla)
+    // 3FN: categorías desde el catálogo cacheado (con fallback automático al servicio directo)
     this.catalogLookup.loadCategoriasInsumo().subscribe({
       next: (cats) => {
-        this.categoriasInsumoList.set(cats.map(c => ({ id: c.id, nombre: c.nombre, codigo: c.codigo, activo: true, fechaCreacion: new Date().toISOString() })));
-        if (!this.isEditing() && cats.length > 0 && !this.insumoForm().categoria) {
-          this.insumoForm.update(p => ({ ...p, categoria: cats[0].nombre }));
+        if (cats && cats.length > 0) {
+          this.categoriasInsumoList.set(cats.map(c => ({ id: c.id, nombre: c.nombre, codigo: c.codigo, activo: true, fechaCreacion: new Date().toISOString() })));
+          this.preseleccionarCategoriaSiAplica(this.categoriasInsumoList());
+        } else {
+          this.loadCategoriasFallback();
         }
       },
       error: () => {
-        // Fallback al servicio legacy si el catálogo no está disponible
-        this.inventoryService.getCategorias().subscribe({
-          next: (cats) => {
-            this.categoriasInsumoList.set(cats);
-            if (!this.isEditing() && cats.length > 0 && !this.insumoForm().categoria) {
-              this.insumoForm.update(p => ({ ...p, categoria: cats[0].nombre }));
-            }
-          }
-        });
+        this.loadCategoriasFallback();
       }
     });
+  }
+
+  private loadCategoriasFallback() {
+    this.inventoryService.getCategorias().subscribe({
+      next: (cats) => {
+        if (cats && cats.length > 0) {
+          this.categoriasInsumoList.set(cats);
+          this.preseleccionarCategoriaSiAplica(cats);
+        }
+      }
+    });
+  }
+
+  private preseleccionarCategoriaSiAplica(cats: CategoriaInsumo[]) {
+    if (!this.isEditing() && cats.length > 0) {
+      const current = this.insumoForm().categoriaInsumoId;
+      if (!current || !cats.some(c => c.id === current)) {
+        const med = cats.find(c => c.nombre.toLowerCase() === 'medicamento');
+        this.insumoForm.update(p => ({ ...p, categoriaInsumoId: med ? med.id : cats[0].id }));
+      }
+    }
   }
 
   openCreateForm() {
     this.isEditing.set(false);
     this.editingInsumoId.set(null);
-    const defaultCat = this.categoriasInsumoList().find(c => c.nombre.toLowerCase() === 'medicamento')?.nombre 
-      || (this.categoriasInsumoList().length > 0 ? this.categoriasInsumoList()[0].nombre : 'Medicamento');
+    const cats = this.categoriasInsumoList();
+    const defaultCatId = cats.find(c => c.nombre.toLowerCase() === 'medicamento')?.id 
+      || (cats.length > 0 ? cats[0].id : '');
 
     this.insumoForm.set({
       codigo: '',
       nombre: '',
-      unidadMedidaBase: 'UNIDAD',
+      unidadMedidaBase: this.unidadesMedida().length > 0 ? this.unidadesMedida()[0] : 'UNIDAD',
       costoUnitarioBaseUSD: 0,
       permiteFraccionamiento: true,
-      categoria: defaultCat,
+      categoriaInsumoId: defaultCatId,
       stockInicial: 0
     });
   }
@@ -206,7 +222,7 @@ export class CatalogoComponent implements OnInit {
   }
 
   updateCategoria(val: string) {
-    this.insumoForm.update(p => ({ ...p, categoria: val }));
+    this.insumoForm.update(p => ({ ...p, categoriaInsumoId: val }));
   }
 
   updateCosto(val: number) {
@@ -220,13 +236,17 @@ export class CatalogoComponent implements OnInit {
   openEditForm(insumo: Insumo) {
     this.isEditing.set(true);
     this.editingInsumoId.set(insumo.id);
+    const cats = this.categoriasInsumoList();
+    const resolvedCatId = insumo.categoriaInsumoId 
+      || cats.find(c => c.nombre.toLowerCase() === (insumo.categoria || '').toLowerCase())?.id 
+      || (cats.length > 0 ? cats[0].id : '');
     this.insumoForm.set({
       codigo: insumo.codigo,
       nombre: insumo.nombre,
       unidadMedidaBase: insumo.unidadMedidaBase,
       costoUnitarioBaseUSD: insumo.costoUnitarioBaseUSD,
       permiteFraccionamiento: insumo.permiteFraccionamiento ?? true,
-      categoria: insumo.categoria || (this.categoriasInsumoList().length > 0 ? this.categoriasInsumoList()[0].nombre : 'Medicamento'),
+      categoriaInsumoId: resolvedCatId,
       stockInicial: 0
     });
   }
@@ -249,7 +269,7 @@ export class CatalogoComponent implements OnInit {
         unidadMedidaBase: form.unidadMedidaBase,
         costoUnitarioBaseUSD: form.costoUnitarioBaseUSD,
         permiteFraccionamiento: form.permiteFraccionamiento,
-        categoria: form.categoria
+        categoriaInsumoId: form.categoriaInsumoId
       };
 
       this.inventoryService.updateInsumo(id, dto).subscribe({
@@ -272,7 +292,7 @@ export class CatalogoComponent implements OnInit {
         unidadMedidaBase: form.unidadMedidaBase,
         costoUnitarioBaseUSD: form.costoUnitarioBaseUSD,
         permiteFraccionamiento: form.permiteFraccionamiento,
-        categoria: form.categoria
+        categoriaInsumoId: form.categoriaInsumoId
       };
 
       this.inventoryService.createInsumo(dto).subscribe({
@@ -306,7 +326,7 @@ export class CatalogoComponent implements OnInit {
           unidadMedidaBase: form.unidadMedidaBase,
           costoUnitarioBaseUSD: form.costoUnitarioBaseUSD,
           permiteFraccionamiento: form.permiteFraccionamiento,
-          categoria: form.categoria
+          categoriaInsumoId: form.categoriaInsumoId
         };
         this.inventoryService.updateInsumo(insumoId, updateDto).subscribe({
           next: () => {
@@ -365,7 +385,7 @@ export class CatalogoComponent implements OnInit {
       next: (cat) => {
         this.showSuccess(`Categoría '${cat.nombre}' registrada correctamente.`);
         this.newCategoriaNombre.set('');
-        this.insumoForm.update(p => ({ ...p, categoria: cat.nombre }));
+        this.insumoForm.update(p => ({ ...p, categoriaInsumoId: cat.id }));
         this.inventoryService.getCategorias().subscribe(cats => this.categoriasInsumoList.set(cats));
       },
       error: (err) => this.showError(err.error?.message || 'Error al crear la categoría.')
@@ -393,9 +413,10 @@ export class CatalogoComponent implements OnInit {
       next: (updated) => {
         this.showSuccess(`Categoría actualizada a '${updated.nombre}'.`);
         
-        // Si el formulario actual tenía seleccionada esta categoría, actualizarlo
-        if (this.insumoForm().categoria === cat.nombre) {
-          this.insumoForm.update(p => ({ ...p, categoria: updated.nombre }));
+        // Si el formulario actual tenía seleccionada esta categoría (por ID), no requiere actualización del ID
+        // Solo se actualiza si el ID coincide (el nombre cambió, el ID permanece)
+        if (this.insumoForm().categoriaInsumoId === cat.id) {
+          // El ID no cambia, no se requiere actualización del formulario
         }
 
         this.cancelarEdicionCategoria();

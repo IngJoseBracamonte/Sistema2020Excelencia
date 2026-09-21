@@ -1,4 +1,4 @@
-﻿# =========================================================
+# =========================================================
 # Docker Compose -- Sistema Sat Hospitalario
 # Orquestador de contenedores para despliegue local y servidor
 #
@@ -40,9 +40,9 @@ services:
       - DatabaseProvider=MySql
 
       # --- Conexiones a MySQL del Host Windows ---
-      - ConnectionStrings__mysql-system=server=${MYSQL_HOST:-host.docker.internal};port=${MYSQL_PORT:-3306};database=${MYSQL_SYSTEM_DB:-SatHospitalario};user=${MYSQL_USER:-root};password=${MYSQL_PASSWORD};AllowPublicKeyRetrieval=True;SslMode=None
-      - ConnectionStrings__mysql-identity=server=${MYSQL_HOST:-host.docker.internal};port=${MYSQL_PORT:-3306};database=${MYSQL_IDENTITY_DB:-SatHospitalarioIdentity};user=${MYSQL_USER:-root};password=${MYSQL_PASSWORD};AllowPublicKeyRetrieval=True;SslMode=None
-      - ConnectionStrings__LegacyConnection=server=${MYSQL_HOST:-host.docker.internal};port=${MYSQL_PORT:-3306};database=${MYSQL_LEGACY_DB:-sistema2020};user=${MYSQL_USER:-root};password=${MYSQL_PASSWORD};AllowPublicKeyRetrieval=True;SslMode=None;Allow User Variables=True
+      - ConnectionStrings__mysql-system=server=${MYSQL_HOST:-host.docker.internal};port=${MYSQL_PORT:-3306};database=${MYSQL_SYSTEM_DB:-SatHospitalario};user=${MYSQL_USER:-root};password=${MYSQL_PASSWORD};AllowPublicKeyRetrieval=True;SslMode=None;ConvertZeroDateTime=True
+      - ConnectionStrings__mysql-identity=server=${MYSQL_HOST:-host.docker.internal};port=${MYSQL_PORT:-3306};database=${MYSQL_IDENTITY_DB:-SatHospitalarioIdentity};user=${MYSQL_USER:-root};password=${MYSQL_PASSWORD};AllowPublicKeyRetrieval=True;SslMode=None;ConvertZeroDateTime=True
+      - ConnectionStrings__LegacyConnection=server=${MYSQL_HOST:-host.docker.internal};port=${MYSQL_PORT:-3306};database=${MYSQL_LEGACY_DB:-sistema2020};user=${MYSQL_USER:-root};password=${MYSQL_PASSWORD};AllowPublicKeyRetrieval=True;SslMode=None;Allow User Variables=True;ConvertZeroDateTime=True
       - ConnectionStrings__Redis=redis:6379
 
       # --- JWT ---

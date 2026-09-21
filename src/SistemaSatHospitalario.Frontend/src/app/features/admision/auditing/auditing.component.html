@@ -14,21 +14,21 @@
             
             <!-- Tabs Navigation -->
             <div class="flex items-center bg-white/5 border border-white/5 p-1 rounded-2xl">
-                <button (click)="setTab('cuentas')"
-                        [ngClass]="currentTab() === 'cuentas' ? 'bg-amber-500 text-white shadow-lg shadow-amber-500/10' : 'text-slate-400 hover:text-white'"
+                <button (click)="setTab(TABS.CUENTAS)"
+                        [ngClass]="currentTab() === TABS.CUENTAS ? 'bg-amber-500 text-white shadow-lg shadow-amber-500/10' : 'text-slate-400 hover:text-white'"
                         class="px-6 py-2.5 rounded-xl font-black text-[10px] uppercase tracking-widest transition-all">
                     Auditoría de Cuentas
                 </button>
-                <button (click)="setTab('ordenes-directas')"
-                        [ngClass]="currentTab() === 'ordenes-directas' ? 'bg-amber-500 text-white shadow-lg shadow-amber-500/10' : 'text-slate-400 hover:text-white'"
+                <button (click)="setTab(TABS.ORDENES_DIRECTAS)"
+                        [ngClass]="currentTab() === TABS.ORDENES_DIRECTAS ? 'bg-amber-500 text-white shadow-lg shadow-amber-500/10' : 'text-slate-400 hover:text-white'"
                         class="px-6 py-2.5 rounded-xl font-black text-[10px] uppercase tracking-widest transition-all flex items-center gap-2">
                     Órdenes Directas
                     <span *ngIf="directOrders().length > 0" class="px-2 py-0.5 bg-amber-500/20 text-amber-400 text-[9px] font-black rounded-full">
                         {{ directOrders().length }}
                     </span>
                 </button>
-                <button (click)="setTab('cargas-enfermeria')"
-                        [ngClass]="currentTab() === 'cargas-enfermeria' ? 'bg-amber-500 text-white shadow-lg shadow-amber-500/10' : 'text-slate-400 hover:text-white'"
+                <button (click)="setTab(TABS.CARGAS_ENFERMERIA)"
+                        [ngClass]="currentTab() === TABS.CARGAS_ENFERMERIA ? 'bg-amber-500 text-white shadow-lg shadow-amber-500/10' : 'text-slate-400 hover:text-white'"
                         class="px-6 py-2.5 rounded-xl font-black text-[10px] uppercase tracking-widest transition-all flex items-center gap-2">
                     Cargas Enfermería
                 </button>
@@ -46,7 +46,7 @@
     </div>
 
     <!-- CONTENIDO TAB 1: AUDITORÍA DE CUENTAS -->
-    <div *ngIf="currentTab() === 'cuentas'" class="space-y-6">
+    <div *ngIf="currentTab() === TABS.CUENTAS" class="space-y-6">
         <!-- Filtros de Auditoría -->
         <div class="px-0 animate-fade-in-up">
             <div class="flex flex-col md:flex-row items-stretch bg-white/[0.02] border border-white/5 rounded-[2rem] p-2 gap-2 relative overflow-hidden group">
@@ -317,7 +317,7 @@
     </div>
 
     <!-- CONTENIDO TAB 2: VALIDACIÓN DE ÓRDENES DIRECTAS -->
-    <div *ngIf="currentTab() === 'ordenes-directas'" class="space-y-6 animate-fade-in">
+    <div *ngIf="currentTab() === TABS.ORDENES_DIRECTAS" class="space-y-6 animate-fade-in">
         <!-- Filtros Órdenes Directas -->
         <div class="px-0">
             <div class="flex flex-col md:flex-row items-stretch bg-white/[0.02] border border-white/5 rounded-[2rem] p-2 gap-2 relative overflow-hidden group">
@@ -475,7 +475,7 @@
         </div>
     </div>
     <!-- CONTENIDO TAB 3: CARGAS DE ENFERMERÍA -->
-    <div *ngIf="currentTab() === 'cargas-enfermeria'" class="space-y-6 animate-fade-in">
+    <div *ngIf="currentTab() === TABS.CARGAS_ENFERMERIA" class="space-y-6 animate-fade-in">
         <!-- Filtros Enfermería -->
         <div class="px-0">
             <div class="flex flex-col md:flex-row items-stretch bg-white/[0.02] border border-white/5 rounded-[2rem] p-2 gap-2 relative overflow-hidden group">
@@ -710,17 +710,17 @@
                         <div class="relative">
                             <select [(ngModel)]="tipoIngresoVal"
                                     class="w-full bg-white/5 border border-white/10 rounded-2xl px-5 py-3 text-xs text-white outline-none appearance-none cursor-pointer">
-                                <option value="Particular">PARTICULAR</option>
-                                <option value="Seguro">ASEGURADORA</option>
-                                <option value="Hospitalizacion">HOSPITALIZACIÓN</option>
-                                <option value="Emergencia">EMERGENCIA</option>
+                                <option [value]="TIPOS_INGRESO.PARTICULAR">PARTICULAR</option>
+                                <option [value]="TIPOS_INGRESO.SEGURO">ASEGURADORA</option>
+                                <option [value]="TIPOS_INGRESO.HOSPITALIZACION">HOSPITALIZACIÓN</option>
+                                <option [value]="TIPOS_INGRESO.EMERGENCIA">EMERGENCIA</option>
                             </select>
                             <lucide-icon [name]="icons.ChevronRight" class="w-4 h-4 absolute right-4 top-1/2 -translate-y-1/2 text-slate-500 rotate-90 pointer-events-none"></lucide-icon>
                         </div>
                     </div>
 
                     <!-- Modality Selector for Hospitalizacion / Emergencia -->
-                    <div *ngIf="tipoIngresoVal() === 'Hospitalizacion' || tipoIngresoVal() === 'Emergencia'" class="space-y-1 animate-fade-in">
+                    <div *ngIf="tipoIngresoVal() === TIPOS_INGRESO.HOSPITALIZACION || tipoIngresoVal() === TIPOS_INGRESO.EMERGENCIA" class="space-y-1 animate-fade-in">
                         <label class="text-[9px] font-black text-slate-400 uppercase tracking-widest block">Modalidad de Cobertura</label>
                         <div class="relative">
                             <select [(ngModel)]="modalidadIngresoVal"
@@ -734,7 +734,7 @@
                 </div>
 
                 <!-- Convenio Selector -->
-                <div *ngIf="tipoIngresoVal() === 'Seguro' || ((tipoIngresoVal() === 'Hospitalizacion' || tipoIngresoVal() === 'Emergencia') && modalidadIngresoVal() === 'Convenio')"
+                <div *ngIf="tipoIngresoVal() === TIPOS_INGRESO.SEGURO || ((tipoIngresoVal() === TIPOS_INGRESO.HOSPITALIZACION || tipoIngresoVal() === TIPOS_INGRESO.EMERGENCIA) && modalidadIngresoVal() === 'Convenio')"
                      class="space-y-1 animate-fade-in">
                     <label class="text-[9px] font-black text-slate-400 uppercase tracking-widest block">Convenio de Seguros</label>
                     <div class="relative">

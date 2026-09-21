@@ -8,7 +8,7 @@ import {
 import { BaseCatalogEditComponent } from './base-catalog-edit.component';
 import { CatalogItem } from '../../../../core/services/catalog.service';
 import { Insumo } from '../../../../core/models/inventory.model';
-import { BOMLine, MedicoOption } from '../models/catalog-edit.models';
+import { BOMLine, MedicoOption, CATALOG_EDITOR_TYPES, formatAndSanitizeCatalogItem } from '../models/catalog-edit.models';
 
 @Component({
   selector: 'app-edit-tomografia',
@@ -158,12 +158,12 @@ export class EditTomografiaComponent extends BaseCatalogEditComponent implements
     if (!this.nombre() || !this.codigo() || this.precioBaseUsd() <= 0) return;
     this.isSaving.set(true);
 
-    const itemData: any = {
-      descripcion: this.nombre(),
+    const itemData = formatAndSanitizeCatalogItem({
+      nombre: this.nombre(),
       codigo: this.codigo(),
-      precioUsd: this.precioBaseUsd(),
+      precioBaseUsd: this.precioBaseUsd(),
       honorarioBase: this.honorarioBase(),
-      tipo: 'TOMOGRAFIA',
+      tipo: CATALOG_EDITOR_TYPES.TOMOGRAFIA,
       activo: this.activo(),
       requiereContraste: this.requiereContraste(),
       honorariosMedicos: this.honorariosMedicos().map(h => ({
@@ -171,8 +171,8 @@ export class EditTomografiaComponent extends BaseCatalogEditComponent implements
         honorario: h.honorarioUsd
       })),
       sugerenciasIds: this.selectedSugerenciasIds(),
-      requiereInventario: this.bomLines().length > 0
-    };
+      bomLines: this.bomLines()
+    }, CATALOG_EDITOR_TYPES.TOMOGRAFIA);
 
     if (this.isEditing() && this.itemId()) {
       this.catalogService.updateItem(this.itemId()!, itemData as CatalogItem).subscribe({

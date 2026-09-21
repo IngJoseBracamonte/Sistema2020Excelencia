@@ -98,31 +98,22 @@ namespace SistemaSatHospitalario.Infrastructure.Common.Helpers
 
             try
             {
-                var (server, port) = GetServerSettingsFromAppConfig();
-                if (string.IsNullOrEmpty(server))
-                {
-                    return connectionString;
-                }
-
                 var builder = new MySqlConnector.MySqlConnectionStringBuilder(connectionString);
-                bool updated = false;
+                builder.ConvertZeroDateTime = true;
+                builder.AllowUserVariables = true;
 
-                if (builder.Server != server)
+                var (server, port) = GetServerSettingsFromAppConfig();
+                if (!string.IsNullOrEmpty(server) && builder.Server != server)
                 {
                     builder.Server = server;
-                    updated = true;
                 }
 
                 if (!string.IsNullOrEmpty(port) && uint.TryParse(port, out var portVal) && builder.Port != portVal)
                 {
                     builder.Port = portVal;
-                    updated = true;
                 }
 
-                if (updated)
-                {
-                    return builder.ConnectionString;
-                }
+                return builder.ConnectionString;
             }
             catch (Exception ex)
             {
@@ -136,6 +127,7 @@ namespace SistemaSatHospitalario.Infrastructure.Common.Helpers
         /// Normalizes the database name in a MySQL connection string.
         /// By default, it forces lowercase to ensure compatibility with case-sensitive environments (Docker/Linux).
         /// Set forceLowercase to false for legacy systems that require specific casing (e.g. Sistema2020).
+        /// Also enforces ConvertZeroDateTime=True globally to avoid InvalidCastException on 0000-00-00 dates.
         /// </summary>
         public static string NormalizeMySqlConnectionString(string connectionString, bool forceLowercase = false)
         {
@@ -144,20 +136,22 @@ namespace SistemaSatHospitalario.Infrastructure.Common.Helpers
             try 
             {
                 var builder = new MySqlConnector.MySqlConnectionStringBuilder(connectionString);
-                var originalDb = builder.Database;
+                builder.ConvertZeroDateTime = true;
+                builder.AllowUserVariables = true;
                 
+                var originalDb = builder.Database;
                 if (!string.IsNullOrEmpty(originalDb))
                 {
                     // [MICRO-CICLO 31] Normalized strategy:
                     // Force lowercase for internal systems by default, but allow case-preservation for legacy externos.
                     var targetDb = forceLowercase ? originalDb.ToLowerInvariant() : originalDb;
-                    
                     if (originalDb != targetDb)
                     {
                         builder.Database = targetDb;
-                        connectionString = builder.ConnectionString;
                     }
                 }
+
+                return builder.ConnectionString;
             }
             catch 
             {
@@ -169,7 +163,7 @@ namespace SistemaSatHospitalario.Infrastructure.Common.Helpers
 
         /// <summary>
         /// Detects if the connection is pointing to a cloud managed database (like Aiven)
-        /// and enforces secure defaults (SSL, Public Key Retrieval).
+        /// and enforces secure defaults (SSL, Public Key Retrieval) and zero-datetime conversion.
         /// </summary>
         public static string EnhanceForCloud(string connectionString)
         {
@@ -178,6 +172,8 @@ namespace SistemaSatHospitalario.Infrastructure.Common.Helpers
             try
             {
                 var builder = new MySqlConnector.MySqlConnectionStringBuilder(connectionString);
+                builder.ConvertZeroDateTime = true;
+
                 var host = builder.Server?.ToLowerInvariant() ?? "";
 
                 // Aiven Detection Strategy
@@ -191,9 +187,9 @@ namespace SistemaSatHospitalario.Infrastructure.Common.Helpers
 
                     builder.AllowPublicKeyRetrieval = true;
                     builder.AllowUserVariables = true; // Essential for migrations and complex queries
-                    
-                    return builder.ConnectionString;
                 }
+
+                return builder.ConnectionString;
             }
             catch
             {

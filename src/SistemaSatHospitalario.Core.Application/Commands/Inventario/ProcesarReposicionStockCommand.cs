@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using MediatR;
@@ -9,15 +11,27 @@ using SistemaSatHospitalario.Core.Domain.Entities.Admision;
 
 namespace SistemaSatHospitalario.Core.Application.Commands.Inventario
 {
-    public class ProcesarReposicionStockCommand : IRequest<bool>
+    public class InsumoTransferenciaItemDto
     {
         public Guid InsumoId { get; set; }
+        public decimal Cantidad { get; set; }
+        public string? Observaciones { get; set; }
+    }
+
+    public class ProcesarReposicionStockCommand : IRequest<bool>
+    {
+        // N items para procesamiento por lote con observaciones individuales
+        public List<InsumoTransferenciaItemDto> Items { get; set; } = new();
+
+        // Fallback hacia atrás para 1 item individual
+        public Guid InsumoId { get; set; }
+        public decimal Cantidad { get; set; }
+        public string? Observaciones { get; set; }
+
         public Guid SedeOrigenId { get; set; }
         public Guid SedeDestinoId { get; set; }
-        public decimal Cantidad { get; set; }
         public string Motivo { get; set; } = "Reposicion";
         public string UsuarioId { get; set; } = string.Empty;
-        public string? Observaciones { get; set; }
     }
 
     public class ProcesarReposicionStockCommandHandler : IRequestHandler<ProcesarReposicionStockCommand, bool>
@@ -35,62 +49,108 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Inventario
 
         public async Task<bool> Handle(ProcesarReposicionStockCommand request, CancellationToken cancellationToken)
         {
-            if (request.InsumoId == Guid.Empty)
-                throw new ArgumentException("El insumo es obligatorio.", nameof(request.InsumoId));
             if (request.SedeOrigenId == Guid.Empty)
                 throw new ArgumentException("La sede origen es obligatoria.", nameof(request.SedeOrigenId));
             if (request.SedeDestinoId == Guid.Empty)
                 throw new ArgumentException("La sede destino es obligatoria.", nameof(request.SedeDestinoId));
             if (request.SedeOrigenId == request.SedeDestinoId)
                 throw new ArgumentException("La sede origen y destino no pueden ser iguales.", nameof(request.SedeDestinoId));
-            if (request.Cantidad <= 0)
-                throw new ArgumentException("La cantidad debe ser mayor a cero.", nameof(request.Cantidad));
 
-            // 1. Obtener o crear StockSede origen
-            var stockOrigen = await _context.StocksSedes
-                .FirstOrDefaultAsync(s => s.InsumoId == request.InsumoId && s.SedeId == request.SedeOrigenId, cancellationToken);
-
-            if (stockOrigen == null)
+            // 1. Normalizar lista de ítems (soporte N items y fallback legacy de 1 item)
+            var itemsToProcess = new List<InsumoTransferenciaItemDto>();
+            if (request.Items != null && request.Items.Count > 0)
             {
-                _logger.LogWarning("No existe registro de stock en la sede origen {SedeOrigenId} para el insumo {InsumoId}", request.SedeOrigenId, request.InsumoId);
-                return false;
+                itemsToProcess.AddRange(request.Items);
+            }
+            else if (request.InsumoId != Guid.Empty && request.Cantidad > 0)
+            {
+                itemsToProcess.Add(new InsumoTransferenciaItemDto
+                {
+                    InsumoId = request.InsumoId,
+                    Cantidad = request.Cantidad,
+                    Observaciones = request.Observaciones
+                });
             }
 
-            if (stockOrigen.StockActual < request.Cantidad)
+            if (itemsToProcess.Count == 0)
+                throw new ArgumentException("Debe especificar al menos un insumo para la reposición.");
+
+            foreach (var item in itemsToProcess)
             {
-                _logger.LogWarning("Stock insuficiente en la sede origen ({StockActual}) para transferir {Cantidad}", stockOrigen.StockActual, request.Cantidad);
-                throw new InvalidOperationException($"Stock insuficiente en sede origen (Disponible: {stockOrigen.StockActual:N2}, Solicitado: {request.Cantidad:N2}).");
+                if (item.InsumoId == Guid.Empty)
+                    throw new ArgumentException("El insumo es obligatorio en cada ítem.");
+                if (item.Cantidad <= 0)
+                    throw new ArgumentException("La cantidad debe ser mayor a cero en cada ítem.");
             }
 
-            // 2. Obtener o crear StockSede destino
-            var stockDestino = await _context.StocksSedes
-                .FirstOrDefaultAsync(s => s.InsumoId == request.InsumoId && s.SedeId == request.SedeDestinoId, cancellationToken);
+            // 2. Validación atómica previa de stock en SedeOrigen para TODOS los ítems antes de mutar
+            var insumoIds = itemsToProcess.Select(i => i.InsumoId).Distinct().ToList();
+            var stocksOrigen = await _context.StocksSedes
+                .Where(s => insumoIds.Contains(s.InsumoId) && s.SedeId == request.SedeOrigenId)
+                .ToListAsync(cancellationToken);
 
-            if (stockDestino == null)
+            var agrupadoPorInsumo = itemsToProcess
+                .GroupBy(i => i.InsumoId)
+                .Select(g => new { InsumoId = g.Key, CantidadTotal = g.Sum(x => x.Cantidad) })
+                .ToList();
+
+            foreach (var reqItem in agrupadoPorInsumo)
             {
-                stockDestino = new StockSede(request.InsumoId, request.SedeDestinoId, 0);
-                _context.StocksSedes.Add(stockDestino);
+                var stockOrigen = stocksOrigen.FirstOrDefault(s => s.InsumoId == reqItem.InsumoId);
+                if (stockOrigen == null)
+                {
+                    _logger.LogWarning("No existe registro de stock en la sede origen {SedeOrigenId} para el insumo {InsumoId}", request.SedeOrigenId, reqItem.InsumoId);
+                    throw new InvalidOperationException($"No existe registro de stock en la sede de origen para el insumo {reqItem.InsumoId}.");
+                }
+
+                if (stockOrigen.StockActual < reqItem.CantidadTotal)
+                {
+                    _logger.LogWarning("Stock insuficiente en la sede origen ({StockActual}) para transferir {Cantidad} del insumo {InsumoId}", stockOrigen.StockActual, reqItem.CantidadTotal, reqItem.InsumoId);
+                    throw new InvalidOperationException($"Stock insuficiente en sede origen para el insumo {reqItem.InsumoId} (Disponible: {stockOrigen.StockActual:N2}, Solicitado: {reqItem.CantidadTotal:N2}).");
+                }
             }
 
-            // 3. Ejecutar transferencia atómica de stock
-            stockOrigen.RegistrarSalida(request.Cantidad);
-            stockDestino.RegistrarEntrada(request.Cantidad);
+            // 3. Obtener o inicializar stocks destino
+            var stocksDestino = await _context.StocksSedes
+                .Where(s => insumoIds.Contains(s.InsumoId) && s.SedeId == request.SedeDestinoId)
+                .ToListAsync(cancellationToken);
 
-            // 4. Registrar auditoría de la transferencia/reposición
-            var registro = new TransferenciaReposicionStock(
-                request.InsumoId,
-                request.SedeOrigenId,
-                request.SedeDestinoId,
-                request.Cantidad,
-                request.Motivo,
-                request.UsuarioId,
-                request.Observaciones);
+            var grupoOperacionId = Guid.NewGuid();
 
-            _context.TransferenciasReposicionStock.Add(registro);
+            // 4. Ejecutar transferencias de stock y registrar auditorías individuales
+            foreach (var item in itemsToProcess)
+            {
+                var stockOrigen = stocksOrigen.First(s => s.InsumoId == item.InsumoId);
+                var stockDestino = stocksDestino.FirstOrDefault(s => s.InsumoId == item.InsumoId);
+
+                if (stockDestino == null)
+                {
+                    stockDestino = new StockSede(item.InsumoId, request.SedeDestinoId, 0);
+                    _context.StocksSedes.Add(stockDestino);
+                    stocksDestino.Add(stockDestino);
+                }
+
+                stockOrigen.RegistrarSalida(item.Cantidad);
+                stockDestino.RegistrarEntrada(item.Cantidad);
+
+                var registro = new TransferenciaReposicionStock(
+                    item.InsumoId,
+                    request.SedeOrigenId,
+                    request.SedeDestinoId,
+                    item.Cantidad,
+                    request.Motivo,
+                    request.UsuarioId,
+                    item.Observaciones,
+                    grupoOperacionId);
+
+                _context.TransferenciasReposicionStock.Add(registro);
+            }
+
             await _context.SaveChangesAsync(cancellationToken);
 
-            _logger.LogInformation("Reposición de {Cantidad} del insumo {InsumoId} completada desde {Origen} a {Destino}",
-                request.Cantidad, request.InsumoId, request.SedeOrigenId, request.SedeDestinoId);
+            _logger.LogInformation("Operación de reposición en lote {GrupoOperacionId} con {Count} ítems completada exitosamente desde {Origen} a {Destino}",
+                grupoOperacionId, itemsToProcess.Count, request.SedeOrigenId, request.SedeDestinoId);
+
             return true;
         }
     }

@@ -14,13 +14,21 @@
                 <div class="h-8 w-1.5 bg-rose-500/20 rounded-full group-hover:bg-rose-500 transition-all flex-shrink-0"></div>
                 <div class="truncate">
                     <p class="text-sm font-black text-white group-hover:text-rose-500 transition-all truncate uppercase tracking-tight">{{ (s.descripcion || s.Descripcion) | uppercase }}</p>
-                    <div class="flex items-center mt-1">
+                    <div class="flex items-center mt-1 space-x-2">
                         <div *ngIf="s.medicoNombre" class="text-[8px] text-emerald-400 font-bold uppercase tracking-[0.1em] flex items-center bg-emerald-500/10 px-2 py-0.5 rounded-md border border-emerald-500/10">
                              <lucide-icon name="user" class="w-2.5 h-2.5 mr-2 opacity-70"></lucide-icon>
                              <span>Dr. {{ s.medicoNombre }}</span>
                              <span *ngIf="s.hora" class="ml-2 pl-2 border-l border-white/10 text-rose-400/90 italic tracking-widest">
                                  {{ getHoraRango(s.hora) }}
                              </span>
+                        </div>
+                        <div *ngIf="s.esServicioInforme" class="text-[8px] text-sky-400 font-bold uppercase tracking-[0.1em] flex items-center bg-sky-500/10 px-2 py-0.5 rounded-md border border-sky-500/10">
+                             <lucide-icon name="file-text" class="w-2.5 h-2.5 mr-1.5 opacity-70"></lucide-icon>
+                             <span>Informe Médico</span>
+                        </div>
+                        <div *ngIf="!s.esServicioInforme && (s.requiereInforme || isImagingStudyItem(s))" class="text-[8px] text-amber-400 font-bold uppercase tracking-[0.1em] flex items-center bg-amber-500/10 px-2 py-0.5 rounded-md border border-amber-500/20">
+                             <lucide-icon name="file-text" class="w-2.5 h-2.5 mr-1.5 opacity-70"></lucide-icon>
+                             <span>Requiere Informe</span>
                         </div>
                     </div>
                 </div>
@@ -171,7 +179,7 @@
                     
                     <!-- Opción 1: Emitir Comprobante Final -->
                     <button type="button" 
-                        (click)="ejecutarAccionCombo('comprobante')"
+                        (click)="ejecutarAccionCombo(ACCIONES.COMPROBANTE)"
                         class="w-full p-4 rounded-xl bg-rose-500/10 hover:bg-rose-500 text-rose-400 hover:text-white border border-rose-500/20 hover:border-rose-500 transition-all flex items-center space-x-3 text-left group">
                         <div class="w-8 h-8 rounded-lg bg-rose-500/20 group-hover:bg-white/20 flex items-center justify-center text-rose-400 group-hover:text-white transition-colors shrink-0">
                             <lucide-icon [name]="icons.Check" class="w-4 h-4 stroke-[2.5]"></lucide-icon>
@@ -184,7 +192,7 @@
 
                     <!-- Opción 2: Compromiso de Pago -->
                     <button type="button" 
-                        (click)="ejecutarAccionCombo('compromiso')"
+                        (click)="ejecutarAccionCombo(ACCIONES.COMPROMISO)"
                         class="w-full p-4 rounded-xl bg-indigo-500/10 hover:bg-indigo-500 text-indigo-400 hover:text-white border border-indigo-500/20 hover:border-indigo-500 transition-all flex items-center space-x-3 text-left group">
                         <div class="w-8 h-8 rounded-lg bg-indigo-500/20 group-hover:bg-white/20 flex items-center justify-center text-indigo-400 group-hover:text-white transition-colors shrink-0">
                             <lucide-icon [name]="icons.ShieldCheck" class="w-4 h-4 stroke-[2.5]"></lucide-icon>
@@ -197,7 +205,7 @@
 
                     <!-- Opción 3: Omitir Comprobante -->
                     <button type="button" 
-                        (click)="ejecutarAccionCombo('omitir')"
+                        (click)="ejecutarAccionCombo(ACCIONES.OMITIR)"
                         class="w-full p-4 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white border border-white/5 hover:border-white/10 transition-all flex items-center space-x-3 text-left group">
                         <div class="w-8 h-8 rounded-lg bg-white/5 group-hover:bg-white/10 flex items-center justify-center text-slate-400 group-hover:text-white transition-colors shrink-0">
                             <lucide-icon [name]="icons.X" class="w-4 h-4 stroke-[2.5]"></lucide-icon>

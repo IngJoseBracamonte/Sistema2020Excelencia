@@ -7,6 +7,9 @@ import { environment } from '../../../../environments/environment';
 import { MultiSedeService } from '../../../core/services/multi-sede.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { SignalrService } from '../../../core/services/signalr.service';
+import { HOSPITALIZACION_TABS, HospitalizacionTabType } from '../../../core/constants/module-tabs.constants';
+import { SEDE_IDS } from '../../../core/constants/sede.constants';
+import { CLASIFICACION_AREA_IDS } from '../../../core/constants/clasificacion-area.constants';
 import { 
   LucideAngularModule, 
   Bed, 
@@ -44,8 +47,9 @@ export class HospitalizacionComponent implements OnInit, OnDestroy {
   private readonly signalRService = inject(SignalrService);
   public readonly auth = inject(AuthService);
 
-  // Control de Pestañas Principales: Camas & Habitaciones vs Quirófanos
-  public activeTab = signal<'camas' | 'quirofanos'>('camas');
+  // Constantes de Pestañas Principales expuestas al template
+  public readonly TABS = HOSPITALIZACION_TABS;
+  public activeTab = signal<HospitalizacionTabType>(HOSPITALIZACION_TABS.CAMAS);
 
   // State version control for network cut reconciliation
   public currentStateVersion = signal<number>(0);
@@ -216,15 +220,10 @@ export class HospitalizacionComponent implements OnInit, OnDestroy {
 
   // Camas filtradas por sede seleccionada (excluyendo Almacén Principal y Quirófanos/Sala de Partos de Cirugía)
   public camasFiltradas = computed(() => {
-    const sedePrincipalId = '10000000-0000-0000-0000-000000000001';
-    const clasificacionesExcluidas = [
-      '60000000-0000-0000-0000-000000000002', // Quirófano
-      '60000000-0000-0000-0000-000000000003'  // Sala de Parto
-    ];
     const list = this.camas().filter(c =>
       !c.esPrincipal &&
-      c.sedeId !== sedePrincipalId &&
-      !clasificacionesExcluidas.includes(c.clasificacionId || '')
+      c.sedeId !== SEDE_IDS.PRINCIPAL &&
+      !CLASIFICACION_AREA_IDS.AREAS_QUIRURGICAS.includes(c.clasificacionId as any)
     );
     const filter = this.selectedSedeFilter().toLowerCase().trim();
     if (!filter) return list;

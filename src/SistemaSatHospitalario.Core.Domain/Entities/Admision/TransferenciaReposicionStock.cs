@@ -20,6 +20,9 @@
             /// <summary>FK lógica a Usuarios (Identity, PK Guid) del usuario que ejecutó la transferencia.</summary>
             public Guid? UsuarioIdentityId { get; private set; }
 
+            /// <summary>Identificador de correlación que agrupa N insumos transferidos en la misma operación atómica.</summary>
+            public Guid? GrupoOperacionId { get; private set; }
+
             // Navegación
             public virtual Insumo Insumo { get; private set; }
             public virtual Sede SedeOrigen { get; private set; }
@@ -34,7 +37,8 @@
                 decimal cantidad,
                 string motivo,
                 string usuarioId,
-                string? observaciones = null)
+                string? observaciones = null,
+                Guid? grupoOperacionId = null)
             {
                 if (insumoId == Guid.Empty)
                     throw new ArgumentException("El insumo es obligatorio.", nameof(insumoId));
@@ -55,8 +59,12 @@
                 SedeDestinoId = sedeDestinoId;
                 Cantidad = cantidad;
                 Motivo = string.IsNullOrWhiteSpace(motivo) ? "Reposicion" : motivo.Trim();
-                UsuarioIdentityId = Guid.Parse(usuarioId.Trim());
+                if (!string.IsNullOrWhiteSpace(usuarioId) && Guid.TryParse(usuarioId.Trim(), out var parsedUserGuid))
+                {
+                    UsuarioIdentityId = parsedUserGuid;
+                }
                 Observaciones = observaciones?.Trim();
+                GrupoOperacionId = grupoOperacionId;
                 FechaTransferencia = DateTime.UtcNow;
             }
         }

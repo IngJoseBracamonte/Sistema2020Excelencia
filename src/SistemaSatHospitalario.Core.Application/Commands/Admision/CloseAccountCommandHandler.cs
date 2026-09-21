@@ -386,7 +386,9 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
         private async Task ProcessImagingOrders(Guid patientId, List<DetalleServicioCuenta> detalles, CancellationToken ct)
         {
             var items = detalles
-                .Where(d => d.TipoServicioNav != null && (d.TipoServicioNav.Nombre == EstadoConstants.RX || d.TipoServicioNav.Nombre == EstadoConstants.TOMO))
+                .Where(d => d.TipoServicioId == TipoServicioConstants.RX 
+                         || d.TipoServicioId == TipoServicioConstants.Tomo
+                         || (d.TipoServicioNav != null && (d.TipoServicioNav.Nombre == EstadoConstants.RX || d.TipoServicioNav.Nombre == EstadoConstants.TOMO)))
                 .ToList();
 
             if (!items.Any()) return;
@@ -396,14 +398,44 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
 
             foreach (var item in items)
             {
-                bool requiereInforme = item.MedicoResponsableId.HasValue;
-                if (item.TipoServicioNav!.Nombre == EstadoConstants.RX)
+                // Vinculación Inteligente de Informe (DB-Driven):
+                // 1. Consultar el catálogo para verificar si el estudio tiene ServicioInformeId o es informe
+                bool configuradoConInforme = false;
+                Guid? servicioInformeId = null;
+                if (item.ServicioId != Guid.Empty && _context.ServiciosClinicos != null)
                 {
-                    await _ordenExternaService.EnviarOrdenRXAsync(item.CuentaServicioId, patientId, item.Descripcion, nombrePaciente, ct, requiereInforme, item.MedicoResponsableId);
+                    var catalogoSvc = await _context.ServiciosClinicos.AsNoTracking()
+                        .FirstOrDefaultAsync(s => s.Id == item.ServicioId, ct);
+                    if (catalogoSvc != null)
+                    {
+                        servicioInformeId = catalogoSvc.ServicioInformeId;
+                        configuradoConInforme = catalogoSvc.ServicioInformeId.HasValue || catalogoSvc.EsServicioInforme;
+                    }
                 }
-                else if (item.TipoServicioNav.Nombre == EstadoConstants.TOMO)
+
+                // 2. Buscar si en la cuenta existe un detalle de Informe vinculado (hijo) o facturado en conjunto
+                var informeDetail = detalles.FirstOrDefault(d => 
+                    d.DetallePadreId == item.Id
+                    || (servicioInformeId.HasValue && d.ServicioId == servicioInformeId.Value)
+                    || d.TipoServicioId == TipoServicioConstants.Informe
+                    || (d.TipoServicioNav != null && d.TipoServicioNav.Nombre == TipoServicioConstants.InformeString));
+
+                bool tieneInformeVinculado = configuradoConInforme || informeDetail != null;
+                bool requiereInforme = item.MedicoResponsableId.HasValue || tieneInformeVinculado;
+
+                // El médico intérprete se toma del detalle del estudio o del informe asociado
+                var medicoInterpreteId = item.MedicoResponsableId ?? informeDetail?.MedicoResponsableId;
+
+                bool esRx = item.TipoServicioId == TipoServicioConstants.RX 
+                         || (item.TipoServicioNav != null && item.TipoServicioNav.Nombre == EstadoConstants.RX);
+
+                if (esRx)
                 {
-                    await _ordenExternaService.EnviarOrdenTomoAsync(item.CuentaServicioId, patientId, item.Descripcion, nombrePaciente, ct, requiereInforme, item.MedicoResponsableId);
+                    await _ordenExternaService.EnviarOrdenRXAsync(item.CuentaServicioId, patientId, item.Descripcion, nombrePaciente, ct, requiereInforme, medicoInterpreteId);
+                }
+                else
+                {
+                    await _ordenExternaService.EnviarOrdenTomoAsync(item.CuentaServicioId, patientId, item.Descripcion, nombrePaciente, ct, requiereInforme, medicoInterpreteId);
                 }
             }
         }

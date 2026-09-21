@@ -1,3 +1,5 @@
+import { TipoServicioEnum } from './tipo-servicio.enum';
+
 export abstract class BasePricedItem {
   id: string;
   codigo: string;
@@ -17,6 +19,8 @@ export abstract class BasePricedItem {
   requiereInventario?: boolean;
   servicioInformeId?: string;
   esServicioInforme?: boolean;
+  requiereInforme?: boolean;
+  medicoInterpreteId?: string;
   sugerenciasIds?: string[];
   honorariosMedicos?: { medicoId: string; medicoNombre?: string; honorario: number }[];
 
@@ -74,6 +78,8 @@ export abstract class BasePricedItem {
   get HonorariosEquipo(): any[] | undefined { return this.honorariosEquipo; }
   get RequiereContraste(): boolean | undefined { return this.requiereContraste; }
   get ProtocoloTecnico(): string | undefined { return this.protocoloTecnico; }
+  get RequiereInforme(): boolean | undefined { return this.requiereInforme; }
+  get MedicoInterpreteId(): string | undefined { return this.medicoInterpreteId; }
 
   constructor(data: any) {
     if (!data) data = {};
@@ -124,6 +130,8 @@ export abstract class BasePricedItem {
     this.detalleId = data.detalleId ?? data.DetalleId;
     this.hora = data.hora ?? data.Hora;
     this.especialidadId = data.especialidadId ?? data.EspecialidadId;
+    this.requiereInforme = data.requiereInforme ?? data.RequiereInforme;
+    this.medicoInterpreteId = data.medicoInterpreteId ?? data.MedicoInterpreteId;
 
     const priceVal = this.precioUsd ?? 0;
     if (data.honorarioUsd !== undefined && data.honorarioUsd !== null) {
@@ -168,13 +176,13 @@ export abstract class BasePricedItem {
   }
 
   get isConsultation(): boolean {
-    if (this.tipoServicioId === 1 || this.categoryId === 1) return true;
-    if (this.honorariumCategory === 'CONSULTA' || this.tipo?.toUpperCase() === 'MEDICO') return true;
-    if (!this.tipo) return false;
-    const t = this.tipo.toUpperCase();
-    if (t.includes('MEDICINA') || t.includes('MEDICAMENTO') || t.includes('INSUMO')) return false;
-    const prefixes = ['CONS', 'MEDI', 'MÉDI', 'OBST', 'GINE'];
-    return prefixes.some(p => t.includes(p));
+    return isConsultationItem(this);
+  }
+
+  get isImagingStudy(): boolean {
+    return !!this.servicioInformeId ||
+      this.tipoServicioId === TipoServicioEnum.RX ||
+      this.tipoServicioId === TipoServicioEnum.Tomo;
   }
 }
 
@@ -183,3 +191,41 @@ export class CatalogItem extends BasePricedItem {
     super(data);
   }
 }
+
+/**
+ * Clasifica de forma canónica y declarativa si un ítem corresponde a una Consulta / Atención Médica.
+ * Elimina la búsqueda ambigua por prefijos ('CONS', 'MEDI', etc.) respetando principios DB-Driven.
+ */
+export function isConsultationItem(item: any): boolean {
+  if (!item) return false;
+
+  // 1. Si es función o getter evaluado
+  if (typeof item.isConsultation === 'function') {
+    return item.isConsultation();
+  }
+
+  // 2. Clasificación canónica por Enum o Categoría de Dominio (3FN / DB-Driven)
+  const tipoServicioId = item.tipoServicioId ?? item.TipoServicioId;
+  const categoryId = item.categoryId ?? item.CategoryId;
+
+  if (tipoServicioId === TipoServicioEnum.Medico || categoryId === 1) {
+    return true;
+  }
+
+  // 3. Exclusión explícita de inventario o insumos
+  if (item.requiereInventario || tipoServicioId === TipoServicioEnum.Insumo) {
+    return false;
+  }
+
+  // 4. Atributos de dominio médico directo (asignación médica o especialidad)
+  if (item.medicoId || item.especialidadId) {
+    return true;
+  }
+
+  // 5. Categoría descriptiva canónica exacta (compatibilidad legacy sin prefijos)
+  const honorariumCategory = (item.honorariumCategory || '').toString().trim().toUpperCase();
+  const tipo = (item.tipo || item.Tipo || item.tipoServicio || '').toString().trim().toUpperCase();
+
+  return honorariumCategory === 'CONSULTA' || tipo === 'MEDICO' || tipo === 'CONSULTA';
+}
+

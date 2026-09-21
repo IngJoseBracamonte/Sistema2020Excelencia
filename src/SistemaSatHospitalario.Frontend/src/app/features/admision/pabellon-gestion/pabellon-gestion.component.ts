@@ -135,14 +135,16 @@ import { PanelDetalleCirugiaComponent } from './panel-detalle-cirugia.component'
               <div class="grid grid-cols-2 gap-3">
                 <div>
                   <label class="text-gray-400 mb-1 block font-semibold">Quirófano / Sala Quirúrgica *</label>
-                  <select [(ngModel)]="nuevaCirugiaForm.salaQuirofano" class="w-full bg-gray-950 border border-gray-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-sky-500">
+                  <select
+                    [ngModel]="nuevaCirugiaForm.areaClinicaId"
+                    (ngModelChange)="onQuirofanoSeleccionado($event)"
+                    class="w-full bg-gray-950 border border-gray-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-sky-500"
+                  >
                     @for (q of quirofanos(); track q.id) {
-                      <option [value]="q.nombre">{{ q.nombre }} ({{ q.codigo }})</option>
+                      <option [value]="q.id">{{ q.nombre }} ({{ q.codigo }})</option>
                     }
                     @if (quirofanos().length === 0) {
-                      <option value="Quirófano 1">Quirófano 1</option>
-                      <option value="Quirófano 2">Quirófano 2</option>
-                      <option value="Sala de Partos">Sala de Partos</option>
+                      <option value="">Sin quirófanos configurados</option>
                     }
                   </select>
                 </div>
@@ -270,16 +272,22 @@ import { PanelDetalleCirugiaComponent } from './panel-detalle-cirugia.component'
               </div>
             </div>
 
+            @if (errorNuevaCirugia()) {
+              <div class="p-2.5 bg-red-500/10 border border-red-500/20 rounded-xl text-xs text-red-400">
+                {{ errorNuevaCirugia() }}
+              </div>
+            }
+
             <div class="flex justify-end gap-2 pt-3 border-t border-gray-800">
               <button (click)="modalNuevaCirugiaVisible.set(false)" class="bg-gray-800 hover:bg-gray-700 text-gray-300 text-xs px-4 py-2 rounded-xl">
                 Cancelar
               </button>
               <button
                 (click)="guardarNuevaCirugia()"
-                [disabled]="!esFormularioValido()"
+                [disabled]="!esFormularioValido() || guardandoCirugia()"
                 class="bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold px-4 py-2 rounded-xl disabled:opacity-50 transition shadow-lg shadow-sky-600/20"
               >
-                Guardar y Programar
+                {{ guardandoCirugia() ? 'Guardando...' : 'Guardar y Programar' }}
               </button>
             </div>
           </div>
@@ -370,6 +378,8 @@ export class PabellonGestionComponent implements OnInit {
   public pacientesEncontrados = signal<PatientRecord[]>([]);
   public pacienteSeleccionado = signal<PatientRecord | null>(null);
   public modalNuevaCirugiaVisible = signal<boolean>(false);
+  public guardandoCirugia = signal<boolean>(false);
+  public errorNuevaCirugia = signal<string>('');
   public modalRegistroPacienteVisible = signal<boolean>(false);
   public registrandoPaciente = signal<boolean>(false);
   public errorRegistroPaciente = signal<string>('');
@@ -460,8 +470,10 @@ export class PabellonGestionComponent implements OnInit {
 
         if (soloQuirofanos.length > 0) {
           this.quirofanos.set(soloQuirofanos);
-          if (!this.nuevaCirugiaForm.salaQuirofano || this.nuevaCirugiaForm.salaQuirofano === 'Quirófano 1') {
+          if (!this.nuevaCirugiaForm.areaClinicaId) {
+            this.nuevaCirugiaForm.areaClinicaId = soloQuirofanos[0].id;
             this.nuevaCirugiaForm.salaQuirofano = soloQuirofanos[0].nombre;
+            this.nuevaCirugiaForm.sedeQuirofanoId = soloQuirofanos[0].sedeId;
           }
         } else {
           // Fallback por defecto si aún no se han anexado quirófanos en BD
@@ -471,7 +483,8 @@ export class PabellonGestionComponent implements OnInit {
             { id: '10000000-0000-0000-0000-000000000053', codigo: 'SALA-PARTOS', nombre: 'Sala de Partos', activo: true }
           ];
           this.quirofanos.set(defaultQuirofanos);
-          this.nuevaCirugiaForm.salaQuirofano = 'Quirófano 1';
+          this.nuevaCirugiaForm.areaClinicaId = defaultQuirofanos[0].id;
+          this.nuevaCirugiaForm.salaQuirofano = defaultQuirofanos[0].nombre;
         }
       },
       error: (err) => {
@@ -483,6 +496,15 @@ export class PabellonGestionComponent implements OnInit {
         ]);
       }
     });
+  }
+
+  onQuirofanoSeleccionado(areaId: string): void {
+    const q = this.quirofanos().find(item => item.id === areaId);
+    if (q) {
+      this.nuevaCirugiaForm.areaClinicaId = q.id;
+      this.nuevaCirugiaForm.salaQuirofano = q.nombre;
+      this.nuevaCirugiaForm.sedeQuirofanoId = q.sedeId;
+    }
   }
 
   onFiltrarPacientes(filtros: { busqueda: string; estado: string }): void {
@@ -532,18 +554,23 @@ export class PabellonGestionComponent implements OnInit {
     this.pacienteSearchQuery.set('');
     this.pacientesEncontrados.set([]);
     this.pacienteSeleccionado.set(null);
+    const primerQ = this.quirofanos().length > 0 ? this.quirofanos()[0] : null;
     this.nuevaCirugiaForm = {
-      cuentaServicioId: '',
+      cuentaServicioId: undefined,
       pacienteId: '',
       descripcionCirugia: '',
       precioBaseUsd: 0,
-      medicoId: '',
+      medicoId: this.medicos().length > 0 ? this.medicos()[0].id : '',
       fechaHoraProgramada: new Date().toISOString().slice(0, 16),
-      salaQuirofano: 'Quirófano 1',
+      salaQuirofano: primerQ?.nombre || 'Quirófano 1',
       modalidadAnestesia: 'General',
       esAlquilado: false,
-      precioDerechoSalaUsd: 0
+      precioDerechoSalaUsd: 0,
+      areaClinicaId: primerQ?.id,
+      sedeQuirofanoId: primerQ?.sedeId
     };
+    this.errorNuevaCirugia.set('');
+    this.guardandoCirugia.set(false);
     this.modalNuevaCirugiaVisible.set(true);
   }
 
@@ -637,13 +664,21 @@ export class PabellonGestionComponent implements OnInit {
   }
 
   guardarNuevaCirugia(): void {
-    if (!this.esFormularioValido()) return;
+    if (!this.esFormularioValido() || this.guardandoCirugia()) return;
+
+    this.guardandoCirugia.set(true);
+    this.errorNuevaCirugia.set('');
 
     const { cuentaServicioId, ...orden } = this.nuevaCirugiaForm;
     this.pabellonService.crearOrden(orden).subscribe({
       next: () => {
+        this.guardandoCirugia.set(false);
         this.modalNuevaCirugiaVisible.set(false);
         this.recargarDatos();
+      },
+      error: (err) => {
+        this.guardandoCirugia.set(false);
+        this.errorNuevaCirugia.set(err?.error?.message || 'No se pudo programar la intervención quirúrgica. Verifique los datos.');
       }
     });
   }

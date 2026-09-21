@@ -158,4 +158,41 @@ describe('PabellonGestionComponent', () => {
     component.onSeleccionarPaciente(mockPacientes[0]);
     expect(component.pacienteSeleccionadoDetalle()?.id).toBe('ord-1');
   });
+
+  it('debe actualizar areaClinicaId y sedeQuirofanoId al seleccionar quirofano', () => {
+    const event = { target: { value: 'area-1' } } as unknown as Event;
+    component.onQuirofanoSeleccionado(event);
+    expect(component.nuevaCirugia.areaClinicaId).toBe('area-1');
+    expect(component.nuevaCirugia.sedeQuirofanoId).toBe('area-1');
+  });
+
+  it('debe manejar error al guardar nueva cirugia sin romper la vista', () => {
+    const errorResponse = { error: { message: 'Error de prueba en base de datos' } };
+    mockPabellonService.crearOrden.and.returnValue({
+      subscribe: (callbacks: any) => {
+        callbacks.error(errorResponse);
+        return { unsubscribe: () => {} };
+      }
+    } as any);
+
+    component.modalNuevaCirugia.set(true);
+    component.guardarNuevaCirugia();
+
+    expect(component.guardandoCirugia()).toBeFalse();
+    expect(component.errorNuevaCirugia()).toBe('Error de prueba en base de datos');
+    expect(component.modalNuevaCirugia()).toBeTrue();
+  });
+
+  it('debe guardar nueva cirugia exitosamente y recargar datos', () => {
+    mockPabellonService.crearOrden.and.returnValue(of({ ordenId: 'nueva-ord-1' } as any));
+
+    component.modalNuevaCirugia.set(true);
+    component.errorNuevaCirugia.set('error anterior');
+    component.guardarNuevaCirugia();
+
+    expect(component.guardandoCirugia()).toBeFalse();
+    expect(component.errorNuevaCirugia()).toBeNull();
+    expect(component.modalNuevaCirugia()).toBeFalse();
+    expect(mockPabellonService.getPacientesQuirurgicos).toHaveBeenCalled();
+  });
 });

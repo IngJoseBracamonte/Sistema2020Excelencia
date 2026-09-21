@@ -8,7 +8,7 @@ import {
 import { BaseCatalogEditComponent } from './base-catalog-edit.component';
 import { CatalogItem } from '../../../../core/services/catalog.service';
 import { Insumo } from '../../../../core/models/inventory.model';
-import { BOMLine, MedicoOption } from '../models/catalog-edit.models';
+import { BOMLine, MedicoOption, CATALOG_EDITOR_TYPES, formatAndSanitizeCatalogItem } from '../models/catalog-edit.models';
 
 @Component({
   selector: 'app-edit-hospitalario',
@@ -154,20 +154,20 @@ export class EditHospitalarioComponent extends BaseCatalogEditComponent implemen
     if (!this.nombre() || !this.codigo() || this.precioBaseUsd() <= 0) return;
     this.isSaving.set(true);
 
-    const itemData: any = {
-      descripcion: this.nombre(),
+    const itemData = formatAndSanitizeCatalogItem({
+      nombre: this.nombre(),
       codigo: this.codigo(),
-      precioUsd: this.precioBaseUsd(),
+      precioBaseUsd: this.precioBaseUsd(),
       honorarioBase: this.honorarioBase(),
-      tipo: 'HOSPITALARIO',
+      tipo: CATALOG_EDITOR_TYPES.HOSPITALARIO,
       activo: this.activo(),
       honorariosMedicos: this.honorariosMedicos().map(h => ({
         medicoId: h.medicoId,
         honorario: h.honorarioUsd
       })),
       sugerenciasIds: this.selectedSugerenciasIds(),
-      requiereInventario: this.bomLines().length > 0
-    };
+      bomLines: this.bomLines()
+    }, CATALOG_EDITOR_TYPES.HOSPITALARIO);
 
     if (this.isEditing() && this.itemId()) {
       this.catalogService.updateItem(this.itemId()!, itemData as CatalogItem).subscribe({

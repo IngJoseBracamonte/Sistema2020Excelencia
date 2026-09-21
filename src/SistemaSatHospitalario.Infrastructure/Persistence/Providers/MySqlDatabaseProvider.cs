@@ -16,12 +16,15 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Providers
         public void ConfigureIdentityContext(IServiceCollection services, IConfiguration configuration)
         {
             // Priorizamos el nombre orquestado por Aspire "mysql-identity"
-            var conStr = configuration.GetConnectionString("mysql-identity") 
+            var rawConStr = configuration.GetConnectionString("mysql-identity") 
                          ?? configuration.GetConnectionString("DefaultConnection")
                          ?? configuration.GetConnectionString("IdentityConnection_MySql")
                          ?? configuration["ConnectionStrings:mysql-identity"] // Direct mapping fallback
                          ?? throw new InvalidOperationException("mysql-identity (or DefaultConnection) connection string not found.");
             
+            var conStr = ConnectionStringHelper.NormalizeMySqlConnectionString(rawConStr, forceLowercase: false);
+            conStr = ConnectionStringHelper.EnhanceForCloud(conStr);
+
             services.AddDbContext<SatHospitalarioIdentityDbContext>(options =>
                 options.UseMySql(conStr, new MySqlServerVersion(new Version(8, 0, 21)), 
                     b => {
@@ -34,12 +37,15 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Providers
         public void ConfigureApplicationContext(IServiceCollection services, IConfiguration configuration)
         {
             // Priorizamos el nombre orquestado por Aspire "mysql-system"
-            var conStr = configuration.GetConnectionString("mysql-system") 
+            var rawConStr = configuration.GetConnectionString("mysql-system") 
                          ?? configuration.GetConnectionString("DefaultConnection")
                          ?? configuration.GetConnectionString("SystemConnection_MySql")
                          ?? configuration["ConnectionStrings:mysql-system"]
                          ?? throw new InvalidOperationException("mysql-system (or DefaultConnection) connection string not found.");
             
+            var conStr = ConnectionStringHelper.NormalizeMySqlConnectionString(rawConStr, forceLowercase: false);
+            conStr = ConnectionStringHelper.EnhanceForCloud(conStr);
+
             services.AddDbContext<SatHospitalarioDbContext>(options =>
                 options.UseMySql(conStr, new MySqlServerVersion(new Version(8, 0, 21)), 
                     b => {

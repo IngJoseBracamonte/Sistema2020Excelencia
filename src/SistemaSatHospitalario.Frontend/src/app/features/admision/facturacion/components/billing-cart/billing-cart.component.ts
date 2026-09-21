@@ -4,6 +4,12 @@ import { LucideAngularModule, User, Edit3, Check, X, ShieldCheck, Slash, Trash2,
 import { FormsModule } from '@angular/forms';
 import { BillingFacadeService } from '../../../../../core/services/billing-facade.service';
 import { CurrencyBsPipe } from '../../../../../shared/pipes/currency-bs.pipe';
+import { esEstudioTecnico } from '../../../../../core/utils/servicio-informe.resolver';
+
+import { formatHoraRango } from '../../../../../core/utils/date-time.util';
+import { resolveItemPriceBs, resolveItemPriceUsd } from '../../../../../core/utils/currency.util';
+import { isConsultationItem } from '../../../../../core/models/priced-item.model';
+import { ACCIONES_CIERRE, AccionCierreType } from '../../../../../core/constants/billing-action.constants';
 
 /**
  * BillingCartComponent (Pachón Pro V7.0 - SOLID SRP)
@@ -58,20 +64,17 @@ export class BillingCartComponent {
   public totalFacturadoBS = computed(() => this.totalFacturadoUSD() * this.tasaCambio());
 
   public isConsultationItem(s: any): boolean {
-    if (s.isConsultation !== undefined) {
-      if (typeof s.isConsultation === 'function') {
-        return s.isConsultation();
+    return isConsultationItem(s);
+  }
+
+  public isImagingStudyItem(s: any): boolean {
+    if (s.isImagingStudy !== undefined) {
+      if (typeof s.isImagingStudy === 'function') {
+        return s.isImagingStudy();
       }
-      return !!s.isConsultation;
+      return !!s.isImagingStudy;
     }
-    if (s.tipoServicioId === 1 || s.categoryId === 1 || s.CategoryId === 1) return true;
-    if (s.honorariumCategory === 'CONSULTA' || s.tipoServicio === 'MEDICO') return true;
-    const tipo = s.tipo || s.Tipo || s.tipoServicio;
-    if (!tipo) return false;
-    const t = tipo.toUpperCase();
-    if (t.includes('MEDICINA') || t.includes('MEDICAMENTO') || t.includes('INSUMO')) return false;
-    const prefixes = ['CONS', 'MEDI', 'MÉDI', 'OBST', 'GINE'];
-    return prefixes.some((p: string) => t.includes(p));
+    return esEstudioTecnico(s.tipoServicioId, s.servicioInformeId);
   }
 
   public getItemBasePriceUsd(s: any): number {
@@ -113,24 +116,15 @@ export class BillingCartComponent {
   public totalHonorariosMedicosBS = computed(() => this.totalHonorariosMedicosUSD() * this.tasaCambio());
   public totalOtrosServiciosBS = computed(() => this.totalOtrosServiciosUSD() * this.tasaCambio());
   
-  public getHoraRango(hora: string): string {
-    if (!hora) return '';
-    const [h, m] = hora.split(':').map(Number);
-    const endH = m >= 30 ? (h + 1) % 24 : h;
-    const endM = m >= 30 ? '00' : '30';
-    return `${hora} - ${String(endH).padStart(2, '0')}:${endM}`;
-  }
+  // Utilidades de Fechas y Moneda delegadas a utilidades puras globales (DRY & SRP)
+  public getHoraRango = formatHoraRango;
 
-  // Renamed calculatePriceBs to getFormattedBs as per instruction
-  public getFormattedBs(s: any): number {
-     const tasa = this.tasaCambio();
-     const usd = s.precioUsd ?? s.PrecioUsd ?? 0;
-     // Si hay USD, priorizar conversión. Si no, usar Bs base.
-     return usd > 0 ? (usd * tasa) : (s.precioBs ?? s.PrecioBs ?? s.precio ?? 0);
+  public getFormattedBs(s: any): string {
+    return resolveItemPriceBs(s, this.tasaCambio());
   }
 
   public getDisplayPriceUsd(s: any): string {
-    return (s.precioUsd || s.PrecioUsd || 0).toFixed(2);
+    return resolveItemPriceUsd(s);
   }
 
   // --- Handlers de Edición Inline (Premium UX V1.0) ---
@@ -225,14 +219,21 @@ export class BillingCartComponent {
     this.isComboOpen.set(false);
   }
 
-  public ejecutarAccionCombo(accion: 'comprobante' | 'compromiso' | 'omitir') {
+  // Constantes de acciones disponibles en UI
+  public readonly ACCIONES = ACCIONES_CIERRE;
+
+  public ejecutarAccionCombo(accion: AccionCierreType) {
     this.isComboOpen.set(false);
-    if (accion === 'comprobante') {
-      this.procesar.emit();
-    } else if (accion === 'compromiso') {
-      this.omitir.emit(true);
-    } else if (accion === 'omitir') {
-      this.omitir.emit(false);
+    switch (accion) {
+      case ACCIONES_CIERRE.COMPROBANTE:
+        this.procesar.emit();
+        break;
+      case ACCIONES_CIERRE.COMPROMISO:
+        this.omitir.emit(true);
+        break;
+      case ACCIONES_CIERRE.OMITIR:
+        this.omitir.emit(false);
+        break;
     }
   }
 

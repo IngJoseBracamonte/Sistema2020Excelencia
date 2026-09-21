@@ -16,6 +16,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
     [Authorize]
     [ApiController]
     [Route("api/admin/settings")]
+    [Route("api/Settings")]
     public class AdminSettingsController : ControllerBase
     {
         private readonly IMediator _mediator;

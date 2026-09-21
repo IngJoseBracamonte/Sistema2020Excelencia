@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { LucideAngularModule } from 'lucide-angular';
 import { InventoryService } from '../../core/services/inventory.service';
-import { Insumo, TransferenciaReposicionItem } from '../../core/models/inventory.model';
+import { Insumo, ItemTransferenciaReposicion, TransferenciaReposicionItem } from '../../core/models/inventory.model';
 import { AreaClinica, MultiSedeService, Sede } from '../../core/services/multi-sede.service';
 
 @Component({
@@ -21,7 +21,7 @@ import { AreaClinica, MultiSedeService, Sede } from '../../core/services/multi-s
           </div>
           <div>
             <h2 class="text-base font-bold text-white uppercase tracking-wider">Apartado de Reposición e Intercambio de Insumos</h2>
-            <p class="text-xs text-gray-400">Gestión de reposiciones, devoluciones de insumos y cambios de talla entre sedes y sub-áreas sin desfase de inventario</p>
+            <p class="text-xs text-gray-400">Gestión de reposiciones, devoluciones de insumos y transferencias de múltiples ítems con observaciones individuales</p>
           </div>
         </div>
 
@@ -35,47 +35,19 @@ import { AreaClinica, MultiSedeService, Sede } from '../../core/services/multi-s
       </div>
 
       <!-- Formulario de Reposición / Intercambio Multi-Sede -->
-      <div class="bg-gray-900/60 border border-gray-800/80 rounded-2xl p-6 backdrop-blur-md shadow-xl space-y-4">
-        <h3 class="text-xs font-bold text-gray-300 uppercase tracking-wider flex items-center gap-2">
-          <lucide-icon name="arrow-left-right" class="w-4 h-4 text-sky-400"></lucide-icon>
-          Registrar Operación de Reposición o Cambio de Insumo
-        </h3>
+      <div class="bg-gray-900/60 border border-gray-800/80 rounded-2xl p-6 backdrop-blur-md shadow-xl space-y-6">
+        <div class="flex items-center justify-between border-b border-gray-800 pb-3">
+          <h3 class="text-xs font-bold text-gray-300 uppercase tracking-wider flex items-center gap-2">
+            <lucide-icon name="arrow-left-right" class="w-4 h-4 text-sky-400"></lucide-icon>
+            Registrar Operación de Reposición o Cambio de Insumo
+          </h3>
+          <span class="text-xs font-mono px-2.5 py-1 rounded-lg bg-sky-500/10 border border-sky-500/20 text-sky-300">
+            {{ itemsTransferencia().length }} Insumo(s) en lista
+          </span>
+        </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          <!-- Insumo / Medicamento (búsqueda por código o nombre, compatible con lector de barras) -->
-          <div class="lg:col-span-2 relative">
-            <label class="text-[11px] font-semibold text-gray-400 block mb-1.5">Insumo o Medicamento</label>
-            <input
-              type="text"
-              [ngModel]="insumoBusqueda()"
-              (ngModelChange)="onBusquedaInsumoChange($event)"
-              (focus)="mostrarSugerenciasInsumo.set(true)"
-              (blur)="onBlurBusquedaInsumo()"
-              placeholder="Escanee código o escriba el nombre del insumo..."
-              class="w-full bg-gray-950 border border-gray-800 rounded-xl p-2.5 text-xs text-white placeholder-gray-500 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 transition"
-              autocomplete="off"
-            />
-            @if (mostrarSugerenciasInsumo() && sugerenciasInsumo().length > 0) {
-              <div class="absolute z-50 left-0 right-0 mt-1 bg-gray-900 border border-gray-700 rounded-xl shadow-2xl max-h-60 overflow-y-auto">
-                @for (ins of sugerenciasInsumo(); track ins.id) {
-                  <button
-                    type="button"
-                    (mousedown)="seleccionarInsumo(ins)"
-                    class="w-full text-left px-3 py-2 text-xs hover:bg-sky-500/10 border-b border-gray-800/60 last:border-0 transition"
-                  >
-                    <span class="font-bold text-white block">{{ ins.nombre }}</span>
-                    <span class="text-[10px] text-gray-400 font-mono">{{ ins.codigo }}</span>
-                  </button>
-                }
-              </div>
-            }
-            @if (mostrarSugerenciasInsumo() && insumoBusqueda().length > 0 && sugerenciasInsumo().length === 0) {
-              <div class="absolute z-50 left-0 right-0 mt-1 bg-gray-900 border border-gray-700 rounded-xl shadow-2xl p-3 text-xs text-gray-500">
-                No se encontraron insumos con ese código o nombre.
-              </div>
-            }
-          </div>
-
+        <!-- Parámetros Generales de la Operación -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 bg-gray-950/40 p-4 rounded-xl border border-gray-800/60">
           <!-- Sede / Sub-Área Origen -->
           <div>
             <label class="text-[11px] font-semibold text-gray-400 block mb-1.5">Sede / Sub-Área Origen</label>
@@ -102,7 +74,7 @@ import { AreaClinica, MultiSedeService, Sede } from '../../core/services/multi-s
             </select>
           </div>
 
-          <!-- Motivo DB-Driven -->
+          <!-- Motivo de la Operación -->
           <div>
             <label class="text-[11px] font-semibold text-gray-400 block mb-1.5">Motivo de la Operación</label>
             <select
@@ -116,27 +88,164 @@ import { AreaClinica, MultiSedeService, Sede } from '../../core/services/multi-s
               <option value="Ajuste de Auditoría de Inventario">Ajuste de Auditoría</option>
             </select>
           </div>
+        </div>
 
-          <!-- Cantidad -->
-          <div>
-            <label class="text-[11px] font-semibold text-gray-400 block mb-1.5">Cantidad</label>
-            <input
-              type="number"
-              min="1"
-              [(ngModel)]="cantidadTransferencia"
-              class="w-full bg-gray-950 border border-gray-800 rounded-xl p-2.5 text-xs text-white font-mono focus:border-sky-500 focus:ring-1 focus:ring-sky-500 transition"
-            />
+        <!-- Entrada de Insumo Individual con su Observación Específica -->
+        <div class="bg-gray-950/60 p-4 rounded-xl border border-gray-800/80 space-y-3">
+          <div class="flex items-center gap-2">
+            <lucide-icon name="plus-circle" class="w-4 h-4 text-emerald-400"></lucide-icon>
+            <h4 class="text-xs font-semibold text-gray-200 uppercase tracking-wider">Agregar Insumo a la Lista de Transferencia</h4>
           </div>
 
-          <!-- Observaciones -->
-          <div class="lg:col-span-2">
-            <label class="text-[11px] font-semibold text-gray-400 block mb-1.5">Observaciones de Auditoría</label>
-            <input
-              type="text"
-              [(ngModel)]="observacionesOperacion"
-              placeholder="Ej. Cambio de guantes talla 7.5 por talla 8.0 devueltos en buenas condiciones"
-              class="w-full bg-gray-950 border border-gray-800 rounded-xl p-2.5 text-xs text-white placeholder-gray-500 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 transition"
-            />
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+            <!-- Selector / Buscador de Insumo -->
+            <div class="md:col-span-5 relative">
+              <label class="text-[11px] font-semibold text-gray-400 block mb-1">Insumo o Medicamento</label>
+              <input
+                type="text"
+                [ngModel]="insumoBusqueda()"
+                (ngModelChange)="onBusquedaInsumoChange($event)"
+                (focus)="mostrarSugerenciasInsumo.set(true)"
+                (blur)="onBlurBusquedaInsumo()"
+                placeholder="Buscar por nombre o escanear código..."
+                class="w-full bg-gray-900 border border-gray-800 rounded-xl p-2 text-xs text-white placeholder-gray-500 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 transition"
+                autocomplete="off"
+              />
+              @if (mostrarSugerenciasInsumo() && sugerenciasInsumo().length > 0) {
+                <div class="absolute z-50 left-0 right-0 mt-1 bg-gray-900 border border-gray-700 rounded-xl shadow-2xl max-h-60 overflow-y-auto">
+                  @for (ins of sugerenciasInsumo(); track ins.id) {
+                    <button
+                      type="button"
+                      (mousedown)="seleccionarInsumo(ins)"
+                      class="w-full text-left px-3 py-2 text-xs hover:bg-sky-500/10 border-b border-gray-800/60 last:border-0 transition"
+                    >
+                      <span class="font-bold text-white block">{{ ins.nombre }}</span>
+                      <span class="text-[10px] text-gray-400 font-mono">{{ ins.codigo }} | Stock: {{ ins.stockActual }}</span>
+                    </button>
+                  }
+                </div>
+              }
+              @if (mostrarSugerenciasInsumo() && insumoBusqueda().length > 0 && sugerenciasInsumo().length === 0) {
+                <div class="absolute z-50 left-0 right-0 mt-1 bg-gray-900 border border-gray-700 rounded-xl shadow-2xl p-3 text-xs text-gray-500">
+                  No se encontraron insumos con ese código o nombre.
+                </div>
+              }
+            </div>
+
+            <!-- Cantidad -->
+            <div class="md:col-span-2">
+              <label class="text-[11px] font-semibold text-gray-400 block mb-1">Cantidad</label>
+              <input
+                type="number"
+                min="1"
+                [(ngModel)]="cantidadActual"
+                class="w-full bg-gray-900 border border-gray-800 rounded-xl p-2 text-xs text-white font-mono focus:border-sky-500 focus:ring-1 focus:ring-sky-500 transition"
+              />
+            </div>
+
+            <!-- Observación Individual -->
+            <div class="md:col-span-3">
+              <label class="text-[11px] font-semibold text-gray-400 block mb-1">Observación Individual</label>
+              <input
+                type="text"
+                [(ngModel)]="observacionActual"
+                placeholder="Ej. Cambio de talla 7.5 por 8.0..."
+                class="w-full bg-gray-900 border border-gray-800 rounded-xl p-2 text-xs text-white placeholder-gray-500 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 transition"
+              />
+            </div>
+
+            <!-- Botón Agregar a la Lista -->
+            <div class="md:col-span-2">
+              <button
+                type="button"
+                (click)="agregarItem()"
+                [disabled]="!insumoSeleccionado() || cantidadActual <= 0"
+                class="w-full py-2 bg-sky-600 hover:bg-sky-500 disabled:opacity-40 disabled:hover:bg-sky-600 text-white font-semibold text-xs rounded-xl transition flex items-center justify-center gap-1.5 shadow"
+              >
+                <lucide-icon name="plus" class="w-3.5 h-3.5"></lucide-icon>
+                Agregar a la Lista
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tabla de N Insumos en la Lista -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-gray-300 uppercase tracking-wider flex items-center gap-1.5">
+              <lucide-icon name="layers" class="w-3.5 h-3.5 text-sky-400"></lucide-icon>
+              Insumos Seleccionados para Transferencia ({{ itemsTransferencia().length }})
+            </span>
+            @if (itemsTransferencia().length > 0) {
+              <button
+                type="button"
+                (click)="limpiarLista()"
+                class="text-[11px] text-rose-400 hover:text-rose-300 font-semibold transition"
+              >
+                Limpiar Lista
+              </button>
+            }
+          </div>
+
+          <div class="border border-gray-800 rounded-xl overflow-hidden bg-gray-950/30">
+            <table class="w-full text-left text-xs text-gray-300">
+              <thead class="bg-gray-950/80 text-[10px] text-gray-400 uppercase tracking-wider border-b border-gray-800">
+                <tr>
+                  <th class="p-3 w-12 text-center">#</th>
+                  <th class="p-3">Insumo / Medicamento</th>
+                  <th class="p-3 w-28 text-center">Cantidad</th>
+                  <th class="p-3">Observaciones de Auditoría (Individual)</th>
+                  <th class="p-3 w-16 text-center">Acciones</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-gray-800/50">
+                @if (itemsTransferencia().length === 0) {
+                  <tr>
+                    <td colspan="5" class="text-center py-8 text-gray-500 text-xs">
+                      No hay insumos en la lista de transferencia. Busque un insumo arriba y presione "Agregar a la Lista".
+                    </td>
+                  </tr>
+                }
+
+                @for (item of itemsTransferencia(); track item.insumoId + '_' + $index; let i = $index) {
+                  <tr class="hover:bg-gray-850/40 transition">
+                    <td class="p-3 text-center text-[11px] font-mono text-gray-500">{{ i + 1 }}</td>
+                    <td class="p-3">
+                      <span class="font-bold text-white block">{{ item.insumoNombre }}</span>
+                      <span class="text-[10px] text-gray-400 font-mono">{{ item.insumoCodigo }}</span>
+                    </td>
+                    <td class="p-3 text-center">
+                      <input
+                        type="number"
+                        min="1"
+                        [ngModel]="item.cantidad"
+                        (ngModelChange)="actualizarCantidadItem(i, $event)"
+                        class="w-20 bg-gray-900 border border-gray-800 rounded-lg p-1.5 text-xs text-white font-mono text-center focus:border-sky-500 transition"
+                      />
+                    </td>
+                    <td class="p-3">
+                      <input
+                        type="text"
+                        [ngModel]="item.observaciones"
+                        (ngModelChange)="actualizarObservacionItem(i, $event)"
+                        placeholder="Observación de auditoría para este insumo..."
+                        class="w-full bg-gray-900 border border-gray-800 rounded-lg p-1.5 text-xs text-white placeholder-gray-600 focus:border-sky-500 transition"
+                      />
+                    </td>
+                    <td class="p-3 text-center">
+                      <button
+                        type="button"
+                        (click)="eliminarItem(i)"
+                        title="Eliminar de la lista"
+                        class="p-1.5 text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 rounded-lg transition"
+                      >
+                        <lucide-icon name="trash-2" class="w-4 h-4"></lucide-icon>
+                      </button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
           </div>
         </div>
 
@@ -152,14 +261,19 @@ import { AreaClinica, MultiSedeService, Sede } from '../../core/services/multi-s
         }
 
         <!-- Botón de Ejecución -->
-        <div class="flex justify-end pt-2">
+        <div class="flex justify-between items-center pt-2 border-t border-gray-800">
+          <div class="text-xs text-gray-400">
+            Total Insumos: <span class="text-white font-bold font-mono">{{ totalItems() }}</span> | 
+            Total Unidades: <span class="text-sky-400 font-bold font-mono">{{ totalCantidad() }}</span>
+          </div>
+
           <button
             (click)="ejecutarReposicion()"
-            [disabled]="procesando()"
-            class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-2 shadow-lg shadow-emerald-900/30 disabled:opacity-50"
+            [disabled]="procesando() || itemsTransferencia().length === 0"
+            class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-2 shadow-lg shadow-emerald-900/30 disabled:opacity-50 disabled:hover:bg-emerald-600"
           >
             <lucide-icon name="check-check" class="w-4 h-4"></lucide-icon>
-            {{ procesando() ? 'Procesando Transferencia...' : 'Confirmar y Actualizar Stock' }}
+            {{ procesando() ? 'Procesando Transferencia en Lote...' : 'Confirmar y Actualizar Stock (' + itemsTransferencia().length + ' insumos)' }}
           </button>
         </div>
       </div>
@@ -184,14 +298,13 @@ import { AreaClinica, MultiSedeService, Sede } from '../../core/services/multi-s
                 <th class="p-3.5">Destino (Ingreso)</th>
                 <th class="p-3.5 text-center">Cantidad</th>
                 <th class="p-3.5">Motivo</th>
-                <th class="p-3.5">Usuario Auditor</th>
-                <th class="p-3.5">Detalles</th>
+                <th class="p-3.5">Observaciones de Auditoría</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-gray-800/60">
               @if (historial().length === 0) {
                 <tr>
-                  <td colspan="8" class="text-center py-10 text-gray-500 text-xs">
+                  <td colspan="7" class="text-center py-10 text-gray-500 text-xs">
                     No se han registrado reposiciones o transferencias de insumos en el período.
                   </td>
                 </tr>
@@ -224,9 +337,6 @@ import { AreaClinica, MultiSedeService, Sede } from '../../core/services/multi-s
                       {{ h.motivo }}
                     </span>
                   </td>
-                  <td class="p-3.5 text-gray-400">
-                    {{ h.usuarioId }}
-                  </td>
                   <td class="p-3.5 text-gray-400 text-[11px]">
                     {{ h.observaciones || '-' }}
                   </td>
@@ -248,12 +358,18 @@ export class ReposicionInventarioComponent implements OnInit {
   subAreas = signal<AreaClinica[]>([]);
   historial = signal<TransferenciaReposicionItem[]>([]);
 
-  insumoSeleccionadoId = '';
+  // Parámetros de la operación general
   sedeOrigenId = '';
   sedeDestinoId = '';
   motivoOperacion = 'Devolución por Talla / Calibre Incorrecto';
-  cantidadTransferencia = 1;
-  observacionesOperacion = '';
+
+  // N ítems en la lista de transferencia
+  itemsTransferencia = signal<ItemTransferenciaReposicion[]>([]);
+
+  // Parámetros temporales para agregar un insumo a la lista
+  insumoSeleccionado = signal<Insumo | null>(null);
+  cantidadActual = 1;
+  observacionActual = '';
 
   procesando = signal<boolean>(false);
   mensajeFeedback = signal<string>('');
@@ -275,6 +391,11 @@ export class ReposicionInventarioComponent implements OnInit {
       .slice(0, 50);
   });
 
+  totalItems = computed(() => this.itemsTransferencia().length);
+  totalCantidad = computed(() =>
+    this.itemsTransferencia().reduce((acc, it) => acc + (Number(it.cantidad) || 0), 0)
+  );
+
   onBusquedaInsumoChange(valor: string) {
     this.insumoBusqueda.set(valor);
     this.mostrarSugerenciasInsumo.set(true);
@@ -290,14 +411,58 @@ export class ReposicionInventarioComponent implements OnInit {
   }
 
   seleccionarInsumo(ins: Insumo) {
-    this.insumoSeleccionadoId = ins.id;
+    this.insumoSeleccionado.set(ins);
     this.insumoBusqueda.set(`${ins.nombre} (${ins.codigo})`);
     this.mostrarSugerenciasInsumo.set(false);
   }
 
   onBlurBusquedaInsumo() {
-    // Pequeño delay para permitir el click en la sugerencia antes de cerrar
     setTimeout(() => this.mostrarSugerenciasInsumo.set(false), 200);
+  }
+
+  agregarItem() {
+    const ins = this.insumoSeleccionado();
+    if (!ins) return;
+
+    const cant = Number(this.cantidadActual) || 1;
+    if (cant <= 0) return;
+
+    const nuevoItem: ItemTransferenciaReposicion = {
+      insumoId: ins.id,
+      insumoNombre: ins.nombre,
+      insumoCodigo: ins.codigo,
+      cantidad: cant,
+      observaciones: this.observacionActual.trim() || undefined
+    };
+
+    this.itemsTransferencia.update(items => [...items, nuevoItem]);
+
+    // Limpiar campos temporales para el siguiente insumo
+    this.insumoSeleccionado.set(null);
+    this.insumoBusqueda.set('');
+    this.cantidadActual = 1;
+    this.observacionActual = '';
+  }
+
+  eliminarItem(index: number) {
+    this.itemsTransferencia.update(items => items.filter((_, i) => i !== index));
+  }
+
+  actualizarCantidadItem(index: number, cantidad: number) {
+    const cant = Number(cantidad);
+    this.itemsTransferencia.update(items =>
+      items.map((item, i) => i === index ? { ...item, cantidad: cant > 0 ? cant : 1 } : item)
+    );
+  }
+
+  actualizarObservacionItem(index: number, obs: string) {
+    this.itemsTransferencia.update(items =>
+      items.map((item, i) => i === index ? { ...item, observaciones: obs } : item)
+    );
+  }
+
+  limpiarLista() {
+    this.itemsTransferencia.set([]);
   }
 
   ngOnInit() {
@@ -308,9 +473,6 @@ export class ReposicionInventarioComponent implements OnInit {
   cargarDatosMaestros() {
     this.inventoryService.getInsumos().subscribe(ins => {
       this.catalogoInsumos.set(ins || []);
-      if (ins && ins.length > 0) {
-        this.insumoSeleccionadoId = ins[0].id;
-      }
     });
 
     this.multiSedeService.getSedes().subscribe(sedes => {
@@ -350,8 +512,9 @@ export class ReposicionInventarioComponent implements OnInit {
     this.mensajeFeedback.set('');
     this.esErrorFeedback.set(false);
 
-    if (!this.insumoSeleccionadoId) {
-      this.mostrarMensaje('Debe seleccionar un insumo o medicamento.', true);
+    const items = this.itemsTransferencia();
+    if (items.length === 0) {
+      this.mostrarMensaje('Debe agregar al menos un insumo a la lista de transferencia.', true);
       return;
     }
 
@@ -365,25 +528,23 @@ export class ReposicionInventarioComponent implements OnInit {
       return;
     }
 
-    if (this.cantidadTransferencia <= 0) {
-      this.mostrarMensaje('La cantidad a transferir debe ser mayor a cero.', true);
-      return;
-    }
-
     this.procesando.set(true);
     this.inventoryService.procesarReposicion({
-      insumoId: this.insumoSeleccionadoId,
       sedeOrigenId: this.sedeOrigenId,
       sedeDestinoId: this.sedeDestinoId,
-      cantidad: this.cantidadTransferencia,
       motivo: this.motivoOperacion,
-      observaciones: this.observacionesOperacion
+      items: items.map(item => ({
+        insumoId: item.insumoId,
+        insumoNombre: item.insumoNombre,
+        insumoCodigo: item.insumoCodigo,
+        cantidad: item.cantidad,
+        observaciones: item.observaciones
+      }))
     }).subscribe({
       next: () => {
         this.procesando.set(false);
-        this.mostrarMensaje('Reposición / Transferencia procesada exitosamente. Stock actualizado en ambas sedes.', false);
-        this.observacionesOperacion = '';
-        this.cantidadTransferencia = 1;
+        this.mostrarMensaje(`Reposición / Transferencia de ${items.length} insumo(s) procesada exitosamente. Stock actualizado en ambas sedes.`, false);
+        this.limpiarLista();
         this.cargarHistorial();
       },
       error: (err) => {

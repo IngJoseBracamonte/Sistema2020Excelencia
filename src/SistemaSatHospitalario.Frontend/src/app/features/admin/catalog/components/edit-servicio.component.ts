@@ -8,7 +8,7 @@ import {
 import { BaseCatalogEditComponent } from './base-catalog-edit.component';
 import { CatalogItem } from '../../../../core/services/catalog.service';
 import { Insumo } from '../../../../core/models/inventory.model';
-import { BOMLine, MedicoOption } from '../models/catalog-edit.models';
+import { BOMLine, MedicoOption, CATALOG_EDITOR_TYPES, formatAndSanitizeCatalogItem } from '../models/catalog-edit.models';
 
 @Component({
   selector: 'app-edit-servicio',
@@ -133,16 +133,16 @@ export class EditServicioComponent extends BaseCatalogEditComponent implements O
     const reportPrice = Math.round((this.precioBaseUsd() * 0.4) * 100) / 100 || 15.00;
     const reportFee = Math.round((reportPrice * 0.7) * 100) / 100 || 10.00;
 
-    const reportData: any = {
-      descripcion: reportName,
+    const reportData = formatAndSanitizeCatalogItem({
+      nombre: reportName,
       codigo: reportCode,
-      precioUsd: reportPrice,
+      precioBaseUsd: reportPrice,
       honorarioBase: reportFee,
-      tipo: 'INFORME',
+      tipo: CATALOG_EDITOR_TYPES.INFORME,
       tipoServicioId: 6,
       esServicioInforme: true,
       activo: true
-    };
+    }, CATALOG_EDITOR_TYPES.INFORME);
 
     this.catalogService.createItem(reportData).subscribe({
       next: (newReportId: string) => {
@@ -220,15 +220,15 @@ export class EditServicioComponent extends BaseCatalogEditComponent implements O
 
     this.isSaving.set(true);
 
-    const mappedTipo = this.tipoServicioId() === 6 ? 'INFORME' : 
-                       (this.tipoServicioId() === 3 ? 'RX' : 
-                        (this.tipoServicioId() === 4 ? 'TOMOGRAFIA' : 
-                         (this.tipoServicioId() === 2 ? 'LABORATORIO' : 'SERVICIO')));
+    const mappedTipo = this.tipoServicioId() === 6 ? CATALOG_EDITOR_TYPES.INFORME : 
+                       (this.tipoServicioId() === 3 ? CATALOG_EDITOR_TYPES.RX : 
+                        (this.tipoServicioId() === 4 ? CATALOG_EDITOR_TYPES.TOMOGRAFIA : 
+                         (this.tipoServicioId() === 2 ? CATALOG_EDITOR_TYPES.LABORATORIO : CATALOG_EDITOR_TYPES.SERVICIO)));
 
-    const itemData: any = {
-      descripcion: this.nombre(),
+    const itemData = formatAndSanitizeCatalogItem({
+      nombre: this.nombre(),
       codigo: this.codigo(),
-      precioUsd: this.precioBaseUsd(),
+      precioBaseUsd: this.precioBaseUsd(),
       honorarioBase: this.honorarioBase(),
       tipo: mappedTipo,
       tipoServicioId: this.tipoServicioId(),
@@ -240,8 +240,8 @@ export class EditServicioComponent extends BaseCatalogEditComponent implements O
         honorario: h.honorarioUsd
       })),
       sugerenciasIds: this.selectedSugerenciasIds(),
-      requiereInventario: this.bomLines().length > 0
-    };
+      bomLines: this.bomLines()
+    }, mappedTipo);
 
     if (this.isEditing() && this.itemId()) {
       this.catalogService.updateItem(this.itemId()!, itemData as CatalogItem).subscribe({

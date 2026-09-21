@@ -8,7 +8,7 @@ import {
 import { BaseCatalogEditComponent } from './base-catalog-edit.component';
 import { CatalogItem } from '../../../../core/services/catalog.service';
 import { Insumo } from '../../../../core/models/inventory.model';
-import { BOMLine, MedicoOption } from '../models/catalog-edit.models';
+import { BOMLine, MedicoOption, CATALOG_EDITOR_TYPES, formatAndSanitizeCatalogItem } from '../models/catalog-edit.models';
 
 @Component({
   selector: 'app-edit-consulta',
@@ -153,20 +153,20 @@ export class EditConsultaComponent extends BaseCatalogEditComponent implements O
     if (!this.nombre() || !this.codigo() || this.precioBaseUsd() <= 0) return;
     this.isSaving.set(true);
 
-    const item: any = {
-      descripcion: this.nombre(),
+    const item = formatAndSanitizeCatalogItem({
+      nombre: this.nombre(),
       codigo: this.codigo(),
-      precioUsd: this.precioBaseUsd(),
+      precioBaseUsd: this.precioBaseUsd(),
       honorarioBase: this.honorarioBase(),
-      tipo: 'CONSULTA',
+      tipo: CATALOG_EDITOR_TYPES.CONSULTA,
       activo: this.activo(),
       honorariosMedicos: this.honorariosMedicos().map(h => ({
         medicoId: h.medicoId,
         honorario: h.honorarioUsd
       })),
       sugerenciasIds: this.selectedSugerenciasIds(),
-      requiereInventario: this.bomLines().length > 0
-    };
+      bomLines: this.bomLines()
+    }, CATALOG_EDITOR_TYPES.CONSULTA);
 
     if (this.isEditing() && this.itemId()) {
       this.catalogService.updateItem(this.itemId()!, item as CatalogItem).subscribe({

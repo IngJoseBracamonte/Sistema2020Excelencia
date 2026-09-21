@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using SistemaSatHospitalario.Core.Application.Common.Interfaces;
+using SistemaSatHospitalario.Core.Domain.Constants;
 
 namespace SistemaSatHospitalario.Core.Application.Common.Services
 {
@@ -156,13 +157,65 @@ namespace SistemaSatHospitalario.Core.Application.Common.Services
                 entry.SlidingExpiration = SlidingExpiration;
                 entry.AbsoluteExpirationRelativeToNow = AbsoluteExpiration;
 
-                return (IReadOnlyList<CategoriaInsumoDto>)(await _context.CategoriasInsumo
+                var list = await _context.CategoriasInsumo
                     .AsNoTracking()
                     .Where(c => c.Activo)
                     .OrderBy(c => c.Nombre)
                     .Select(c => new CategoriaInsumoDto(c.Id, c.Nombre, c.Codigo))
-                    .ToListAsync(ct));
+                    .ToListAsync(ct);
+
+                if (list.Count == 0)
+                {
+                    await AsegurarCategoriasBaseAsync(ct);
+                    list = await _context.CategoriasInsumo
+                        .AsNoTracking()
+                        .Where(c => c.Activo)
+                        .OrderBy(c => c.Nombre)
+                        .Select(c => new CategoriaInsumoDto(c.Id, c.Nombre, c.Codigo))
+                        .ToListAsync(ct);
+
+                    if (list.Count == 0)
+                    {
+                        list = new List<CategoriaInsumoDto>
+                        {
+                            new(SeedConstants.CategoriaId_Medicamento, "Medicamento", "MED"),
+                            new(SeedConstants.CategoriaId_Descartable, "Descartable", "DESC"),
+                            new(SeedConstants.CategoriaId_MaterialMedico, "Material Médico", "MAT-MED"),
+                            new(SeedConstants.CategoriaId_Reactivo, "Reactivo", "REACT"),
+                            new(SeedConstants.CategoriaId_MaterialQuirurgico, "Material Quirúrgico", "MAT-QX"),
+                            new(SeedConstants.CategoriaId_Otro, "Otro", "OTRO")
+                        };
+                    }
+                }
+
+                return (IReadOnlyList<CategoriaInsumoDto>)list;
             }) ?? Array.Empty<CategoriaInsumoDto>();
+        }
+
+        private async Task AsegurarCategoriasBaseAsync(CancellationToken ct)
+        {
+            try
+            {
+                if (!await _context.CategoriasInsumo.AnyAsync(ct))
+                {
+                    var baseCategories = new[]
+                    {
+                        new SistemaSatHospitalario.Core.Domain.Entities.Admision.CategoriaInsumo("Medicamento", "MED", SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.CategoriaId_Medicamento, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)),
+                        new SistemaSatHospitalario.Core.Domain.Entities.Admision.CategoriaInsumo("Descartable", "DESC", SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.CategoriaId_Descartable, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)),
+                        new SistemaSatHospitalario.Core.Domain.Entities.Admision.CategoriaInsumo("Material Médico", "MAT-MED", SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.CategoriaId_MaterialMedico, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)),
+                        new SistemaSatHospitalario.Core.Domain.Entities.Admision.CategoriaInsumo("Reactivo", "REACT", SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.CategoriaId_Reactivo, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)),
+                        new SistemaSatHospitalario.Core.Domain.Entities.Admision.CategoriaInsumo("Material Quirúrgico", "MAT-QX", SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.CategoriaId_MaterialQuirurgico, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)),
+                        new SistemaSatHospitalario.Core.Domain.Entities.Admision.CategoriaInsumo("Otro", "OTRO", SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.CategoriaId_Otro, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc))
+                    };
+
+                    _context.CategoriasInsumo.AddRange(baseCategories);
+                    await _context.SaveChangesAsync(ct);
+                }
+            }
+            catch
+            {
+                // Silencioso para evitar romper en contextos de solo lectura
+            }
         }
 
         public async Task<bool> EsUnidadFraccionableAsync(int unidadMedidaId, CancellationToken ct = default)

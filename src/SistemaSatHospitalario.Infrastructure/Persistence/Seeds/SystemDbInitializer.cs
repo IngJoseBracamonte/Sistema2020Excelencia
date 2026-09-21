@@ -42,6 +42,7 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
                 await SeedConfiguracionAsync();
                 await SeedTasaCambioAsync();
                 await NormalizeAuditLogsAsync();
+                await SeedCategoriasInsumoAsync();
                 // Invoca aquí solo los seeds que NO tengas en HasData()
 
                 _logger.LogInformation("Base de datos inicializada correctamente.");
@@ -199,6 +200,19 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
                             MODIFY COLUMN UsuarioRegistro varchar(100) NULL DEFAULT NULL;
                     ");
 
+                    // Saneamiento de fechas MySQL '0000-00-00 00:00:00' para compatibilidad estricta con DateTime .NET
+                    foreach (var statement in MySqlZeroDateSanitizer.SanitizationStatements)
+                    {
+                        try
+                        {
+                            await _context.Database.ExecuteSqlRawAsync(statement);
+                        }
+                        catch (Exception ex)
+                        {
+                            _logger.LogWarning(ex, "Aviso durante el saneamiento de fecha cero: {Statement}", statement.Trim());
+                        }
+                    }
+
                     await _context.Database.ExecuteSqlRawAsync(@"
                         ALTER TABLE HonorariosConfig 
                             MODIFY COLUMN UsuarioConfiguro longtext NULL DEFAULT NULL;
@@ -239,6 +253,27 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
                             MODIFY COLUMN UsuarioId varchar(100) NULL DEFAULT NULL;
                     ");
 
+                    // Verificación defensiva de la columna GrupoOperacionId
+                    try
+                    {
+                        await _context.Database.ExecuteSqlRawAsync(@"
+                            SET @col_exists = (SELECT COUNT(*) FROM information_schema.COLUMNS 
+                                WHERE TABLE_SCHEMA = DATABASE() 
+                                AND TABLE_NAME = 'TransferenciasReposicionStock' 
+                                AND COLUMN_NAME = 'GrupoOperacionId');
+                            SET @sql = IF(@col_exists = 0, 
+                                'ALTER TABLE TransferenciasReposicionStock ADD COLUMN GrupoOperacionId CHAR(36) NULL DEFAULT NULL, ADD INDEX IX_TransferenciasReposicionStock_GrupoOperacionId (GrupoOperacionId);', 
+                                'SELECT 1;');
+                            PREPARE stmt FROM @sql;
+                            EXECUTE stmt;
+                            DEALLOCATE PREPARE stmt;
+                        ");
+                    }
+                    catch (Exception exCol)
+                    {
+                        _logger.LogWarning(exCol, "Aviso al verificar/agregar columna GrupoOperacionId en TransferenciasReposicionStock.");
+                    }
+
                     await _context.Database.ExecuteSqlRawAsync(@"
                         ALTER TABLE PedidosInterSedeDetalles 
                             MODIFY COLUMN CantidadDespachada decimal(18,4) NOT NULL DEFAULT 0.0000,
@@ -248,6 +283,16 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
                     await _context.Database.ExecuteSqlRawAsync(@"
                         ALTER TABLE DetalleServiciosMedicosResponsables 
                             MODIFY COLUMN MontoHonorario decimal(18,2) NOT NULL DEFAULT 0.00;
+                    ");
+
+                    await _context.Database.ExecuteSqlRawAsync(@"
+                        ALTER TABLE Notifications 
+                            MODIFY COLUMN IsRead tinyint(1) NOT NULL DEFAULT 0;
+                    ");
+
+                    await _context.Database.ExecuteSqlRawAsync(@"
+                        ALTER TABLE ServiciosInsumoRecetas 
+                            MODIFY COLUMN UnidadMedidaConsumo varchar(20) NULL DEFAULT NULL;
                     ");
 
                     _logger.LogInformation("✅ Remediadas exhaustivamente todas las columnas legacy en base de datos SatHospitalario (NULL default permitido para 3FN).");
@@ -328,5 +373,51 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
                 await _context.SaveChangesAsync();
             }
         }
+
+        private async Task SeedCategoriasInsumoAsync()
+        {
+            try
+            {
+                if (!await _context.CategoriasInsumo.AnyAsync())
+                {
+                    _context.CategoriasInsumo.AddRange(
+                        new SistemaSatHospitalario.Core.Domain.Entities.Admision.CategoriaInsumo("Medicamento", "MED", SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.CategoriaId_Medicamento, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)),
+                        new SistemaSatHospitalario.Core.Domain.Entities.Admision.CategoriaInsumo("Descartable", "DESC", SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.CategoriaId_Descartable, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)),
+                        new SistemaSatHospitalario.Core.Domain.Entities.Admision.CategoriaInsumo("Material Médico", "MAT-MED", SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.CategoriaId_MaterialMedico, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)),
+                        new SistemaSatHospitalario.Core.Domain.Entities.Admision.CategoriaInsumo("Reactivo", "REACT", SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.CategoriaId_Reactivo, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)),
+                        new SistemaSatHospitalario.Core.Domain.Entities.Admision.CategoriaInsumo("Material Quirúrgico", "MAT-QX", SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.CategoriaId_MaterialQuirurgico, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)),
+                        new SistemaSatHospitalario.Core.Domain.Entities.Admision.CategoriaInsumo("Otro", "OTRO", SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.CategoriaId_Otro, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc))
+                    );
+                    await _context.SaveChangesAsync();
+                    _logger.LogInformation("Categorías de insumo base sembradas correctamente.");
+                }
+
+                else
+                {
+                    var baseCategories = new[]
+                    {
+                        new SistemaSatHospitalario.Core.Domain.Entities.Admision.CategoriaInsumo("Medicamento", "MED", SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.CategoriaId_Medicamento, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)),
+                        new SistemaSatHospitalario.Core.Domain.Entities.Admision.CategoriaInsumo("Descartable", "DESC", SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.CategoriaId_Descartable, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)),
+                        new SistemaSatHospitalario.Core.Domain.Entities.Admision.CategoriaInsumo("Material Médico", "MAT-MED", SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.CategoriaId_MaterialMedico, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)),
+                        new SistemaSatHospitalario.Core.Domain.Entities.Admision.CategoriaInsumo("Reactivo", "REACT", SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.CategoriaId_Reactivo, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)),
+                        new SistemaSatHospitalario.Core.Domain.Entities.Admision.CategoriaInsumo("Material Quirúrgico", "MAT-QX", SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.CategoriaId_MaterialQuirurgico, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)),
+                        new SistemaSatHospitalario.Core.Domain.Entities.Admision.CategoriaInsumo("Otro", "OTRO", SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.CategoriaId_Otro, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc))
+                    };
+
+                    var idsExistentes = await _context.CategoriasInsumo.Select(c => c.Id).ToListAsync();
+                    var faltantes = baseCategories.Where(b => !idsExistentes.Contains(b.Id)).ToList();
+                    if (faltantes.Any())
+                    {
+                        _context.CategoriasInsumo.AddRange(faltantes);
+                        await _context.SaveChangesAsync();
+                        _logger.LogInformation("Categorías de insumo base faltantes sembradas correctamente.");
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Aviso durante la verificación/siembra de CategoriasInsumo.");
+            }
+        }
     }
-}
+}

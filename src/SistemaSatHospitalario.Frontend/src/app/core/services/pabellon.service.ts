@@ -170,6 +170,8 @@ export interface CrearOrdenCirugiaRequest {
   medicoId: string;
   fechaHoraProgramada: string;
   salaQuirofano?: string;
+  areaClinicaId?: string;
+  sedeQuirofanoId?: string;
   modalidadAnestesia?: string;
   esAlquilado?: boolean;
   precioDerechoSalaUsd?: number;

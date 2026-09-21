@@ -11,6 +11,7 @@ import { concatMap, tap, catchError, finalize, switchMap } from 'rxjs/operators'
 import { takeUntilDestroyed, toSignal, toObservable } from '@angular/core/rxjs-interop';
 import { SettingsService } from './settings.service';
 import { generateSecureUuid } from '../utils/secure-id';
+import { resolverDetallesInformeServicio, esEstudioTecnico } from '../utils/servicio-informe.resolver';
 
 /**
  * BillingFacadeService (Pachón Pro V7.0)
@@ -86,7 +87,7 @@ export class BillingFacadeService {
   );
 
   public serviciosFiltrados = computed(() => {
-    let filtered = this.servicesCatalog();
+    let filtered = this.servicesCatalog().filter(s => s.activo !== false);
     const term = (this.searchTermServicio() || '').toLowerCase().trim();
     const esp = this.selectedEspecialidad();
 
@@ -263,6 +264,9 @@ export class BillingFacadeService {
 
     const user = usuarioCarga || this.authService.currentUser()?.username || '';
 
+    const hasInformeInCart = items.some(it => it.esServicioInforme || it.tipo === 'INFORME' || it.tipoServicioId === 6 || it.codigo === 'S006' || it.descripcion?.toUpperCase().includes('INFORME'));
+    const informeItem = items.find(it => it.esServicioInforme || it.tipo === 'INFORME' || it.tipoServicioId === 6 || it.codigo === 'S006' || it.descripcion?.toUpperCase().includes('INFORME'));
+
     const payload: SyncCarritoMasivoRequest = {
       pacienteId,
       cuentaId: this.cuentaId() || undefined,
@@ -280,6 +284,10 @@ export class BillingFacadeService {
         // Sanitización anti-NaN/Infinity: si el resultado no es un número finito, usar 0
         const normalizedPrice = Number.isFinite(rawPrice) ? rawPrice : 0;
 
+        const { isImaging, reqInforme, interprete } = resolverDetallesInformeServicio(s, informeItem?.medicoId || s.medicoId);
+        const resolvedReqInf = s.requiereInforme ?? (isImaging && hasInformeInCart ? true : reqInforme);
+        const resolvedInterprete = s.medicoInterpreteId || (isImaging && informeItem?.medicoId ? informeItem.medicoId : interprete);
+
         return {
           servicioId: s.id,
           descripcion: s.descripcion,
@@ -289,7 +297,9 @@ export class BillingFacadeService {
           tipoServicio: s.tipo,
           medicoId: s.medicoId || undefined,
           horaCita: (s.horaCita || s.hora) || undefined,
-          comentario: s.comentario || undefined
+          comentario: s.comentario || undefined,
+          requiereInforme: resolvedReqInf,
+          medicoInterpreteId: resolvedInterprete
         };
       })
     };

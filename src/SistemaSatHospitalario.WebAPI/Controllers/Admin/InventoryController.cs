@@ -30,19 +30,22 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
         private readonly IMediator _mediator;
         private readonly ILogger<InventoryController> _logger;
         private readonly ICurrentUserService _currentUserService;
+        private readonly ICatalogLookupService _catalogLookup;
 
         public InventoryController(
             IApplicationDbContext context, 
             IInventoryService inventoryService, 
             IMediator mediator,
             ILogger<InventoryController> logger,
-            ICurrentUserService currentUserService)
+            ICurrentUserService currentUserService,
+            ICatalogLookupService catalogLookup)
         {
             _context = context;
             _inventoryService = inventoryService;
             _mediator = mediator;
             _logger = logger;
             _currentUserService = currentUserService;
+            _catalogLookup = catalogLookup;
         }
 
         /// <summary>
@@ -566,6 +569,29 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
                 .Where(c => c.Activo)
                 .OrderBy(c => c.Nombre)
                 .ToListAsync(ct);
+
+            if (categorias.Count == 0)
+            {
+                if (!await _context.CategoriasInsumo.AnyAsync(ct))
+                {
+                    _context.CategoriasInsumo.AddRange(
+                        new CategoriaInsumo("Medicamento", "MED", SeedConstants.CategoriaId_Medicamento, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)),
+                        new CategoriaInsumo("Descartable", "DESC", SeedConstants.CategoriaId_Descartable, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)),
+                        new CategoriaInsumo("Material Médico", "MAT-MED", SeedConstants.CategoriaId_MaterialMedico, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)),
+                        new CategoriaInsumo("Reactivo", "REACT", SeedConstants.CategoriaId_Reactivo, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)),
+                        new CategoriaInsumo("Material Quirúrgico", "MAT-QX", SeedConstants.CategoriaId_MaterialQuirurgico, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)),
+                        new CategoriaInsumo("Otro", "OTRO", SeedConstants.CategoriaId_Otro, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc))
+                    );
+                    await _context.SaveChangesAsync(ct);
+                    _catalogLookup.Invalidate("CATALOG_CATEGORIAS_INSUMO");
+
+                    categorias = await _context.CategoriasInsumo
+                        .Where(c => c.Activo)
+                        .OrderBy(c => c.Nombre)
+                        .ToListAsync(ct);
+                }
+            }
+
             return Ok(categorias);
         }
 
@@ -587,6 +613,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
                 {
                     existing.SetEstado(true);
                     await _context.SaveChangesAsync(ct);
+                    _catalogLookup.Invalidate("CATALOG_CATEGORIAS_INSUMO");
                 }
                 return Ok(existing);
             }
@@ -594,6 +621,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
             var categoria = new CategoriaInsumo(nombreNormalizado, dto.Codigo);
             _context.CategoriasInsumo.Add(categoria);
             await _context.SaveChangesAsync(ct);
+            _catalogLookup.Invalidate("CATALOG_CATEGORIAS_INSUMO");
             return Ok(categoria);
         }
 
@@ -640,6 +668,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
             }
 
             await _context.SaveChangesAsync(ct);
+            _catalogLookup.Invalidate("CATALOG_CATEGORIAS_INSUMO");
             return Ok(categoria);
         }
 
@@ -654,6 +683,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
 
             categoria.SetEstado(false);
             await _context.SaveChangesAsync(ct);
+            _catalogLookup.Invalidate("CATALOG_CATEGORIAS_INSUMO");
             return NoContent();
         }
 

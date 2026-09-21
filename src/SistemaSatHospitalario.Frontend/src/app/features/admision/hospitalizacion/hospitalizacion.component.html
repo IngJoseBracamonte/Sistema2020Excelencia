@@ -5,14 +5,14 @@
         <div class="absolute top-0 right-0 w-64 h-64 bg-primary/5 rounded-full -z-10 blur-3xl"></div>
         <div class="flex items-center space-x-4 sm:space-x-6">
             <div class="h-10 w-10 bg-primary/10 text-primary border border-primary/20 rounded-xl flex items-center justify-center shadow-lg shadow-primary/5 shrink-0">
-                <lucide-icon [name]="activeTab() === 'camas' ? icons.Bed : icons.DoorOpen" class="w-6 h-6"></lucide-icon>
+                <lucide-icon [name]="activeTab() === TABS.CAMAS ? icons.Bed : icons.DoorOpen" class="w-6 h-6"></lucide-icon>
             </div>
             <div>
                 <h1 class="text-xl sm:text-2xl font-black text-white tracking-tighter uppercase">
-                    {{ activeTab() === 'camas' ? 'Módulo de Habitaciones' : 'Quirófanos' }}
+                    {{ activeTab() === TABS.CAMAS ? 'Módulo de Habitaciones' : 'Quirófanos' }}
                 </h1>
                 <p class="text-[9px] font-black text-slate-500 uppercase tracking-widest mt-0.5 italic">
-                    {{ activeTab() === 'camas' ? 'Monitoreo en tiempo real de camas físicas, estado de ocupación e ingresos clínicos' : 'Gestión y control de salas quirúrgicas y quirófanos del hospital' }}
+                    {{ activeTab() === TABS.CAMAS ? 'Monitoreo en tiempo real de camas físicas, estado de ocupación e ingresos clínicos' : 'Gestión y control de salas quirúrgicas y quirófanos del hospital' }}
                 </p>
             </div>
         </div>
@@ -22,10 +22,10 @@
             <!-- Selector de Pestañas -->
             <div class="bg-black/40 p-1 rounded-2xl border border-white/10 flex items-center gap-1">
                 <button
-                    (click)="activeTab.set('camas')"
-                    [class.bg-rose-600]="activeTab() === 'camas'"
-                    [class.text-white]="activeTab() === 'camas'"
-                    [class.text-slate-400]="activeTab() !== 'camas'"
+                    (click)="activeTab.set(TABS.CAMAS)"
+                    [class.bg-rose-600]="activeTab() === TABS.CAMAS"
+                    [class.text-white]="activeTab() === TABS.CAMAS"
+                    [class.text-slate-400]="activeTab() !== TABS.CAMAS"
                     class="px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider flex items-center gap-2 transition-all"
                 >
                     <lucide-icon [name]="icons.Bed" class="w-4 h-4"></lucide-icon>
@@ -33,10 +33,10 @@
                     <span class="bg-black/30 px-1.5 py-0.5 rounded-full text-[9px] font-mono">{{ totalCamas() }}</span>
                 </button>
                 <button
-                    (click)="activeTab.set('quirofanos')"
-                    [class.bg-sky-600]="activeTab() === 'quirofanos'"
-                    [class.text-white]="activeTab() === 'quirofanos'"
-                    [class.text-slate-400]="activeTab() !== 'quirofanos'"
+                    (click)="activeTab.set(TABS.QUIROFANOS)"
+                    [class.bg-sky-600]="activeTab() === TABS.QUIROFANOS"
+                    [class.text-white]="activeTab() === TABS.QUIROFANOS"
+                    [class.text-slate-400]="activeTab() !== TABS.QUIROFANOS"
                     class="px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider flex items-center gap-2 transition-all"
                 >
                     <lucide-icon [name]="icons.DoorOpen" class="w-4 h-4"></lucide-icon>
@@ -52,13 +52,13 @@
             </button>
 
             <!-- Botón Crear Cama (Pestaña Camas) -->
-            <button *ngIf="activeTab() === 'camas' && isAdmin()" (click)="showCreateForm.set(true)" class="h-11 px-5 bg-rose-600 hover:bg-rose-500 text-white rounded-xl flex items-center gap-2 transition-all active:scale-95 shadow-lg shadow-rose-600/20">
+            <button *ngIf="activeTab() === TABS.CAMAS && isAdmin()" (click)="showCreateForm.set(true)" class="h-11 px-5 bg-rose-600 hover:bg-rose-500 text-white rounded-xl flex items-center gap-2 transition-all active:scale-95 shadow-lg shadow-rose-600/20">
                 <lucide-icon [name]="icons.Plus" class="w-4 h-4"></lucide-icon>
                 <span class="text-[9px] font-black uppercase tracking-wider">Crear Cama</span>
             </button>
 
             <!-- Botón Anexar Quirófano (Pestaña Quirófanos) -->
-            <button *ngIf="activeTab() === 'quirofanos' && isAdmin()" (click)="abrirModalCrearQuirofano()" class="h-11 px-5 bg-sky-600 hover:bg-sky-500 text-white rounded-xl flex items-center gap-2 transition-all active:scale-95 shadow-lg shadow-sky-600/20">
+            <button *ngIf="activeTab() === TABS.QUIROFANOS && isAdmin()" (click)="abrirModalCrearQuirofano()" class="h-11 px-5 bg-sky-600 hover:bg-sky-500 text-white rounded-xl flex items-center gap-2 transition-all active:scale-95 shadow-lg shadow-sky-600/20">
                 <lucide-icon [name]="icons.Plus" class="w-4 h-4"></lucide-icon>
                 <span class="text-[9px] font-black uppercase tracking-wider">Anexar Quirófano</span>
             </button>
@@ -89,7 +89,7 @@
     </div>
 
           <!-- ==================== PESTAÑA 1: CAMAS & HABITACIONES ==================== -->
-    <ng-container *ngIf="activeTab() === 'camas'">
+    <ng-container *ngIf="activeTab() === TABS.CAMAS">
         <!-- METRICAS DE PLANTA -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 max-w-5xl">
             
@@ -228,7 +228,7 @@
     </ng-container>
 
     <!-- ==================== PESTAÑA 2: QUIRÓFANOS ==================== -->
-    <ng-container *ngIf="activeTab() === 'quirofanos'">
+    <ng-container *ngIf="activeTab() === TABS.QUIROFANOS">
         <!-- METRICAS DE QUIRÓFANOS -->
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 max-w-4xl">
             <div class="glass-panel p-4 rounded-xl border border-white/5 flex items-center justify-between">

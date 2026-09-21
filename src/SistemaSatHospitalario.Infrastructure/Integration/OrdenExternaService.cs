@@ -29,12 +29,25 @@ namespace SistemaSatHospitalario.Infrastructure.Integration
         {
             _logger.LogInformation("TRIGGER RX: Registrando orden de {Estudio} para el paciente {Paciente} (RequiereInforme: {RequiereInforme}).", estudio, paciente, requiereInforme);
             
-            var orden = new OrdenImagen(cuentaId, pacienteId, paciente, estudio, "RX")
+            var existingOrden = await _context.OrdenesImagenes
+                .FirstOrDefaultAsync(o => o.CuentaId == cuentaId && o.Estudio == estudio, cancellationToken);
+
+            OrdenImagen orden;
+            if (existingOrden != null)
             {
-                RequiereInforme = requiereInforme,
-                MedicoInterpreteId = medicoInterpreteId
-            };
-            _context.OrdenesImagenes.Add(orden);
+                orden = existingOrden;
+                if (requiereInforme) orden.RequiereInforme = true;
+                if (medicoInterpreteId.HasValue) orden.MedicoInterpreteId = medicoInterpreteId;
+            }
+            else
+            {
+                orden = new OrdenImagen(cuentaId, pacienteId, paciente, estudio, "RX")
+                {
+                    RequiereInforme = requiereInforme,
+                    MedicoInterpreteId = medicoInterpreteId
+                };
+                _context.OrdenesImagenes.Add(orden);
+            }
             await _context.SaveChangesAsync(cancellationToken);
 
             var patientCedula = (await _context.PacientesAdmision.AsNoTracking()
@@ -46,7 +59,7 @@ namespace SistemaSatHospitalario.Infrastructure.Integration
             await _hubContext.Clients.All.SendAsync("ReceiveTicketUpdate", new {
                 orderId = orden.Id,
                 status = orden.Estado,
-                patientName = orden.Paciente.NombreCompleto,
+                patientName = paciente,
                 patientCedula = patientCedula,
                 servicioNombre = orden.Estudio,
                 tipoServicio = orden.TipoServicio,
@@ -59,12 +72,25 @@ namespace SistemaSatHospitalario.Infrastructure.Integration
         {
             _logger.LogInformation("TRIGGER TOMO: Registrando orden de {Estudio} para el paciente {Paciente} (RequiereInforme: {RequiereInforme}).", estudio, paciente, requiereInforme);
             
-            var orden = new OrdenImagen(cuentaId, pacienteId, paciente, estudio, "TOMO")
+            var existingOrden = await _context.OrdenesImagenes
+                .FirstOrDefaultAsync(o => o.CuentaId == cuentaId && o.Estudio == estudio, cancellationToken);
+
+            OrdenImagen orden;
+            if (existingOrden != null)
             {
-                RequiereInforme = requiereInforme,
-                MedicoInterpreteId = medicoInterpreteId
-            };
-            _context.OrdenesImagenes.Add(orden);
+                orden = existingOrden;
+                if (requiereInforme) orden.RequiereInforme = true;
+                if (medicoInterpreteId.HasValue) orden.MedicoInterpreteId = medicoInterpreteId;
+            }
+            else
+            {
+                orden = new OrdenImagen(cuentaId, pacienteId, paciente, estudio, "TOMO")
+                {
+                    RequiereInforme = requiereInforme,
+                    MedicoInterpreteId = medicoInterpreteId
+                };
+                _context.OrdenesImagenes.Add(orden);
+            }
             await _context.SaveChangesAsync(cancellationToken);
 
             var patientCedula = (await _context.PacientesAdmision.AsNoTracking()
@@ -76,11 +102,12 @@ namespace SistemaSatHospitalario.Infrastructure.Integration
             await _hubContext.Clients.All.SendAsync("ReceiveTicketUpdate", new {
                 orderId = orden.Id,
                 status = orden.Estado,
-                patientName = orden.Paciente.NombreCompleto,
+                patientName = paciente,
                 patientCedula = patientCedula,
                 servicioNombre = orden.Estudio,
                 tipoServicio = orden.TipoServicio,
-                informe = orden.Informe
+                informe = orden.Informe,
+                requiereInforme = orden.RequiereInforme
             }, cancellationToken);
         }
 

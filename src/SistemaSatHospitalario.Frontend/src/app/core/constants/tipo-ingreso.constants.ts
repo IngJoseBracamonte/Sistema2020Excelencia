@@ -25,15 +25,39 @@ export function normalizeTipoIngreso(tipo: string | null | undefined): string {
     .toLowerCase();
 }
 
+// 1. Constantes normalizadas una sola vez como referencias inmutables (DRY)
+const NORM_HOSPITALIZACION = normalizeTipoIngreso(TIPO_INGRESO.HOSPITALIZACION);
+const NORM_EMERGENCIA = normalizeTipoIngreso(TIPO_INGRESO.EMERGENCIA);
+const NORM_UCI = normalizeTipoIngreso(TIPO_INGRESO.UCI);
+const NORM_ENFERMERIA = normalizeTipoIngreso(TIPO_INGRESO.ENFERMERIA);
+
+// 2. ÚNICA lista de tipos acumulativos de atención clínica continua
+const TIPOS_ACUMULATIVOS = new Set<string>([
+  NORM_HOSPITALIZACION,
+  NORM_EMERGENCIA,
+  NORM_UCI,
+  NORM_ENFERMERIA
+]);
+
 /**
- * Verifica si dos tipos de ingreso son equivalentes en Enfermería / Hospitalización.
+ * Determina si el tipo de ingreso es acumulativo (Hospitalización, Emergencia, UCI, Enfermería).
+ * En ingresos acumulativos se permite la carga iterativa y repetida de insumos/servicios clínicos.
+ */
+export function esTipoIngresoAcumulativo(tipo: string | null | undefined): boolean {
+  const norm = normalizeTipoIngreso(tipo);
+  return norm ? TIPOS_ACUMULATIVOS.has(norm) : false;
+}
+
+/**
+ * Verifica si dos tipos de ingreso coinciden o son equivalentes en vistas clínicas (Enfermería = Hospitalización).
  */
 export function matchTipoIngreso(tipo: string | null | undefined, target: string | null | undefined): boolean {
   const normTipo = normalizeTipoIngreso(tipo);
   const normTarget = normalizeTipoIngreso(target);
   if (!normTipo || !normTarget) return false;
-  if (normTarget === normalizeTipoIngreso(TIPO_INGRESO.HOSPITALIZACION)) {
-    return normTipo === normalizeTipoIngreso(TIPO_INGRESO.HOSPITALIZACION) || normTipo === normalizeTipoIngreso(TIPO_INGRESO.ENFERMERIA);
+
+  if (normTarget === NORM_HOSPITALIZACION && normTipo === NORM_ENFERMERIA) {
+    return true;
   }
   return normTipo === normTarget;
 }

@@ -6,12 +6,13 @@ using Microsoft.AspNetCore.Mvc;
 using SistemaSatHospitalario.Core.Application.Commands.System;
 using SistemaSatHospitalario.Core.Application.Queries.System;
 using System.Security.Claims;
+using SistemaSatHospitalario.Core.Domain.Constants;
 
 namespace SistemaSatHospitalario.WebAPI.Controllers.System
 {
     [ApiController]
     [Route("api/[controller]")]
-    [Authorize(Roles = "Administrator,Administrador")]
+    [Authorize(Roles = AuthorizationConstants.AdminRoles)]
     public class TicketsController : ControllerBase
     {
         private readonly IMediator _mediator;
