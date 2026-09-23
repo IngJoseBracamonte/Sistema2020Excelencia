@@ -257,35 +257,105 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Legacy
                 var connection = _context.Database.GetDbConnection();
                 if (connection.State != System.Data.ConnectionState.Open) await connection.OpenAsync(cancellationToken);
 
-                bool hasNombrePerfil = false;
-                bool hasActivo = false;
+                var columns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                string tableName = "perfil";
 
                 if (_context.Database.IsMySql())
                 {
-                    var columns = await connection.QueryAsync<string>(
-                        "SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = @db AND TABLE_NAME = 'perfil'",
-                        new { db = connection.Database });
-                    var colList = columns.Select(c => c.ToUpper()).ToList();
-                    hasNombrePerfil = colList.Contains("NOMBREPERFIL");
-                    hasActivo = colList.Contains("ACTIVO");
+                    // 1. Intentar SHOW COLUMNS FROM `perfil` (directo en la base de datos de la conexión)
+                    try
+                    {
+                        using var cmd = connection.CreateCommand();
+                        cmd.CommandText = "SHOW COLUMNS FROM `perfil`";
+                        using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
+                        while (await reader.ReadAsync(cancellationToken))
+                        {
+                            columns.Add(reader.GetString(0));
+                        }
+                    }
+                    catch
+                    {
+                        // Fallback: casing de tabla `Perfil`
+                        try
+                        {
+                            using var cmd = connection.CreateCommand();
+                            cmd.CommandText = "SHOW COLUMNS FROM `Perfil`";
+                            using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
+                            tableName = "Perfil";
+                            while (await reader.ReadAsync(cancellationToken))
+                            {
+                                columns.Add(reader.GetString(0));
+                            }
+                        }
+                        catch
+                        {
+                            // Fallback secundario: INFORMATION_SCHEMA
+                            try
+                            {
+                                var dbName = connection.Database ?? string.Empty;
+                                var infoCols = await connection.QueryAsync<string>(
+                                    "SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE (LOWER(TABLE_SCHEMA) = LOWER(DATABASE()) OR LOWER(TABLE_SCHEMA) = LOWER(@db)) AND LOWER(TABLE_NAME) = 'perfil'",
+                                    new { db = dbName });
+                                foreach (var c in infoCols) columns.Add(c);
+                            }
+                            catch
+                            {
+                                // Si no hay permisos de INFORMATION_SCHEMA, se usarán las columnas canónicas legacy
+                            }
+                        }
+                    }
                 }
                 else if (_context.Database.IsSqlite())
                 {
-                    var columns = await connection.QueryAsync<dynamic>("PRAGMA table_info(perfil)");
-                    var colList = columns.Select(c => ((string)c.name).ToUpper()).ToList();
-                    hasNombrePerfil = colList.Contains("NOMBREPERFIL");
-                    hasActivo = colList.Contains("ACTIVO");
+                    var pragmaCols = await connection.QueryAsync<dynamic>("PRAGMA table_info(perfil)");
+                    foreach (var c in pragmaCols)
+                    {
+                        columns.Add((string)c.name);
+                    }
                 }
 
-                string sql = (hasNombrePerfil, hasActivo) switch
-                {
-                    (true, true) => "SELECT IdPerfil, NombrePerfil AS Descripcion, Precio, PrecioDolar, Activo AS Estado FROM perfil",
-                    (true, false) => "SELECT IdPerfil, NombrePerfil AS Descripcion, Precio, PrecioDolar, Estado AS Estado FROM perfil",
-                    (false, true) => "SELECT IdPerfil, Descripcion AS Descripcion, Precio, PrecioDolar, Activo AS Estado FROM perfil",
-                    (false, false) => "SELECT IdPerfil, Descripcion AS Descripcion, Precio, PrecioDolar, Estado AS Estado FROM perfil"
-                };
+                // Estandarización resiliente de columnas:
+                // La BD legacy `sistema2020` utiliza canónicamente `NombrePerfil` y `Activo`.
+                string descCol = columns.Contains("NombrePerfil") ? "NombrePerfil"
+                               : columns.Contains("Descripcion") ? "Descripcion"
+                               : "NombrePerfil";
 
-                var result = await connection.QueryAsync<PerfilLegacy>(sql);
+                string activoCol = columns.Contains("Activo") ? "Activo"
+                                 : columns.Contains("Estado") ? "Estado"
+                                 : "Activo";
+
+                string precioDolarCol = columns.Contains("PrecioDolar") ? "PrecioDolar"
+                                      : "0.0 AS PrecioDolar";
+
+                string precioCol = columns.Contains("Precio") ? "Precio"
+                                 : "0.0 AS Precio";
+
+                string idCol = columns.Contains("IdPerfil") ? "IdPerfil"
+                             : columns.Contains("id") ? "id"
+                             : "IdPerfil";
+
+                string sql = $"SELECT {idCol} AS IdPerfil, {descCol} AS Descripcion, {precioCol} AS Precio, {precioDolarCol}, {activoCol} AS Estado FROM `{tableName}`";
+
+                IEnumerable<PerfilLegacy> result;
+                try
+                {
+                    result = await connection.QueryAsync<PerfilLegacy>(sql);
+                }
+                catch (global::System.Exception qEx)
+                {
+                    // Si falló por nombre de tabla en MySQL (case sensitivity), reintentar con 'Perfil'
+                    if (_context.Database.IsMySql() && tableName == "perfil")
+                    {
+                        tableName = "Perfil";
+                        sql = $"SELECT {idCol} AS IdPerfil, {descCol} AS Descripcion, {precioCol} AS Precio, {precioDolarCol}, {activoCol} AS Estado FROM `{tableName}`";
+                        result = await connection.QueryAsync<PerfilLegacy>(sql);
+                    }
+                    else
+                    {
+                        throw new InvalidOperationException($"Error ejecutando SQL: {sql}", qEx);
+                    }
+                }
+
                 var list = result.ToList();
                 _logger.LogTrace($"[LEGACY-REPO] GetAvailableProfilesAsync: Se recuperaron {list.Count} perfiles de la base de datos.");
                 return list;
@@ -406,14 +476,37 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Legacy
                 var connection = _context.Database.GetDbConnection();
                 if (connection.State != System.Data.ConnectionState.Open) await connection.OpenAsync(cancellationToken);
 
-                // 1. Obtener perfiles facturados para la orden
-                const string sqlPerfiles = @"SELECT pf.IdPerfil, p.Descripcion 
-                                            FROM perfilesfacturados pf 
-                                            JOIN perfil p ON pf.IdPerfil = p.IdPerfil 
-                                            WHERE pf.IdOrden = @legacyOrderId";
+                // 1. Obtener perfiles facturados para la orden (resiliente a NombrePerfil vs Descripcion y perfil vs Perfil)
+                IEnumerable<dynamic> perfilesData;
+                try
+                {
+                    const string sqlPerfilesNombre = @"SELECT pf.IdPerfil, p.NombrePerfil AS Descripcion 
+                                                FROM perfilesfacturados pf 
+                                                JOIN perfil p ON pf.IdPerfil = p.IdPerfil 
+                                                WHERE pf.IdOrden = @legacyOrderId";
+                    perfilesData = await connection.QueryAsync<dynamic>(sqlPerfilesNombre, new { legacyOrderId });
+                }
+                catch
+                {
+                    try
+                    {
+                        const string sqlPerfilesDesc = @"SELECT pf.IdPerfil, p.Descripcion AS Descripcion 
+                                                    FROM perfilesfacturados pf 
+                                                    JOIN perfil p ON pf.IdPerfil = p.IdPerfil 
+                                                    WHERE pf.IdOrden = @legacyOrderId";
+                        perfilesData = await connection.QueryAsync<dynamic>(sqlPerfilesDesc, new { legacyOrderId });
+                    }
+                    catch
+                    {
+                        const string sqlPerfilesFallback = @"SELECT pf.IdPerfil, p.NombrePerfil AS Descripcion 
+                                                    FROM perfilesfacturados pf 
+                                                    JOIN Perfil p ON pf.IdPerfil = p.IdPerfil 
+                                                    WHERE pf.IdOrden = @legacyOrderId";
+                        perfilesData = await connection.QueryAsync<dynamic>(sqlPerfilesFallback, new { legacyOrderId });
+                    }
+                }
                 
-                var perfilesData = await connection.QueryAsync<dynamic>(sqlPerfiles, new { legacyOrderId });
-                var perfiles = perfilesData.Select(x => new { IdPerfil = (int)x.IdPerfil, Descripcion = (string)x.Descripcion }).ToList();
+                var perfiles = perfilesData.Select(x => new { IdPerfil = (int)x.IdPerfil, Descripcion = (string)(x.Descripcion ?? $"Perfil #{x.IdPerfil}") }).ToList();
 
                 // 2. Obtener resultados de la orden
                 const string sqlResultados = "SELECT IdAnalisis, ValorResultado FROM resultadospaciente WHERE IdOrden = @legacyOrderId";

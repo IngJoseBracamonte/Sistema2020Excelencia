@@ -390,8 +390,8 @@ export class RxOrdersComponent implements OnInit {
     const term = val.trim().toLowerCase();
     if (term.length >= 1) {
       const filtered = this.servicesCatalog().filter(s => 
-        s.descripcion.toLowerCase().includes(term) || 
-        s.codigo.toLowerCase().includes(term)
+        (s.descripcion || '').toLowerCase().includes(term) || 
+        (s.codigo || '').toLowerCase().includes(term)
       );
       this.filteredServices.set(filtered);
     } else {
@@ -400,8 +400,8 @@ export class RxOrdersComponent implements OnInit {
   }
 
   public selectCatalogService(service: any): void {
-    const text = service.descripcion.toUpperCase();
-    if (!this.studiesList().includes(text)) {
+    const text = (service?.descripcion || '').toUpperCase();
+    if (text && !this.studiesList().includes(text)) {
       this.studiesList.update(list => [...list, text]);
     }
     this.newStudyText.set('');

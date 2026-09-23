@@ -193,9 +193,13 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
             var excepcionesPerfiles = new Dictionary<int, (decimal hnl, decimal usd)>();
             if (request.ConvenioId.HasValue)
             {
-                excepcionesPerfiles = await _context.ConvenioPerfilPrecios
-                    .Where(x => x.SeguroConvenioId == request.ConvenioId.Value)
-                    .ToDictionaryAsync(x => x.PerfilId, x => (x.PrecioHNL, x.PrecioUSD), cancellationToken);
+                var queryExcepciones = await _context.ConvenioPerfilPrecios
+                    .Where(x => x.SeguroConvenioId == request.ConvenioId.Value && x.Activo)
+                    .ToListAsync(cancellationToken);
+
+                excepcionesPerfiles = queryExcepciones
+                    .GroupBy(x => x.PerfilId)
+                    .ToDictionary(g => g.Key, g => (g.First().PrecioHNL, g.First().PrecioUSD));
             }
 
             _logger.LogInformation("[CATALOG-DIAGNOSTIC] Native: {NativeCount}, Legacy: {LegacyCount}, Tasa: {Tasa}, Convenio: {ConvenioId}", 
@@ -203,6 +207,12 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
 
             foreach (var p in perfilesLegacy)
             {
+                // Si se solicitó excluir inactivos, omitir perfiles inactivos en legacy (Estado == 0)
+                if (!request.IncluirInactivos && p.Estado == 0)
+                {
+                    continue;
+                }
+
                 // Estrategia USD-First (V11.16 Fallback):
                 decimal finalUsd = p.PrecioDolar;
                 decimal baseHnl = p.Precio;
@@ -236,12 +246,13 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 {
                     Id = p.IdPerfil.ToString(),
                     Codigo = EstadoConstants.PrefixLab + p.IdPerfil,
-                    Descripcion = p.Descripcion,
+                    Descripcion = string.IsNullOrWhiteSpace(p.Descripcion) ? $"Perfil #{p.IdPerfil}" : p.Descripcion.Trim(),
                     Tipo = "LABORATORIO",
+                    TipoServicioId = TipoServicioConstants.Laboratorio,
                     EditorType = "LABORATORIO",
                     CategoryId = (int)ServiceCategoryConstants.Laboratory,
                     EsLegacy = true,
-                    Activo = true,
+                    Activo = p.Estado != 0,
                     PrecioUsd = finalUsd
                 };
 

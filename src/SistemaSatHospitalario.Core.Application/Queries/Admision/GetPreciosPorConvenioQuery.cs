@@ -49,7 +49,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 return new ConvenioPerfilPrecioDto
                 {
                     PerfilId = p.IdPerfil,
-                    NombrePerfil = p.Descripcion,
+                    NombrePerfil = string.IsNullOrWhiteSpace(p.Descripcion) ? $"Perfil #{p.IdPerfil}" : p.Descripcion.Trim(),
                     // El sistema es USD-First, usamos PrecioDolar como base
                     PrecioBaseUSD = p.PrecioDolar, 
                     PrecioBaseHNL = p.Precio, // Fallback informativo

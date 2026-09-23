@@ -324,7 +324,7 @@ export class FacturacionComponent {
     const searchTerm = this.getSearchKey(esp);
     const matches = this.billingFacade.servicesCatalog().filter((s: CatalogItem) =>
       s.isConsultation &&
-      s.descripcion.toUpperCase().includes(searchTerm)
+      (s.descripcion || '').toUpperCase().includes(searchTerm)
     );
 
     if (matches.length > 0) {
@@ -1092,7 +1092,7 @@ export class FacturacionComponent {
     // Detección Dinámica de Especialidad (Pachón Pro V5.0)
     const match = this.especialidades().find(esp => {
       const espKey = this.getSearchKey(esp);
-      return s.descripcion.toUpperCase().includes(espKey) || s.tipo.toUpperCase().includes(espKey);
+      return (s.descripcion || '').toUpperCase().includes(espKey) || (s.tipo || '').toUpperCase().includes(espKey);
     });
 
     if (match) {
@@ -1286,7 +1286,7 @@ export class FacturacionComponent {
     const esImagen = esEstudioTecnico(s.tipoServicioId, s.servicioInformeId);
     if (esImagen && sugIds.length === 0) {
       const informeService = this.billingFacade.servicesCatalog().find(item =>
-        item.activo !== false && (item.esServicioInforme || item.tipoServicioId === TipoServicioEnum.Informe || item.codigo === 'S006' || item.descripcion.toUpperCase().includes('INFORME'))
+        item.activo !== false && (item.esServicioInforme || item.tipoServicioId === TipoServicioEnum.Informe || item.codigo === 'S006' || (item.descripcion || '').toUpperCase().includes('INFORME'))
       );
       if (informeService && !sugIds.includes(informeService.id)) {
         sugIds.push(informeService.id);

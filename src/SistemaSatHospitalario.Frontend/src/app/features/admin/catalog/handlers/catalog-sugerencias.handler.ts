@@ -15,7 +15,7 @@ export class CatalogSugerenciasHandler {
       return items.slice(0, 30);
     }
     return items
-      .filter(item => item.descripcion.toLowerCase().includes(query) || item.codigo.toLowerCase().includes(query))
+      .filter(item => (item.descripcion || '').toLowerCase().includes(query) || (item.codigo || '').toLowerCase().includes(query))
       .slice(0, 30);
   });
 
