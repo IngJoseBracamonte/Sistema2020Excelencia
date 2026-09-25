@@ -278,10 +278,12 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
         /// <summary>Invalida todos los catálogos cacheados (solo Admin).</summary>
         [HttpPost("catalogos/invalidate")]
         [Authorize(Roles = AuthorizationConstants.AdminRoles)]
-        public IActionResult InvalidateCatalogs()
+        public IActionResult InvalidateCatalogs([FromServices] Microsoft.Extensions.Caching.Memory.IMemoryCache cache)
         {
             _catalogLookup.InvalidateAll();
-            return Ok(new { Message = "Caché de catálogos invalidado." });
+            cache.Remove("AvailableProfiles_vF");
+            cache.Remove("LegacyAgreementIds");
+            return Ok(new { Message = "Caché de catálogos y perfiles legacy invalidado." });
         }
     }
 

@@ -1471,8 +1471,8 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
     const term = val.trim().toLowerCase();
     if (term.length >= 1) {
       const filtered = this.servicesCatalog().filter(s =>
-        s.descripcion.toLowerCase().includes(term) ||
-        s.codigo.toLowerCase().includes(term)
+        (s.descripcion || '').toLowerCase().includes(term) ||
+        (s.codigo || '').toLowerCase().includes(term)
       );
       this.filteredServices.set(filtered);
     } else {

@@ -79,12 +79,20 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Legacy
         public async Task<List<PerfilLegacy>> GetAvailableProfilesAsync(CancellationToken cancellationToken)
         {
             const string cacheKey = "AvailableProfiles_vF";
-            
-            return await _cache.GetOrCreateAsync(cacheKey, async entry =>
+
+            if (_cache.TryGetValue(cacheKey, out List<PerfilLegacy>? cached) && cached != null && cached.Count > 0)
             {
-                entry.AbsoluteExpirationRelativeToNow = LongCacheDuration;
-                return await _innerRepository.GetAvailableProfilesAsync(cancellationToken);
-            }) ?? new List<PerfilLegacy>();
+                return cached;
+            }
+
+            var profiles = await _innerRepository.GetAvailableProfilesAsync(cancellationToken);
+            if (profiles != null && profiles.Count > 0)
+            {
+                _cache.Set(cacheKey, profiles, LongCacheDuration);
+                return profiles;
+            }
+
+            return profiles ?? new List<PerfilLegacy>();
         }
 
         public async Task<int> CreatePatientLegacyAsync(DatosPersonalesLegacy patient, CancellationToken cancellationToken)

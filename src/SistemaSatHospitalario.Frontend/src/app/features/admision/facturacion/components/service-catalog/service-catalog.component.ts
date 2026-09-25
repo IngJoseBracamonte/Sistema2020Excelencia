@@ -61,7 +61,7 @@ export class ServiceCatalogComponent {
         return;
       }
     }
-    const exactMatch = this.especialidades().find((e: string) => e.toUpperCase() === s.descripcion.toUpperCase());
+    const exactMatch = this.especialidades().find((e: string) => e.toUpperCase() === (s?.descripcion || '').toUpperCase());
     if (exactMatch) {
       this.selectedEsp = exactMatch;
     }

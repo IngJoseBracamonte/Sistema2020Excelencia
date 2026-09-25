@@ -94,16 +94,16 @@ export class BillingFacadeService {
     if (!term && esp) {
       const searchKey = this.getSearchKey(esp);
       filtered = filtered.filter(s =>
-        s.descripcion.toUpperCase().includes(searchKey) ||
-        s.tipo.toUpperCase().includes(searchKey)
+        (s.descripcion || '').toUpperCase().includes(searchKey) ||
+        (s.tipo || '').toUpperCase().includes(searchKey)
       );
     }
 
     if (term) {
       filtered = filtered.filter(s =>
-        s.descripcion.toLowerCase().includes(term) ||
-        s.tipo.toLowerCase().includes(term) ||
-        s.id.toLowerCase().includes(term)
+        (s.descripcion || '').toLowerCase().includes(term) ||
+        (s.tipo || '').toLowerCase().includes(term) ||
+        (s.id || '').toLowerCase().includes(term)
       );
     }
 

@@ -403,10 +403,12 @@ export class SystemSettingsComponent implements OnInit {
   }
 
   filteredPrices = () => {
-    return this.perfilPrices().filter(p =>
-      p.nombrePerfil.toLowerCase().includes(this.searchPerfilesQuery.toLowerCase()) ||
-      p.perfilId.toString().includes(this.searchPerfilesQuery)
-    );
+    const query = (this.searchPerfilesQuery || '').toLowerCase().trim();
+    return this.perfilPrices().filter(p => {
+      const nombre = (p.nombrePerfil || '').toLowerCase();
+      const idStr = p.perfilId != null ? p.perfilId.toString() : '';
+      return nombre.includes(query) || idStr.includes(query);
+    });
   };
 
   // --- METODOS DE PAGO LOGIC ---
