@@ -35,6 +35,8 @@ interface CartItem {
   cantidad: number;
   precioCostoUSD: number;
   totalUSD: number;
+  aplicaIva: boolean;
+  porcentajeIva: number;
   principiosActivosNames?: string[];
 }
 
@@ -81,10 +83,15 @@ export class ComprasComponent implements OnInit {
   public filteredInsumos = signal<Insumo[]>([]);
   public selectedInsumo = signal<Insumo | null>(null);
 
-  // Formulario por renglón (Cantidad Kárdex directa y Costo)
+  // Formulario por renglón (Cantidad Kárdex directa, Costo e IVA)
   public purchaseQty = signal<number>(1);
   public costMode = signal<'total' | 'unitario'>('total');
   public purchaseCost = signal<number>(0);
+  public purchaseAplicaIva = signal<boolean>(true); // Por defecto gravado con IVA 16%
+  public purchasePorcentajeIva = signal<number>(16.00);
+
+  // Retención de IVA (SENIAT): 0% (Completo), 75% (General SENIAT), 100% (Total SENIAT)
+  public retencionIvaPorcentaje = signal<number>(75);
   
   // Carrito de Compras
   public cart = signal<CartItem[]>([]);
@@ -145,8 +152,71 @@ export class ComprasComponent implements OnInit {
     return this.costMode() === 'total' ? cost : (qty * cost);
   });
 
+  // Cálculos Tributarios y Desglose de Factura (SENIAT)
+  public baseImponibleGravadaUSD = computed(() => {
+    return this.redondearDosDecimales(
+      this.cart().filter(i => i.aplicaIva).reduce((sum, item) => sum + item.totalUSD, 0)
+    );
+  });
+
+  public baseExentaUSD = computed(() => {
+    return this.redondearDosDecimales(
+      this.cart().filter(i => !i.aplicaIva).reduce((sum, item) => sum + item.totalUSD, 0)
+    );
+  });
+
+  public totalIvaUSD = computed(() => {
+    return this.redondearDosDecimales(
+      this.cart().filter(i => i.aplicaIva).reduce((sum, item) => sum + (item.totalUSD * (item.porcentajeIva / 100)), 0)
+    );
+  });
+
+  public totalFacturaUSD = computed(() => {
+    return this.redondearDosDecimales(
+      this.baseImponibleGravadaUSD() + this.baseExentaUSD() + this.totalIvaUSD()
+    );
+  });
+
+  public montoIvaRetenidoUSD = computed(() => {
+    const iva = this.totalIvaUSD();
+    const ret = this.retencionIvaPorcentaje();
+    if (iva <= 0 || ret <= 0) return 0;
+    return this.redondearDosDecimales(iva * (ret / 100));
+  });
+
+  public montoPagarProveedorUSD = computed(() => {
+    return this.redondearDosDecimales(
+      Math.max(0, this.totalFacturaUSD() - this.montoIvaRetenidoUSD())
+    );
+  });
+
+  // Equivalentes en Bolívares (Bs.) según tasa del día
+  public totalFacturaBs = computed(() => {
+    return this.redondearDosDecimales(this.totalFacturaUSD() * this.tasaOficial());
+  });
+
+  public baseImponibleBs = computed(() => {
+    return this.redondearDosDecimales(this.baseImponibleGravadaUSD() * this.tasaOficial());
+  });
+
+  public baseExentaBs = computed(() => {
+    return this.redondearDosDecimales(this.baseExentaUSD() * this.tasaOficial());
+  });
+
+  public totalIvaBs = computed(() => {
+    return this.redondearDosDecimales(this.totalIvaUSD() * this.tasaOficial());
+  });
+
+  public montoIvaRetenidoBs = computed(() => {
+    return this.redondearDosDecimales(this.montoIvaRetenidoUSD() * this.tasaOficial());
+  });
+
+  public montoPagarProveedorBs = computed(() => {
+    return this.redondearDosDecimales(this.montoPagarProveedorUSD() * this.tasaOficial());
+  });
+
   public cartTotal = computed(() => {
-    return this.cart().reduce((sum, item) => sum + item.totalUSD, 0);
+    return this.totalFacturaUSD();
   });
 
   public esMetodoBs = computed(() => {
@@ -416,6 +486,8 @@ export class ComprasComponent implements OnInit {
     const qty = Number(this.purchaseQty());
     const unitCost = this.calculatedUnitCost();
     const totalUSD = this.calculatedTotalCost();
+    const aplicaIva = this.purchaseAplicaIva();
+    const porcentajeIva = this.purchasePorcentajeIva();
 
     const paNames = item.principiosActivos ? item.principiosActivos.map(pa => `${pa.nombre} (${pa.concentracion})`) : [];
 
@@ -426,6 +498,8 @@ export class ComprasComponent implements OnInit {
         updated[existingIndex].cantidad = qty;
         updated[existingIndex].precioCostoUSD = unitCost;
         updated[existingIndex].totalUSD = totalUSD;
+        updated[existingIndex].aplicaIva = aplicaIva;
+        updated[existingIndex].porcentajeIva = porcentajeIva;
         return updated;
       });
     } else {
@@ -438,6 +512,8 @@ export class ComprasComponent implements OnInit {
           cantidad: qty,
           precioCostoUSD: unitCost,
           totalUSD: totalUSD,
+          aplicaIva: aplicaIva,
+          porcentajeIva: porcentajeIva,
           principiosActivosNames: paNames
         }
       ]);
@@ -449,6 +525,7 @@ export class ComprasComponent implements OnInit {
     this.purchaseQty.set(1);
     this.purchaseCost.set(0);
     this.costMode.set('total');
+    this.purchaseAplicaIva.set(true);
   }
 
   removeFromCart(index: number) {
@@ -468,10 +545,13 @@ export class ComprasComponent implements OnInit {
       proveedorNombre: this.selectedProveedor()?.razonSocial || this.proveedorNombreInput().trim() || 'Proveedor General',
       numeroFactura: this.numeroFacturaInput().trim() || undefined,
       tasaCambio: this.tasaOficial(),
+      porcentajeRetencionIva: this.retencionIvaPorcentaje(),
       items: this.cart().map(i => ({
         insumoId: i.insumoId,
         cantidad: i.cantidad,
-        precioCostoUSD: i.precioCostoUSD
+        precioCostoUSD: i.precioCostoUSD,
+        aplicaIva: i.aplicaIva,
+        porcentajeIva: i.porcentajeIva
       }))
     };
 
@@ -481,6 +561,7 @@ export class ComprasComponent implements OnInit {
         this.cart.set([]);
         this.clearSelectedProveedor();
         this.numeroFacturaInput.set('');
+        this.retencionIvaPorcentaje.set(75);
         this.isSubmitting.set(false);
         this.loadInsumos();
         this.cargarOrdenes();
@@ -493,6 +574,22 @@ export class ComprasComponent implements OnInit {
   }
 
   // --- MÉTODOS DE PAGO Y ABONO COMPARTIDOS CON CUENTAS POR PAGAR ---
+  public parseNumeric(val: any): number {
+    if (val === null || val === undefined || val === '') return 0;
+    if (typeof val === 'number') return isNaN(val) ? 0 : val;
+    const str = String(val).replace(',', '.').trim();
+    const parsed = parseFloat(str);
+    return isNaN(parsed) ? 0 : parsed;
+  }
+
+  public onMontoAbonarChange(val: any): void {
+    this.montoAbonarInput.set(this.parseNumeric(val));
+  }
+
+  public onTasaCambioChange(val: any): void {
+    this.tasaCambioInput.set(this.parseNumeric(val));
+  }
+
   onMetodoPagoChange(metodoPagoId: string): void {
     this.metodoPagoInput.set(metodoPagoId);
     
@@ -502,8 +599,9 @@ export class ComprasComponent implements OnInit {
     const metodoSeleccionado = this.metodosPago().find(m => m.id === metodoPagoId);
     if (!metodoSeleccionado) return;
 
+    const tasa = this.tasaCambioInput() > 0 ? this.tasaCambioInput() : (this.tasaOficial() > 0 ? this.tasaOficial() : 1);
+
     if (metodoSeleccionado.monedaId === MONEDA_BS_ID) {
-      const tasa = this.tasaCambioInput() || this.tasaOficial();
       const montoCalculadoBs = this.redondearDosDecimales(orden.saldoPendienteUSD * tasa);
       this.montoAbonarInput.set(montoCalculadoBs);
     } else {
@@ -517,10 +615,11 @@ export class ComprasComponent implements OnInit {
 
   openPaymentModal(orden: OrdenCompraInventario) {
     this.selectedOrden.set(orden);
-    this.tasaCambioInput.set(this.tasaOficial());
+    this.tasaCambioInput.set(this.tasaOficial() > 0 ? this.tasaOficial() : 1);
     this.referenciaInput.set('');
     this.observacionesInput.set('');
     this.errorMessage.set(null);
+    this.successMessage.set(null);
 
     const metodos = this.metodosPago();
     if (metodos.length > 0) {
@@ -537,6 +636,8 @@ export class ComprasComponent implements OnInit {
   closePaymentModal() {
     this.showPaymentModal.set(false);
     this.selectedOrden.set(null);
+    this.errorMessage.set(null);
+    this.successMessage.set(null);
   }
 
   confirmarPago() {
@@ -549,7 +650,13 @@ export class ComprasComponent implements OnInit {
       return;
     }
 
-    if (abonoUSD > orden.saldoPendienteUSD + 0.01) {
+    const tasa = this.tasaCambioInput();
+    if (!tasa || tasa <= 0) {
+      this.showError('La tasa de cambio debe ser mayor a cero.');
+      return;
+    }
+
+    if (abonoUSD > orden.saldoPendienteUSD + 0.005) {
       this.showError(`El abono ($${abonoUSD.toFixed(2)}) supera el saldo pendiente ($${orden.saldoPendienteUSD.toFixed(2)}).`);
       return;
     }
@@ -560,14 +667,20 @@ export class ComprasComponent implements OnInit {
     }
 
     this.isSubmittingPago.set(true);
+    this.errorMessage.set(null);
 
     const metodoSeleccionado = this.metodosPago().find(m => m.id === this.metodoPagoInput());
     const nombreMetodo = metodoSeleccionado ? metodoSeleccionado.nombre : this.metodoPagoInput();
 
+    // Tolerancia de centavos: si la diferencia con el saldo pendiente es mínima por redondeo Bs/Tasa, saldar exactamente
+    const montoFinalUSD = Math.abs(abonoUSD - orden.saldoPendienteUSD) < 0.005 
+      ? orden.saldoPendienteUSD 
+      : abonoUSD;
+
     const request: RegistrarPagoRequest = {
       ordenCompraId: orden.id,
-      montoAbonadoUSD: abonoUSD,
-      tasaCambio: this.tasaCambioInput() || this.tasaOficial(),
+      montoAbonadoUSD: montoFinalUSD,
+      tasaCambio: tasa,
       metodoPago: nombreMetodo,
       referencia: this.referenciaInput().trim(),
       observaciones: this.observacionesInput().trim()
@@ -576,9 +689,11 @@ export class ComprasComponent implements OnInit {
     this.cuentasService.registrarPago(request).subscribe({
       next: () => {
         this.isSubmittingPago.set(false);
-        this.showSuccess(`Pago abonado exitosamente a la orden #${orden.numeroFactura}.`);
-        this.closePaymentModal();
-        this.cargarOrdenes();
+        this.showSuccess(`Pago de $${montoFinalUSD.toFixed(2)} USD abonado exitosamente a la factura #${orden.numeroFactura}.`);
+        setTimeout(() => {
+          this.closePaymentModal();
+          this.cargarOrdenes();
+        }, 1200);
       },
       error: (err) => {
         this.isSubmittingPago.set(false);

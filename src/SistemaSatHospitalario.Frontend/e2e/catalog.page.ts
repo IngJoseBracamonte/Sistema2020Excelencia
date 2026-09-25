@@ -8,7 +8,8 @@ export type CatalogType =
   | 'HOSPITALARIO'
   | 'LABORATORIO'
   | 'RX'
-  | 'PROCEDIMIENTO';
+  | 'PROCEDIMIENTO'
+  | 'MEDICAMENTO';
 
 export interface CatalogItemPayload {
   descripcion: string;

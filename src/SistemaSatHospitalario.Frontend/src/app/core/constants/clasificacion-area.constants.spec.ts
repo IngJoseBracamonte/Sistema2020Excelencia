@@ -10,6 +10,6 @@ describe('Clasificacion Area Constants (TDD First)', () => {
   it('debe contener las clasificaciones quirúrgicas correspondientes', () => {
     expect(CLASIFICACION_AREA_IDS.AREAS_QUIRURGICAS).toContain(CLASIFICACION_AREA_IDS.QUIROFANO);
     expect(CLASIFICACION_AREA_IDS.AREAS_QUIRURGICAS).toContain(CLASIFICACION_AREA_IDS.SALA_PARTO);
-    expect(CLASIFICACION_AREA_IDS.AREAS_QUIRURGICAS).not.toContain(CLASIFICACION_AREA_IDS.CAMA);
+    expect((CLASIFICACION_AREA_IDS.AREAS_QUIRURGICAS as readonly string[])).not.toContain(CLASIFICACION_AREA_IDS.CAMA);
   });
 });

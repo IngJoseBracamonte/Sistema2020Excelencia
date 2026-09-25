@@ -160,10 +160,12 @@ describe('PabellonGestionComponent', () => {
   });
 
   it('debe actualizar areaClinicaId y sedeQuirofanoId al seleccionar quirofano', () => {
-    const event = { target: { value: 'area-1' } } as unknown as Event;
-    component.onQuirofanoSeleccionado(event);
-    expect(component.nuevaCirugia.areaClinicaId).toBe('area-1');
-    expect(component.nuevaCirugia.sedeQuirofanoId).toBe('area-1');
+    component.quirofanos.set([
+      { id: 'area-1', codigo: 'QX-1', nombre: 'Quirófano 1', sedeId: 'sede-quirofano-1', activo: true }
+    ]);
+    component.onQuirofanoSeleccionado('area-1');
+    expect(component.nuevaCirugiaForm.areaClinicaId).toBe('area-1');
+    expect(component.nuevaCirugiaForm.sedeQuirofanoId).toBe('sede-quirofano-1');
   });
 
   it('debe manejar error al guardar nueva cirugia sin romper la vista', () => {
@@ -175,24 +177,38 @@ describe('PabellonGestionComponent', () => {
       }
     } as any);
 
-    component.modalNuevaCirugia.set(true);
+    component.nuevaCirugiaForm = {
+      descripcionCirugia: 'Apendicectomía Laparoscópica',
+      medicoId: 'med-1',
+      pacienteId: 'pac-1',
+      fechaHoraProgramada: '2026-09-25T10:00:00',
+      precioBaseUsd: 150
+    };
+    component.modalNuevaCirugiaVisible.set(true);
     component.guardarNuevaCirugia();
 
     expect(component.guardandoCirugia()).toBeFalse();
     expect(component.errorNuevaCirugia()).toBe('Error de prueba en base de datos');
-    expect(component.modalNuevaCirugia()).toBeTrue();
+    expect(component.modalNuevaCirugiaVisible()).toBeTrue();
   });
 
   it('debe guardar nueva cirugia exitosamente y recargar datos', () => {
     mockPabellonService.crearOrden.and.returnValue(of({ ordenId: 'nueva-ord-1' } as any));
 
-    component.modalNuevaCirugia.set(true);
+    component.nuevaCirugiaForm = {
+      descripcionCirugia: 'Apendicectomía Laparoscópica',
+      medicoId: 'med-1',
+      pacienteId: 'pac-1',
+      fechaHoraProgramada: '2026-09-25T10:00:00',
+      precioBaseUsd: 150
+    };
+    component.modalNuevaCirugiaVisible.set(true);
     component.errorNuevaCirugia.set('error anterior');
     component.guardarNuevaCirugia();
 
     expect(component.guardandoCirugia()).toBeFalse();
-    expect(component.errorNuevaCirugia()).toBeNull();
-    expect(component.modalNuevaCirugia()).toBeFalse();
+    expect(component.errorNuevaCirugia()).toBe('');
+    expect(component.modalNuevaCirugiaVisible()).toBeFalse();
     expect(mockPabellonService.getPacientesQuirurgicos).toHaveBeenCalled();
   });
 });

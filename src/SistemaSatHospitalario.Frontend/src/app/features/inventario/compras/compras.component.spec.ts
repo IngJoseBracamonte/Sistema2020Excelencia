@@ -37,7 +37,8 @@ describe('ComprasComponent', () => {
     ]);
     mockCuentasService = jasmine.createSpyObj('CuentasPorPagarService', [
       'getOrdenes',
-      'getHistorialPagos'
+      'getHistorialPagos',
+      'registrarPago'
     ]);
     mockSettingsService = jasmine.createSpyObj('SettingsService', [], {
       tasa$: of(50.00)
@@ -52,7 +53,23 @@ describe('ComprasComponent', () => {
     mockInventoryService.recordPurchase.and.returnValue(of({ message: 'Success' }));
     mockCuentasService.getOrdenes.and.returnValue(of([]));
     mockCuentasService.getHistorialPagos.and.returnValue(of([]));
-    mockCatalogService.getPaymentMethods.and.returnValue(of([]));
+    mockCuentasService.registrarPago.and.returnValue(of({
+      id: 'pago-1',
+      ordenCompraId: 'ord-1',
+      numeroFactura: 'FAC-001',
+      proveedorNombre: 'DROGUERIA TEST',
+      fechaPago: new Date().toISOString(),
+      montoAbonadoUSD: 4.00,
+      tasaCambio: 850.00,
+      montoAbonadoBs: 3400.00,
+      metodoPago: 'PAGO MÓVIL',
+      referencia: '12345678',
+      usuarioId: 'admin'
+    }));
+    mockCatalogService.getPaymentMethods.and.returnValue(of([
+      { id: '1', nombre: 'EFECTIVO USD ($)', isUSD: true, activo: true, grupoMoneda: 1 },
+      { id: '2', nombre: 'PAGO MÓVIL', isUSD: false, activo: true, grupoMoneda: 2 }
+    ]));
 
     await TestBed.configureTestingModule({
       imports: [HttpClientTestingModule, FormsModule, ComprasComponent],
@@ -74,11 +91,12 @@ describe('ComprasComponent', () => {
     expect(component.purchaseQty()).toBe(1);
   });
 
-  it('debe agregar un renglon con cantidad kardex directa y costo calculado', () => {
+  it('debe agregar un renglon con cantidad kardex directa, costo calculado y flag de IVA', () => {
     component.selectedInsumo.set(mockInsumos[0]);
     component.purchaseQty.set(10000); // 10000 unidades directas
     component.costMode.set('unitario');
     component.purchaseCost.set(0.25);
+    component.purchaseAplicaIva.set(true);
 
     component.addToCart();
 
@@ -87,12 +105,78 @@ describe('ComprasComponent', () => {
     expect(cart[0].cantidad).toBe(10000);
     expect(cart[0].precioCostoUSD).toBe(0.25);
     expect(cart[0].totalUSD).toBe(2500);
+    expect(cart[0].aplicaIva).toBeTrue();
+    expect(cart[0].porcentajeIva).toBe(16);
 
     // Formulario debe resetearse
     expect(component.selectedInsumo()).toBeNull();
   });
 
-  it('debe enviar la compra al backend con los items del carrito', () => {
+  it('debe agregar un renglon exento cuando aplicaIva es falso', () => {
+    component.selectedInsumo.set(mockInsumos[0]);
+    component.purchaseQty.set(100);
+    component.costMode.set('unitario');
+    component.purchaseCost.set(5.00);
+    component.purchaseAplicaIva.set(false);
+
+    component.addToCart();
+
+    const cart = component.cart();
+    expect(cart.length).toBe(1);
+    expect(cart[0].aplicaIva).toBeFalse();
+    expect(cart[0].porcentajeIva).toBe(0);
+    expect(cart[0].totalUSD).toBe(500);
+  });
+
+  it('debe calcular con precision la base imponible, IVA, retencion SENIAT 75% y total a pagar proveedor', () => {
+    // Escenario idéntico a factura DROCAR:
+    // Item 1: Gravado $41.03
+    // Item 2: Exento $10.00
+    component.cart.set([
+      {
+        insumoId: 'ins-1',
+        codigo: 'MED-001',
+        nombre: 'Item Gravado',
+        cantidad: 1,
+        precioCostoUSD: 41.03,
+        totalUSD: 41.03,
+        aplicaIva: true,
+        porcentajeIva: 16
+      },
+      {
+        insumoId: 'ins-2',
+        codigo: 'MED-002',
+        nombre: 'Item Exento',
+        cantidad: 1,
+        precioCostoUSD: 10.00,
+        totalUSD: 10.00,
+        aplicaIva: false,
+        porcentajeIva: 0
+      }
+    ]);
+
+    // Caso 1: Retención General 75% SENIAT
+    component.retencionIvaPorcentaje.set(75);
+
+    expect(component.baseImponibleGravadaUSD()).toBe(41.03);
+    expect(component.baseExentaUSD()).toBe(10.00);
+    expect(component.totalIvaUSD()).toBe(6.56); // 41.03 * 0.16 = 6.5648 -> 6.56
+    expect(component.totalFacturaUSD()).toBe(57.59); // 41.03 + 10.00 + 6.56
+    expect(component.montoIvaRetenidoUSD()).toBe(4.92); // 6.56 * 0.75 = 4.92
+    expect(component.montoPagarProveedorUSD()).toBe(52.67); // 57.59 - 4.92 = 52.67
+
+    // Caso 2: Retención Total 100% SENIAT
+    component.retencionIvaPorcentaje.set(100);
+    expect(component.montoIvaRetenidoUSD()).toBe(6.56);
+    expect(component.montoPagarProveedorUSD()).toBe(51.03); // 41.03 + 10.00
+
+    // Caso 3: Sin Retención (0%)
+    component.retencionIvaPorcentaje.set(0);
+    expect(component.montoIvaRetenidoUSD()).toBe(0.00);
+    expect(component.montoPagarProveedorUSD()).toBe(57.59);
+  });
+
+  it('debe enviar la compra al backend con los items del carrito, flag de IVA y retencion SENIAT', () => {
     component.cart.set([
       {
         insumoId: 'ins-1',
@@ -100,24 +184,105 @@ describe('ComprasComponent', () => {
         nombre: 'Vitamina C Ampollas',
         cantidad: 10000,
         precioCostoUSD: 0.25,
-        totalUSD: 2500
+        totalUSD: 2500,
+        aplicaIva: true,
+        porcentajeIva: 16
       }
     ]);
     component.numeroFacturaInput.set('FAC-001');
+    component.retencionIvaPorcentaje.set(75);
 
     component.submitPurchase();
 
     expect(mockInventoryService.recordPurchase).toHaveBeenCalledWith(
       jasmine.objectContaining({
         numeroFactura: 'FAC-001',
+        porcentajeRetencionIva: 75,
         items: [
           {
             insumoId: 'ins-1',
             cantidad: 10000,
-            precioCostoUSD: 0.25
+            precioCostoUSD: 0.25,
+            aplicaIva: true,
+            porcentajeIva: 16
           }
         ]
       })
     );
   });
+
+  describe('Modal de Abono a Proveedor (CxP)', () => {
+    const mockOrden = {
+      id: 'ord-1',
+      numeroFactura: 'FAC-20260921111100',
+      proveedorId: 'prov-1',
+      proveedorNombre: 'DROGUERIA TEST',
+      fechaEmision: new Date().toISOString(),
+      montoTotalUSD: 10.00,
+      totalAbonadoUSD: 0,
+      saldoPendienteUSD: 10.00,
+      estado: 'PorPagar',
+      observaciones: 'Test orden',
+      pagos: []
+    };
+
+    it('debe abrir el modal de abono inicializando la orden y valores base', () => {
+      component.openPaymentModal(mockOrden);
+
+      expect(component.showPaymentModal()).toBeTrue();
+      expect(component.selectedOrden()).toEqual(mockOrden);
+      expect(component.tasaCambioInput()).toBe(50.00);
+      expect(component.referenciaInput()).toBe('');
+      expect(component.observacionesInput()).toBe('');
+    });
+
+    it('debe recalcular en tiempo real el monto equivalente en USD y saldo restante ante cambios en Bs y tasa', () => {
+      component.openPaymentModal(mockOrden);
+      // Seleccionar método en Bs (PAGO MÓVIL, id: '2')
+      component.onMetodoPagoChange('2');
+      expect(component.esMetodoBs()).toBeTrue();
+
+      // Ingresar 3400 Bs y tasa 850
+      component.tasaCambioInput.set(850.00);
+      component.montoAbonarInput.set(3400.00);
+
+      // 3400 / 850 = 4.00 USD
+      expect(component.montoAbonoUSDCalculado()).toBe(4.00);
+      // Saldo restante: 10.00 - 4.00 = 6.00 USD
+      expect(component.saldoRestanteCalculado()).toBe(6.00);
+    });
+
+    it('debe rechazar el abono si la referencia esta vacia y mostrar error', () => {
+      component.openPaymentModal(mockOrden);
+      component.montoAbonarInput.set(5.00);
+      component.referenciaInput.set('   ');
+
+      component.confirmarPago();
+
+      expect(component.errorMessage()).toContain('referencia');
+      expect(mockCuentasService.registrarPago).not.toHaveBeenCalled();
+    });
+
+    it('debe enviar la peticion con abonoUSD calculado y registrar el pago exitosamente', () => {
+      component.openPaymentModal(mockOrden);
+      component.onMetodoPagoChange('2');
+      component.tasaCambioInput.set(850.00);
+      component.montoAbonarInput.set(3400.00); // 4.00 USD
+      component.referenciaInput.set('12333252');
+      component.observacionesInput.set('Abono parcial');
+
+      component.confirmarPago();
+
+      expect(mockCuentasService.registrarPago).toHaveBeenCalledWith({
+        ordenCompraId: 'ord-1',
+        montoAbonadoUSD: 4.00,
+        tasaCambio: 850.00,
+        metodoPago: 'PAGO MÓVIL',
+        referencia: '12333252',
+        observaciones: 'Abono parcial'
+      });
+      expect(component.showPaymentModal()).toBeFalse();
+    });
+  });
 });
+

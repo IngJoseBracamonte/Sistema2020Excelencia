@@ -11,9 +11,17 @@ public class OrdenCompraInventario
     public Guid? ProveedorId { get; private set; }
     public virtual Proveedor? Proveedor { get; private set; }
     public DateTime FechaEmision { get; private set; }
-    public decimal MontoTotalUSD { get; private set; }
+    public decimal MontoTotalUSD { get; private set; } // Monto neto a pagar al proveedor (Total Factura - IVA Retenido)
     public string Estado { get; private set; } = "PorPagar"; // PorPagar, Pagado
     public string? Observaciones { get; private set; }
+
+    // Desglose Tributario e Impositivo (SENIAT - Contribuyentes Especiales)
+    public decimal MontoBaseImponibleUSD { get; private set; }
+    public decimal MontoExentoUSD { get; private set; }
+    public decimal MontoIvaUSD { get; private set; }
+    public decimal PorcentajeRetencionIva { get; private set; } // 0, 75 o 100
+    public decimal MontoIvaRetenidoUSD { get; private set; }
+    public decimal MontoTotalFacturaUSD { get; private set; }
 
     private readonly List<PagoProveedor> _pagos = [];
     public virtual IReadOnlyCollection<PagoProveedor> Pagos => _pagos.AsReadOnly();
@@ -38,7 +46,50 @@ public class OrdenCompraInventario
         NumeroFactura = numeroFactura.Trim();
         ProveedorId = proveedorId;
         FechaEmision = fechaEmision;
-        MontoTotalUSD = Math.Round(montoTotalUSD, 2);
+        MontoTotalFacturaUSD = Math.Round(montoTotalUSD, 2);
+        MontoBaseImponibleUSD = MontoTotalFacturaUSD;
+        MontoExentoUSD = 0m;
+        MontoIvaUSD = 0m;
+        PorcentajeRetencionIva = 0m;
+        MontoIvaRetenidoUSD = 0m;
+        MontoTotalUSD = MontoTotalFacturaUSD;
+        Estado = "PorPagar";
+        Observaciones = observaciones?.Trim();
+    }
+
+    public OrdenCompraInventario(
+        string numeroFactura, 
+        DateTime fechaEmision, 
+        decimal montoBaseImponibleUSD,
+        decimal montoExentoUSD,
+        decimal montoIvaUSD,
+        decimal porcentajeRetencionIva,
+        Guid? proveedorId = null, 
+        string? observaciones = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(numeroFactura, nameof(numeroFactura));
+        if (montoBaseImponibleUSD < 0) throw new ArgumentOutOfRangeException(nameof(montoBaseImponibleUSD), "La base imponible no puede ser negativa.");
+        if (montoExentoUSD < 0) throw new ArgumentOutOfRangeException(nameof(montoExentoUSD), "El monto exento no puede ser negativo.");
+        if (montoIvaUSD < 0) throw new ArgumentOutOfRangeException(nameof(montoIvaUSD), "El monto de IVA no puede ser negativo.");
+        if (porcentajeRetencionIva < 0 || porcentajeRetencionIva > 100) 
+            throw new ArgumentOutOfRangeException(nameof(porcentajeRetencionIva), "El porcentaje de retención debe estar entre 0 y 100.");
+
+        var totalFactura = Math.Round(montoBaseImponibleUSD + montoExentoUSD + montoIvaUSD, 2);
+        if (totalFactura <= 0) 
+            throw new ArgumentOutOfRangeException(nameof(montoBaseImponibleUSD), "El monto total de la factura debe ser mayor a cero.");
+
+        Id = Guid.NewGuid();
+        NumeroFactura = numeroFactura.Trim();
+        ProveedorId = proveedorId;
+        FechaEmision = fechaEmision;
+        MontoBaseImponibleUSD = Math.Round(montoBaseImponibleUSD, 2);
+        MontoExentoUSD = Math.Round(montoExentoUSD, 2);
+        MontoIvaUSD = Math.Round(montoIvaUSD, 2);
+        PorcentajeRetencionIva = Math.Round(porcentajeRetencionIva, 2);
+        MontoIvaRetenidoUSD = Math.Round(MontoIvaUSD * (PorcentajeRetencionIva / 100m), 2);
+        MontoTotalFacturaUSD = totalFactura;
+        // El monto neto a pagar al proveedor es el total de la factura menos el IVA retenido
+        MontoTotalUSD = Math.Round(MontoTotalFacturaUSD - MontoIvaRetenidoUSD, 2);
         Estado = "PorPagar";
         Observaciones = observaciones?.Trim();
     }
@@ -60,10 +111,14 @@ public class OrdenCompraInventario
         string? observaciones = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(montoAbonadoUSD, nameof(montoAbonadoUSD));
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(tasaCambio, nameof(tasaCambio));
         ArgumentException.ThrowIfNullOrWhiteSpace(metodoPago, nameof(metodoPago));
 
-        if (Estado == "Pagado" || SaldoPendienteUSD == 0)
+        if (Estado == "Pagado" || SaldoPendienteUSD <= 0m)
             throw new InvalidOperationException("La orden de compra ya se encuentra totalmente pagada.");
+
+        if (montoAbonadoUSD > SaldoPendienteUSD + 0.005m)
+            throw new InvalidOperationException($"El monto abonado (${montoAbonadoUSD:F2}) excede el saldo pendiente actual (${SaldoPendienteUSD:F2}).");
 
         var pago = new PagoProveedor(
             Id, 
@@ -76,8 +131,8 @@ public class OrdenCompraInventario
 
         _pagos.Add(pago);
 
-        // Actualización de estado del agregado si se liquida el saldo
-        if (SaldoPendienteUSD <= 0)
+        // Actualización de estado del agregado si se liquida el saldo (con tolerancia de redondeo de centavos)
+        if (SaldoPendienteUSD <= 0.005m)
         {
             Estado = "Pagado";
         }

@@ -19,8 +19,14 @@ export interface OrdenCompraInventario {
   proveedorId?: string;
   proveedorNombre: string;
   fechaEmision: string;
-  montoTotalUSD: number;
-  montoTotalBs: number;
+  montoTotalUSD: number; // Monto a pagar al proveedor tras retención
+  montoTotalFacturaUSD?: number; // Total bruto de la factura
+  montoBaseImponibleUSD?: number;
+  montoExentoUSD?: number;
+  montoIvaUSD?: number;
+  porcentajeRetencionIva?: number; // 0, 75 o 100
+  montoIvaRetenidoUSD?: number;
+  montoTotalBs?: number;
   totalAbonadoUSD: number;
   saldoPendienteUSD: number;
   estado: 'PorPagar' | 'Pagado' | string;

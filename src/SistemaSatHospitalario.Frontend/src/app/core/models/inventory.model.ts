@@ -168,6 +168,8 @@ export interface PurchaseItem {
   insumoId: string;
   cantidad: number;
   precioCostoUSD: number;
+  aplicaIva?: boolean;
+  porcentajeIva?: number;
   presentacionCompra?: string;
 }
 
@@ -177,6 +179,7 @@ export interface RecordPurchase {
   proveedorNombre?: string;
   numeroFactura?: string;
   tasaCambio?: number;
+  porcentajeRetencionIva?: number; // 0, 75 o 100
   items: PurchaseItem[];
 }
 

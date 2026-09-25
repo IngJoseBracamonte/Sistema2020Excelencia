@@ -41,7 +41,10 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Inventario
                 throw new InvalidOperationException($"La orden de compra de inventario con ID '{request.OrdenCompraId}' no fue encontrada.");
             }
 
-            var userId = _currentUserService.UserName ?? _currentUserService.UserId?.ToString() ?? "admin";
+            var userId = _currentUserService.UserId?.ToString() 
+                      ?? _currentUserService.UserName 
+                      ?? "admin";
+
             var pago = orden.RegistrarAbono(
                 request.MontoAbonadoUSD,
                 request.TasaCambio,
@@ -51,7 +54,24 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Inventario
                 request.Observaciones
             );
 
-            _context.PagosProveedores.Add(pago);
+            // Nota: pago ya fue agregado a la colección _pagos de la orden rastreada,
+            // por lo que EF Core ChangeTracker lo persiste automáticamente.
+            if (_context.PagosProveedores != null)
+            {
+                // Soporte defensivo para proveedores en memoria si no rastrean navegaciones
+                try
+                {
+                    if (_context.Entry(pago).State == EntityState.Detached)
+                    {
+                        _context.PagosProveedores.Add(pago);
+                    }
+                }
+                catch
+                {
+                    // Ignorado en contextos mockeados
+                }
+            }
+
             await _context.SaveChangesAsync(cancellationToken);
 
             return new PagoProveedorDto
@@ -66,7 +86,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Inventario
                 MontoAbonadoBs = pago.MontoAbonadoBs,
                 MetodoPago = pago.MetodoPago,
                 Referencia = pago.Referencia,
-                UsuarioId = pago.UsuarioIdentityId?.ToString() ?? "",
+                UsuarioId = pago.UsuarioIdentityId?.ToString() ?? userId,
                 Observaciones = pago.Observaciones
             };
         }
