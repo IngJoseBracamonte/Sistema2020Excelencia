@@ -20,10 +20,7 @@ public class OrdenCompraInventarioIvaRetencionTests
         var orden = new OrdenCompraInventario(
             numeroFactura,
             fechaEmision,
-            baseImponible,
-            exento,
-            iva,
-            porcentajeRetencion,
+            new DesgloseTributario(baseImponible, exento, iva, porcentajeRetencion),
             proveedorId: Guid.NewGuid(),
             observaciones: "Compra DROCAR con retención SENIAT 75%"
         );
@@ -51,10 +48,11 @@ public class OrdenCompraInventarioIvaRetencionTests
         var orden = new OrdenCompraInventario(
             "FAC-100-TEST",
             DateTime.Now,
-            montoBaseImponibleUSD: 100.00m,
-            montoExentoUSD: 20.00m,
-            montoIvaUSD: 16.00m,
-            porcentajeRetencionIva: 100.00m
+            new DesgloseTributario(
+                MontoBaseImponibleUSD: 100.00m,
+                MontoExentoUSD: 20.00m,
+                MontoIvaUSD: 16.00m,
+                PorcentajeRetencionIva: 100.00m)
         );
 
         Assert.Equal(136.00m, orden.MontoTotalFacturaUSD);
@@ -71,10 +69,11 @@ public class OrdenCompraInventarioIvaRetencionTests
         var orden = new OrdenCompraInventario(
             "FAC-0-TEST",
             DateTime.Now,
-            montoBaseImponibleUSD: 50.00m,
-            montoExentoUSD: 10.00m,
-            montoIvaUSD: 8.00m,
-            porcentajeRetencionIva: 0.00m
+            new DesgloseTributario(
+                MontoBaseImponibleUSD: 50.00m,
+                MontoExentoUSD: 10.00m,
+                MontoIvaUSD: 8.00m,
+                PorcentajeRetencionIva: 0.00m)
         );
 
         Assert.Equal(68.00m, orden.MontoTotalFacturaUSD);
@@ -90,10 +89,11 @@ public class OrdenCompraInventarioIvaRetencionTests
         var orden = new OrdenCompraInventario(
             "FAC-EXENTA-01",
             DateTime.Now,
-            montoBaseImponibleUSD: 0.00m,
-            montoExentoUSD: 80.00m,
-            montoIvaUSD: 0.00m,
-            porcentajeRetencionIva: 75.00m
+            new DesgloseTributario(
+                MontoBaseImponibleUSD: 0.00m,
+                MontoExentoUSD: 80.00m,
+                MontoIvaUSD: 0.00m,
+                PorcentajeRetencionIva: 75.00m)
         );
 
         Assert.Equal(80.00m, orden.MontoTotalFacturaUSD);
@@ -109,10 +109,11 @@ public class OrdenCompraInventarioIvaRetencionTests
         var orden = new OrdenCompraInventario(
             "FAC-ABONO-TEST",
             DateTime.Now,
-            montoBaseImponibleUSD: 41.03m,
-            montoExentoUSD: 0.00m,
-            montoIvaUSD: 6.56m,
-            porcentajeRetencionIva: 75.00m
+            new DesgloseTributario(
+                MontoBaseImponibleUSD: 41.03m,
+                MontoExentoUSD: 0.00m,
+                MontoIvaUSD: 6.56m,
+                PorcentajeRetencionIva: 75.00m)
         );
 
         // Saldo Neto Proveedor es 42.67 USD

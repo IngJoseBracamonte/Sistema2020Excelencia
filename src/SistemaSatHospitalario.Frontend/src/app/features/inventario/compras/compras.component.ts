@@ -576,10 +576,10 @@ export class ComprasComponent implements OnInit {
   // --- MÉTODOS DE PAGO Y ABONO COMPARTIDOS CON CUENTAS POR PAGAR ---
   public parseNumeric(val: any): number {
     if (val === null || val === undefined || val === '') return 0;
-    if (typeof val === 'number') return isNaN(val) ? 0 : val;
+    if (typeof val === 'number') return Number.isNaN(val) ? 0 : val;
     const str = String(val).replace(',', '.').trim();
-    const parsed = parseFloat(str);
-    return isNaN(parsed) ? 0 : parsed;
+    const parsed = Number.parseFloat(str);
+    return Number.isNaN(parsed) ? 0 : parsed;
   }
 
   public onMontoAbonarChange(val: any): void {
@@ -588,6 +588,13 @@ export class ComprasComponent implements OnInit {
 
   public onTasaCambioChange(val: any): void {
     this.tasaCambioInput.set(this.parseNumeric(val));
+  }
+
+  private calcularTasaEfectiva(): number {
+    const tasaInput = this.tasaCambioInput();
+    if (tasaInput > 0) return tasaInput;
+    const tasaOficial = this.tasaOficial();
+    return tasaOficial > 0 ? tasaOficial : 1;
   }
 
   onMetodoPagoChange(metodoPagoId: string): void {
@@ -599,7 +606,7 @@ export class ComprasComponent implements OnInit {
     const metodoSeleccionado = this.metodosPago().find(m => m.id === metodoPagoId);
     if (!metodoSeleccionado) return;
 
-    const tasa = this.tasaCambioInput() > 0 ? this.tasaCambioInput() : (this.tasaOficial() > 0 ? this.tasaOficial() : 1);
+    const tasa = this.calcularTasaEfectiva();
 
     if (metodoSeleccionado.monedaId === MONEDA_BS_ID) {
       const montoCalculadoBs = this.redondearDosDecimales(orden.saldoPendienteUSD * tasa);

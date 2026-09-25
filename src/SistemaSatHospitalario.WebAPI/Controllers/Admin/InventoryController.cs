@@ -973,13 +973,11 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
                 var retencion = dto.PorcentajeRetencionIva ?? 75.00m; // Default estándar SENIAT 75%
                 var montoIvaUSD = Math.Round(totalBaseImponibleUSD * 0.16m, 2);
 
+                var desglose = new DesgloseTributario(totalBaseImponibleUSD, totalExentoUSD, montoIvaUSD, retencion);
                 var ordenCompra = new OrdenCompraInventario(
                     numFact,
                     DateTime.Now,
-                    totalBaseImponibleUSD,
-                    totalExentoUSD,
-                    montoIvaUSD,
-                    retencion,
+                    desglose,
                     dto.ProveedorId,
                     $"Ingreso de compra registrado por {_currentUserService.UserId}. Retención IVA: {retencion}%."
                 );

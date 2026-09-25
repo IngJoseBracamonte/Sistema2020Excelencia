@@ -245,7 +245,7 @@
       <!-- Tratamiento de IVA del Renglón -->
       <div class="p-3 bg-black/30 border border-white/5 rounded-2xl flex items-center justify-between">
         <div>
-          <label class="text-[10px] font-black uppercase tracking-wider text-slate-400 block">Impuesto al Valor Agregado</label>
+          <span class="text-[10px] font-black uppercase tracking-wider text-slate-400 block">Impuesto al Valor Agregado</span>
           <span class="text-[9px] text-slate-500">Alícuota general: 16%</span>
         </div>
         <div class="flex items-center gap-1.5">
@@ -381,10 +381,10 @@
           <!-- Selector de Retención SENIAT -->
           <div class="pt-2 border-t border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <label class="text-[9px] font-black uppercase tracking-wider text-amber-400 block flex items-center gap-1">
+              <span class="text-[9px] font-black uppercase tracking-wider text-amber-400 block flex items-center gap-1">
                 <lucide-icon [name]="icons.FileText" class="w-3 h-3 text-amber-400"></lucide-icon>
                 Retención de IVA (SENIAT):
-              </label>
+              </span>
               <span class="text-[9px] text-slate-400">Clínica como Contribuyente Especial</span>
             </div>
 
@@ -651,8 +651,9 @@
       <!-- 1. Método de Pago primero para determinar moneda -->
       <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
         <div>
-          <label class="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-1">Método de Pago *</label>
-          <select [ngModel]="metodoPagoInput()" 
+          <label for="comprasMetodoPagoSelect" class="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-1">Método de Pago *</label>
+          <select id="comprasMetodoPagoSelect"
+                  [ngModel]="metodoPagoInput()" 
                   (ngModelChange)="onMetodoPagoChange($event)"
                   class="w-full bg-black/40 border border-white/10 rounded-xl px-3 py-2.5 text-xs font-bold text-white uppercase outline-none focus:border-emerald-500">
             <option *ngFor="let metodo of metodosPago()" [value]="metodo.id">
@@ -661,8 +662,9 @@
           </select>
         </div>
         <div>
-          <label class="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-1">Nº Referencia / Depósito *</label>
-          <input type="text" 
+          <label for="comprasReferenciaInput" class="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-1">Nº Referencia / Depósito *</label>
+          <input id="comprasReferenciaInput"
+                 type="text" 
                  [ngModel]="referenciaInput()" 
                  (ngModelChange)="referenciaInput.set($event)"
                  placeholder="Ej: 12333252"
@@ -672,10 +674,11 @@
 
       <!-- 2. Monto Principal a Abonar (Bs. o USD según método) -->
       <div>
-        <label class="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-1">
+        <label for="comprasMontoAbonarInput" class="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-1">
           {{ esMetodoBs() ? 'Monto a Abonar en Bolívares (Bs.) *' : 'Monto a Abonar ($ USD) *' }}
         </label>
-        <input type="text"
+        <input id="comprasMontoAbonarInput"
+               type="text"
                inputmode="decimal"
                [ngModel]="montoAbonarInput()" 
                (ngModelChange)="onMontoAbonarChange($event)"
@@ -685,17 +688,18 @@
       <!-- 3. Tasa de Cambio y Equivalente Calculado en Tiempo Real -->
       <div class="grid grid-cols-2 gap-3">
         <div>
-          <label class="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-1">Tasa Cambio (Bs/$)</label>
-          <input type="text"
+          <label for="comprasTasaCambioInput" class="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-1">Tasa Cambio (Bs/$)</label>
+          <input id="comprasTasaCambioInput"
+                 type="text"
                  inputmode="decimal"
                  [ngModel]="tasaCambioInput()" 
                  (ngModelChange)="onTasaCambioChange($event)"
                  class="w-full bg-black/40 border border-white/10 rounded-xl px-3 py-2 text-xs font-bold text-white text-center outline-none focus:border-emerald-500 font-mono">
         </div>
         <div>
-          <label class="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-1">
+          <span class="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-1">
             {{ esMetodoBs() ? 'Equivalente Calculado ($ USD)' : 'Equivalente Calculado (Bs.)' }}
-          </label>
+          </span>
           <div class="bg-black/60 border border-emerald-500/20 rounded-xl px-3 py-2 text-xs font-black text-cyan-400 text-center font-mono">
             <span *ngIf="!esMetodoBs()">Bs. {{ montoAbonarBsCalculado() | number:'1.2-2' }}</span>
             <span *ngIf="esMetodoBs()">$ {{ montoAbonoUSDCalculado() | number:'1.2-2' }} USD</span>
@@ -705,8 +709,9 @@
 
       <!-- 4. Observaciones -->
       <div>
-        <label class="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-1">Observaciones / Nota Auditoría (Opcional)</label>
-        <input type="text" 
+        <label for="comprasObservacionesInput" class="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-1">Observaciones / Nota Auditoría (Opcional)</label>
+        <input id="comprasObservacionesInput"
+               type="text" 
                [ngModel]="observacionesInput()" 
                (ngModelChange)="observacionesInput.set($event)"
                placeholder="Comprobante de abono parcial..."
