@@ -65,6 +65,18 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Inventario
             {
                 return BadRequest(new { message = ex.Message });
             }
+            catch (ArgumentOutOfRangeException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { message = $"Error interno al procesar el pago: {ex.Message}" });
+            }
         }
 
         [HttpGet("historial-pagos")]

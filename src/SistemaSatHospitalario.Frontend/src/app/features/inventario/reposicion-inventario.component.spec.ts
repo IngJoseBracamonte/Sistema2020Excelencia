@@ -17,8 +17,8 @@ describe('ReposicionInventarioComponent', () => {
   ];
 
   const mockSedes = [
-    { id: 'sede-1', nombre: 'Almacén Principal', esPrincipal: true, activo: true },
-    { id: 'sede-2', nombre: 'Emergencia Adultos', esPrincipal: false, activo: true }
+    { id: 'sede-1', codigo: 'SED-01', nombre: 'Almacén Principal', esPrincipal: true, activo: true },
+    { id: 'sede-2', codigo: 'SED-02', nombre: 'Emergencia Adultos', esPrincipal: false, activo: true }
   ];
 
   beforeEach(async () => {

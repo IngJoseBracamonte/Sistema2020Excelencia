@@ -1085,10 +1085,6 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
                     b.Property<DateTime>("FechaPago")
                         .HasColumnType("datetime(6)");
 
-                    b.Property<string>("MetodoPago")
-                        .IsRequired()
-                        .HasColumnType("longtext");
-
                     b.Property<Guid?>("MetodoPagoId")
                         .HasColumnType("char(36)");
 
@@ -1107,10 +1103,6 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
                     b.Property<decimal>("TasaCambioAplicada")
                         .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
-
-                    b.Property<string>("UsuarioCarga")
-                        .IsRequired()
-                        .HasColumnType("longtext");
 
                     b.Property<Guid?>("UsuarioCargaId")
                         .HasColumnType("char(36)");
@@ -1904,10 +1896,6 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("varchar(500)");
 
-                    b.Property<string>("UnidadMedidaBase")
-                        .HasMaxLength(50)
-                        .HasColumnType("varchar(50)");
-
                     b.Property<int>("UnidadMedidaId")
                         .HasColumnType("int");
 
@@ -2118,7 +2106,6 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
                         .HasColumnType("char(36)");
 
                     b.Property<bool>("Activo")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("tinyint(1)")
                         .HasDefaultValue(true);
 
@@ -2126,13 +2113,11 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
                         .HasColumnType("char(36)");
 
                     b.Property<decimal>("HonorarioBase")
-                        .ValueGeneratedOnAdd()
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
-                        .HasDefaultValue(0.00m);
+                        .HasDefaultValue(0m);
 
                     b.Property<int>("IntervaloTurnoMinutos")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("int")
                         .HasDefaultValue(30);
 
@@ -2472,6 +2457,36 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
                     b.Property<DateTime>("FechaEmision")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<decimal>("MontoBaseImponibleUSD")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasDefaultValue(0m);
+
+                    b.Property<decimal>("MontoExentoUSD")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasDefaultValue(0m);
+
+                    b.Property<decimal>("MontoIvaRetenidoUSD")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasDefaultValue(0m);
+
+                    b.Property<decimal>("MontoIvaUSD")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasDefaultValue(0m);
+
+                    b.Property<decimal>("MontoTotalFacturaUSD")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasDefaultValue(0m);
+
                     b.Property<decimal>("MontoTotalUSD")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
@@ -2484,6 +2499,12 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
                     b.Property<string>("Observaciones")
                         .HasMaxLength(1000)
                         .HasColumnType("varchar(1000)");
+
+                    b.Property<decimal>("PorcentajeRetencionIva")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)")
+                        .HasDefaultValue(0m);
 
                     b.Property<Guid?>("ProveedorId")
                         .HasColumnType("char(36)");
@@ -2515,8 +2536,10 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
                         .HasColumnType("tinyint(1)")
                         .HasDefaultValue(false);
 
-                    b.Property<int>("Estado")
-                        .HasColumnType("int");
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("varchar(50)");
 
                     b.Property<string>("Estudio")
                         .IsRequired()
@@ -3652,6 +3675,9 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
                     b.Property<DateTime>("FechaTransferencia")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<Guid?>("GrupoOperacionId")
+                        .HasColumnType("char(36)");
+
                     b.Property<Guid>("InsumoId")
                         .HasColumnType("char(36)");
 
@@ -3677,6 +3703,8 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
 
                     b.HasIndex("FechaTransferencia");
 
+                    b.HasIndex("GrupoOperacionId");
+
                     b.HasIndex("InsumoId");
 
                     b.HasIndex("SedeDestinoId");
@@ -3697,9 +3725,6 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
                         .HasColumnType("char(36)");
 
                     b.Property<Guid>("CuentaServicioId")
-                        .HasColumnType("char(36)");
-
-                    b.Property<Guid>("CuentaServicioId1")
                         .HasColumnType("char(36)");
 
                     b.Property<string>("DescripcionDetallada")
@@ -3745,8 +3770,6 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CuentaServicioId");
-
-                    b.HasIndex("CuentaServicioId1");
 
                     b.HasIndex("FechaRegistro");
 
@@ -5440,15 +5463,9 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
 
             modelBuilder.Entity("SistemaSatHospitalario.Core.Domain.Entities.Admision.TriageEnfermeria", b =>
                 {
-                    b.HasOne("SistemaSatHospitalario.Core.Domain.Entities.Admision.CuentaServicios", null)
+                    b.HasOne("SistemaSatHospitalario.Core.Domain.Entities.Admision.CuentaServicios", "CuentaServicio")
                         .WithMany("Triages")
                         .HasForeignKey("CuentaServicioId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("SistemaSatHospitalario.Core.Domain.Entities.Admision.CuentaServicios", "CuentaServicio")
-                        .WithMany()
-                        .HasForeignKey("CuentaServicioId1")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 

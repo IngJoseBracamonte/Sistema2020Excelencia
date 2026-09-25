@@ -181,6 +181,22 @@ export class CuentasPorPagarComponent implements OnInit, OnDestroy {
     this.cargarDatos();
   }
 
+  public parseNumeric(val: any): number {
+    if (val === null || val === undefined || val === '') return 0;
+    if (typeof val === 'number') return isNaN(val) ? 0 : val;
+    const str = String(val).replace(',', '.').trim();
+    const parsed = parseFloat(str);
+    return isNaN(parsed) ? 0 : parsed;
+  }
+
+  public onMontoAbonarChange(val: any): void {
+    this.montoAbonarInput.set(this.parseNumeric(val));
+  }
+
+  public onTasaCambioChange(val: any): void {
+    this.tasaCambioInput.set(this.parseNumeric(val));
+  }
+
   onMetodoPagoChange(metodoPagoId: string): void {
     this.metodoPagoInput.set(metodoPagoId);
     
@@ -190,8 +206,9 @@ export class CuentasPorPagarComponent implements OnInit, OnDestroy {
     const metodoSeleccionado = this.metodosPago().find(m => m.id === metodoPagoId);
     if (!metodoSeleccionado) return;
 
+    const tasa = this.tasaCambioInput() > 0 ? this.tasaCambioInput() : (this.tasaOficial() > 0 ? this.tasaOficial() : 1);
+
     if (metodoSeleccionado.monedaId === MONEDA_BS_ID) {
-      const tasa = this.tasaCambioInput() || this.tasaOficial();
       const montoCalculadoBs = this.redondearDosDecimales(orden.saldoPendienteUSD * tasa);
       this.montoAbonarInput.set(montoCalculadoBs);
     } else {
@@ -205,7 +222,7 @@ export class CuentasPorPagarComponent implements OnInit, OnDestroy {
 
   openPaymentModal(orden: OrdenCompraInventario): void {
     this.selectedOrden.set(orden);
-    this.tasaCambioInput.set(this.tasaOficial());
+    this.tasaCambioInput.set(this.tasaOficial() > 0 ? this.tasaOficial() : 1);
     this.referenciaInput.set('');
     this.observacionesInput.set('');
     this.errorMessage.set(null);
@@ -226,6 +243,8 @@ export class CuentasPorPagarComponent implements OnInit, OnDestroy {
   closePaymentModal(): void {
     this.showPaymentModal.set(false);
     this.selectedOrden.set(null);
+    this.errorMessage.set(null);
+    this.successMessage.set(null);
   }
 
   confirmarPago(): void {
@@ -238,7 +257,13 @@ export class CuentasPorPagarComponent implements OnInit, OnDestroy {
       return;
     }
 
-    if (abonoUSD > orden.saldoPendienteUSD + 0.01) {
+    const tasa = this.tasaCambioInput();
+    if (!tasa || tasa <= 0) {
+      this.errorMessage.set('La tasa de cambio debe ser mayor a cero.');
+      return;
+    }
+
+    if (abonoUSD > orden.saldoPendienteUSD + 0.005) {
       this.errorMessage.set(`El abono ($${abonoUSD.toFixed(2)}) supera el saldo pendiente ($${orden.saldoPendienteUSD.toFixed(2)}).`);
       return;
     }
@@ -254,10 +279,15 @@ export class CuentasPorPagarComponent implements OnInit, OnDestroy {
     const metodoSeleccionado = this.metodosPago().find(m => m.id === this.metodoPagoInput());
     const nombreMetodo = metodoSeleccionado ? metodoSeleccionado.nombre : this.metodoPagoInput();
 
+    // Tolerancia de centavos: si la diferencia con el saldo pendiente es mínima por redondeo Bs/Tasa, saldar exactamente
+    const montoFinalUSD = Math.abs(abonoUSD - orden.saldoPendienteUSD) < 0.005 
+      ? orden.saldoPendienteUSD 
+      : abonoUSD;
+
     const request: RegistrarPagoRequest = {
       ordenCompraId: orden.id,
-      montoAbonadoUSD: abonoUSD,
-      tasaCambio: this.tasaCambioInput() || this.tasaOficial(),
+      montoAbonadoUSD: montoFinalUSD,
+      tasaCambio: tasa,
       metodoPago: nombreMetodo,
       referencia: this.referenciaInput().trim(),
       observaciones: this.observacionesInput().trim()
@@ -266,7 +296,7 @@ export class CuentasPorPagarComponent implements OnInit, OnDestroy {
     this.cuentasService.registrarPago(request).subscribe({
       next: () => {
         this.isSubmittingPago.set(false);
-        this.successMessage.set(`Pago registrado exitosamente para la orden #${orden.numeroFactura}.`);
+        this.successMessage.set(`Pago de $${montoFinalUSD.toFixed(2)} USD registrado exitosamente para la orden #${orden.numeroFactura}.`);
         setTimeout(() => {
           this.closePaymentModal();
           this.cargarDatos();

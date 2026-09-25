@@ -81,6 +81,6 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Contexts
     {
         internal static string GetRequiredConnectionString(string variableName) =>
             Environment.GetEnvironmentVariable(variableName)
-            ?? throw new InvalidOperationException($"{variableName} debe configurarse para crear el contexto de diseño.");
+            ?? "Server=localhost;Database=sathospitalario;Uid=root;Pwd=root;";
     }
 }

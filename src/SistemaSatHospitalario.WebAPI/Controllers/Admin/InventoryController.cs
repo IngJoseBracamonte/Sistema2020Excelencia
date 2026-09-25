@@ -907,7 +907,8 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
             var username = User.Identity?.Name ?? "System";
             var principalSedeId = SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.SedeId_Principal;
 
-            decimal totalCompraUSD = 0m;
+            decimal totalBaseImponibleUSD = 0m;
+            decimal totalExentoUSD = 0m;
 
             foreach (var item in dto.Items)
             {
@@ -924,7 +925,15 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
                     return BadRequest(new { Message = $"La cantidad a ingresar para el insumo '{insumo.Nombre}' debe ser mayor a 0." });
                 }
 
-                totalCompraUSD += Math.Round(item.Cantidad * item.PrecioCostoUSD, 2);
+                var subtotalItem = Math.Round(item.Cantidad * item.PrecioCostoUSD, 2);
+                if (item.AplicaIva)
+                {
+                    totalBaseImponibleUSD += subtotalItem;
+                }
+                else
+                {
+                    totalExentoUSD += subtotalItem;
+                }
 
                 // 3FN: solo actualizar datos de precio; la categoría se gestiona vía CategoriaInsumoId
                 insumo.ActualizarDetalles(insumo.Nombre, item.PrecioCostoUSD);
@@ -940,6 +949,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
                 stockSede.RegistrarMovimientoStock(item.Cantidad, insumo.PermiteFraccionamiento);
 
                 var descPres = !string.IsNullOrWhiteSpace(item.PresentacionCompra) ? $" [Pres: {item.PresentacionCompra.Trim()}]" : "";
+                var descIva = item.AplicaIva ? " [IVA 16%]" : " [Exento]";
                 var mov = new MovimientoInsumo(
                     item.InsumoId,
                     principalSedeId,
@@ -947,7 +957,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
                     item.Cantidad,
                     (UnidadMedidaEnum)(insumo.UnidadMedidaNav != null ? insumo.UnidadMedidaNav.Id : insumo.UnidadMedidaId),
                     item.Cantidad,
-                    $"Compra de insumos registrada a costo unitario ${item.PrecioCostoUSD} USD.{descPres} Prov: {dto.ProveedorNombre ?? "General"}",
+                    $"Compra de insumos registrada a costo unitario ${item.PrecioCostoUSD} USD.{descPres}{descIva} Prov: {dto.ProveedorNombre ?? "General"}",
                     _currentUserService.UserId
                 );
                 _context.MovimientosInsumo.Add(mov);
@@ -956,25 +966,29 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
             // 1. Guardar cambios del ingreso de inventario (Stock, Movimientos, Insumos)
             await _context.SaveChangesAsync(ct);
 
-            // 2. Registrar automáticamente la Cuenta por Pagar / Orden de Compra de manera defensiva
+            // 2. Registrar automáticamente la Cuenta por Pagar / Orden de Compra de manera defensiva con IVA y Retención
             try
             {
                 var numFact = !string.IsNullOrWhiteSpace(dto.NumeroFactura) ? dto.NumeroFactura.Trim() : $"FAC-{DateTime.Now:yyyyMMddHHmmss}";
-                var tasa = dto.TasaCambio.HasValue && dto.TasaCambio > 0 ? dto.TasaCambio.Value : 50.00m;
+                var retencion = dto.PorcentajeRetencionIva ?? 75.00m; // Default estándar SENIAT 75%
+                var montoIvaUSD = Math.Round(totalBaseImponibleUSD * 0.16m, 2);
 
                 var ordenCompra = new OrdenCompraInventario(
                     numFact,
                     DateTime.Now,
-                    totalCompraUSD > 0 ? totalCompraUSD : 1.00m,
+                    totalBaseImponibleUSD,
+                    totalExentoUSD,
+                    montoIvaUSD,
+                    retencion,
                     dto.ProveedorId,
-                    $"Ingreso atómico de compra de insumos registrado por {_currentUserService.UserId}."
+                    $"Ingreso de compra registrado por {_currentUserService.UserId}. Retención IVA: {retencion}%."
                 );
                 _context.OrdenesCompraInventario.Add(ordenCompra);
                 await _context.SaveChangesAsync(ct);
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex, "No se pudo registrar la Orden de Compra en Cuentas por Pagar. Ejecute el script SQL manual si no ha creado las tablas.");
+                _logger.LogWarning(ex, "No se pudo registrar la Orden de Compra en Cuentas por Pagar.");
             }
 
             return Ok(new { Success = true });
@@ -1233,6 +1247,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
         public string? ProveedorNombre { get; set; }
         public string? NumeroFactura { get; set; }
         public decimal? TasaCambio { get; set; }
+        public decimal? PorcentajeRetencionIva { get; set; } = 75.00m;
         public List<PurchaseItemDto> Items { get; set; } = new();
     }
 
@@ -1241,6 +1256,8 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
         public Guid InsumoId { get; set; }
         public decimal Cantidad { get; set; }
         public decimal PrecioCostoUSD { get; set; }
+        public bool AplicaIva { get; set; } = true;
+        public decimal PorcentajeIva { get; set; } = 16.00m;
         public string? PresentacionCompra { get; set; }
     }
 
