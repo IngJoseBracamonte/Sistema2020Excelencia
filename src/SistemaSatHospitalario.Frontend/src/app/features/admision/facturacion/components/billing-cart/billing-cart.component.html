@@ -43,7 +43,12 @@
                         <lucide-icon name="shield-check" class="w-4 h-4"></lucide-icon>
                     </button>
 
-                    <div class="text-right cursor-pointer group/price" (click)="editarPrecio.emit({index: s._index, isBackend: s._isBackend})">
+                    <div class="text-right cursor-pointer group/price" 
+                         (click)="editarPrecio.emit({index: s._index, isBackend: s._isBackend})"
+                         (keydown.enter)="editarPrecio.emit({index: s._index, isBackend: s._isBackend})"
+                         tabindex="0"
+                         role="button"
+                         aria-label="Editar precio del servicio">
                         <div class="flex items-center justify-end space-x-2">
                             <p class="text-base font-black text-white font-mono tracking-tighter group-hover/price:text-rose-500 transition-colors">$ {{ getDisplayPriceUsd(s) }}</p>
                             <lucide-icon name="edit-3" class="w-3 h-3 text-rose-500/40 opacity-0 group-hover/price:opacity-100 transition-all"></lucide-icon>
@@ -149,7 +154,13 @@
         <ng-container *ngIf="!isInsuranceFlow">
             <div class="relative w-full">
                 <!-- Backdrop invisible para cerrar al dar click afuera -->
-                <div *ngIf="isComboOpen()" (click)="closeCombo()" class="fixed inset-0 z-40"></div>
+                <div *ngIf="isComboOpen()" 
+                     (click)="closeCombo()" 
+                     (keydown)="closeCombo()"
+                     tabindex="0"
+                     role="button"
+                     aria-label="Cerrar opciones desplegables"
+                     class="fixed inset-0 z-40"></div>
 
                 <!-- Botón Principal Disparador del Combo Box -->
                 <button type="button" 

@@ -140,5 +140,5 @@ graph TD
 - [x] Mover `LogPayload` al namespace formal `SistemaSatHospitalario.WebAPI` en `Program.cs` (`csharpsquid:S3903`).
 - [x] Referenciar `Microsoft.EntityFrameworkCore.Relational` en `Core.Application` para soporte de split queries.
 - [x] Push de bugs de backend a GitHub en rama `main` (Commit `4a705d3`).
+- [x] Accesibilidad de teclado en elementos cliqueables (`Web:MouseEventWithoutKeyboardEquivalentCheck` en `billing-cart.component.html:152` y `billing-cart.component.html:46` cubierto con pruebas unitarias en `billing-cart.component.spec.ts`).
 - [ ] Normalización accesible masiva de formularios Angular (`aria-label` en 388 inputs/selects para erradicar `Web:InputWithoutLabelCheck`).
-- [ ] Accesibilidad de teclado en elementos cliqueables (`Web:MouseEventWithoutKeyboardEquivalentCheck`).
