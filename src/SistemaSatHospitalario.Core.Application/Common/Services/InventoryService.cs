@@ -436,24 +436,23 @@ namespace SistemaSatHospitalario.Core.Application.Common.Services
                             if (esCirugiaAdHoc && !string.IsNullOrEmpty(pedido.Observaciones) && pedido.Observaciones.Contains(CirugiaAdHocPrefix))
                             {
                                 var startIdx = pedido.Observaciones.IndexOf(CirugiaAdHocPrefix) + 15;
-                                    var endIdx = pedido.Observaciones.IndexOf(':', startIdx);
-                                    var ordenEndIdx = pedido.Observaciones.IndexOf(']', endIdx);
-                                    if (endIdx > startIdx && ordenEndIdx > endIdx)
+                                var endIdx = pedido.Observaciones.IndexOf(':', startIdx);
+                                var ordenEndIdx = pedido.Observaciones.IndexOf(']', endIdx);
+                                if (endIdx > startIdx && ordenEndIdx > endIdx)
+                                {
+                                    var solIdStr = pedido.Observaciones.Substring(startIdx, endIdx - startIdx);
+                                    var ordIdStr = pedido.Observaciones.Substring(endIdx + 1, ordenEndIdx - endIdx - 1);
+                                    if (Guid.TryParse(solIdStr, out var solId) && Guid.TryParse(ordIdStr, out var ordId))
                                     {
-                                        var solIdStr = pedido.Observaciones.Substring(startIdx, endIdx - startIdx);
-                                        var ordIdStr = pedido.Observaciones.Substring(endIdx + 1, ordenEndIdx - endIdx - 1);
-                                        if (Guid.TryParse(solIdStr, out var solId) && Guid.TryParse(ordIdStr, out var ordId))
-                                        {
-                                            var sol = await _context.SolicitudesInsumosCirugia
-                                                .Include(s => s.OrdenCirugia)
-                                                .FirstOrDefaultAsync(s => s.Id == solId, cancellationToken);
+                                        var sol = await _context.SolicitudesInsumosCirugia
+                                            .Include(s => s.OrdenCirugia)
+                                            .FirstOrDefaultAsync(s => s.Id == solId, cancellationToken);
 
-                                            if (sol != null && sol.EstadoSolicitud == SistemaSatHospitalario.Core.Domain.Entities.Admision.EstadoSolicitudInsumoConstants.Pendiente)
-                                            {
-                                                var log = new SistemaSatHospitalario.Core.Domain.Entities.Admision.CirugiaLog(ordId, usuarioId, SistemaSatHospitalario.Core.Domain.Entities.Admision.CirugiaEventoConstants.DespachoInsumos,
-                                                    $"Despachado pedido {pedido.Correlativo} desde Almacén Central: {cantidadADespachar} {detalle.Insumo.UnidadMedidaNav.Nombre} de '{detalle.Insumo.Nombre}'.");
-                                                _context.CirugiaLogs.Add(log);
-                                            }
+                                        if (sol != null && sol.EstadoSolicitud == SistemaSatHospitalario.Core.Domain.Entities.Admision.EstadoSolicitudInsumoConstants.Pendiente)
+                                        {
+                                            var log = new SistemaSatHospitalario.Core.Domain.Entities.Admision.CirugiaLog(ordId, usuarioId, SistemaSatHospitalario.Core.Domain.Entities.Admision.CirugiaEventoConstants.DespachoInsumos,
+                                                $"Despachado pedido {pedido.Correlativo} desde Almacén Central: {cantidadADespachar} {detalle.Insumo.UnidadMedidaNav.Nombre} de '{detalle.Insumo.Nombre}'.");
+                                            _context.CirugiaLogs.Add(log);
                                         }
                                     }
                                 }
