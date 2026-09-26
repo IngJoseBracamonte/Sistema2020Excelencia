@@ -107,6 +107,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
             var targetSedeId = sedeId ?? SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.SedeId_Principal;
 
             var query = _context.Insumos
+                .AsSplitQuery()
                 .Include(i => i.PrincipiosActivos)
                     .ThenInclude(pa => pa.PrincipioActivo)
                 .Include(i => i.StocksPorSede)
@@ -160,6 +161,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
         public async Task<IActionResult> GetInsumoById(Guid id, CancellationToken ct)
         {
             var insumo = await _context.Insumos
+                .AsSplitQuery()
                 .Include(i => i.PrincipiosActivos)
                     .ThenInclude(pa => pa.PrincipioActivo)
                 .Include(i => i.StocksPorSede)

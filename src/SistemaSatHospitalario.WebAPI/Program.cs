@@ -2,6 +2,7 @@ using Serilog;
 using Serilog.Events;
 using SistemaSatHospitalario.Core.Application;
 using SistemaSatHospitalario.Infrastructure;
+using SistemaSatHospitalario.WebAPI;
 using SistemaSatHospitalario.WebAPI.Extensions;
 using SistemaSatHospitalario.WebAPI.Infrastructure;
 using System.IdentityModel.Tokens.Jwt;
@@ -175,10 +176,14 @@ finally
     Log.CloseAndFlush();
 }
 
-public class LogPayload {
-    public string Level { get; set; } = "info";
-    public string Message { get; set; } = string.Empty;
-    public object? Context { get; set; }
+namespace SistemaSatHospitalario.WebAPI
+{
+    public class LogPayload
+    {
+        public string Level { get; set; } = "info";
+        public string Message { get; set; } = string.Empty;
+        public object? Context { get; set; }
+    }
 }
 
 public partial class Program { }

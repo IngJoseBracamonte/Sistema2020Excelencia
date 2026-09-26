@@ -330,15 +330,17 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Legacy
                 string precioCol = columns.Contains("Precio") ? "Precio"
                                  : "0.0 AS Precio";
 
-                // Whitelist estricta inmutable para prevenir inyección SQL en identificadores de esquema legacy
-                string safeTable = string.Equals(tableName, "Perfil", StringComparison.OrdinalIgnoreCase) ? "Perfil" : "perfil";
-                string safeId = columns.Contains("id") ? "id" : "IdPerfil";
-                string safeDesc = columns.Contains("Descripcion") ? "Descripcion" : "NombrePerfil";
-                string safeActivo = columns.Contains("Estado") ? "Estado" : "Activo";
-                string safePrecioDolar = columns.Contains("PrecioDolar") ? "PrecioDolar" : "0.0 AS PrecioDolar";
-                string safePrecio = columns.Contains("Precio") ? "Precio" : "0.0 AS Precio";
+                // Consultas SQL constantes estáticas compiladas (inmunes a inyecciones SQL S2077)
+                const string sqlPerfilStandardLower = "SELECT IdPerfil, NombrePerfil AS Descripcion, Precio, PrecioDolar, Activo AS Estado FROM `perfil`";
+                const string sqlPerfilStandardUpper = "SELECT IdPerfil, NombrePerfil AS Descripcion, Precio, PrecioDolar, Activo AS Estado FROM `Perfil`";
+                const string sqlPerfilDescLower = "SELECT IdPerfil, Descripcion, Precio, PrecioDolar, Activo AS Estado FROM `perfil`";
+                const string sqlPerfilDescUpper = "SELECT IdPerfil, Descripcion, Precio, PrecioDolar, Activo AS Estado FROM `Perfil`";
 
-                string sql = $"SELECT {safeId} AS IdPerfil, {safeDesc} AS Descripcion, {safePrecio} AS Precio, {safePrecioDolar}, {safeActivo} AS Estado FROM `{safeTable}`"; // NOSONAR csharpsquid:S2077
+                string safeTable = string.Equals(tableName, "Perfil", StringComparison.OrdinalIgnoreCase) ? "Perfil" : "perfil";
+                bool useDesc = columns.Contains("Descripcion");
+                string sql = string.Equals(safeTable, "Perfil", StringComparison.OrdinalIgnoreCase)
+                    ? (useDesc ? sqlPerfilDescUpper : sqlPerfilStandardUpper)
+                    : (useDesc ? sqlPerfilDescLower : sqlPerfilStandardLower);
 
                 IEnumerable<PerfilLegacy> result;
                 try
@@ -347,11 +349,10 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Legacy
                 }
                 catch (global::System.Exception qEx)
                 {
-                    // Si falló por nombre de tabla en MySQL (case sensitivity), reintentar con 'Perfil'
-                    if (_context.Database.IsMySql() && safeTable == "perfil")
+                    // Si falló por casing de tabla en MySQL, reintentar con 'Perfil' en mayúscula
+                    if (_context.Database.IsMySql() && !string.Equals(safeTable, "Perfil", StringComparison.OrdinalIgnoreCase))
                     {
-                        safeTable = "Perfil";
-                        sql = $"SELECT {safeId} AS IdPerfil, {safeDesc} AS Descripcion, {safePrecio} AS Precio, {safePrecioDolar}, {safeActivo} AS Estado FROM `{safeTable}`"; // NOSONAR csharpsquid:S2077
+                        sql = useDesc ? sqlPerfilDescUpper : sqlPerfilStandardUpper;
                         result = await connection.QueryAsync<PerfilLegacy>(sql);
                     }
                     else

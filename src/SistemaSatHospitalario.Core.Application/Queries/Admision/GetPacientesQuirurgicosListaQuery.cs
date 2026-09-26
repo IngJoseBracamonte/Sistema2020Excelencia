@@ -109,6 +109,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
 {
     var query = _context.OrdenesCirugia
         .AsNoTracking()
+        .AsSplitQuery()
         .Include(o => o.Paciente)
         .Include(o => o.Medico)
             .ThenInclude(m => m.Especialidad)

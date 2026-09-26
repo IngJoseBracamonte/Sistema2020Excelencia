@@ -103,6 +103,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
         {
             var query = _context.OrdenesCirugia
                 .AsNoTracking()
+                .AsSplitQuery()
                 .Include(o => o.Paciente)
                 .Include(o => o.Medico)
                 .Include(o => o.Requisitos)
@@ -226,6 +227,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
         {
             var orden = await _context.OrdenesCirugia
                 .AsNoTracking()
+                .AsSplitQuery()
                 .Include(o => o.Paciente)
                 .Include(o => o.Medico)
                 .Include(o => o.Logs)

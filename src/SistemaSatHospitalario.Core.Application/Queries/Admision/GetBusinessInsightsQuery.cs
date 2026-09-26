@@ -124,8 +124,6 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 {
                     var rawInsuranceData = await _context.CuentasServicios
                         .AsNoTracking()
-                        .Include(c => c.Convenio)
-                        .Include(c => c.Detalles)
                         .Where(c => c.FechaCarga >= todayUtc && c.FechaCarga < tomorrowUtc && c.EstadoId != EstadoCuentaConstants.AnuladaId)
                         .Select(c => new
                         {

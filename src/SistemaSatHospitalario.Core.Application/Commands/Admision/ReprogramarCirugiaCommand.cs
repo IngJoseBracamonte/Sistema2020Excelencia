@@ -35,6 +35,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 request.OrdenCirugiaId, request.NuevaFechaHora, request.Motivo);
 
             var orden = await _context.OrdenesCirugia
+                .AsSplitQuery()
                 .Include(o => o.HistorialObservaciones)
                 .Include(o => o.Logs)
                 .FirstOrDefaultAsync(o => o.Id == request.OrdenCirugiaId, cancellationToken);

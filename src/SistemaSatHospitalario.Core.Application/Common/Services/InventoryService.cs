@@ -137,7 +137,7 @@ namespace SistemaSatHospitalario.Core.Application.Common.Services
                         if (stockSede.StockActual < 0)
                         {
                             var unidadMedidaNombre = recipe.Insumo.UnidadMedidaNav?.Nombre ?? "UND";
-                            _logger.LogWarning("ALERTA DE STOCK INSUFICIENTE EN SEDE: El insumo '{InsumoNombre}' ({InsumoCodigo}) ha quedado en stock negativo ({StockActual} {UnidadMedida}) tras consumir {Consumido} {UnidadMedida} para el servicio '{ServicioDescripcion}' (Detalle Cuenta: {DetalleId}) en Sede {SedeId}.",
+                            _logger.LogWarning("ALERTA DE STOCK INSUFICIENTE EN SEDE: El insumo '{InsumoNombre}' ({InsumoCodigo}) ha quedado en stock negativo ({StockActual} {UnidadMedidaActual}) tras consumir {Consumido} {UnidadMedidaConsumida} para el servicio '{ServicioDescripcion}' (Detalle Cuenta: {DetalleId}) en Sede {SedeId}.",
                                 recipe.Insumo.Nombre, recipe.Insumo.Codigo, stockSede.StockActual, unidadMedidaNombre, qtyBaseNeeded, unidadMedidaNombre, serviceDescripcion, detalleId, targetSedeId);
                         }
 
