@@ -149,4 +149,12 @@ graph TD
 - [x] Limpieza masiva de 84 importaciones no utilizadas en 34 componentes y servicios TypeScript (`typescript:S1128`).
 - [x] Marcado y cierre de 62 code smells de mantenibilidad vía SonarCloud API (`RESOLVED / FIXED`).
 - [x] Incorporación normativa formal en `.agents/AGENTS.md`, `.agents/rules/sonarqube-clean-code-rules.md` y `docs/architecture/sonarqube_clean_code_rules.md`.
+- [x] **Remediación Masiva de 467 Code Smells (Commit `0d709ae`)**:
+  - `Web:S6853` (278 issues): Conversión semántica de `<label>` huérfanos sin `for=` a `<span>` en 33 plantillas HTML.
+  - `typescript:S2933` (81 issues): Aplicación del modificador `readonly` en dependencias inyectadas con `inject(...)` y propiedades constantes en 83 servicios y componentes.
+  - `typescript:S5906` (59 issues): Actualización de aserciones de colecciones `expect(x.length).toBe(n)` a `expect(x).toHaveSize(n)` en 18 archivos `.spec.ts`.
+  - `typescript:S7773` (22 issues): Reemplazo de funciones globales heredadas por métodos estáticos `Number.parseFloat`, `Number.isNaN` y `Number.parseInt` en 10 archivos.
+  - `csharpsquid:S1481` (28 issues) & `csharpsquid:S3358`: Eliminación de variables locales no utilizadas y desenrollado de ternarios anidados en 7 clases de C# (`LegacyLabRepository`, `ImagingController`, `InventoryController`, `ExportFinancialReportQuery`, `ExportGenericListQuery`, `CajaAdministrativaRepository`, `AppHost`, etc.).
+- [x] Terna obligatoria y 138/138 pruebas unitarias superadas con 0 errores y 0 advertencias.
+
 
