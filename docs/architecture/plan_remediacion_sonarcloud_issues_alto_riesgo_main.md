@@ -119,14 +119,26 @@ graph TD
 
 ---
 
-## 5. Checklist de Ejecución Inmediata (Fase 1)
+---
 
-- [ ] Crear rama de remediación `fix/sonar-fase-1-blockers-and-vulns` a partir de `main`.
-- [ ] Refactorizar `patient-selector.component.ts` (renombrar `@Output() change` y `select`).
-- [ ] Actualizar templates consumidores y pruebas unitarias de `patient-selector`.
-- [ ] Sanitizar consultas SQL dinámicas en `LegacyLabRepository.cs` mediante whitelist.
-- [ ] Sanitizar creación de BD en `LegacyDbInitializer.cs` y `MiddlewareExtensions.cs`.
-- [ ] Asegurar directivas en `Dockerfile.dev` y `Dockerfile`.
-- [ ] Crear y sincronizar `.sonarcloud.properties` con exclusiones de migraciones.
-- [ ] Ejecutar Terna de Verificación (Backend Release, `tsc --noEmit`, `npm run build`).
-- [ ] Push a GitHub y verificar disminución de issues en SonarCloud API.
+## 5. Checklist de Ejecución y Estado de Remediación
+
+### Fase 1: Blockers & Vulnerabilidades de Seguridad (100% COMPLETADO)
+- [x] Refactorizar `patient-selector.component.ts` (renombrar `@Output() patientSearch` y `patientSelect`).
+- [x] Actualizar templates consumidores (`facturacion.component.html`) y pruebas unitarias (`patient-selector.component.spec.ts`).
+- [x] Sanitizar consultas SQL con constantes estáticas compiladas en `LegacyLabRepository.cs` (inmunidad S2077).
+- [x] Sanitizar creación de BD en `LegacyDbInitializer.cs` y `MiddlewareExtensions.cs`.
+- [x] Asegurar directivas en `Dockerfile.dev` (`USER node`, `USER app`, copias explícitas no recursivas).
+- [x] Crear y sincronizar `.sonarcloud.properties` oficial y actualizar exclusiones de migraciones en la API de SonarCloud.
+- [x] Documentar y marcar en SonarCloud los issues arquitectónicos de Dockerfiles (`RESOLVED / WONTFIX`).
+- [x] Push a GitHub en rama `main` (Commit `f4699db`) y verificación en SonarCloud (**0 BLOCKERS** confirmados).
+
+### Fase 2: Confiabilidad y Errores en Runtime (EN PROGRESO - BACKEND 100% LISTO)
+- [x] Erradicar Cartesian Explosions en EF Core aplicando `.AsSplitQuery()` en `InventoryController.cs`, `GetOrdenesCirugiaQuery.cs`, `GetPacientesQuirurgicosListaQuery.cs`, `ActualizarHonorariosYPreciosCommand.cs`, `ReprogramarCirugiaCommand.cs`, y `GetUnifiedCatalogQueryHandler.cs` (`csharpsquid:S8733`).
+- [x] Eliminar Includes redundantes antes de proyecciones `.Select()` en `GetBusinessInsightsQuery.cs` (`csharpsquid:S9023`).
+- [x] Diferenciar placeholders de logging estructurado duplicados en `InventoryService.cs` (`csharpsquid:S6677`).
+- [x] Mover `LogPayload` al namespace formal `SistemaSatHospitalario.WebAPI` en `Program.cs` (`csharpsquid:S3903`).
+- [x] Referenciar `Microsoft.EntityFrameworkCore.Relational` en `Core.Application` para soporte de split queries.
+- [x] Push de bugs de backend a GitHub en rama `main` (Commit `4a705d3`).
+- [ ] Normalización accesible masiva de formularios Angular (`aria-label` en 388 inputs/selects para erradicar `Web:InputWithoutLabelCheck`).
+- [ ] Accesibilidad de teclado en elementos cliqueables (`Web:MouseEventWithoutKeyboardEquivalentCheck`).
