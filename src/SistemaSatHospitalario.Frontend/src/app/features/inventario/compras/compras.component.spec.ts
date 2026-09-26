@@ -122,7 +122,7 @@ describe('ComprasComponent', () => {
     component.addToCart();
 
     const cart = component.cart();
-    expect(cart.length).toBe(1);
+    expect(cart).toHaveSize(1);
     expect(cart[0].aplicaIva).toBeFalse();
     expect(cart[0].porcentajeIva).toBe(0);
     expect(cart[0].totalUSD).toBe(500);

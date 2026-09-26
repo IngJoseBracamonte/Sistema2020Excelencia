@@ -39,8 +39,8 @@ public class OrdenCompraInventario
         Guid? proveedorId = null, 
         string? observaciones = null)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(numeroFactura, nameof(numeroFactura));
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(montoTotalUSD, nameof(montoTotalUSD));
+        ArgumentException.ThrowIfNullOrWhiteSpace(numeroFactura);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(montoTotalUSD);
 
         Id = Guid.NewGuid();
         NumeroFactura = numeroFactura.Trim();
@@ -60,32 +60,31 @@ public class OrdenCompraInventario
     public OrdenCompraInventario(
         string numeroFactura, 
         DateTime fechaEmision, 
-        decimal montoBaseImponibleUSD,
-        decimal montoExentoUSD,
-        decimal montoIvaUSD,
-        decimal porcentajeRetencionIva,
+        DesgloseTributario desglose,
         Guid? proveedorId = null, 
         string? observaciones = null)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(numeroFactura, nameof(numeroFactura));
-        if (montoBaseImponibleUSD < 0) throw new ArgumentOutOfRangeException(nameof(montoBaseImponibleUSD), "La base imponible no puede ser negativa.");
-        if (montoExentoUSD < 0) throw new ArgumentOutOfRangeException(nameof(montoExentoUSD), "El monto exento no puede ser negativo.");
-        if (montoIvaUSD < 0) throw new ArgumentOutOfRangeException(nameof(montoIvaUSD), "El monto de IVA no puede ser negativo.");
-        if (porcentajeRetencionIva < 0 || porcentajeRetencionIva > 100) 
-            throw new ArgumentOutOfRangeException(nameof(porcentajeRetencionIva), "El porcentaje de retención debe estar entre 0 y 100.");
+        ArgumentException.ThrowIfNullOrWhiteSpace(numeroFactura);
+        ArgumentNullException.ThrowIfNull(desglose);
 
-        var totalFactura = Math.Round(montoBaseImponibleUSD + montoExentoUSD + montoIvaUSD, 2);
+        if (desglose.MontoBaseImponibleUSD < 0) throw new ArgumentOutOfRangeException(nameof(desglose), "La base imponible no puede ser negativa.");
+        if (desglose.MontoExentoUSD < 0) throw new ArgumentOutOfRangeException(nameof(desglose), "El monto exento no puede ser negativo.");
+        if (desglose.MontoIvaUSD < 0) throw new ArgumentOutOfRangeException(nameof(desglose), "El monto de IVA no puede ser negativo.");
+        if (desglose.PorcentajeRetencionIva < 0 || desglose.PorcentajeRetencionIva > 100) 
+            throw new ArgumentOutOfRangeException(nameof(desglose), "El porcentaje de retención debe estar entre 0 y 100.");
+
+        var totalFactura = Math.Round(desglose.MontoBaseImponibleUSD + desglose.MontoExentoUSD + desglose.MontoIvaUSD, 2);
         if (totalFactura <= 0) 
-            throw new ArgumentOutOfRangeException(nameof(montoBaseImponibleUSD), "El monto total de la factura debe ser mayor a cero.");
+            throw new ArgumentOutOfRangeException(nameof(desglose), "El monto total de la factura debe ser mayor a cero.");
 
         Id = Guid.NewGuid();
         NumeroFactura = numeroFactura.Trim();
         ProveedorId = proveedorId;
         FechaEmision = fechaEmision;
-        MontoBaseImponibleUSD = Math.Round(montoBaseImponibleUSD, 2);
-        MontoExentoUSD = Math.Round(montoExentoUSD, 2);
-        MontoIvaUSD = Math.Round(montoIvaUSD, 2);
-        PorcentajeRetencionIva = Math.Round(porcentajeRetencionIva, 2);
+        MontoBaseImponibleUSD = Math.Round(desglose.MontoBaseImponibleUSD, 2);
+        MontoExentoUSD = Math.Round(desglose.MontoExentoUSD, 2);
+        MontoIvaUSD = Math.Round(desglose.MontoIvaUSD, 2);
+        PorcentajeRetencionIva = Math.Round(desglose.PorcentajeRetencionIva, 2);
         MontoIvaRetenidoUSD = Math.Round(MontoIvaUSD * (PorcentajeRetencionIva / 100m), 2);
         MontoTotalFacturaUSD = totalFactura;
         // El monto neto a pagar al proveedor es el total de la factura menos el IVA retenido
@@ -110,9 +109,9 @@ public class OrdenCompraInventario
         string usuarioId, 
         string? observaciones = null)
     {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(montoAbonadoUSD, nameof(montoAbonadoUSD));
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(tasaCambio, nameof(tasaCambio));
-        ArgumentException.ThrowIfNullOrWhiteSpace(metodoPago, nameof(metodoPago));
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(montoAbonadoUSD);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(tasaCambio);
+        ArgumentException.ThrowIfNullOrWhiteSpace(metodoPago);
 
         if (Estado == "Pagado" || SaldoPendienteUSD <= 0m)
             throw new InvalidOperationException("La orden de compra ya se encuentra totalmente pagada.");
@@ -140,3 +139,10 @@ public class OrdenCompraInventario
         return pago;
     }
 }
+
+public record DesgloseTributario(
+    decimal MontoBaseImponibleUSD,
+    decimal MontoExentoUSD,
+    decimal MontoIvaUSD,
+    decimal PorcentajeRetencionIva
+);
