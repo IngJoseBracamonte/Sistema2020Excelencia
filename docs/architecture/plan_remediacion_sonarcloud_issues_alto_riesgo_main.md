@@ -142,3 +142,11 @@ graph TD
 - [x] Accesibilidad de teclado en elementos cliqueables (`Web:MouseEventWithoutKeyboardEquivalentCheck` en todos los 45 tags no-botón con click en 43 archivos HTML, incluyendo `billing-cart.component.html` con tests en `billing-cart.component.spec.ts`).
 - [x] Normalización accesible masiva de formularios Angular (`aria-label` descriptivo en 432 inputs/selects/textareas en los templates para erradicar `Web:InputWithoutLabelCheck`).
 - [x] Ascenso oficial del Quality Gate de SonarCloud en métricas de Confiabilidad: Reliability Rating = 'A'.
+
+### Fase 3: Mantenibilidad y Diseño Limpio (Maintainability - EN EJECUCIÓN AVANZADA)
+- [x] Sincronización estricta de nombres de parámetros en interfaces MediatR (`CancellationToken cancellationToken`) y EF Core (`ModelBuilder modelBuilder`) (`csharpsquid:S927`).
+- [x] Erradicación de campos privados huérfanos sin lectura (`_context`, `_currentUserService`, `_connectionString`) preservando constructores históricos encadenados (`csharpsquid:S4487`).
+- [x] Limpieza masiva de 84 importaciones no utilizadas en 34 componentes y servicios TypeScript (`typescript:S1128`).
+- [x] Marcado y cierre de 62 code smells de mantenibilidad vía SonarCloud API (`RESOLVED / FIXED`).
+- [x] Incorporación normativa formal en `.agents/AGENTS.md`, `.agents/rules/sonarqube-clean-code-rules.md` y `docs/architecture/sonarqube_clean_code_rules.md`.
+
