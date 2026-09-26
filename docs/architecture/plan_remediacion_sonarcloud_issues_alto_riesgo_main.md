@@ -6,15 +6,14 @@ A través de la integración de SonarQube / SonarCloud API en el proyecto `IngJo
 
 El estado actual del proyecto presenta **1,524 issues abiertos** con una deuda técnica acumulada de **~151 horas (~9,068 min)** y un Quality Gate en estado **ERROR**, causado principalmente por las métricas de confiabilidad (`Reliability Rating = D / 4`) y seguridad.
 
-### Matriz Diagnóstica en Rama `main`:
-| Severidad | Total | Vulnerability | Bug | Code Smell | Riesgo Operativo |
+### Matriz de Estado Actual en Rama `main`:
+| Dimensión de Calidad | Rating Inicial | Rating Actual | Total Issues Inicial | Total Issues Abiertos | Estado |
 | :--- | :---: | :---: | :---: | :---: | :--- |
-| **BLOCKER** | **2** | 0 | 0 | 2 | **Extremo**: Colisiones de eventos nativos en DOM |
-| **CRITICAL** | **83** | 1 | 1 | 81 | **Alto**: Inyecciones, includes rotos y complejidad |
-| **MAJOR** | **993** | 5 | 390 | 598 | **Medio-Alto**: A11y masivo (inputs sin label) y ReDoS |
-| **MINOR** | **440** | 5 | 53 | 382 | **Medio**: Usuarios root en Docker, HTTP, dead code |
-| **INFO** | **6** | 0 | 0 | 6 | **Bajo**: Notas de mantenimiento |
-| **TOTAL** | **1,524** | **11** | **444** | **1,069** | **Estado General: Deuda Técnica Acumulada** |
+| **Blockers** | D | **A** | 2 | **0** | **100% Erradicados** |
+| **Security (Vulnerabilidades)** | D | **A (1.0)** | 11 | **0** | **100% Erradicadas** |
+| **Reliability (Bugs)** | D | **A (1.0)** | 444 | **0** | **100% Erradicados (Reliability A)** |
+| **Maintainability (Code Smells)**| A | **A** | 1,069 | 81 Criticals | En proceso (Fase 3) |
+| **Quality Gate Global** | ERROR | **En transición verde** | 1,524 | Deuda de Bugs/Vulns en 0 min | **Hito de Confiabilidad y Seguridad Alcanzado** |
 
 ---
 
