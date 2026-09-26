@@ -1004,9 +1004,15 @@
                             </div>
                         </div>
 
-                        <app-step-catalog-search *ngIf="currentStep() === 1" [searchTerm]="fastChargeSearchTerm()"
-                            [filteredServices]="filteredServices()" (searchChange)="onFastChargeSearchChange($event)"
-                            (itemSelected)="selectCatalogService($event)"></app-step-catalog-search>
+                        <app-step-catalog-search *ngIf="currentStep() === 1" 
+                            [searchTerm]="fastChargeSearchTerm()"
+                            [filteredServices]="filteredServices()" 
+                            [soloConStock]="soloConStock()"
+                            [sedeNombre]="getSedeNombre(selectedSedeId())"
+                            (toggleSoloConStock)="onToggleSoloConStock($event)"
+                            (searchChange)="onFastChargeSearchChange($event)"
+                            (itemSelected)="selectCatalogService($event)">
+                        </app-step-catalog-search>
 
                         <!-- PASO 2: SEDE ASIGNADA Y FILTRADA AUTOMÁTICAMENTE -->
                         <app-step-doctor-select *ngIf="currentStep() === 2 && activeStepperMode() === 'consulta'"
@@ -1026,11 +1032,16 @@
 
                         <app-step-quantity
                             *ngIf="currentStep() === 2 && (activeStepperMode() === 'medicamento' || activeStepperMode() === 'procedimiento')"
-                            [quantity]="fastChargeQuantity()" [unitLabel]="selectedService()?.unidadMedida || 'UD'"
+                            [quantity]="fastChargeQuantity()" 
+                            [unitLabel]="selectedService()?.unidadMedida || 'UD'"
                             [permiteFraccionamiento]="selectedService()?.permiteFraccionamiento ?? false"
-                            [areasClinicas]="sedesOperativas()" [selectedAreaClinicaId]="selectedSedeId()"
+                            [areasClinicas]="sedesOperativas()" 
+                            [selectedAreaClinicaId]="selectedSedeId()"
                             [precioFinalCalculado]="precioFinalCalculado()"
-                            (quantityChange)="fastChargeQuantity.set($event)" (areaSelected)="onSedeSelected($event)">
+                            [esInventariable]="selectedService()?.esInventariable ?? false"
+                            [stockDisponible]="selectedServiceStockDisponible()"
+                            (quantityChange)="fastChargeQuantity.set($event)" 
+                            (areaSelected)="onSedeSelected($event)">
                         </app-step-quantity>
 
                         <!-- PASO 3: CONFIRMACIÓN Y SUGERENCIAS -->
@@ -1065,7 +1076,7 @@
                             </button>
 
                             <button type="button" *ngIf="currentStep() === 2" id="btnStep2Next"
-                                [disabled]="(activeStepperMode() === 'consulta' && !selectedMedicoId()) || !selectedSedeId()"
+                                [disabled]="(activeStepperMode() === 'consulta' && !selectedMedicoId()) || !selectedSedeId() || isQuantityExceedingStock()"
                                 (click)="currentStep.set(3)"
                                 class="bg-rose-600 hover:bg-rose-500 text-white px-8 py-3 rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all active:scale-95 disabled:opacity-30">
                                 Siguiente

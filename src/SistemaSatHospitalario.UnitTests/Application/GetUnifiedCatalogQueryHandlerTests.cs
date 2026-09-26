@@ -271,5 +271,81 @@ namespace SistemaSatHospitalario.UnitTests.Application
             Assert.Equal("401", result[0].Id);
             Assert.True(result[0].PrecioUsd > 0);
         }
+
+        [Fact]
+        public async Task Handle_Should_Include_StockActual_Per_Sede_When_SedeId_Is_Provided()
+        {
+            // Arrange
+            var sedeEmergenciaId = Guid.NewGuid();
+            var insumoConStock = new Insumo("INS-001", "Gasa Estéril", 100m, Core.Domain.Enums.UnidadMedidaEnum.UNIDAD, 1.5m);
+            // Stock en Emergencia es 15
+            insumoConStock.StocksPorSede.Add(new StockSede(insumoConStock.Id, sedeEmergenciaId, 15m));
+
+            var serviciosList = new List<ServicioClinico>().BuildMockDbSet();
+            var tasas = new List<TasaCambio> { new TasaCambio(36.5m) }.BuildMockDbSet();
+            var preciosConvenio = new List<PrecioServicioConvenio>().BuildMockDbSet();
+            var recetas = new List<ServicioInsumoReceta>().BuildMockDbSet();
+            var insumos = new List<Insumo> { insumoConStock }.BuildMockDbSet();
+
+            _mockContext.Setup(c => c.ServiciosClinicos).Returns(serviciosList.Object);
+            _mockContext.Setup(c => c.TasaCambio).Returns(tasas.Object);
+            _mockContext.Setup(c => c.PreciosServicioConvenio).Returns(preciosConvenio.Object);
+            _mockContext.Setup(c => c.ServiciosInsumoRecetas).Returns(recetas.Object);
+            _mockContext.Setup(c => c.Insumos).Returns(insumos.Object);
+
+            var handler = new GetUnifiedCatalogQueryHandler(_mockContext.Object, _mockLegacyRepository.Object, _mockLogger.Object);
+            var query = new GetUnifiedCatalogQuery { SedeId = sedeEmergenciaId };
+
+            // Act
+            var result = await handler.Handle(query, CancellationToken.None);
+
+            // Assert
+            Assert.NotNull(result);
+            var catalogItem = Assert.Single(result, r => r.Codigo == "INS-001");
+            Assert.True(catalogItem.EsInventariable);
+            Assert.Equal(15m, catalogItem.StockActual);
+        }
+
+        [Fact]
+        public async Task Handle_Should_Filter_Out_Insumos_With_Zero_Stock_When_SoloConStock_Is_True()
+        {
+            // Arrange
+            var sedeEmergenciaId = Guid.NewGuid();
+            var insumoConStock = new Insumo("INS-001", "Lapiz Electrobisturi MC", 50m, Core.Domain.Enums.UnidadMedidaEnum.UNIDAD, 2.9m);
+            insumoConStock.StocksPorSede.Add(new StockSede(insumoConStock.Id, sedeEmergenciaId, 5m));
+
+            var insumoSinStock = new Insumo("INS-002", "Lapiz Electrobisturi Generico", 0m, Core.Domain.Enums.UnidadMedidaEnum.UNIDAD, 2.0m);
+            // Stock en Emergencia es 0
+            insumoSinStock.StocksPorSede.Add(new StockSede(insumoSinStock.Id, sedeEmergenciaId, 0m));
+
+            var consultaMedica = new ServicioClinico("CON-001", "Consulta General", 40m, "CONSULTA");
+
+            var serviciosList = new List<ServicioClinico> { consultaMedica }.BuildMockDbSet();
+            var tasas = new List<TasaCambio> { new TasaCambio(36.5m) }.BuildMockDbSet();
+            var preciosConvenio = new List<PrecioServicioConvenio>().BuildMockDbSet();
+            var recetas = new List<ServicioInsumoReceta>().BuildMockDbSet();
+            var insumos = new List<Insumo> { insumoConStock, insumoSinStock }.BuildMockDbSet();
+
+            _mockContext.Setup(c => c.ServiciosClinicos).Returns(serviciosList.Object);
+            _mockContext.Setup(c => c.TasaCambio).Returns(tasas.Object);
+            _mockContext.Setup(c => c.PreciosServicioConvenio).Returns(preciosConvenio.Object);
+            _mockContext.Setup(c => c.ServiciosInsumoRecetas).Returns(recetas.Object);
+            _mockContext.Setup(c => c.Insumos).Returns(insumos.Object);
+
+            var handler = new GetUnifiedCatalogQueryHandler(_mockContext.Object, _mockLegacyRepository.Object, _mockLogger.Object);
+            var query = new GetUnifiedCatalogQuery { SedeId = sedeEmergenciaId, SoloConStock = true };
+
+            // Act
+            var result = await handler.Handle(query, CancellationToken.None);
+
+            // Assert
+            Assert.NotNull(result);
+            // La consulta médica no es inventariable, debe mantenerse
+            Assert.Contains(result, r => r.Codigo == "CON-001");
+            // El insumo con stock debe incluirse
+            Assert.Contains(result, r => r.Codigo == "INS-001" && r.StockActual == 5m);
+            // El insumo sin stock debe haber sido excluido
+            Assert.DoesNotContain(result, r => r.Codigo == "INS-002");
+        }
     }
 }

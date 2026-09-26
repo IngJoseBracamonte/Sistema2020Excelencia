@@ -45,6 +45,7 @@ export class InventoryDashboardComponent implements OnInit {
   public activeTab = signal<'stock' | 'movement' | 'closing' | 'audit'>('stock');
   public isLoading = signal<boolean>(false);
   public isSubmitting = signal<boolean>(false);
+  public soloConExistencia = signal<boolean>(false);
 
   // Search queries
   public searchQuery = signal<string>('');
@@ -96,7 +97,10 @@ export class InventoryDashboardComponent implements OnInit {
 
   // Computeds for filtering
   public filteredInsumos = computed(() => {
-    const list = this.insumos();
+    let list = this.insumos();
+    if (this.soloConExistencia()) {
+      list = list.filter(i => (i.stockActual ?? 0) > 0);
+    }
     const query = this.searchQuery().toLowerCase().trim();
     if (!query) return list;
     return list.filter(i => 
