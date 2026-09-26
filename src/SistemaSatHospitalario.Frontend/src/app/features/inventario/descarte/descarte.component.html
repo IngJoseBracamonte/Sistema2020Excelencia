@@ -47,7 +47,7 @@
 
       <!-- Área / Sede Origen del Descarte -->
       <div class="space-y-1">
-        <label class="text-[10px] font-black uppercase tracking-wider text-slate-400">Área / Sede Origen del Descarte</label>
+        <span class="text-[10px] font-black uppercase tracking-wider text-slate-400">Área / Sede Origen del Descarte</span>
         <select aria-label="SelectedSedeId()" 
           [ngModel]="selectedSedeId()"
           (ngModelChange)="selectedSedeId.set($event)"
@@ -58,7 +58,7 @@
 
       <!-- Autocompletado Insumo -->
       <div class="relative space-y-1">
-        <label class="text-[10px] font-black uppercase tracking-wider text-slate-400">Seleccionar Insumo</label>
+        <span class="text-[10px] font-black uppercase tracking-wider text-slate-400">Seleccionar Insumo</span>
         <div class="relative flex items-center">
           <input aria-label="Ingrese código, nombre o principio activo" 
             #descarteSearchInput
@@ -135,7 +135,7 @@
 
       <!-- Cantidad a Descartar -->
       <div>
-        <label class="text-[10px] font-black uppercase tracking-wider text-slate-400">Cantidad a Descartar</label>
+        <span class="text-[10px] font-black uppercase tracking-wider text-slate-400">Cantidad a Descartar</span>
         <input aria-label="CantidadDescarte()" 
           type="number"
           [ngModel]="cantidadDescarte()"
@@ -147,7 +147,7 @@
 
       <!-- Causal de Descarte (DB-Driven) -->
       <div>
-        <label class="text-[10px] font-black uppercase tracking-wider text-rose-400">Causal Oficial de Baja (Catálogo DB)</label>
+        <span class="text-[10px] font-black uppercase tracking-wider text-rose-400">Causal Oficial de Baja (Catálogo DB)</span>
         <select aria-label="MotivoDescarteId()" 
           [ngModel]="motivoDescarteId()"
           (ngModelChange)="onMotivoChange($event)"
@@ -160,10 +160,10 @@
 
       <!-- Motivo / Justificación (Obligatorio) -->
       <div>
-        <label class="text-[10px] font-black uppercase tracking-wider text-rose-400 flex items-center gap-1">
+        <span class="text-[10px] font-black uppercase tracking-wider text-rose-400 flex items-center gap-1">
           <span>Detalle / Observación Complementaria</span>
           <span class="text-[9px] bg-rose-500/20 border border-rose-500/30 px-1.5 py-0.2 rounded">Requerido</span>
-        </label>
+        </span>
         <textarea aria-label="Especifique detalladamente la razón (ej: Frasco roto durante traslado, empaque abierto...)" 
           [ngModel]="motivoDescarte()"
           (ngModelChange)="motivoDescarte.set($event)"

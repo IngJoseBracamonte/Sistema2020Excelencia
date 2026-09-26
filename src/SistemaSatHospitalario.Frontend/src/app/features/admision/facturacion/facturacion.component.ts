@@ -86,7 +86,7 @@ import {
   styleUrl: './facturacion.component.css'
 })
 export class FacturacionComponent {
-  public systemVersion = environment.systemVersion;
+  public readonly systemVersion = environment.systemVersion;
   readonly icons = {
     CreditCard,
     RefreshCcw,
@@ -115,19 +115,19 @@ export class FacturacionComponent {
     Edit3,
     Sparkles
   };
-  private facturacionService = inject(FacturacionService);
-  private authService = inject(AuthService);
-  private appointmentsService = inject(AppointmentsService);
-  private specialtyService = inject(SpecialtyService);
-  private catalogService = inject(CatalogService);
-  private patientService = inject(PatientService);
-  private cajaService = inject(CajaService);
-  private printService = inject(PrintService);
-  private conveniosService = inject(ConveniosService);
-  private settingsService = inject(SettingsService);
-  public billingFacade = inject(BillingFacadeService);
-  public permissionService = inject(PermissionService);
-  private route = inject(ActivatedRoute);
+  private readonly facturacionService = inject(FacturacionService);
+  private readonly authService = inject(AuthService);
+  private readonly appointmentsService = inject(AppointmentsService);
+  private readonly specialtyService = inject(SpecialtyService);
+  private readonly catalogService = inject(CatalogService);
+  private readonly patientService = inject(PatientService);
+  private readonly cajaService = inject(CajaService);
+  private readonly printService = inject(PrintService);
+  private readonly conveniosService = inject(ConveniosService);
+  private readonly settingsService = inject(SettingsService);
+  public readonly billingFacade = inject(BillingFacadeService);
+  public readonly permissionService = inject(PermissionService);
+  private readonly route = inject(ActivatedRoute);
 
   @ViewChild('supervisorDialog') supervisorDialog!: SupervisorAuthDialogComponent;
   @ViewChild('billingCart') billingCart!: BillingCartComponent;
@@ -632,7 +632,7 @@ export class FacturacionComponent {
   onPrecioCambiado(event: { index: number, isBackend: boolean, newPrice: number, newHonorary: number }) {
     const { index, isBackend, newPrice, newHonorary } = event;
 
-    if (isNaN(newPrice) || newPrice < 0) {
+    if (Number.isNaN(newPrice) || newPrice < 0) {
       this.errorMessage.set("Ingrese un precio válido (mayor o igual a cero).");
       return;
     }

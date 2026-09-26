@@ -466,7 +466,7 @@ describe('EnfermeriaComponent - Ordenamiento de Pacientes Activos por fecha más
       expect(payload.sedeId).not.toBe('');
       expect(payload.convenioId).not.toBe('');
 
-      expect(payload.items.length).toBe(1);
+      expect(payload.items).toHaveSize(1);
       const itemPayload = payload.items[0];
       expect(itemPayload.medicoId).toBeNull();
       expect(itemPayload.medicoId).not.toBe('');
@@ -518,7 +518,7 @@ describe('EnfermeriaComponent - Ordenamiento de Pacientes Activos por fecha más
 
       const results = component.filteredServices();
       // Debe incluir insumo con stock > 0 y servicio no inventariable; debe excluir insumo con stock = 0
-      expect(results.length).toBe(2);
+      expect(results).toHaveSize(2);
       expect(results.some(r => r.id === 'insumo-1')).toBeTrue();
       expect(results.some(r => r.id === 'servicio-1')).toBeTrue();
       expect(results.some(r => r.id === 'insumo-2')).toBeFalse();
@@ -561,7 +561,7 @@ describe('EnfermeriaComponent - Ordenamiento de Pacientes Activos por fecha más
       component.fastChargeSearchTerm.set('gasas');
       component.reapplySearchFilter();
       const filtered = component.filteredServices();
-      expect(filtered.length).toBe(1);
+      expect(filtered).toHaveSize(1);
       expect(filtered[0].stockActual).toBe(5);
     });
 

@@ -85,23 +85,23 @@
 
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
                     <div class="space-y-3">
-                        <label class="text-[9px] font-black text-slate-500 uppercase tracking-widest ml-1">Nombre Institucional</label>
+                        <span class="text-[9px] font-black text-slate-500 uppercase tracking-widest ml-1">Nombre Institucional</span>
                         <input aria-label="NombreEmpresa" type="text" [(ngModel)]="configData.nombreEmpresa" class="w-full bg-black/40 border border-white/5 p-4 rounded-xl text-white font-black text-xs focus:border-indigo-500 outline-none uppercase transition-all">
                     </div>
                     <div class="space-y-3">
-                        <label class="text-[9px] font-black text-slate-500 uppercase tracking-widest ml-1">Registro Fiscal (RIF)</label>
+                        <span class="text-[9px] font-black text-slate-500 uppercase tracking-widest ml-1">Registro Fiscal (RIF)</span>
                         <input aria-label="Rif" type="text" [(ngModel)]="configData.rif" class="w-full bg-black/40 border border-white/5 p-4 rounded-xl text-white font-black text-xs focus:border-indigo-500 outline-none uppercase transition-all">
                     </div>
                     <div class="space-y-3">
-                        <label class="text-[9px] font-black text-slate-500 uppercase tracking-widest ml-1">IVA (%)</label>
+                        <span class="text-[9px] font-black text-slate-500 uppercase tracking-widest ml-1">IVA (%)</span>
                         <input aria-label="Iva" type="number" [(ngModel)]="configData.iva" class="w-full bg-black/40 border border-white/5 p-4 rounded-xl text-white font-black text-xs focus:border-indigo-500 outline-none transition-all">
                     </div>
                     <div class="space-y-3">
-                        <label class="text-[9px] font-black text-slate-500 uppercase tracking-widest ml-1">Clave de Supervisor (Auditoría)</label>
+                        <span class="text-[9px] font-black text-slate-500 uppercase tracking-widest ml-1">Clave de Supervisor (Auditoría)</span>
                         <input aria-label="ClaveSupervisor" type="password" [(ngModel)]="configData.claveSupervisor" class="w-full bg-black/40 border border-white/5 p-4 rounded-xl text-white font-black text-xs focus:border-indigo-500 outline-none transition-all">
                     </div>
                     <div class="space-y-3 md:col-span-2">
-                        <label class="text-[9px] font-black text-slate-500 uppercase tracking-widest ml-1">Logo Institucional (Para Reportes/PDF)</label>
+                        <span class="text-[9px] font-black text-slate-500 uppercase tracking-widest ml-1">Logo Institucional (Para Reportes/PDF)</span>
                         <div class="flex items-center gap-4">
                             <input aria-label="Campo de texto" type="file" accept="image/*" (change)="onLogoUpload($event)" class="w-full bg-black/40 border border-white/5 p-3 rounded-xl text-white font-black text-xs focus:border-indigo-500 outline-none transition-all file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-indigo-500/20 file:text-indigo-400 hover:file:bg-indigo-500/30">
                             <img *ngIf="configData.logoBase64" [src]="configData.logoBase64" class="h-16 rounded-lg border border-white/10" alt="Vista previa del Logo">
@@ -432,19 +432,19 @@
         
         <div class="grid grid-cols-2 gap-6">
             <div class="space-y-2 col-span-2">
-                <label class="text-[9px] font-black text-slate-600 uppercase tracking-widest ml-1">Nombre Comercial</label>
+                <span class="text-[9px] font-black text-slate-600 uppercase tracking-widest ml-1">Nombre Comercial</span>
                 <input aria-label="Nombre" type="text" [(ngModel)]="newC.nombre" class="w-full bg-black/40 border border-white/5 p-4 rounded-2xl text-white outline-none focus:border-emerald-500 transition-all font-black uppercase text-sm">
             </div>
             <div class="space-y-2">
-                <label class="text-[9px] font-black text-slate-600 uppercase tracking-widest ml-1">RTN / Registro Fiscal</label>
+                <span class="text-[9px] font-black text-slate-600 uppercase tracking-widest ml-1">RTN / Registro Fiscal</span>
                 <input aria-label="Rtn" type="text" [(ngModel)]="newC.rtn" class="w-full bg-black/40 border border-white/5 p-4 rounded-2xl text-white outline-none focus:border-emerald-500 transition-all font-black uppercase text-sm">
             </div>
             <div class="space-y-2">
-                <label class="text-[9px] font-black text-slate-600 uppercase tracking-widest ml-1">Teléfono</label>
+                <span class="text-[9px] font-black text-slate-600 uppercase tracking-widest ml-1">Teléfono</span>
                 <input aria-label="Telefono" type="text" [(ngModel)]="newC.telefono" class="w-full bg-black/40 border border-white/5 p-4 rounded-2xl text-white outline-none focus:border-emerald-500 transition-all font-black uppercase text-sm">
             </div>
             <div class="space-y-2 col-span-2">
-                <label class="text-[9px] font-black text-slate-600 uppercase tracking-widest ml-1">Dirección Física</label>
+                <span class="text-[9px] font-black text-slate-600 uppercase tracking-widest ml-1">Dirección Física</span>
                 <input aria-label="Direccion" type="text" [(ngModel)]="newC.direccion" class="w-full bg-black/40 border border-white/5 p-4 rounded-2xl text-white outline-none focus:border-emerald-500 transition-all font-black uppercase text-sm">
             </div>
         </div>
@@ -473,7 +473,7 @@
 
         <div class="space-y-4">
             <div class="relative group">
-                <label class="absolute -top-2 left-4 bg-[#111] px-2 text-[7px] font-black text-rose-500 uppercase tracking-widest z-10">Acceso ID</label>
+                <span class="absolute -top-2 left-4 bg-[#111] px-2 text-[7px] font-black text-rose-500 uppercase tracking-widest z-10">Acceso ID</span>
                 <div class="absolute left-4 top-1/2 -translate-y-1/2">
                     <lucide-icon [name]="icons.User" class="w-3.5 h-3.5 text-slate-500 group-focus-within:text-rose-500 transition-colors"></lucide-icon>
                 </div>
@@ -482,7 +482,7 @@
             </div>
 
             <div class="relative group">
-                <label class="absolute -top-2 left-4 bg-[#111] px-2 text-[7px] font-black text-rose-500 uppercase tracking-widest z-10">E-Mail</label>
+                <span class="absolute -top-2 left-4 bg-[#111] px-2 text-[7px] font-black text-rose-500 uppercase tracking-widest z-10">E-Mail</span>
                 <div class="absolute left-4 top-1/2 -translate-y-1/2">
                     <lucide-icon [name]="icons.Mail" class="w-3.5 h-3.5 text-slate-500 group-focus-within:text-rose-500 transition-colors"></lucide-icon>
                 </div>
@@ -490,7 +490,7 @@
             </div>
 
             <div class="relative group">
-                <label class="absolute -top-2 left-4 bg-[#111] px-2 text-[7px] font-black text-rose-500 uppercase tracking-widest z-10">Seguridad Temporal</label>
+                <span class="absolute -top-2 left-4 bg-[#111] px-2 text-[7px] font-black text-rose-500 uppercase tracking-widest z-10">Seguridad Temporal</span>
                 <div class="absolute left-4 top-1/2 -translate-y-1/2">
                     <lucide-icon [name]="icons.Lock" class="w-3.5 h-3.5 text-slate-500 group-focus-within:text-rose-500 transition-colors"></lucide-icon>
                 </div>
@@ -527,7 +527,7 @@
             </div>
 
             <div *ngIf="!editingUserId" class="relative group">
-                <label class="absolute -top-2 left-4 bg-[#111] px-2 text-[7px] font-black text-rose-500 uppercase tracking-widest z-10">Confirmar Seguridad</label>
+                <span class="absolute -top-2 left-4 bg-[#111] px-2 text-[7px] font-black text-rose-500 uppercase tracking-widest z-10">Confirmar Seguridad</span>
                 <div class="absolute left-4 top-1/2 -translate-y-1/2">
                     <lucide-icon [name]="icons.Check" class="w-3.5 h-3.5" [ngClass]="newU.password && newU.password === confirmPassword ? 'text-emerald-500' : 'text-slate-500'"></lucide-icon>
                 </div>
@@ -539,7 +539,7 @@
             </div>
 
             <div class="pt-2">
-                <label class="text-[8px] font-black text-slate-500 uppercase tracking-[0.2em] mb-2 block">Asignar Roles</label>
+                <span class="text-[8px] font-black text-slate-500 uppercase tracking-[0.2em] mb-2 block">Asignar Roles</span>
                 <div class="flex flex-wrap gap-1.5 max-h-[120px] overflow-y-auto pr-2 custom-scrollbar">
                     <button *ngFor="let role of securityMatrix()?.roles" 
                         (click)="toggleNewUserRole(role.name)"
@@ -576,22 +576,22 @@
         
         <div class="grid grid-cols-2 gap-6">
             <div class="space-y-2 col-span-2">
-                <label class="text-[9px] font-black text-slate-600 uppercase tracking-widest ml-1">Nombre Descriptivo (Visual en Facturación)</label>
+                <span class="text-[9px] font-black text-slate-600 uppercase tracking-widest ml-1">Nombre Descriptivo (Visual en Facturación)</span>
                 <input aria-label="Ej: PAGO MÓVIL (BS)" type="text" [(ngModel)]="newPM.nombre" placeholder="Ej: PAGO MÓVIL (BS)" class="w-full bg-black/40 border border-white/5 p-4 rounded-2xl text-white outline-none focus:border-purple-500 transition-all font-black uppercase text-sm">
             </div>
             
             <div class="space-y-2">
-                <label class="text-[9px] font-black text-slate-600 uppercase tracking-widest ml-1">Valor Interno / Código</label>
+                <span class="text-[9px] font-black text-slate-600 uppercase tracking-widest ml-1">Valor Interno / Código</span>
                 <input aria-label="Ej: PagoMovil" type="text" [(ngModel)]="newPM.valor" placeholder="Ej: PagoMovil" [disabled]="!!editingPMId" class="w-full bg-black/40 border border-white/5 p-4 rounded-2xl text-white outline-none focus:border-purple-500 transition-all font-black text-sm disabled:opacity-50">
             </div>
 
             <div class="space-y-2">
-                <label class="text-[9px] font-black text-slate-600 uppercase tracking-widest ml-1">Orden de Visualización</label>
+                <span class="text-[9px] font-black text-slate-600 uppercase tracking-widest ml-1">Orden de Visualización</span>
                 <input aria-label="Orden" type="number" [(ngModel)]="newPM.orden" class="w-full bg-black/40 border border-white/5 p-4 rounded-2xl text-white outline-none focus:border-purple-500 transition-all font-black text-sm">
             </div>
 
             <div class="space-y-2">
-                <label class="text-[9px] font-black text-slate-600 uppercase tracking-widest ml-1">Grupo de Moneda</label>
+                <span class="text-[9px] font-black text-slate-600 uppercase tracking-widest ml-1">Grupo de Moneda</span>
                 <select aria-label="GrupoMoneda" [(ngModel)]="newPM.grupoMoneda" class="w-full bg-black/40 border border-white/5 p-4 rounded-2xl text-white outline-none focus:border-purple-500 transition-all font-black text-sm cursor-pointer uppercase appearance-none">
                     <option [value]="1">Grupo 1: USD Dólares (Tasa 1.0)</option>
                     <option [value]="2">Grupo 2: VES Bolívares (Tasa del Día)</option>
@@ -633,11 +633,11 @@
         
         <div class="grid grid-cols-2 gap-6">
             <div class="space-y-2">
-                <label class="text-[9px] font-black text-slate-600 uppercase tracking-widest ml-1">Cédula / Pasaporte</label>
+                <span class="text-[9px] font-black text-slate-600 uppercase tracking-widest ml-1">Cédula / Pasaporte</span>
                 <input aria-label="Cedula" type="text" [(ngModel)]="editingPatient.cedula" disabled class="w-full bg-black/40 border border-white/5 p-4 rounded-2xl text-white outline-none font-black uppercase text-sm opacity-50 cursor-not-allowed">
             </div>
             <div class="space-y-2">
-                <label class="text-[9px] font-black text-slate-600 uppercase tracking-widest ml-1">Sexo</label>
+                <span class="text-[9px] font-black text-slate-600 uppercase tracking-widest ml-1">Sexo</span>
                 <select aria-label="Sexo" [(ngModel)]="editingPatient.sexo" class="w-full bg-black/40 border border-white/5 p-4 rounded-2xl text-white outline-none focus:border-amber-500 transition-all font-black text-sm cursor-pointer uppercase appearance-none">
                     <option value="M">Masculino</option>
                     <option value="F">Femenino</option>
@@ -645,19 +645,19 @@
                 </select>
             </div>
             <div class="space-y-2">
-                <label class="text-[9px] font-black text-slate-600 uppercase tracking-widest ml-1">Nombre(s)</label>
+                <span class="text-[9px] font-black text-slate-600 uppercase tracking-widest ml-1">Nombre(s)</span>
                 <input aria-label="Nombre" type="text" [(ngModel)]="editingPatient.nombre" class="w-full bg-black/40 border border-white/5 p-4 rounded-2xl text-white outline-none focus:border-amber-500 transition-all font-black uppercase text-sm">
             </div>
             <div class="space-y-2">
-                <label class="text-[9px] font-black text-slate-600 uppercase tracking-widest ml-1">Apellido(s)</label>
+                <span class="text-[9px] font-black text-slate-600 uppercase tracking-widest ml-1">Apellido(s)</span>
                 <input aria-label="Apellidos" type="text" [(ngModel)]="editingPatient.apellidos" class="w-full bg-black/40 border border-white/5 p-4 rounded-2xl text-white outline-none focus:border-amber-500 transition-all font-black uppercase text-sm">
             </div>
             <div class="space-y-2">
-                <label class="text-[9px] font-black text-slate-600 uppercase tracking-widest ml-1">Celular</label>
+                <span class="text-[9px] font-black text-slate-600 uppercase tracking-widest ml-1">Celular</span>
                 <input aria-label="Celular" type="text" [(ngModel)]="editingPatient.celular" class="w-full bg-black/40 border border-white/5 p-4 rounded-2xl text-white outline-none focus:border-amber-500 transition-all font-black text-sm">
             </div>
             <div class="space-y-2">
-                <label class="text-[9px] font-black text-slate-600 uppercase tracking-widest ml-1">Correo Electrónico</label>
+                <span class="text-[9px] font-black text-slate-600 uppercase tracking-widest ml-1">Correo Electrónico</span>
                 <input aria-label="Correo" type="email" [(ngModel)]="editingPatient.correo" class="w-full bg-black/40 border border-white/5 p-4 rounded-2xl text-white outline-none focus:border-amber-500 transition-all font-black text-sm">
             </div>
         </div>

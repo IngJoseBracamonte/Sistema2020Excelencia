@@ -46,9 +46,9 @@ export class ControlCitasComponent implements OnInit {
     MessageSquare
   };
 
-  private expedienteService = inject(ExpedienteService);
-  private catalogLookup = inject(CatalogLookupService);
-  private router = inject(Router);
+  private readonly expedienteService = inject(ExpedienteService);
+  private readonly catalogLookup = inject(CatalogLookupService);
+  private readonly router = inject(Router);
 
   // Signals
   public records = signal<ControlCitaRow[]>([]);

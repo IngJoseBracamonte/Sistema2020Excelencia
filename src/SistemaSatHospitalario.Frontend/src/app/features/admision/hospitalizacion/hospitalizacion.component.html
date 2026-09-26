@@ -123,7 +123,7 @@
             <!-- Filtrar Sede (Escrito) -->
             <div class="glass-panel p-3.5 rounded-xl border border-white/5 flex flex-col justify-center">
                 <div>
-                    <label class="text-[9px] font-black text-slate-500 uppercase tracking-widest block mb-1">Filtrar Sede</label>
+                    <span class="text-[9px] font-black text-slate-500 uppercase tracking-widest block mb-1">Filtrar Sede</span>
                     <div class="relative">
                         <input aria-label="Escriba la sede a buscar" type="text" [ngModel]="selectedSedeFilter()" (ngModelChange)="selectedSedeFilter.set($event)"
                             placeholder="Escriba la sede a buscar..."
@@ -398,19 +398,19 @@
             <!-- Modal Body -->
             <div class="p-6 space-y-4">
                 <div class="space-y-2">
-                    <label class="text-[9px] font-black text-slate-500 uppercase tracking-widest ml-1">Código de Cama / Cédula</label>
+                    <span class="text-[9px] font-black text-slate-500 uppercase tracking-widest ml-1">Código de Cama / Cédula</span>
                     <input aria-label="Ej: HAB-101-A" type="text" [(ngModel)]="nuevaCama.codigo" placeholder="Ej: HAB-101-A"
                         class="w-full bg-black/40 border border-white/10 rounded-2xl px-5 py-3 text-xs font-bold text-white outline-none focus:border-rose-500/50 transition-all uppercase">
                 </div>
 
                 <div class="space-y-2">
-                    <label class="text-[9px] font-black text-slate-500 uppercase tracking-widest ml-1">Nombre / Descripción de Habitación</label>
+                    <span class="text-[9px] font-black text-slate-500 uppercase tracking-widest ml-1">Nombre / Descripción de Habitación</span>
                     <input aria-label="Ej: Habitación 101 - Suite" type="text" [(ngModel)]="nuevaCama.nombre" placeholder="Ej: Habitación 101 - Suite"
                         class="w-full bg-black/40 border border-white/10 rounded-2xl px-5 py-3 text-xs font-bold text-white outline-none focus:border-rose-500/50 transition-all">
                 </div>
 
                 <div class="space-y-2">
-                    <label class="text-[9px] font-black text-slate-500 uppercase tracking-widest ml-1">Sede de Ubicación</label>
+                    <span class="text-[9px] font-black text-slate-500 uppercase tracking-widest ml-1">Sede de Ubicación</span>
                     <select aria-label="SedeId" [(ngModel)]="nuevaCama.sedeId"
                         class="w-full bg-black/40 border border-white/10 rounded-2xl px-5 py-3 text-xs font-bold text-white outline-none focus:border-rose-500/50 transition-all uppercase">
                         <option *ngFor="let s of sedes()" [value]="s.id">{{ s.nombre }}</option>

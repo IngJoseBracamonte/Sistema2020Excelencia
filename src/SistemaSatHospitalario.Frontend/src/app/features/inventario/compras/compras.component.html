@@ -49,10 +49,10 @@
         <!-- Proveedor (Arriba, ancho completo) -->
         <div class="relative">
           <div class="flex items-center justify-between mb-1.5">
-            <label class="text-[9px] font-black uppercase tracking-wider text-emerald-400 flex items-center gap-1">
+            <span class="text-[9px] font-black uppercase tracking-wider text-emerald-400 flex items-center gap-1">
               <lucide-icon [name]="icons.Building2" class="w-3 h-3 text-emerald-400"></lucide-icon>
               Proveedor / Razón Social
-            </label>
+            </span>
             <button 
               type="button" 
               (click)="openNewProveedorModal()"
@@ -100,10 +100,10 @@
 
         <!-- Nº Factura / Control (Abajo) -->
         <div>
-          <label class="text-[9px] font-black uppercase tracking-wider text-emerald-400 block mb-1 flex items-center gap-1">
+          <span class="text-[9px] font-black uppercase tracking-wider text-emerald-400 block mb-1 flex items-center gap-1">
             <lucide-icon [name]="icons.FileText" class="w-3 h-3 text-emerald-400"></lucide-icon>
             Nº Factura / Control
-          </label>
+          </span>
           <input aria-label="Ej: FAC-987654" 
             type="text"
             [ngModel]="numeroFacturaInput()"
@@ -116,7 +116,7 @@
 
       <!-- Búsqueda con autocompletado -->
       <div class="relative space-y-1">
-        <label class="text-[10px] font-black uppercase tracking-wider text-slate-400">Buscar Ítem / Insumo</label>
+        <span class="text-[10px] font-black uppercase tracking-wider text-slate-400">Buscar Ítem / Insumo</span>
         <div class="relative flex items-center">
           <input aria-label="Ingrese código, nombre o principio activo" 
             appSearchFocus
@@ -197,7 +197,7 @@
 
       <!-- Modalidad de Ingreso de Costo -->
       <div>
-        <label class="text-[10px] font-black uppercase tracking-wider text-slate-400">Modalidad de Ingreso de Costo</label>
+        <span class="text-[10px] font-black uppercase tracking-wider text-slate-400">Modalidad de Ingreso de Costo</span>
         <div class="grid grid-cols-2 gap-2 mt-1">
           <button 
             (click)="costMode.set('total')"
@@ -217,7 +217,7 @@
       <!-- Cantidad Kardex y Costo -->
       <div class="grid grid-cols-2 gap-4">
         <div>
-          <label class="text-[10px] font-black uppercase tracking-wider text-slate-400">Cant. Kardex (Total Unidades)</label>
+          <span class="text-[10px] font-black uppercase tracking-wider text-slate-400">Cant. Kardex (Total Unidades)</span>
           <input aria-label="Ej: 10000" 
             type="number"
             [ngModel]="purchaseQty()"
@@ -228,9 +228,9 @@
           />
         </div>
         <div>
-          <label class="text-[10px] font-black uppercase tracking-wider text-slate-400">
+          <span class="text-[10px] font-black uppercase tracking-wider text-slate-400">
             {{ costMode() === 'total' ? 'Costo Total Renglón ($)' : 'Costo Unitario ($)' }}
-          </label>
+          </span>
           <input aria-label="PurchaseCost()" 
             type="number"
             [ngModel]="purchaseCost()"
@@ -766,7 +766,7 @@
 
     <div class="space-y-4">
       <div>
-        <label class="text-[9px] font-black uppercase tracking-wider text-emerald-400 block mb-1">RIF del Proveedor *</label>
+        <span class="text-[9px] font-black uppercase tracking-wider text-emerald-400 block mb-1">RIF del Proveedor *</span>
         <input aria-label="Ej: J-12345678-9" 
           type="text" 
           [ngModel]="newProveedorRif()" 
@@ -777,7 +777,7 @@
       </div>
 
       <div>
-        <label class="text-[9px] font-black uppercase tracking-wider text-emerald-400 block mb-1">Razón Social *</label>
+        <span class="text-[9px] font-black uppercase tracking-wider text-emerald-400 block mb-1">Razón Social *</span>
         <input aria-label="Ej: DROGUERÍA NENA C.A" 
           type="text" 
           [ngModel]="newProveedorRazonSocial()" 
@@ -788,7 +788,7 @@
       </div>
 
       <div>
-        <label class="text-[9px] font-black uppercase tracking-wider text-slate-400 block mb-1">Dirección Fiscal / Ubicación</label>
+        <span class="text-[9px] font-black uppercase tracking-wider text-slate-400 block mb-1">Dirección Fiscal / Ubicación</span>
         <textarea aria-label="Ej: Av. Principal Zona Industrial, Caracas" 
           rows="2"
           [ngModel]="newProveedorDireccion()" 
@@ -799,7 +799,7 @@
       </div>
 
       <div>
-        <label class="text-[9px] font-black uppercase tracking-wider text-slate-400 block mb-1">Teléfono de Contacto</label>
+        <span class="text-[9px] font-black uppercase tracking-wider text-slate-400 block mb-1">Teléfono de Contacto</span>
         <input aria-label="Ej: 0212-5551234 / 0414-1234567" 
           type="text" 
           [ngModel]="newProveedorTelefono()" 

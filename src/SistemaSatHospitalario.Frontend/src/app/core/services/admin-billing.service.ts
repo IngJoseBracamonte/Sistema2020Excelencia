@@ -91,8 +91,8 @@ export interface HistorialModificacionCuentaDto {
   providedIn: 'root'
 })
 export class AdminBillingService {
-  private http = inject(HttpClient);
-  private apiUrl = `${environment.apiUrl}/api/Billing`;
+  private readonly http = inject(HttpClient);
+  private readonly apiUrl = `${environment.apiUrl}/api/Billing`;
 
   getCuentasAdministrativas(searchTerm?: string, tipoIngreso?: string, estado?: string): Observable<CuentaAdministrativaDto[]> {
     let params = new HttpParams();

@@ -41,8 +41,8 @@ export class ExpedienteFacturacionComponent implements OnInit {
     Calendar
   };
 
-  private expedienteService = inject(ExpedienteService);
-  private facturacionService = inject(FacturacionService);
+  private readonly expedienteService = inject(ExpedienteService);
+  private readonly facturacionService = inject(FacturacionService);
 
   // Signals
   public records = signal<ExpedienteFacturacionRow[]>([]);

@@ -243,7 +243,7 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
   public editandoTasa = signal<boolean>(false);
   public tasaEditValue = signal<number>(36.5);
 
-  private catalogService = inject(CatalogService);
+  private readonly catalogService = inject(CatalogService);
 
   // Payments List (DB-Driven Signal)
   public pagos = signal<DetallePagoDto[]>([]);
@@ -446,7 +446,7 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
   public calcularEdad(fechaNacimiento: string | null | undefined): string {
     if (!fechaNacimiento) return '—';
     const nacimiento = new Date(fechaNacimiento);
-    if (isNaN(nacimiento.getTime())) return '—';
+    if (Number.isNaN(nacimiento.getTime())) return '—';
 
     const hoy = new Date();
     let años = hoy.getFullYear() - nacimiento.getFullYear();
@@ -894,7 +894,7 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
   public getPatientAge(fechaNacStr?: string): string {
     if (!fechaNacStr) return 'N/R';
     const birth = new Date(fechaNacStr);
-    if (isNaN(birth.getTime())) return 'N/R';
+    if (Number.isNaN(birth.getTime())) return 'N/R';
     const ageDifMs = Date.now() - birth.getTime();
     const ageDate = new Date(ageDifMs);
     const age = Math.abs(ageDate.getUTCFullYear() - 1970);
@@ -1106,7 +1106,7 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
     const cantStr = prompt(`Ingrese la cantidad a devolver para "${item.descripcion}" (Máximo asignado: ${item.cantidad}):`, '1');
     if (cantStr === null) return;
     const cant = Number(cantStr);
-    if (isNaN(cant) || cant <= 0 || cant > item.cantidad) {
+    if (Number.isNaN(cant) || cant <= 0 || cant > item.cantidad) {
       alert('Cantidad inválida.');
       return;
     }

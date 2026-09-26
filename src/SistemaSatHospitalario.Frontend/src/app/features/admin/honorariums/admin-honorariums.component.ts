@@ -158,7 +158,7 @@ import { LucideAngularModule } from 'lucide-angular';
   `]
 })
 export class AdminHonorariumsComponent implements OnInit {
-  private medicoService = inject(MedicoService);
+  private readonly medicoService = inject(MedicoService);
 
   public startDate = signal<string>(new Date().toLocaleDateString('sv-SE'));
   public endDate = signal<string>(new Date().toLocaleDateString('sv-SE'));

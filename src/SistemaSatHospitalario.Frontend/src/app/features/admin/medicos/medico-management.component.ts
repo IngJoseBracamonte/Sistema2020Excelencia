@@ -16,9 +16,9 @@ import { FilterByDayPipe } from '../../../shared/pipes/filter-by-day.pipe';
   templateUrl: './medico-management.component.html'
 })
 export class MedicoManagementComponent implements OnInit {
-  private medicoService = inject(MedicoService);
-  private specialtyService = inject(SpecialtyService);
-  private settingsService = inject(SettingsService);
+  private readonly medicoService = inject(MedicoService);
+  private readonly specialtyService = inject(SpecialtyService);
+  private readonly settingsService = inject(SettingsService);
 
   public medicos = signal<Medico[]>([]);
   public especialidadesCatalogo = signal<Especialidad[]>([]);

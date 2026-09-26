@@ -123,14 +123,14 @@ describe('TrasladosDestinoComponent - Relación 1:N y Exclusión de Área Actual
     fixture.detectChanges();
 
     // Antes de seleccionar área, no hay camas en filteredCamas para TRASLADO_AREA
-    expect(component.filteredCamas().length).toBe(0);
+    expect(component.filteredCamas()).toHaveSize(0);
 
     // Selecciona Hospitalización (sede-hosp-3)
     component.onAreaDestinoChange('sede-hosp-3');
     fixture.detectChanges();
 
     const camasHosp = component.filteredCamas();
-    expect(camasHosp.length).toBe(2);
+    expect(camasHosp).toHaveSize(2);
     expect(camasHosp.every(c => c.sedeId === 'sede-hosp-3')).toBeTrue();
     expect(camasHosp.some(c => c.camaId === 'cama-hosp-101')).toBeTrue();
     expect(camasHosp.some(c => c.camaId === 'cama-hosp-102')).toBeTrue();
@@ -140,7 +140,7 @@ describe('TrasladosDestinoComponent - Relación 1:N y Exclusión de Área Actual
     fixture.detectChanges();
 
     const camasUci = component.filteredCamas();
-    expect(camasUci.length).toBe(1);
+    expect(camasUci).toHaveSize(1);
     expect(camasUci[0].camaId).toBe('cama-uci-01');
   });
 

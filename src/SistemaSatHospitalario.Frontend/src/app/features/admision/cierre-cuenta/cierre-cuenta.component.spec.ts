@@ -120,19 +120,19 @@ describe('CierreCuentaComponent', () => {
 
   it('debe cargar la lista de cuentas abiertas al inicializar', () => {
     expect(mockAdminBillingService.getCuentasAdministrativas).toHaveBeenCalledWith(undefined, 'Hospitalizacion', 'Abierta');
-    expect(component.accounts().length).toBe(1);
+    expect(component.accounts()).toHaveSize(1);
     expect(component.accounts()[0].pacienteNombre).toBe('Marcus Elias');
   });
 
   it('debe filtrar pacientes por nombre o cédula en la antesala', () => {
     component.searchTerm.set('Marcus');
-    expect(component.filteredAccounts().length).toBe(1);
+    expect(component.filteredAccounts()).toHaveSize(1);
 
     component.searchTerm.set('999-99');
-    expect(component.filteredAccounts().length).toBe(0);
+    expect(component.filteredAccounts()).toHaveSize(0);
 
     component.searchTerm.set('884-29A-11');
-    expect(component.filteredAccounts().length).toBe(1);
+    expect(component.filteredAccounts()).toHaveSize(1);
   });
 
   it('debe calcular correctamente el desglose financiero del cierre', () => {
@@ -197,7 +197,7 @@ describe('CierreCuentaComponent', () => {
     component.servicesCatalog.set([mockInsumo]);
     component.onFastChargeSearchChange('BIS');
 
-    expect(component.filteredServices().length).toBe(1);
+    expect(component.filteredServices()).toHaveSize(1);
     expect(component.filteredServices()[0].codigo).toBe('INS-BIS-15');
 
     component.selectCatalogService(mockInsumo as any);
@@ -224,7 +224,7 @@ describe('CierreCuentaComponent', () => {
     component.fastChargeQuantity.set(3);
     component.addCurrentItemToCart();
 
-    expect(component.cartItems().length).toBe(1);
+    expect(component.cartItems()).toHaveSize(1);
     expect(component.cartItems()[0].cantidad).toBe(3);
     expect(component.cartItems()[0].precioBase).toBe(10);
     expect(component.cartTotalUSD()).toBe(30);

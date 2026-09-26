@@ -650,7 +650,6 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
                 return BadRequest(new { Message = $"Ya existe otra categoría con el nombre '{nombreNormalizado}'." });
             }
 
-            var nombreAnterior = categoria.Nombre;
             categoria.ActualizarNombre(nombreNormalizado, dto.Codigo);
 
             if (dto.Activo.HasValue)
@@ -850,7 +849,6 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
         [HttpPost("cierre")]
         public async Task<IActionResult> PerformClosing([FromBody] PerformClosingDto dto, CancellationToken ct)
         {
-            var username = User.Identity?.Name ?? dto.Usuario ?? "System";
             await _inventoryService.PerformClosingAsync(
                 dto.SedeId,
                 _currentUserService.UserId,
@@ -906,7 +904,6 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
                 return BadRequest(new { Message = "No hay ítems en la compra." });
             }
 
-            var username = User.Identity?.Name ?? "System";
             var principalSedeId = SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.SedeId_Principal;
 
             decimal totalBaseImponibleUSD = 0m;

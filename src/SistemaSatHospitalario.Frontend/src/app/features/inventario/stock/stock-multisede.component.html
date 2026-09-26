@@ -201,7 +201,7 @@
             <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
                 <!-- Selector de Sede -->
                 <div>
-                    <label class="text-[10px] font-black uppercase text-slate-400 tracking-wider">Sede / Área Clínica</label>
+                    <span class="text-[10px] font-black uppercase text-slate-400 tracking-wider">Sede / Área Clínica</span>
                     <select aria-label="KardexSedeId()" [ngModel]="kardexSedeId()" (ngModelChange)="kardexSedeId.set($event)"
                             class="w-full mt-1 bg-black/40 border border-white/10 rounded-xl p-2.5 text-xs font-bold text-white outline-none focus:border-emerald-500/50 cursor-pointer">
                         <option value="TODAS" class="bg-slate-900 text-white font-bold">🌐 Todas las Sedes</option>
@@ -213,7 +213,7 @@
 
                 <!-- Selector de Insumo -->
                 <div>
-                    <label class="text-[10px] font-black uppercase text-slate-400 tracking-wider">Insumo / Medicamento</label>
+                    <span class="text-[10px] font-black uppercase text-slate-400 tracking-wider">Insumo / Medicamento</span>
                     <select aria-label="KardexInsumoId()" [ngModel]="kardexInsumoId()" (ngModelChange)="kardexInsumoId.set($event)"
                             class="w-full mt-1 bg-black/40 border border-white/10 rounded-xl p-2.5 text-xs font-bold text-white outline-none focus:border-emerald-500/50 cursor-pointer truncate">
                         <option value="TODOS" class="bg-slate-900 text-white font-bold">📦 Todos los Insumos</option>
@@ -225,14 +225,14 @@
 
                 <!-- Fecha Desde -->
                 <div>
-                    <label class="text-[10px] font-black uppercase text-slate-400 tracking-wider">Fecha Desde</label>
+                    <span class="text-[10px] font-black uppercase text-slate-400 tracking-wider">Fecha Desde</span>
                     <input aria-label="KardexFechaDesde()" type="date" [ngModel]="kardexFechaDesde()" (ngModelChange)="kardexFechaDesde.set($event)"
                            class="w-full mt-1 bg-black/40 border border-white/10 rounded-xl p-2.5 text-xs font-bold text-white outline-none focus:border-emerald-500/50" />
                 </div>
 
                 <!-- Fecha Hasta -->
                 <div>
-                    <label class="text-[10px] font-black uppercase text-slate-400 tracking-wider">Fecha Hasta</label>
+                    <span class="text-[10px] font-black uppercase text-slate-400 tracking-wider">Fecha Hasta</span>
                     <div class="flex items-center gap-2 mt-1">
                         <input aria-label="KardexFechaHasta()" type="date" [ngModel]="kardexFechaHasta()" (ngModelChange)="kardexFechaHasta.set($event)"
                                class="w-full bg-black/40 border border-white/10 rounded-xl p-2.5 text-xs font-bold text-white outline-none focus:border-emerald-500/50" />

@@ -25,10 +25,10 @@ export interface AuthResponse {
   providedIn: 'root'
 })
 export class AuthService {
-  private http = inject(HttpClient);
-  private router = inject(Router);
-  private storage = inject(StorageService);
-  private apiUrl = `${environment.apiUrl}/api/Auth/login`;
+  private readonly http = inject(HttpClient);
+  private readonly router = inject(Router);
+  private readonly storage = inject(StorageService);
+  private readonly apiUrl = `${environment.apiUrl}/api/Auth/login`;
 
   // Estado reactivo (Signal)
   public currentUser = signal<AuthResponse | null>(this.getUserFromSession());

@@ -45,7 +45,7 @@ describe('ComprasComponent', () => {
     component.purchaseCost.set(2.00);
     component.addToCart();
 
-    expect(component.cart().length).toBe(1);
+    expect(component.cart()).toHaveSize(1);
     expect(component.cart()[0].totalUSD).toBe(20.00);
   });
 });

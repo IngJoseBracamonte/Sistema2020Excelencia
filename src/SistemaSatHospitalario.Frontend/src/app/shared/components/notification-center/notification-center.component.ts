@@ -76,9 +76,9 @@ import { environment } from '../../../../environments/environment';
   `]
 })
 export class NotificationCenterComponent implements OnInit {
-  private http = inject(HttpClient);
-  private router = inject(Router);
-  private apiUrl = `${environment.apiUrl}/api/Notifications`;
+  private readonly http = inject(HttpClient);
+  private readonly router = inject(Router);
+  private readonly apiUrl = `${environment.apiUrl}/api/Notifications`;
 
   public icons = { Bell, Check, Info, AlertTriangle, X };
   public showDropdown = signal(false);

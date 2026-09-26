@@ -84,8 +84,6 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
             }
 
             // 2. Filtrar Estudios de Imagen
-            var query = _context.DetallesServicioCuenta.AsQueryable();
-
             if (request.Role.Contains("RX", StringComparison.OrdinalIgnoreCase))
             {
                 // Se asume que el catálogo vincula DetalleServicio con su categoría original

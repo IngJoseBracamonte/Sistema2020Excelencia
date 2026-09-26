@@ -69,11 +69,11 @@ describe('HospitalizacionComponent', () => {
   it('debe crearse correctamente e inicializar en la pestaña Camas', () => {
     expect(component).toBeTruthy();
     expect(component.activeTab()).toBe('camas');
-    expect(component.camas().length).toBe(1);
+    expect(component.camas()).toHaveSize(1);
   });
 
   it('debe cargar y filtrar los quirofanos correctamente en la pestaña Quirofanos', () => {
-    expect(component.quirofanos().length).toBe(1);
+    expect(component.quirofanos()).toHaveSize(1);
     expect(component.quirofanos()[0].nombre).toBe('Quirófano 1');
     // Habitación 101 no debe estar en quirofanos
     expect(component.quirofanos().some(q => q.nombre === 'Habitación 101')).toBeFalse();

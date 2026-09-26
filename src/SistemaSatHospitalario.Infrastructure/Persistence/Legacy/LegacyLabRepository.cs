@@ -318,22 +318,6 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Legacy
                     }
                 }
 
-                // Estandarización resiliente de columnas:
-                // La BD legacy `sistema2020` utiliza canónicamente `NombrePerfil` y `Activo`.
-                string descCol = columns.Contains("NombrePerfil") ? "NombrePerfil"
-                               : columns.Contains("Descripcion") ? "Descripcion"
-                               : "NombrePerfil";
-
-                string activoCol = columns.Contains("Activo") ? "Activo"
-                                 : columns.Contains("Estado") ? "Estado"
-                                 : "Activo";
-
-                string precioDolarCol = columns.Contains("PrecioDolar") ? "PrecioDolar"
-                                      : "0.0 AS PrecioDolar";
-
-                string precioCol = columns.Contains("Precio") ? "Precio"
-                                 : "0.0 AS Precio";
-
                 // Consultas SQL constantes estáticas compiladas (inmunes a inyecciones SQL S2077)
                 const string sqlPerfilStandardLower = "SELECT IdPerfil, NombrePerfil AS Descripcion, Precio, PrecioDolar, Activo AS Estado FROM `perfil`";
                 const string sqlPerfilStandardUpper = "SELECT IdPerfil, NombrePerfil AS Descripcion, Precio, PrecioDolar, Activo AS Estado FROM `Perfil`";
@@ -342,9 +326,15 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Legacy
 
                 string safeTable = string.Equals(tableName, "Perfil", StringComparison.OrdinalIgnoreCase) ? "Perfil" : "perfil";
                 bool useDesc = columns.Contains("Descripcion");
-                string sql = string.Equals(safeTable, "Perfil", StringComparison.OrdinalIgnoreCase)
-                    ? (useDesc ? sqlPerfilDescUpper : sqlPerfilStandardUpper)
-                    : (useDesc ? sqlPerfilDescLower : sqlPerfilStandardLower);
+                string sql;
+                if (string.Equals(safeTable, "Perfil", StringComparison.OrdinalIgnoreCase))
+                {
+                    sql = useDesc ? sqlPerfilDescUpper : sqlPerfilStandardUpper;
+                }
+                else
+                {
+                    sql = useDesc ? sqlPerfilDescLower : sqlPerfilStandardLower;
+                }
 
                 IEnumerable<PerfilLegacy> result;
                 try

@@ -42,8 +42,8 @@ export interface EnvioSubAreaForm {
   templateUrl: './envios-recepciones.component.html'
 })
 export class EnviosRecepcionesComponent implements OnInit {
-  private multiSedeService = inject(MultiSedeService);
-  private inventoryService = inject(InventoryService);
+  private readonly multiSedeService = inject(MultiSedeService);
+  private readonly inventoryService = inject(InventoryService);
 
   @ViewChild('searchInputRef') searchInputRef!: ElementRef<HTMLInputElement>;
 

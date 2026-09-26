@@ -12,9 +12,9 @@ export class CurrencyBsPipe implements PipeTransform {
   transform(value: number | string | null | undefined): string {
     if (value === null || value === undefined || value === '') return '0,00';
 
-    const num = typeof value === 'string' ? parseFloat(value) : value;
+    const num = typeof value === 'string' ? Number.parseFloat(value) : value;
 
-    if (isNaN(num)) return '0,00';
+    if (Number.isNaN(num)) return '0,00';
 
     return num.toLocaleString('es-VE', {
       minimumFractionDigits: 2,

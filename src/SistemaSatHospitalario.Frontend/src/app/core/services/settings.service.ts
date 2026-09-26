@@ -8,9 +8,9 @@ import * as signalR from '@microsoft/signalr';
 
 @Injectable({ providedIn: 'root' })
 export class SettingsService {
-  private http = inject(HttpClient);
-  private authService = inject(AuthService);
-  private apiUrl = `${environment.apiUrl}/api/global-settings`;
+  private readonly http = inject(HttpClient);
+  private readonly authService = inject(AuthService);
+  private readonly apiUrl = `${environment.apiUrl}/api/global-settings`;
   private hubUrl = `${environment.apiUrl.replace('/api', '')}/hub/tasa`;
   
   private hubConnection!: signalR.HubConnection;

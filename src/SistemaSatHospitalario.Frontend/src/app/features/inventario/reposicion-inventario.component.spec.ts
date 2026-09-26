@@ -53,8 +53,8 @@ describe('ReposicionInventarioComponent', () => {
 
   it('debe crearse correctamente e inicializar catálogos', () => {
     expect(component).toBeTruthy();
-    expect(component.catalogoInsumos().length).toBe(2);
-    expect(component.sedes().length).toBe(2);
+    expect(component.catalogoInsumos()).toHaveSize(2);
+    expect(component.sedes()).toHaveSize(2);
   });
 
   it('debe permitir agregar un insumo con su observación individual a la lista de transferencia', () => {
@@ -65,7 +65,7 @@ describe('ReposicionInventarioComponent', () => {
 
     component.agregarItem();
 
-    expect(component.itemsTransferencia().length).toBe(1);
+    expect(component.itemsTransferencia()).toHaveSize(1);
     expect(component.itemsTransferencia()[0].insumoId).toBe('ins-1');
     expect(component.itemsTransferencia()[0].cantidad).toBe(3);
     expect(component.itemsTransferencia()[0].observaciones).toBe('Caja abierta para reposición');
@@ -83,11 +83,11 @@ describe('ReposicionInventarioComponent', () => {
     component.seleccionarInsumo(mockInsumos[1]);
     component.agregarItem();
 
-    expect(component.itemsTransferencia().length).toBe(2);
+    expect(component.itemsTransferencia()).toHaveSize(2);
 
     component.eliminarItem(0);
 
-    expect(component.itemsTransferencia().length).toBe(1);
+    expect(component.itemsTransferencia()).toHaveSize(1);
     expect(component.itemsTransferencia()[0].insumoId).toBe('ins-2');
   });
 
@@ -131,7 +131,7 @@ describe('ReposicionInventarioComponent', () => {
     }));
 
     // La lista de ítems debe quedar limpia tras el éxito
-    expect(component.itemsTransferencia().length).toBe(0);
+    expect(component.itemsTransferencia()).toHaveSize(0);
   });
 
   it('debe rechazar la ejecución si la lista de ítems está vacía', () => {

@@ -225,8 +225,8 @@ interface SedeConAreas extends Sede {
   `
 })
 export class SedeManagementComponent implements OnInit {
-  private multiSedeService = inject(MultiSedeService);
-  private http = inject(HttpClient);
+  private readonly multiSedeService = inject(MultiSedeService);
+  private readonly http = inject(HttpClient);
 
   public sedes: Sede[] = [];
   // Mapa sedeId -> todas las áreas (activas + inactivas)

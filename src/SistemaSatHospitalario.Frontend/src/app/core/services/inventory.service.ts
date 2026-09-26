@@ -6,8 +6,8 @@ import { Insumo, CategoriaInsumo, ServicioInsumoReceta, CreateInsumo, UpdateInsu
 
 @Injectable({ providedIn: 'root' })
 export class InventoryService {
-  private http = inject(HttpClient);
-  private apiUrl = `${environment.apiUrl}/api/inventory`;
+  private readonly http = inject(HttpClient);
+  private readonly apiUrl = `${environment.apiUrl}/api/inventory`;
   private reposicionUrl = `${environment.apiUrl}/api/Inventario/Reposicion`;
 
   public reposicionesHistorial = signal<TransferenciaReposicionItem[]>([]);

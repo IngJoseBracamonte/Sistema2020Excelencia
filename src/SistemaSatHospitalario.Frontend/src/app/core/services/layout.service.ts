@@ -6,7 +6,7 @@ import { filter } from 'rxjs';
   providedIn: 'root'
 })
 export class LayoutService {
-  private router = inject(Router);
+  private readonly router = inject(Router);
 
   // Estado del drawer para Móvil y Tablet (< 1024px)
   public sidebarOpen = signal<boolean>(false);

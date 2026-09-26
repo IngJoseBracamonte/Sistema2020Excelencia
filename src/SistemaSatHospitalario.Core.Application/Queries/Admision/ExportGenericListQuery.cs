@@ -127,9 +127,6 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                                  && d.FechaCarga >= start && d.FechaCarga <= end
                               select new { d, p }).OrderByDescending(x => x.d.FechaCarga).ToListAsync(ct);
 
-            var diagUserIds = list.Where(x => x.d.UsuarioCargaId.HasValue).Select(x => x.d.UsuarioCargaId!.Value).Distinct().ToList();
-            var diagUserMap = await _userResolver.GetDisplayNameMapAsync(diagUserIds, ct);
-
             DataTable dt = new DataTable();
             dt.Columns.Add("FECHA", typeof(DateTime));
             dt.Columns.Add("TIPO", typeof(string));

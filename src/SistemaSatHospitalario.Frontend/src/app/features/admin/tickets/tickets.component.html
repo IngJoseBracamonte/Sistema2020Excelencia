@@ -25,7 +25,7 @@
                 <div class="h-10 w-10 bg-slate-500/10 rounded-xl flex items-center justify-center text-slate-500">
                     <lucide-icon [name]="icons.Search" class="w-5 h-5"></lucide-icon>
                 </div>
-                <label class="text-[10px] font-black text-slate-500 uppercase tracking-widest whitespace-nowrap">Filtrar Estado:</label>
+                <span class="text-[10px] font-black text-slate-500 uppercase tracking-widest whitespace-nowrap">Filtrar Estado:</span>
             </div>
             <select aria-label="Seleccionar opción" (change)="onFilterChange($event)"
                     class="w-full md:flex-1 px-6 py-4 bg-black/20 border border-white/5 rounded-2xl focus:ring-4 focus:ring-rose-500/10 focus:border-rose-500 transition-all font-black text-xs uppercase text-white outline-none appearance-none cursor-pointer">
@@ -171,10 +171,10 @@
                     </div>
 
                     <div *ngIf="!selectedTicket()?.resuelto && isAdmin()" class="space-y-4">
-                        <label class="text-[10px] font-black text-slate-500 uppercase tracking-widest px-1 block flex items-center">
+                        <span class="text-[10px] font-black text-slate-500 uppercase tracking-widest px-1 block flex items-center">
                             <lucide-icon [name]="icons.MessageSquare" class="w-4 h-4 mr-2"></lucide-icon>
                             Análisis de Mitigación
-                        </label>
+                        </span>
                         <textarea aria-label="Escriba los detalles de la resolución" [(ngModel)]="comentarios" 
                                   placeholder="Escriba los detalles de la resolución..."
                                   class="w-full bg-black/20 border border-white/5 rounded-2xl p-6 text-xs text-white font-black italic focus:border-rose-500 focus:ring-4 focus:ring-rose-500/10 transition-all outline-none resize-none"

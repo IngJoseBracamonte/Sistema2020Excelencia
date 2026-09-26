@@ -26,8 +26,8 @@
                 class="relative p-8 rounded-[2rem] bg-black/20 border border-white/5 group-hover/main:border-primary/20 transition-all scroll-mt-20">
                 <div class="flex items-center space-x-3 mb-6">
                     <lucide-icon name="user" class="w-4 h-4 text-primary"></lucide-icon>
-                    <label class="text-[10px] font-black text-primary uppercase tracking-[0.2em]">1. Selección Médica
-                        (Prioritario)</label>
+                    <span class="text-[10px] font-black text-primary uppercase tracking-[0.2em]">1. Selección Médica
+                        (Prioritario)</span>
                     <div class="flex-1 h-px bg-primary/10 ml-4"></div>
                     <span
                         class="bg-primary/10 text-primary text-[8px] font-black px-3 py-1 rounded-full border border-primary/20 tracking-widest uppercase">Requerido
@@ -36,8 +36,8 @@
 
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div class="space-y-2">
-                        <label
-                            class="text-[9px] font-black text-slate-500 uppercase tracking-widest ml-1">Especialidad</label>
+                        <span
+                            class="text-[9px] font-black text-slate-500 uppercase tracking-widest ml-1">Especialidad</span>
                         <select aria-label="SelectedEsp" [(ngModel)]="selectedEsp"
                             class="w-full bg-surface border border-white/5 rounded-2xl px-5 py-4 text-xs font-black text-white focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all uppercase appearance-none cursor-pointer shadow-inner">
                             <option value="">--- SELECCIONE ESPECIALIDAD ---</option>
@@ -45,8 +45,8 @@
                         </select>
                     </div>
                     <div class="space-y-2">
-                        <label class="text-[9px] font-black text-slate-500 uppercase tracking-widest ml-1">Médico
-                            Especialista</label>
+                        <span class="text-[9px] font-black text-slate-500 uppercase tracking-widest ml-1">Médico
+                            Especialista</span>
                         <select aria-label="SelectedMedId" [(ngModel)]="selectedMedId"
                             class="w-full bg-surface border border-white/5 rounded-2xl px-5 py-4 text-xs font-black text-white focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all uppercase appearance-none cursor-pointer shadow-inner disabled:opacity-30"
                             [disabled]="!selectedEsp">
@@ -68,8 +68,8 @@
             <div class="space-y-4">
                 <div class="flex items-center space-x-3 mb-2 px-1">
                     <lucide-icon name="search" class="w-4 h-4 text-slate-500"></lucide-icon>
-                    <label class="text-[10px] font-black text-slate-500 uppercase tracking-[0.2em]">2. Búsqueda de
-                        Servicios y Estudios</label>
+                    <span class="text-[10px] font-black text-slate-500 uppercase tracking-[0.2em]">2. Búsqueda de
+                        Servicios y Estudios</span>
                 </div>
                 <div class="relative group/search">
                     <input aria-label="Buscar estudio de laboratorio, RX o consulta" type="text" [(ngModel)]="searchTerm"
@@ -92,7 +92,7 @@
             <div *ngIf="suggestedServices.length > 1" class="animate-fade-in-up space-y-4">
                 <div class="flex items-center space-x-3 mb-2 px-1">
                     <lucide-icon name="sparkles" class="w-4 h-4 text-amber-500"></lucide-icon>
-                    <label class="text-[10px] font-black text-amber-500 uppercase tracking-[0.2em]">Sugerencias de Servicio Detectadas</label>
+                    <span class="text-[10px] font-black text-amber-500 uppercase tracking-[0.2em]">Sugerencias de Servicio Detectadas</span>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div (keydown.enter)="cargar.emit(s.id)" tabindex="0" role="button" aria-label="Acción interactiva" *ngFor="let s of suggestedServices" 

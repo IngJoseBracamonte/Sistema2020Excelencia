@@ -83,7 +83,7 @@ describe('EditConsultaComponent (E2E & Integration Flow)', () => {
     expect(component.honorarioBase()).toBe(30);
 
     // Verificar honorarios específicos asignados
-    expect(component.honorariosMedicos().length).toBe(1);
+    expect(component.honorariosMedicos()).toHaveSize(1);
     expect(component.honorariosMedicos()[0].medicoId).toBe('med-1');
     expect(component.honorariosMedicos()[0].honorarioUsd).toBe(35);
 
@@ -98,7 +98,7 @@ describe('EditConsultaComponent (E2E & Integration Flow)', () => {
     const newMedico = { id: 'med-2', nombre: 'Dra. María Gómez', especialidad: 'Neurología' };
     component.addMedicoToHonorarios(newMedico, 40);
 
-    expect(component.honorariosMedicos().length).toBe(2);
+    expect(component.honorariosMedicos()).toHaveSize(2);
 
     // Guardar cambios
     component.save();

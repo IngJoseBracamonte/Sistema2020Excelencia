@@ -38,7 +38,7 @@ describe('InventoryService', () => {
     ];
 
     service.getInsumos(true, 'Guantes', 'sede-1').subscribe(res => {
-      expect(res.length).toBe(1);
+      expect(res).toHaveSize(1);
       expect(res[0].nombre).toBe('Guantes Quirúrgicos');
     });
 
@@ -99,7 +99,7 @@ describe('InventoryService', () => {
     const req = httpMock.expectOne(`${environment.apiUrl}/api/Inventario/Reposicion`);
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual(batchRequest);
-    expect(req.request.body.items.length).toBe(2);
+    expect(req.request.body.items).toHaveSize(2);
     expect(req.request.body.items[0].observaciones).toBe('Cambio a 8.0');
     expect(req.request.body.items[1].observaciones).toBe('Sobrante de pabellon');
     req.flush({ success: true });
@@ -124,8 +124,8 @@ describe('InventoryService', () => {
     ];
 
     service.getReposicionesHistorial({ sedeId: 'sede-1', motivo: 'Reposicion' }).subscribe(res => {
-      expect(res.length).toBe(1);
-      expect(service.reposicionesHistorial().length).toBe(1);
+      expect(res).toHaveSize(1);
+      expect(service.reposicionesHistorial()).toHaveSize(1);
       expect(service.reposicionesHistorial()[0].motivo).toBe('Reposicion');
     });
 

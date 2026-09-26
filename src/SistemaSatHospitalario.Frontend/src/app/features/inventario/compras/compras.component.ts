@@ -47,10 +47,10 @@ interface CartItem {
   templateUrl: './compras.component.html'
 })
 export class ComprasComponent implements OnInit {
-  private inventoryService = inject(InventoryService);
-  private cuentasService = inject(CuentasPorPagarService);
-  private settingsService = inject(SettingsService);
-  private catalogService = inject(CatalogService);
+  private readonly inventoryService = inject(InventoryService);
+  private readonly cuentasService = inject(CuentasPorPagarService);
+  private readonly settingsService = inject(SettingsService);
+  private readonly catalogService = inject(CatalogService);
 
   public insumos = signal<Insumo[]>([]);
   public principiosActivosList = signal<PrincipioActivo[]>([]);

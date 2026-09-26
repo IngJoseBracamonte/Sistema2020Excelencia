@@ -22,12 +22,12 @@ import { resolverDetallesInformeServicio } from '../utils/servicio-informe.resol
   providedIn: 'root'
 })
 export class BillingFacadeService {
-  private facturacionService = inject(FacturacionService);
-  private authService = inject(AuthService);
-  private settingsService = inject(SettingsService);
-  private specialtyService = inject(SpecialtyService);
-  private appointmentsService = inject(AppointmentsService);
-  private catalogService = inject(CatalogService);
+  private readonly facturacionService = inject(FacturacionService);
+  private readonly authService = inject(AuthService);
+  private readonly settingsService = inject(SettingsService);
+  private readonly specialtyService = inject(SpecialtyService);
+  private readonly appointmentsService = inject(AppointmentsService);
+  private readonly catalogService = inject(CatalogService);
 
   // --- Estado Requerido (Signals) ---
   public carritoLocal = signal<any[]>([]);

@@ -385,7 +385,6 @@ namespace SistemaSatHospitalario.Core.Application.Common.Services
                             detalle.SetRecibido(cantidadADespachar);
 
                             // Registrar movimiento de salida en Sede Proveedora
-                            var tipoMovSalida = esGastoInterno ? "ConsumoInterno" : (esCirugiaAdHoc ? "DespachoQuirofano" : "TransferenciaSalida");
                             var motivoSalidaTxt = esGastoInterno 
                                 ? $"Nota de Entrega por Consumo Interno de Laboratorio/Mantenimiento ({pedido.Correlativo})"
                                 : (esCirugiaAdHoc 

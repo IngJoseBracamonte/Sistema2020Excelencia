@@ -401,17 +401,17 @@
                     
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                         <div class="space-y-1.5">
-                            <label class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Cédula / Pasaporte <span class="text-rose-500 font-bold">*</span></label>
+                            <span class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Cédula / Pasaporte <span class="text-rose-500 font-bold">*</span></span>
                             <input aria-label="Cedula" type="text" [(ngModel)]="newPatientData.cedula"
                                 class="w-full px-5 py-3.5 bg-surface border border-glass-border rounded-xl focus:ring-4 focus:ring-primary/20 focus:border-primary transition-all font-mono text-sm text-main uppercase">
                         </div>
                         <div class="space-y-1.5">
-                            <label class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Nombres <span class="text-rose-500 font-bold">*</span></label>
+                            <span class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Nombres <span class="text-rose-500 font-bold">*</span></span>
                             <input aria-label="Nombre" type="text" [(ngModel)]="newPatientData.nombre"
                                 class="w-full px-5 py-3.5 bg-surface border border-glass-border rounded-xl focus:ring-4 focus:ring-primary/20 focus:border-primary transition-all text-sm text-main uppercase">
                         </div>
                         <div class="space-y-1.5">
-                            <label class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Apellidos <span class="text-rose-500 font-bold">*</span></label>
+                            <span class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Apellidos <span class="text-rose-500 font-bold">*</span></span>
                             <input aria-label="Apellidos" type="text" [(ngModel)]="newPatientData.apellidos"
                                 class="w-full px-5 py-3.5 bg-surface border border-glass-border rounded-xl focus:ring-4 focus:ring-primary/20 focus:border-primary transition-all text-sm text-main uppercase">
                         </div>
@@ -419,7 +419,7 @@
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div class="space-y-1.5">
-                            <label class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Sexo</label>
+                            <span class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Sexo</span>
                             <div class="grid grid-cols-3 gap-2">
                                 <button *ngFor="let s of ['M', 'F', 'ND']" (click)="newPatientData.sexo = s"
                                     [class]="newPatientData.sexo === s ? 'bg-primary text-white border-primary shadow-lg shadow-primary/20' : 'bg-surface text-slate-400 border-glass-border hover:bg-white/5'"
@@ -429,7 +429,7 @@
                             </div>
                         </div>
                         <div class="space-y-1.5">
-                            <label class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Fecha de Nacimiento (DD-MM-YYYY) <span class="text-rose-500 font-bold">*</span></label>
+                            <span class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Fecha de Nacimiento (DD-MM-YYYY) <span class="text-rose-500 font-bold">*</span></span>
                             <div class="relative flex items-center">
                                 <input aria-label="DD-MM-YYYY (ej: 02-07-1990)" type="text" [(ngModel)]="fechaNacimientoFormatted"
                                     placeholder="DD-MM-YYYY (ej: 02-07-1990)"
@@ -455,7 +455,7 @@
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <!-- Celular -->
                         <div class="space-y-1.5">
-                            <label class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Celular Principal <span class="text-rose-500 font-bold">*</span></label>
+                            <span class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Celular Principal <span class="text-rose-500 font-bold">*</span></span>
                             <div class="flex space-x-2">
                                 <select aria-label="CodigoCelular" [(ngModel)]="newPatientData.codigoCelular" 
                                     class="w-24 bg-surface border border-glass-border rounded-xl px-2 py-3.5 text-[10px] font-black text-white outline-none">
@@ -467,7 +467,7 @@
                         </div>
                         <!-- Teléfono Local (Otro Teléfono) -->
                         <div class="space-y-1.5">
-                            <label class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Otro Teléfono (Opcional)</label>
+                            <span class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Otro Teléfono (Opcional)</span>
                             <div class="flex space-x-2">
                                 <select aria-label="CodigoTelefono" [(ngModel)]="newPatientData.codigoTelefono" 
                                     class="w-24 bg-surface border border-glass-border rounded-xl px-2 py-3.5 text-[10px] font-black text-white outline-none">
@@ -482,7 +482,7 @@
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <!-- Dirección -->
                         <div class="col-span-1 md:col-span-2 space-y-1.5">
-                            <label class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Dirección de Habitación (Opcional)</label>
+                            <span class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Dirección de Habitación (Opcional)</span>
                             <input aria-label="Ej: Av. Las Américas, Edif. X" type="text" [(ngModel)]="newPatientData.direccion" placeholder="Ej: Av. Las Américas, Edif. X"
                                 class="w-full px-5 py-3.5 bg-surface border border-glass-border rounded-xl focus:ring-4 focus:ring-primary/20 focus:border-primary transition-all text-sm text-main uppercase">
                         </div>

@@ -25,8 +25,8 @@ import { FacturacionService } from '../../../../../core/services/facturacion.ser
   templateUrl: './billing-cart.component.html'
 })
 export class BillingCartComponent {
-  public billingFacade = inject(BillingFacadeService);
-  private facturacionService = inject(FacturacionService);
+  public readonly billingFacade = inject(BillingFacadeService);
+  private readonly facturacionService = inject(FacturacionService);
 
   // --- Inputs de Contexto ---
   @Input() isAdmin = false;

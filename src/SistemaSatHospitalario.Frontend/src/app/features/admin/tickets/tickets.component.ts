@@ -25,8 +25,8 @@ import {
   templateUrl: './tickets.component.html'
 })
 export class AdminTicketsComponent implements OnInit {
-  private ticketService = inject(TicketService);
-  private authService = inject(AuthService);
+  private readonly ticketService = inject(TicketService);
+  private readonly authService = inject(AuthService);
 
   tickets = signal<TicketError[]>([]);
   loading = signal<boolean>(true);

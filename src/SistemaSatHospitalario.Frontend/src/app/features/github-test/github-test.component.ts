@@ -36,5 +36,5 @@ import { environment } from '../../../environments/environment';
   `
 })
 export class GithubTestComponent {
-  public systemVersion = environment.systemVersion;
+  public readonly systemVersion = environment.systemVersion;
 }

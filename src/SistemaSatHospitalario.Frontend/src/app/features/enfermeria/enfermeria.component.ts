@@ -506,7 +506,7 @@ export class EnfermeriaComponent implements OnInit {
     const raw = acc.fechaCarga || acc.fechaIngreso || acc.fechaApertura;
     if (!raw) return false;
     const d = new Date(raw);
-    if (isNaN(d.getTime())) return false;
+    if (Number.isNaN(d.getTime())) return false;
 
     const startOfDay = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate());
     const now = new Date();

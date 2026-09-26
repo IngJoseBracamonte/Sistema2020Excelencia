@@ -36,7 +36,7 @@ namespace SistemaSatHospitalario.WebAPI.Infrastructure.Security
 
             try
             {
-                var resultContext = await next();
+                await next();
                 
                 // Si hubo error, podríamos querer removerla para reintentos, 
                 // pero si fue éxito, la dejamos para evitar duplicados.

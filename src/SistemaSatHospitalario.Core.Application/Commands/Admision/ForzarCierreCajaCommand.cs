@@ -83,7 +83,6 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                     esperadoVueltosBase = Math.Abs(vueltosMetodo.Sum(p => p.EquivalenteAbonadoBase));
                 }
 
-                decimal esperadoNetoOriginal = esperadoIngresoOriginal - esperadoVueltosOriginal;
                 decimal esperadoNetoBase = esperadoIngresoBase - esperadoVueltosBase;
 
                 totalCobradoBaseUSD += esperadoNetoBase;

@@ -106,7 +106,6 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                         }
                     }
                 }
-                string? detalleServiciosCambiosJson = serviceChanges.Any() ? JsonSerializer.Serialize(serviceChanges) : null;
 
                 // 2. Modificar paciente si es provisto
                 Guid? pacienteNuevoId = null;

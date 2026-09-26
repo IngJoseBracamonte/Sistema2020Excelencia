@@ -53,11 +53,11 @@ export class CajasComponent implements OnInit, OnDestroy {
     FileSpreadsheet
   };
 
-  private cajaService = inject(CajaService);
-  public authService = inject(AuthService);
-  private catalogService = inject(CatalogService);
-  private catalogLookup = inject(CatalogLookupService);
-  private settingsService = inject(SettingsService);
+  private readonly cajaService = inject(CajaService);
+  public readonly authService = inject(AuthService);
+  private readonly catalogService = inject(CatalogService);
+  private readonly catalogLookup = inject(CatalogLookupService);
+  private readonly settingsService = inject(SettingsService);
   private tasaSubscription?: Subscription;
 
   // Estados Reactivos

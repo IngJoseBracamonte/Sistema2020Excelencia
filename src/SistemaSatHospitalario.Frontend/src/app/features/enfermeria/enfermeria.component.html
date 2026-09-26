@@ -142,23 +142,23 @@
 
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                         <div class="space-y-1">
-                            <label
+                            <span
                                 class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Cédula
-                                / Pasaporte <span class="text-rose-500 font-bold">*</span></label>
+                                / Pasaporte <span class="text-rose-500 font-bold">*</span></span>
                             <input aria-label="Cedula" type="text" [(ngModel)]="newPatientData.cedula"
                                 class="w-full px-4 py-3 bg-black/40 border border-white/10 rounded-xl focus:border-rose-500/50 focus:outline-none text-xs text-white uppercase font-mono">
                         </div>
                         <div class="space-y-1">
-                            <label
+                            <span
                                 class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Nombres
-                                <span class="text-rose-500 font-bold">*</span></label>
+                                <span class="text-rose-500 font-bold">*</span></span>
                             <input aria-label="Nombre" type="text" [(ngModel)]="newPatientData.nombre"
                                 class="w-full px-4 py-3 bg-black/40 border border-white/10 rounded-xl focus:border-rose-500/50 focus:outline-none text-xs text-white uppercase">
                         </div>
                         <div class="space-y-1">
-                            <label
+                            <span
                                 class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Apellidos
-                                <span class="text-rose-500 font-bold">*</span></label>
+                                <span class="text-rose-500 font-bold">*</span></span>
                             <input aria-label="Apellidos" type="text" [(ngModel)]="newPatientData.apellidos"
                                 class="w-full px-4 py-3 bg-black/40 border border-white/10 rounded-xl focus:border-rose-500/50 focus:outline-none text-xs text-white uppercase">
                         </div>
@@ -166,8 +166,8 @@
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div class="space-y-1">
-                            <label
-                                class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Sexo</label>
+                            <span
+                                class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Sexo</span>
                             <div class="grid grid-cols-3 gap-2">
                                 <button *ngFor="let s of ['M', 'F', 'ND']" (click)="newPatientData.sexo = s"
                                     [class]="newPatientData.sexo === s ? 'bg-rose-600 text-white border-rose-600' : 'bg-black/40 text-slate-400 border-white/10 hover:bg-white/5'"
@@ -177,9 +177,9 @@
                             </div>
                         </div>
                         <div class="space-y-1">
-                            <label
+                            <span
                                 class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Fecha
-                                de Nacimiento (DD-MM-YYYY) <span class="text-rose-500 font-bold">*</span></label>
+                                de Nacimiento (DD-MM-YYYY) <span class="text-rose-500 font-bold">*</span></span>
                             <div class="relative flex items-center">
                                 <input aria-label="DD-MM-YYYY (ej: 02-07-1990)" type="text" [(ngModel)]="fechaNacimientoFormatted"
                                     placeholder="DD-MM-YYYY (ej: 02-07-1990)" maxlength="10"
@@ -197,9 +197,9 @@
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div class="space-y-1">
-                            <label
+                            <span
                                 class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Celular
-                                Principal <span class="text-rose-500 font-bold">*</span></label>
+                                Principal <span class="text-rose-500 font-bold">*</span></span>
                             <div class="flex space-x-2">
                                 <select aria-label="CodigoCelular" [(ngModel)]="newPatientData.codigoCelular"
                                     class="w-24 bg-black/40 border border-white/10 rounded-xl px-2 py-3 text-[10px] font-black text-white outline-none">
@@ -210,9 +210,9 @@
                             </div>
                         </div>
                         <div class="space-y-1">
-                            <label
+                            <span
                                 class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Dirección
-                                de Habitación (Opcional)</label>
+                                de Habitación (Opcional)</span>
                             <input aria-label="Ej: Calle Principal" type="text" [(ngModel)]="newPatientData.direccion"
                                 placeholder="Ej: Calle Principal..."
                                 class="w-full px-4 py-3 bg-black/40 border border-white/10 rounded-xl focus:border-rose-500/50 focus:outline-none text-xs text-white uppercase">
@@ -230,9 +230,9 @@
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div>
-                            <label
+                            <span
                                 class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1 mb-1">Aseguradora
-                                / Convenio de Ingreso</label>
+                                / Convenio de Ingreso</span>
                             <select aria-label="ConvenioIngresoId()" [ngModel]="convenioIngresoId()" (ngModelChange)="convenioIngresoId.set($event)"
                                 class="w-full bg-black/40 border border-white/10 px-4 py-3 rounded-xl text-xs font-black text-white outline-none focus:border-rose-500/50 min-h-[44px]">
                                 <option [value]="null">--- PARTICULAR (SIN SEGURO) ---</option>
@@ -240,9 +240,9 @@
                             </select>
                         </div>
                         <div>
-                            <label
+                            <span
                                 class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1 mb-1">Cama
-                                / Habitación Asignada</label>
+                                / Habitación Asignada</span>
                             <select aria-label="SelectedCamaId()" [ngModel]="selectedCamaId()" (ngModelChange)="selectedCamaId.set($event)"
                                 class="w-full bg-black/40 border border-white/10 px-4 py-3 rounded-xl text-xs font-black text-white outline-none focus:border-rose-500/50 min-h-[44px]">
                                 <option [value]="null">--- SELECCIONAR CAMA ---</option>
@@ -255,14 +255,14 @@
 
                     <!-- Médico Tratante -->
                     <div class="mt-4">
-                        <label class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1 mb-1">
+                        <span class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1 mb-1">
                             <lucide-icon [name]="icons.Stethoscope"
                                 class="w-3 h-3 inline-block mr-1 -mt-0.5"></lucide-icon>
                             Médico Tratante
                             <span *ngIf="esMedicoTratanteRequerido()" class="text-rose-500 font-bold">*</span>
                             <span *ngIf="!esMedicoTratanteRequerido()"
                                 class="text-slate-600 font-normal ml-1">(Opcional)</span>
-                        </label>
+                        </span>
                         <select aria-label="MedicoTratanteIngresoId()" [ngModel]="medicoTratanteIngresoId()"
                             (ngModelChange)="medicoTratanteIngresoId.set($event)"
                             [ngClass]="esMedicoTratanteRequerido() && !medicoTratanteIngresoId() ? 'border-rose-500/40' : 'border-white/10'"
@@ -306,9 +306,9 @@
 
                     <div class="space-y-3">
                         <div>
-                            <label
+                            <span
                                 class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1 mb-1">Motivo
-                                de Consulta (Relato Breve) *</label>
+                                de Consulta (Relato Breve) *</span>
                             <textarea aria-label="Ej: Ingresa por presentar dolor abdominal agudo" [ngModel]="triageMotivoConsulta()"
                                 (ngModelChange)="triageMotivoConsulta.set($event)"
                                 placeholder="Ej: Ingresa por presentar dolor abdominal agudo..."
@@ -318,48 +318,48 @@
 
                     <div class="grid grid-cols-2 sm:grid-cols-6 gap-3">
                         <div class="space-y-1">
-                            <label
+                            <span
                                 class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">T.A.
-                                (mmHg)</label>
+                                (mmHg)</span>
                             <input aria-label="120/80" type="text" [ngModel]="triageTensionArterial()"
                                 (ngModelChange)="triageTensionArterial.set($event)" placeholder="120/80"
                                 class="w-full px-3 py-2 bg-black/40 border border-white/10 rounded-xl focus:border-rose-500/50 focus:outline-none text-xs text-white uppercase text-center font-mono">
                         </div>
                         <div class="space-y-1">
-                            <label
+                            <span
                                 class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">F.C.
-                                (xmin)</label>
+                                (xmin)</span>
                             <input aria-label="80" type="number" [ngModel]="triageFrecuenciaCardiaca()"
                                 (ngModelChange)="triageFrecuenciaCardiaca.set($event)" placeholder="80"
                                 class="w-full px-3 py-2 bg-black/40 border border-white/10 rounded-xl focus:border-rose-500/50 focus:outline-none text-xs text-white text-center font-mono">
                         </div>
                         <div class="space-y-1">
-                            <label
+                            <span
                                 class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">F.R.
-                                (xmin)</label>
+                                (xmin)</span>
                             <input aria-label="18" type="number" [ngModel]="triageFrecuenciaRespiratoria()"
                                 (ngModelChange)="triageFrecuenciaRespiratoria.set($event)" placeholder="18"
                                 class="w-full px-3 py-2 bg-black/40 border border-white/10 rounded-xl focus:border-rose-500/50 focus:outline-none text-xs text-white text-center font-mono">
                         </div>
                         <div class="space-y-1">
-                            <label
+                            <span
                                 class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Temp
-                                (°C)</label>
+                                (°C)</span>
                             <input aria-label="37.0" type="number" step="0.1" [ngModel]="triageTemperatura()"
                                 (ngModelChange)="triageTemperatura.set($event)" placeholder="37.0"
                                 class="w-full px-3 py-2 bg-black/40 border border-white/10 rounded-xl focus:border-rose-500/50 focus:outline-none text-xs text-white text-center font-mono">
                         </div>
                         <div class="space-y-1">
-                            <label class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Sat
-                                O2 (%)</label>
+                            <span class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Sat
+                                O2 (%)</span>
                             <input aria-label="98" type="number" [ngModel]="triageSaturacionO2()"
                                 (ngModelChange)="triageSaturacionO2.set($event)" placeholder="98"
                                 class="w-full px-3 py-2 bg-black/40 border border-white/10 rounded-xl focus:border-rose-500/50 focus:outline-none text-xs text-white text-center font-mono">
                         </div>
                         <div class="space-y-1">
-                            <label
+                            <span
                                 class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Glicemia
-                                Capilar</label>
+                                Capilar</span>
                             <input aria-label="Opcional" type="number" [ngModel]="triageGlicemiaCapilar()"
                                 (ngModelChange)="triageGlicemiaCapilar.set($event)" placeholder="Opcional"
                                 class="w-full px-3 py-2 bg-black/40 border border-white/10 rounded-xl focus:border-rose-500/50 focus:outline-none text-xs text-white text-center font-mono">
@@ -367,9 +367,9 @@
                     </div>
 
                     <div class="space-y-1 pt-2">
-                        <label
+                        <span
                             class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Clasificación
-                            Triaje</label>
+                            Triaje</span>
                         <div class="grid grid-cols-2 md:grid-cols-4 gap-2">
                             <button type="button"
                                 *ngFor="let nivel of ['Nivel I (Rojo)', 'Nivel II (Naranja)', 'Nivel III (Amarillo)', 'Nivel IV/V (Verde/Azul)']"
@@ -847,27 +847,27 @@
                             
                             <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
                                 <div class="space-y-2">
-                                    <label class="text-[10px] font-black text-slate-500 uppercase tracking-widest block">Tensión Arterial (mmHg)</label>
+                                    <span class="text-[10px] font-black text-slate-500 uppercase tracking-widest block">Tensión Arterial (mmHg)</span>
                                     <input aria-label="120/80" type="text" [(ngModel)]="tensionArterial" placeholder="120/80" class="w-full bg-white/5 border border-white/10 rounded-2xl px-5 py-4 text-sm text-white focus:outline-none focus:border-rose-500/30">
                                 </div>
                                 <div class="space-y-2">
-                                    <label class="text-[10px] font-black text-slate-500 uppercase tracking-widest block">Frecuencia Cardíaca (lpm)</label>
+                                    <span class="text-[10px] font-black text-slate-500 uppercase tracking-widest block">Frecuencia Cardíaca (lpm)</span>
                                     <input aria-label="FrecuenciaCardiaca" type="number" [(ngModel)]="frecuenciaCardiaca" class="w-full bg-white/5 border border-white/10 rounded-2xl px-5 py-4 text-sm text-white focus:outline-none focus:border-rose-500/30">
                                 </div>
                                 <div class="space-y-2">
-                                    <label class="text-[10px] font-black text-slate-500 uppercase tracking-widest block">Frecuencia Respiratoria (rpm)</label>
+                                    <span class="text-[10px] font-black text-slate-500 uppercase tracking-widest block">Frecuencia Respiratoria (rpm)</span>
                                     <input aria-label="FrecuenciaRespiratoria" type="number" [(ngModel)]="frecuenciaRespiratoria" class="w-full bg-white/5 border border-white/10 rounded-2xl px-5 py-4 text-sm text-white focus:outline-none focus:border-rose-500/30">
                                 </div>
                                 <div class="space-y-2">
-                                    <label class="text-[10px] font-black text-slate-500 uppercase tracking-widest block">Temperatura (°C)</label>
+                                    <span class="text-[10px] font-black text-slate-500 uppercase tracking-widest block">Temperatura (°C)</span>
                                     <input aria-label="Temperatura" type="number" [(ngModel)]="temperatura" step="0.1" class="w-full bg-white/5 border border-white/10 rounded-2xl px-5 py-4 text-sm text-white focus:outline-none focus:border-rose-500/30">
                                 </div>
                                 <div class="space-y-2">
-                                    <label class="text-[10px] font-black text-slate-500 uppercase tracking-widest block">Saturación de Oxígeno (%)</label>
+                                    <span class="text-[10px] font-black text-slate-500 uppercase tracking-widest block">Saturación de Oxígeno (%)</span>
                                     <input aria-label="SaturacionO2" type="number" [(ngModel)]="saturacionO2" class="w-full bg-white/5 border border-white/10 rounded-2xl px-5 py-4 text-sm text-white focus:outline-none focus:border-rose-500/30">
                                 </div>
                                 <div class="space-y-2">
-                                    <label class="text-[10px] font-black text-slate-500 uppercase tracking-widest block">Glicemia Capilar (mg/dL)</label>
+                                    <span class="text-[10px] font-black text-slate-500 uppercase tracking-widest block">Glicemia Capilar (mg/dL)</span>
                                     <input aria-label="Opcional" type="number" [(ngModel)]="glicemiaCapilar" placeholder="Opcional" class="w-full bg-white/5 border border-white/10 rounded-2xl px-5 py-4 text-sm text-white focus:outline-none focus:border-rose-500/30">
                                 </div>
                             </div>
@@ -879,7 +879,7 @@
                             
                             <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
                                 <div class="space-y-2 col-span-1 md:col-span-2">
-                                    <label class="text-[10px] font-black text-slate-500 uppercase tracking-widest block">Estado de Conciencia</label>
+                                    <span class="text-[10px] font-black text-slate-500 uppercase tracking-widest block">Estado de Conciencia</span>
                                     <select aria-label="EstadoConciencia" [(ngModel)]="estadoConciencia" class="w-full bg-white/5 border border-white/10 rounded-2xl px-5 py-4 text-sm text-white outline-none focus:border-rose-500/30">
                                         <option value="Alerta" class="bg-[#152035]">ALERTA</option>
                                         <option value="Somnoliento" class="bg-[#152035]">SOMNOLIENTO</option>
@@ -890,29 +890,29 @@
 
                                 <!-- Glasgow Escalas -->
                                 <div class="space-y-2">
-                                    <label class="text-[10px] font-black text-slate-500 uppercase tracking-widest block">Glasgow Ocular (1-4)</label>
+                                    <span class="text-[10px] font-black text-slate-500 uppercase tracking-widest block">Glasgow Ocular (1-4)</span>
                                     <input aria-label="GlasgowOcular" type="number" [(ngModel)]="glasgowOcular" (change)="updateGlasgowTotal()" min="1" max="4" class="w-full bg-white/5 border border-white/10 rounded-2xl px-5 py-4 text-sm text-white focus:outline-none focus:border-rose-500/30">
                                 </div>
                                 <div class="space-y-2">
-                                    <label class="text-[10px] font-black text-slate-500 uppercase tracking-widest block">Glasgow Verbal (1-5)</label>
+                                    <span class="text-[10px] font-black text-slate-500 uppercase tracking-widest block">Glasgow Verbal (1-5)</span>
                                     <input aria-label="GlasgowVerbal" type="number" [(ngModel)]="glasgowVerbal" (change)="updateGlasgowTotal()" min="1" max="5" class="w-full bg-white/5 border border-white/10 rounded-2xl px-5 py-4 text-sm text-white focus:outline-none focus:border-rose-500/30">
                                 </div>
                                 <div class="space-y-2">
-                                    <label class="text-[10px] font-black text-slate-500 uppercase tracking-widest block">Glasgow Motor (1-6)</label>
+                                    <span class="text-[10px] font-black text-slate-500 uppercase tracking-widest block">Glasgow Motor (1-6)</span>
                                     <input aria-label="GlasgowMotor" type="number" [(ngModel)]="glasgowMotor" (change)="updateGlasgowTotal()" min="1" max="6" class="w-full bg-white/5 border border-white/10 rounded-2xl px-5 py-4 text-sm text-white focus:outline-none focus:border-rose-500/30">
                                 </div>
 
                                 <div class="space-y-2">
-                                    <label class="text-[10px] font-black text-slate-500 uppercase tracking-widest block">Glasgow Total (3-15)</label>
+                                    <span class="text-[10px] font-black text-slate-500 uppercase tracking-widest block">Glasgow Total (3-15)</span>
                                     <input aria-label="GlasgowTotal" type="number" [ngModel]="glasgowTotal" readonly class="w-full bg-white/5 border border-white/10 rounded-2xl px-5 py-4 text-sm text-slate-400 font-mono text-center font-bold">
                                 </div>
 
                                 <div class="space-y-2">
-                                    <label class="text-[10px] font-black text-slate-500 uppercase tracking-widest block">Vía Aérea</label>
+                                    <span class="text-[10px] font-black text-slate-500 uppercase tracking-widest block">Vía Aérea</span>
                                     <input aria-label="ViaAerea" type="text" [(ngModel)]="viaAerea" class="w-full bg-white/5 border border-white/10 rounded-2xl px-5 py-4 text-sm text-white focus:outline-none focus:border-rose-500/30">
                                 </div>
                                 <div class="space-y-2">
-                                    <label class="text-[10px] font-black text-slate-500 uppercase tracking-widest block">Ventilación</label>
+                                    <span class="text-[10px] font-black text-slate-500 uppercase tracking-widest block">Ventilación</span>
                                     <input aria-label="Ventilacion" type="text" [(ngModel)]="ventilacion" class="w-full bg-white/5 border border-white/10 rounded-2xl px-5 py-4 text-sm text-white focus:outline-none focus:border-rose-500/30">
                                 </div>
                             </div>
@@ -924,11 +924,11 @@
                             
                             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                                 <div class="space-y-2">
-                                    <label class="text-[10px] font-black text-slate-500 uppercase tracking-widest block">Alergias Conocidas</label>
+                                    <span class="text-[10px] font-black text-slate-500 uppercase tracking-widest block">Alergias Conocidas</span>
                                     <input aria-label="Medicamentos, alimentos, etc" type="text" [(ngModel)]="alergias" placeholder="Medicamentos, alimentos, etc." class="w-full bg-white/5 border border-white/10 rounded-2xl px-5 py-4 text-sm text-white focus:outline-none focus:border-rose-500/30">
                                 </div>
                                 <div class="space-y-2">
-                                    <label class="text-[10px] font-black text-slate-500 uppercase tracking-widest block">Antecedentes Médicos Relevantes</label>
+                                    <span class="text-[10px] font-black text-slate-500 uppercase tracking-widest block">Antecedentes Médicos Relevantes</span>
                                     <input aria-label="Hipertensión, Diabetes, Asma, Cirugías previas" type="text" [(ngModel)]="antecedentesMedicos" placeholder="Hipertensión, Diabetes, Asma, Cirugías previas" class="w-full bg-white/5 border border-white/10 rounded-2xl px-5 py-4 text-sm text-white focus:outline-none focus:border-rose-500/30">
                                 </div>
                             </div>
@@ -940,15 +940,15 @@
                             
                             <div class="grid grid-cols-1 gap-6">
                                 <div class="space-y-2">
-                                    <label class="text-[10px] font-black text-slate-500 uppercase tracking-widest block">Motivo de la Consulta / Síntoma Principal</label>
+                                    <span class="text-[10px] font-black text-slate-500 uppercase tracking-widest block">Motivo de la Consulta / Síntoma Principal</span>
                                     <input aria-label="Dolor abdominal agudo, dificultad respiratoria, cefalea" type="text" [(ngModel)]="motivoConsulta" placeholder="Dolor abdominal agudo, dificultad respiratoria, cefalea" class="w-full bg-white/5 border border-white/10 rounded-2xl px-5 py-4 text-sm text-white focus:outline-none focus:border-rose-500/30">
                                 </div>
                                 <div class="space-y-2">
-                                    <label class="text-[10px] font-black text-slate-500 uppercase tracking-widest block">Descripción Rápida (Diagnóstico Presuntivo / Impresión Clínica)</label>
+                                    <span class="text-[10px] font-black text-slate-500 uppercase tracking-widest block">Descripción Rápida (Diagnóstico Presuntivo / Impresión Clínica)</span>
                                     <input aria-label="Ej: Crisis Hipertensiva, Apendicitis en estudio" type="text" [(ngModel)]="descripcionRapida" placeholder="Ej: Crisis Hipertensiva, Apendicitis en estudio" class="w-full bg-white/5 border border-white/10 rounded-2xl px-5 py-4 text-sm text-white focus:outline-none focus:border-rose-500/30">
                                 </div>
                                 <div class="space-y-2">
-                                    <label class="text-[10px] font-black text-slate-500 uppercase tracking-widest block">Notas Clínicas Adicionales / Tratamiento Administrado</label>
+                                    <span class="text-[10px] font-black text-slate-500 uppercase tracking-widest block">Notas Clínicas Adicionales / Tratamiento Administrado</span>
                                     <textarea aria-label="Detalle observaciones físicas, estado mental, canalización de vías" [(ngModel)]="descripcionDetallada" rows="3" placeholder="Detalle observaciones físicas, estado mental, canalización de vías..." class="w-full bg-white/5 border border-white/10 rounded-2xl p-5 text-sm text-white focus:outline-none focus:border-rose-500/30"></textarea>
                                 </div>
                             </div>
@@ -1239,8 +1239,8 @@
 
             <div class="space-y-4">
                 <div>
-                    <label class="block text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1">Tipo de
-                        Alta Médica</label>
+                    <span class="block text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1">Tipo de
+                        Alta Médica</span>
                     <div class="grid grid-cols-3 gap-2">
                         <button type="button" (click)="tipoAltaSeleccionada.set(0)"
                             [class]="tipoAltaSeleccionada() === 0 ? 'bg-emerald-600 text-white border-emerald-500' : 'bg-black/40 text-slate-400 border-white/10'"
@@ -1261,9 +1261,9 @@
                 </div>
 
                 <div>
-                    <label
+                    <span
                         class="block text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1">Observaciones
-                        / Justificación Médica</label>
+                        / Justificación Médica</span>
                     <textarea aria-label="Detalles de egreso o indicaciones especiales" [ngModel]="observacionesAlta()" (ngModelChange)="observacionesAlta.set($event)" rows="3"
                         placeholder="Detalles de egreso o indicaciones especiales..."
                         class="w-full bg-black/40 border border-white/10 rounded-xl p-3 text-xs text-white outline-none focus:border-rose-500/40"></textarea>

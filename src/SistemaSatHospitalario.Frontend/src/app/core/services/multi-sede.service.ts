@@ -82,7 +82,7 @@ export interface SedeDto {
 }
 @Injectable({ providedIn: 'root' })
 export class MultiSedeService {
-  private http = inject(HttpClient);
+  private readonly http = inject(HttpClient);
 
   private sedesCache$: Observable<Sede[]> | null = null;
   private areasCache = new Map<string, Observable<AreaClinica[]>>();

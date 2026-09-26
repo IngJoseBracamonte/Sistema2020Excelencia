@@ -21,7 +21,7 @@ import {
   templateUrl: './price-audit.component.html'
 })
 export class PriceAuditComponent implements OnInit {
-  private auditService = inject(AuditService);
+  private readonly auditService = inject(AuditService);
 
   public logs = signal<PriceAuditLog[]>([]);
   public isLoading = signal<boolean>(false);

@@ -23,7 +23,7 @@ import { MultiSedeService, Sede } from '../../../core/services/multi-sede.servic
   `
 })
 export class SelectorSedeComponent implements OnInit {
-  public multiSedeService = inject(MultiSedeService);
+  public readonly multiSedeService = inject(MultiSedeService);
   public sedes: Sede[] = [];
 
   ngOnInit() {

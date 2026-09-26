@@ -157,7 +157,7 @@
 
                     <div class="bg-white/[0.01] border border-white/5 rounded-2xl p-6 grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div class="space-y-2">
-                            <label class="text-[9px] font-black text-slate-400 uppercase tracking-widest block">Tipo de Ingreso</label>
+                            <span class="text-[9px] font-black text-slate-400 uppercase tracking-widest block">Tipo de Ingreso</span>
                             <div class="relative">
                                 <select aria-label="ModTipoIngreso()" [ngModel]="modTipoIngreso()" (ngModelChange)="modTipoIngreso.set($event)"
                                     class="w-full bg-white/5 border border-white/10 rounded-2xl px-5 py-3.5 text-xs text-white outline-none focus:border-amber-500 transition-all appearance-none cursor-pointer">
@@ -172,7 +172,7 @@
 
                         <!-- Dropdown de Seguro (solo si tipo es Seguro, Hospitalizacion o Emergencia) -->
                         <div class="space-y-2" *ngIf="modTipoIngreso() !== 'Particular'">
-                            <label class="text-[9px] font-black text-slate-400 uppercase tracking-widest block">Seleccionar Convenio</label>
+                            <span class="text-[9px] font-black text-slate-400 uppercase tracking-widest block">Seleccionar Convenio</span>
                             <div class="relative">
                                 <select aria-label="ModConvenioId()" [ngModel]="modConvenioId()" (ngModelChange)="modConvenioId.set($event)"
                                     class="w-full bg-white/5 border border-white/10 rounded-2xl px-5 py-3.5 text-xs text-white outline-none focus:border-amber-500 transition-all appearance-none cursor-pointer">

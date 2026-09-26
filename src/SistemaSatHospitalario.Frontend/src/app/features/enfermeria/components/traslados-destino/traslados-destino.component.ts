@@ -19,7 +19,7 @@ export enum TipoAltaEnum {
   templateUrl: './traslados-destino.component.html'
 })
 export class TrasladosDestinoComponent implements OnInit {
-  private http = inject(HttpClient);
+  private readonly http = inject(HttpClient);
 
   readonly icons = { AlertCircle, CheckCircle, AlertTriangle, X, LogOut, ArrowRight };
 

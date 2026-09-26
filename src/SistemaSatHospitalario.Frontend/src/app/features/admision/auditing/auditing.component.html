@@ -624,7 +624,7 @@
 
             <!-- Mapeo catálogo del servicio -->
             <div class="space-y-2">
-                <label class="text-[9px] font-black text-slate-400 uppercase tracking-widest block">Mapear a Servicio Clínico</label>
+                <span class="text-[9px] font-black text-slate-400 uppercase tracking-widest block">Mapear a Servicio Clínico</span>
                 <div class="relative">
                     <select aria-label="SelectedService()" [ngModel]="selectedService()" (ngModelChange)="selectService($event)"
                             class="w-full bg-white/5 border border-white/10 rounded-2xl px-5 py-3.5 text-xs text-white outline-none focus:border-white/20 transition-all appearance-none cursor-pointer">
@@ -639,7 +639,7 @@
 
             <!-- Médico Solicitante (Asignado por Admin) -->
             <div class="relative space-y-2">
-                <label class="text-[9px] font-black text-slate-400 uppercase tracking-widest block">Médico Solicitante (Para Honorarios)</label>
+                <span class="text-[9px] font-black text-slate-400 uppercase tracking-widest block">Médico Solicitante (Para Honorarios)</span>
                 <div class="relative">
                     <input aria-label="Escriba el nombre del médico" type="text" 
                            [ngModel]="doctorSearchTerm()"
@@ -666,12 +666,12 @@
             <!-- Precios editables -->
             <div *ngIf="selectedService()" class="grid grid-cols-2 gap-4 animate-fade-in">
                 <div class="space-y-1">
-                    <label class="text-[9px] font-black text-slate-400 uppercase tracking-widest block">Precio Clínico Aplicado ($)</label>
+                    <span class="text-[9px] font-black text-slate-400 uppercase tracking-widest block">Precio Clínico Aplicado ($)</span>
                     <input aria-label="OverridePrecio" type="number" [(ngModel)]="overridePrecio"
                            class="w-full bg-white/5 border border-white/10 rounded-2xl px-5 py-3 text-xs text-white focus:outline-none focus:border-white/20">
                 </div>
                 <div class="space-y-1">
-                    <label class="text-[9px] font-black text-slate-400 uppercase tracking-widest block">Honorario Médico Calculado ($)</label>
+                    <span class="text-[9px] font-black text-slate-400 uppercase tracking-widest block">Honorario Médico Calculado ($)</span>
                     <input aria-label="OverrideHonorario" type="number" [(ngModel)]="overrideHonorario"
                            class="w-full bg-white/5 border border-white/10 rounded-2xl px-5 py-3 text-xs text-white focus:outline-none focus:border-white/20">
                 </div>
@@ -706,7 +706,7 @@
             <div *ngIf="!cargarACuentaAbierta()" class="space-y-4 animate-fade-in">
                 <div class="grid grid-cols-2 gap-4">
                     <div class="space-y-1">
-                        <label class="text-[9px] font-black text-slate-400 uppercase tracking-widest block">Tipo de Ingreso</label>
+                        <span class="text-[9px] font-black text-slate-400 uppercase tracking-widest block">Tipo de Ingreso</span>
                         <div class="relative">
                             <select aria-label="TipoIngresoVal" [(ngModel)]="tipoIngresoVal"
                                     class="w-full bg-white/5 border border-white/10 rounded-2xl px-5 py-3 text-xs text-white outline-none appearance-none cursor-pointer">
@@ -721,7 +721,7 @@
 
                     <!-- Modality Selector for Hospitalizacion / Emergencia -->
                     <div *ngIf="tipoIngresoVal() === TIPOS_INGRESO.HOSPITALIZACION || tipoIngresoVal() === TIPOS_INGRESO.EMERGENCIA" class="space-y-1 animate-fade-in">
-                        <label class="text-[9px] font-black text-slate-400 uppercase tracking-widest block">Modalidad de Cobertura</label>
+                        <span class="text-[9px] font-black text-slate-400 uppercase tracking-widest block">Modalidad de Cobertura</span>
                         <div class="relative">
                             <select aria-label="ModalidadIngresoVal" [(ngModel)]="modalidadIngresoVal"
                                     class="w-full bg-white/5 border border-white/10 rounded-2xl px-5 py-3 text-xs text-white outline-none appearance-none cursor-pointer">
@@ -736,7 +736,7 @@
                 <!-- Convenio Selector -->
                 <div *ngIf="tipoIngresoVal() === TIPOS_INGRESO.SEGURO || ((tipoIngresoVal() === TIPOS_INGRESO.HOSPITALIZACION || tipoIngresoVal() === TIPOS_INGRESO.EMERGENCIA) && modalidadIngresoVal() === 'Convenio')"
                      class="space-y-1 animate-fade-in">
-                    <label class="text-[9px] font-black text-slate-400 uppercase tracking-widest block">Convenio de Seguros</label>
+                    <span class="text-[9px] font-black text-slate-400 uppercase tracking-widest block">Convenio de Seguros</span>
                     <div class="relative">
                         <select aria-label="ConvenioIdVal" [(ngModel)]="convenioIdVal"
                                 class="w-full bg-white/5 border border-white/10 rounded-2xl px-5 py-3 text-xs text-white outline-none appearance-none cursor-pointer">

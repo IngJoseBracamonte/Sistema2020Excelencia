@@ -50,8 +50,8 @@ export interface ControlCitaRow {
   providedIn: 'root'
 })
 export class ExpedienteService {
-  private http = inject(HttpClient);
-  private apiUrl = `${environment.apiUrl}/api/Expediente`;
+  private readonly http = inject(HttpClient);
+  private readonly apiUrl = `${environment.apiUrl}/api/Expediente`;
 
   getBillingReport(startDate?: string, endDate?: string, searchTerm?: string, filterType?: string, soloCompromiso?: boolean): Observable<ExpedienteFacturacionRow[]> {
     let url = `${this.apiUrl}/billing?`;

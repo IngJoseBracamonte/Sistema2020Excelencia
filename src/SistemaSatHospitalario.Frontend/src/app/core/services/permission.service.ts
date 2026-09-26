@@ -6,8 +6,8 @@ import { StorageService } from './storage.service';
   providedIn: 'root'
 })
 export class PermissionService {
-  private authService = inject(AuthService);
-  private storageService = inject(StorageService);
+  private readonly authService = inject(AuthService);
+  private readonly storageService = inject(StorageService);
 
   // Load permissions from storage initialy, then sync with auth
   private permissionsSignal = signal<string[]>(this.getPermissionsFromStorage());

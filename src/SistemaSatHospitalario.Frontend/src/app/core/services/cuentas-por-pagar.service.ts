@@ -8,8 +8,8 @@ import { OrdenCompraInventario, PagoProveedor, RegistrarPagoRequest } from '../m
   providedIn: 'root'
 })
 export class CuentasPorPagarService {
-  private http = inject(HttpClient);
-  private baseUrl = `${environment.apiUrl}/api/CuentasPorPagar`;
+  private readonly http = inject(HttpClient);
+  private readonly baseUrl = `${environment.apiUrl}/api/CuentasPorPagar`;
 
   getOrdenes(estado?: string, busqueda?: string, fechaDesde?: string, fechaHasta?: string): Observable<OrdenCompraInventario[]> {
     let params = new HttpParams();

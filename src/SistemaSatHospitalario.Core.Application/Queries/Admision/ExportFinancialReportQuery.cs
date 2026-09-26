@@ -72,7 +72,11 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 .ToListAsync(cancellationToken);
 
             var reportData = data.Select(x => {
-                var firstDetail = details.FirstOrDefault(d => d.CuentaServicioId == x.CuentaId);
+                string auditor = "N/A";
+                if (x.UsuarioAuditoriaId.HasValue && userMap.TryGetValue(x.UsuarioAuditoriaId.Value.ToString(), out var name))
+                {
+                    auditor = name;
+                }
                 
                 return new {
                     FechaEmision = x.FechaCreacion,
@@ -83,7 +87,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     x.Estado,
                     x.IsAudited,
                     x.FechaCreacion,
-                    UsuarioAuditoria = x.UsuarioAuditoriaId.HasValue && userMap.TryGetValue(x.UsuarioAuditoriaId.Value.ToString(), out var auditorName),
+                    UsuarioAuditoria = auditor,
                     x.FechaAuditoria,
                     Pagos = payments.Where(p => p.ReciboFactura.CuentaServicioId == x.CuentaId)
                                     .Select(p => new {

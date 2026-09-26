@@ -29,9 +29,9 @@ export type HistorialTab = 'ingresos' | 'compras' | 'pedidos' | 'envios' | 'desc
   templateUrl: './historiales.component.html'
 })
 export class HistorialesComponent implements OnInit {
-  private inventoryService = inject(InventoryService);
-  private cxpService = inject(CuentasPorPagarService);
-  private multiSedeService = inject(MultiSedeService);
+  private readonly inventoryService = inject(InventoryService);
+  private readonly cxpService = inject(CuentasPorPagarService);
+  private readonly multiSedeService = inject(MultiSedeService);
 
   public activeTab = signal<HistorialTab>('ingresos');
   public isLoading = signal<boolean>(false);

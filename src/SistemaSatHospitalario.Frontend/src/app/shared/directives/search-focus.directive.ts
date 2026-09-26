@@ -5,7 +5,7 @@ import { Directive, ElementRef, HostListener, inject } from '@angular/core';
   standalone: true
 })
 export class SearchFocusDirective {
-  private el = inject(ElementRef<HTMLInputElement>);
+  private readonly el = inject(ElementRef<HTMLInputElement>);
 
   @HostListener('window:keydown', ['$event'])
   onKeyDown(event: KeyboardEvent) {

@@ -357,12 +357,12 @@ import { PanelDetalleCirugiaComponent } from './panel-detalle-cirugia.component'
   `
 })
 export class PabellonGestionComponent implements OnInit {
-  private pabellonService = inject(PabellonService);
-  private medicoService = inject(MedicoService);
-  private patientService = inject(PatientService);
-  private multiSedeService = inject(MultiSedeService);
-  private http = inject(HttpClient);
-  private router = inject(Router);
+  private readonly pabellonService = inject(PabellonService);
+  private readonly medicoService = inject(MedicoService);
+  private readonly patientService = inject(PatientService);
+  private readonly multiSedeService = inject(MultiSedeService);
+  private readonly http = inject(HttpClient);
+  private readonly router = inject(Router);
 
   // Estados Reactivos con Signals
   public vistaModo = signal<'tablero' | 'calendario'>('tablero');

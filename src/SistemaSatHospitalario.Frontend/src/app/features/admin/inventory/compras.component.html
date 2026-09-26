@@ -79,14 +79,14 @@
       </div>
       <div class="space-y-4">
         <div>
-          <label class="block text-[9px] font-black text-slate-500 uppercase tracking-wider mb-1.5">Sede de Entrada</label>
+          <span class="block text-[9px] font-black text-slate-500 uppercase tracking-wider mb-1.5">Sede de Entrada</span>
           <select aria-label="SelectedSedeId()" [ngModel]="selectedSedeId()" (ngModelChange)="selectedSedeId.set($event)"
             class="w-full bg-black/30 border border-white/10 rounded-xl text-xs font-bold py-2.5 px-3 text-white focus:outline-none focus:border-primary/50 transition-all appearance-none">
             <option *ngFor="let s of sedes()" [value]="s.id" class="bg-surface-card">{{ s.nombre }}</option>
           </select>
         </div>
         <div class="relative">
-          <label class="block text-[9px] font-black text-slate-500 uppercase tracking-wider mb-1.5">Buscar Producto</label>
+          <span class="block text-[9px] font-black text-slate-500 uppercase tracking-wider mb-1.5">Buscar Producto</span>
           <div class="relative">
             <input aria-label="Escribe código, nombre o reactivo" type="text" [ngModel]="purchaseSearchTerm()" (ngModelChange)="onPurchaseSearchChange($event)"
               placeholder="Escribe código, nombre o reactivo..."
@@ -106,18 +106,18 @@
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-[9px] font-black text-slate-500 uppercase tracking-wider mb-1.5">Cantidad</label>
+            <span class="block text-[9px] font-black text-slate-500 uppercase tracking-wider mb-1.5">Cantidad</span>
             <input aria-label="PurchaseQty()" type="number" [ngModel]="purchaseQty()" (ngModelChange)="purchaseQty.set($event)" min="1"
               class="w-full bg-black/30 border border-white/10 rounded-xl text-xs font-black py-2.5 px-3 text-white focus:outline-none focus:border-primary/50 transition-all font-mono" />
           </div>
           <div>
-            <label class="block text-[9px] font-black text-slate-500 uppercase tracking-wider mb-1.5">Costo Unit. (USD)</label>
+            <span class="block text-[9px] font-black text-slate-500 uppercase tracking-wider mb-1.5">Costo Unit. (USD)</span>
             <input aria-label="PurchaseCost()" type="number" [ngModel]="purchaseCost()" (ngModelChange)="purchaseCost.set($event)" min="0" step="0.01"
               class="w-full bg-black/30 border border-white/10 rounded-xl text-xs font-black py-2.5 px-3 text-white focus:outline-none focus:border-primary/50 transition-all font-mono" />
           </div>
         </div>
         <div>
-          <label class="block text-[9px] font-black text-slate-500 uppercase tracking-wider mb-1.5">Vencimiento</label>
+          <span class="block text-[9px] font-black text-slate-500 uppercase tracking-wider mb-1.5">Vencimiento</span>
           <input aria-label="PurchaseVencimiento()" type="date" [ngModel]="purchaseVencimiento()" (ngModelChange)="purchaseVencimiento.set($event)"
             class="w-full bg-black/30 border border-white/10 rounded-xl text-xs font-black py-2.5 px-3 text-white focus:outline-none focus:border-primary/50 transition-all font-mono" />
         </div>
@@ -357,56 +357,56 @@
       <div class="space-y-4">
         <div class="grid grid-cols-2 gap-4">
           <div>
-            <label class="block text-[9px] font-black text-slate-500 uppercase tracking-wider mb-1.5">Código del Insumo</label>
+            <span class="block text-[9px] font-black text-slate-500 uppercase tracking-wider mb-1.5">Código del Insumo</span>
             <input aria-label="Ej: PM-500" type="text" [(ngModel)]="crudForm.codigo" [disabled]="isEditingCrud()" placeholder="Ej: PM-500"
               class="w-full bg-black/30 border border-white/10 rounded-xl text-xs font-black py-2.5 px-3 text-white focus:outline-none focus:border-primary/50 transition-all font-mono disabled:opacity-40 placeholder-slate-600" />
           </div>
           <div>
-            <label class="block text-[9px] font-black text-slate-500 uppercase tracking-wider mb-1.5">Categoría</label>
+            <span class="block text-[9px] font-black text-slate-500 uppercase tracking-wider mb-1.5">Categoría</span>
             <select aria-label="Seleccionar opción" class="w-full bg-black/30 border border-white/10 rounded-xl text-xs font-bold py-2.5 px-3 text-white focus:outline-none focus:border-primary/50 transition-all appearance-none">
               <option *ngFor="let cat of categories" [value]="cat" class="bg-surface-card">{{ cat }}</option>
             </select>
           </div>
         </div>
         <div>
-          <label class="block text-[9px] font-black text-slate-500 uppercase tracking-wider mb-1.5">Nombre Comercial / Producto</label>
+          <span class="block text-[9px] font-black text-slate-500 uppercase tracking-wider mb-1.5">Nombre Comercial / Producto</span>
           <input aria-label="Ej: Paracetamol + Ibuprofeno" type="text" [(ngModel)]="crudForm.nombre" placeholder="Ej: Paracetamol + Ibuprofeno"
             class="w-full bg-black/30 border border-white/10 rounded-xl text-xs font-black py-2.5 px-3 text-white focus:outline-none focus:border-primary/50 transition-all placeholder-slate-600" />
         </div>
         <div class="grid grid-cols-2 gap-4">
           <div>
-            <label class="block text-[9px] font-black text-slate-500 uppercase tracking-wider mb-1.5">Unidad de Medida (U.M.)</label>
+            <span class="block text-[9px] font-black text-slate-500 uppercase tracking-wider mb-1.5">Unidad de Medida (U.M.)</span>
             <select aria-label="UnidadMedidaBase" [(ngModel)]="crudForm.unidadMedidaBase" [disabled]="isEditingCrud()"
               class="w-full bg-black/30 border border-white/10 rounded-xl text-xs font-bold py-2.5 px-3 text-white focus:outline-none focus:border-primary/50 transition-all appearance-none disabled:opacity-40">
               <option *ngFor="let u of unidadesMedida" [value]="u" class="bg-surface-card">{{ u }}</option>
             </select>
           </div>
           <div>
-            <label class="block text-[9px] font-black text-slate-500 uppercase tracking-wider mb-1.5">Costo Unitario Base (USD)</label>
+            <span class="block text-[9px] font-black text-slate-500 uppercase tracking-wider mb-1.5">Costo Unitario Base (USD)</span>
             <input aria-label="CostoUnitarioBaseUSD" type="number" [(ngModel)]="crudForm.costoUnitarioBaseUSD" min="0" step="0.01"
               class="w-full bg-black/30 border border-white/10 rounded-xl text-xs font-black py-2.5 px-3 text-white focus:outline-none focus:border-primary/50 transition-all font-mono" />
           </div>
         </div>
         <div class="grid grid-cols-2 gap-4">
           <div *ngIf="!isEditingCrud()">
-            <label class="block text-[9px] font-black text-slate-500 uppercase tracking-wider mb-1.5">Stock Inicial</label>
+            <span class="block text-[9px] font-black text-slate-500 uppercase tracking-wider mb-1.5">Stock Inicial</span>
             <input aria-label="StockInicial" type="number" [(ngModel)]="crudForm.stockInicial" min="0"
               class="w-full bg-black/30 border border-white/10 rounded-xl text-xs font-black py-2.5 px-3 text-white focus:outline-none focus:border-primary/50 transition-all font-mono" />
           </div>
           <div [class.col-span-2]="isEditingCrud()">
-            <label class="block text-[9px] font-black text-slate-500 uppercase tracking-wider mb-1.5">Fecha Vencimiento</label>
+            <span class="block text-[9px] font-black text-slate-500 uppercase tracking-wider mb-1.5">Fecha Vencimiento</span>
             <input aria-label="FechaVencimiento" type="date" [(ngModel)]="crudForm.fechaVencimiento"
               class="w-full bg-black/30 border border-white/10 rounded-xl text-xs font-black py-2.5 px-3 text-white focus:outline-none focus:border-primary/50 transition-all font-mono" />
           </div>
         </div>
         <div>
-          <label class="block text-[9px] font-black text-slate-500 uppercase tracking-wider mb-1.5">Principios Activos / Reactivos (Fórmula)</label>
+          <span class="block text-[9px] font-black text-slate-500 uppercase tracking-wider mb-1.5">Principios Activos / Reactivos (Fórmula)</span>
           <input aria-label="Ej: Acetaminofén, Ibuprofeno (separados por coma)" type="text" [(ngModel)]="crudForm.reactivosCombinados"
             placeholder="Ej: Acetaminofén, Ibuprofeno (separados por coma)"
             class="w-full bg-black/30 border border-white/10 rounded-xl text-xs font-bold py-2.5 px-3 text-white focus:outline-none focus:border-primary/50 transition-all placeholder-slate-600" />
         </div>
         <div>
-          <label class="block text-[9px] font-black text-slate-500 uppercase tracking-wider mb-1.5">Indicaciones de Uso / Almacenamiento</label>
+          <span class="block text-[9px] font-black text-slate-500 uppercase tracking-wider mb-1.5">Indicaciones de Uso / Almacenamiento</span>
           <textarea aria-label="Ej: Conservar a menos de 25 grados" [(ngModel)]="crudForm.indicaciones" placeholder="Ej: Conservar a menos de 25 grados..." rows="2"
             class="w-full bg-black/30 border border-white/10 rounded-xl text-xs font-bold py-2.5 px-3 text-white focus:outline-none focus:border-primary/50 transition-all placeholder-slate-600 resize-none"></textarea>
         </div>

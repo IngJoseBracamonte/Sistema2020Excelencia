@@ -36,10 +36,10 @@ import {
     templateUrl: './sidebar.component.html'
 })
 export class SidebarComponent implements OnInit {
-    auth = inject(AuthService);
-    public permissionService = inject(PermissionService);
-    private router = inject(Router);
-    public systemVersion = environment.systemVersion;
+    readonly auth = inject(AuthService);
+    public readonly permissionService = inject(PermissionService);
+    private readonly router = inject(Router);
+    public readonly systemVersion = environment.systemVersion;
 
     public dropdownsOpen = signal({
         caja: false,

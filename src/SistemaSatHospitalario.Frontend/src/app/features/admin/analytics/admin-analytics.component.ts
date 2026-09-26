@@ -53,7 +53,7 @@ export type ChartOptions = {
   templateUrl: './admin-analytics.component.html'
 })
 export class AdminAnalyticsComponent implements OnInit {
-  private dashboardService = inject(DashboardService);
+  private readonly dashboardService = inject(DashboardService);
   
   public insights = signal<BusinessInsights | null>(null);
   public isLoading = signal<boolean>(false);

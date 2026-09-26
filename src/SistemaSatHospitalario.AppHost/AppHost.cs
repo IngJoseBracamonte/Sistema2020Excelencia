@@ -24,14 +24,14 @@ if (string.IsNullOrEmpty(builder.Configuration["DatabaseProvider"]))
 var useDocker = builder.Configuration.GetValue<bool>("UseDocker", false);
 
 // Parámetros de Base de Datos
-var systemConStr = builder.AddParameter("mysql-system-query", secret: true);
-var identityConStr = builder.AddParameter("mysql-identity-query", secret: true);
-var legacyConStr = builder.AddParameter("mysql-legacy-query", secret: true);
+builder.AddParameter("mysql-system-query", secret: true);
+builder.AddParameter("mysql-identity-query", secret: true);
+builder.AddParameter("mysql-legacy-query", secret: true);
 
 // Parámetros de Seguridad y Comunicaciones
-var jwtSecret = builder.AddParameter("jwt-secret", secret: true);
-var smtpUser = builder.AddParameter("smtp-user", secret: true);
-var smtpPass = builder.AddParameter("smtp-pass", secret: true);
+builder.AddParameter("jwt-secret", secret: true);
+builder.AddParameter("smtp-user", secret: true);
+builder.AddParameter("smtp-pass", secret: true);
 
 if (useDocker)
 {

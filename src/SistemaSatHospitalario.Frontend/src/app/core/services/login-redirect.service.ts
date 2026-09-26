@@ -10,7 +10,7 @@ export interface RedirectStrategy {
   providedIn: 'root'
 })
 export class LoginRedirectService {
-  private authService = inject(AuthService);
+  private readonly authService = inject(AuthService);
 
   private readonly strategies: RedirectStrategy[] = [
     {

@@ -8,19 +8,19 @@
 
     <div class="grid grid-cols-1 md:grid-cols-2 gap-8 bg-black/20 p-8 rounded-[2rem] border border-white/5">
         <div class="space-y-2">
-            <label class="text-[9px] font-black text-slate-500 uppercase tracking-widest ml-1">Método de Pago</label>
+            <span class="text-[9px] font-black text-slate-500 uppercase tracking-widest ml-1">Método de Pago</span>
             <select aria-label="MetodoPago" [(ngModel)]="currentPago.metodoPago" 
                 class="w-full bg-surface border border-white/5 rounded-2xl px-5 py-4 text-xs font-black text-white focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 outline-none transition-all uppercase appearance-none cursor-pointer">
                 <option *ngFor="let m of metodosDisponibles()" [value]="m.value">{{ m.name }}</option>
             </select>
         </div>
         <div class="space-y-2">
-            <label class="text-[9px] font-black text-slate-500 uppercase tracking-widest ml-1">Referencia / Observación</label>
+            <span class="text-[9px] font-black text-slate-500 uppercase tracking-widest ml-1">Referencia / Observación</span>
             <input aria-label="Ej: 4567 / NA" type="text" [(ngModel)]="currentPago.referenciaBancaria" placeholder="Ej: 4567 / NA"
                 class="w-full bg-surface border border-white/5 rounded-2xl px-5 py-4 text-xs font-black text-white focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 outline-none transition-all placeholder:text-slate-700">
         </div>
         <div class="md:col-span-2 space-y-2">
-            <label class="text-[9px] font-black text-slate-500 uppercase tracking-widest ml-1">Monto en Moneda Elegida</label>
+            <span class="text-[9px] font-black text-slate-500 uppercase tracking-widest ml-1">Monto en Moneda Elegida</span>
             <div class="relative">
                 <div class="absolute left-4 top-1/2 -translate-y-1/2 text-emerald-400 font-black text-lg pointer-events-none">
                     {{ isBs() ? 'Bs.' : '$' }}

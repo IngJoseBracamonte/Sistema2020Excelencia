@@ -56,8 +56,8 @@ export interface PatientHistory {
   providedIn: 'root'
 })
 export class PatientService {
-  private http = inject(HttpClient);
-  private apiUrl = `${environment.apiUrl}/api/Patient`;
+  private readonly http = inject(HttpClient);
+  private readonly apiUrl = `${environment.apiUrl}/api/Patient`;
 
   searchPatients(term: string): Observable<PatientRecord[]> {
     return this.http.get<PatientRecord[]>(`${this.apiUrl}/search?term=${term}`);

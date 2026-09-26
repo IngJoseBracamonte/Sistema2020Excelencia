@@ -71,7 +71,7 @@ describe('StockMultisedeComponent', () => {
   it('debe cargar stock consolidado global al seleccionar TODAS', () => {
     component.onSedeChange('TODAS');
     expect(inventoryServiceMock.getStockConsolidado).toHaveBeenCalled();
-    expect(component.stockItems().length).toBe(1);
+    expect(component.stockItems()).toHaveSize(1);
     expect(component.stockItems()[0].stockActual).toBe(25);
   });
 

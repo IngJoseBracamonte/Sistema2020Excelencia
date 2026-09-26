@@ -74,9 +74,9 @@ export interface BusinessInsights {
   providedIn: 'root'
 })
 export class DashboardService {
-  private http = inject(HttpClient);
-  private auth = inject(AuthService);
-  private baseUrl = `${environment.apiUrl}/api/Dashboard`;
+  private readonly http = inject(HttpClient);
+  private readonly auth = inject(AuthService);
+  private readonly baseUrl = `${environment.apiUrl}/api/Dashboard`;
 
   getInsights(): Observable<BusinessInsights> {
     // El rol se envía para que el Backend filtre la información sensible

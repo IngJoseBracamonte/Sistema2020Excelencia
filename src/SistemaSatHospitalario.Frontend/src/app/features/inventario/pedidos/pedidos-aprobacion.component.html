@@ -55,9 +55,9 @@
 
       <!-- 1. MultiSelect de Filtro por ÁREA -->
       <div class="lg:col-span-4 relative">
-        <label class="block text-[9px] font-black uppercase tracking-widest text-slate-400 mb-1">
+        <span class="block text-[9px] font-black uppercase tracking-widest text-slate-400 mb-1">
           📍 Filtrar por Área / Sede Solicitante
-        </label>
+        </span>
         <button 
           type="button"
           (click)="showAreaDropdown.set(!showAreaDropdown())"
@@ -96,9 +96,9 @@
 
       <!-- 2. Filtro Fecha Desde -->
       <div class="lg:col-span-3">
-        <label class="block text-[9px] font-black uppercase tracking-widest text-slate-400 mb-1">
+        <span class="block text-[9px] font-black uppercase tracking-widest text-slate-400 mb-1">
           📅 Fecha Desde
-        </label>
+        </span>
         <input aria-label="FechaDesde()" 
           type="date"
           [ngModel]="fechaDesde()"
@@ -109,9 +109,9 @@
 
       <!-- 3. Filtro Fecha Hasta -->
       <div class="lg:col-span-3">
-        <label class="block text-[9px] font-black uppercase tracking-widest text-slate-400 mb-1">
+        <span class="block text-[9px] font-black uppercase tracking-widest text-slate-400 mb-1">
           📅 Fecha Hasta
-        </label>
+        </span>
         <input aria-label="FechaHasta()" 
           type="date"
           [ngModel]="fechaHasta()"
@@ -240,7 +240,7 @@
           <!-- Caja de Observación de Despacho -->
           <div class="pt-2 border-t border-white/5">
             <div class="flex justify-between items-center mb-1">
-              <label class="text-[10px] font-black uppercase tracking-wider flex items-center gap-1"
+              <span class="text-[10px] font-black uppercase tracking-wider flex items-center gap-1"
                 [ngClass]="isObservacionRequired(ped.id, det.id, det.cantidadSolicitada) ? 'text-rose-400 font-black' : 'text-slate-400'">
                 <span>Observación de Despacho</span>
                 <span *ngIf="isObservacionRequired(ped.id, det.id, det.cantidadSolicitada)" class="text-[9px] bg-rose-500/20 text-rose-400 border border-rose-500/30 px-2 py-0.5 rounded-md">
@@ -249,7 +249,7 @@
                 <span *ngIf="!isObservacionRequired(ped.id, det.id, det.cantidadSolicitada)" class="text-[9px] text-slate-500">
                   (Opcional)
                 </span>
-              </label>
+              </span>
             </div>
             <textarea aria-label="Indique la justificación del despacho o motivo del ajuste" 
               [ngModel]="getObservacionItem(ped.id, det.id)"
@@ -380,7 +380,7 @@
       </div>
 
       <div>
-        <label class="text-[10px] font-black uppercase tracking-wider text-slate-400">Motivo de Rechazo (Auditoría Obligatoria)</label>
+        <span class="text-[10px] font-black uppercase tracking-wider text-slate-400">Motivo de Rechazo (Auditoría Obligatoria)</span>
         <textarea aria-label="Describa la razón del rechazo" 
           [ngModel]="motivoRechazo()"
           (ngModelChange)="motivoRechazo.set($event)"

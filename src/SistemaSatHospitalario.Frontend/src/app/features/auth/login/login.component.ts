@@ -31,10 +31,10 @@ export class LoginComponent {
     EyeOff
   };
   
-  private fb = inject(FormBuilder);
-  private authService = inject(AuthService);
-  private router = inject(Router);
-  private redirectService = inject(LoginRedirectService);
+  private readonly fb = inject(FormBuilder);
+  private readonly authService = inject(AuthService);
+  private readonly router = inject(Router);
+  private readonly redirectService = inject(LoginRedirectService);
 
   loginForm = this.fb.group({
     username: ['', [Validators.required]],

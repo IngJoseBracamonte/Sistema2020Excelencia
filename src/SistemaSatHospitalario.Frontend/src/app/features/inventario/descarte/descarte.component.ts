@@ -23,8 +23,8 @@ import { MultiSedeService, Sede } from '../../../core/services/multi-sede.servic
   templateUrl: './descarte.component.html'
 })
 export class DescarteComponent implements OnInit {
-  private inventoryService = inject(InventoryService);
-  public multiSedeService = inject(MultiSedeService);
+  private readonly inventoryService = inject(InventoryService);
+  public readonly multiSedeService = inject(MultiSedeService);
 
   @ViewChild('descarteSearchInput') descarteSearchInput!: ElementRef<HTMLInputElement>;
 

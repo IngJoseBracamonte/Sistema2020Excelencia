@@ -106,7 +106,7 @@ import { LucideAngularModule, Menu, X } from 'lucide-angular';
   `]
 })
 export class UserLayoutComponent {
-  layoutService = inject(LayoutService);
+  readonly layoutService = inject(LayoutService);
   icons = {
     Menu,
     X

@@ -21,8 +21,8 @@ export interface PriceAuditLog {
   providedIn: 'root'
 })
 export class AuditService {
-  private http = inject(HttpClient);
-  private apiUrl = `${environment.apiUrl}/api/settings/audit/precios`;
+  private readonly http = inject(HttpClient);
+  private readonly apiUrl = `${environment.apiUrl}/api/settings/audit/precios`;
 
   getPriceAuditLogs(desde?: string, hasta?: string): Observable<PriceAuditLog[]> {
     let params = new HttpParams();

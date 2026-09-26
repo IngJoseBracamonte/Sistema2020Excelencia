@@ -234,8 +234,8 @@ export class GestionConsumoModalComponent implements OnInit {
   @Output() cerrarModal = new EventEmitter<void>();
   @Output() datosActualizados = new EventEmitter<void>();
 
-  private pabellonService = inject(PabellonService);
-  private inventoryService = inject(InventoryService);
+  private readonly pabellonService = inject(PabellonService);
+  private readonly inventoryService = inject(InventoryService);
 
   public detalle = signal<OrdenCirugiaDetalle | null>(null);
   public activeTab = signal<'devolucion' | 'carrito' | 'logs'>('devolucion');
