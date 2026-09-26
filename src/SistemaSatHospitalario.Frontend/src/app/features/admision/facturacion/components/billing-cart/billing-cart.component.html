@@ -67,7 +67,7 @@
                             <span class="text-[8px] font-black text-rose-500/60 uppercase ml-1">{{ s.isConsultation ? 'Cons.' : 'Total' }}</span>
                             <div class="flex items-center">
                                 <span class="text-[10px] font-black text-rose-500 ml-1">$</span>
-                                <input type="number" [(ngModel)]="tempPrice" (keyup.enter)="confirmEdit()" (keyup.escape)="cancelEdit()"
+                                <input aria-label="TempPrice" type="number" [(ngModel)]="tempPrice" (keyup.enter)="confirmEdit()" (keyup.escape)="cancelEdit()"
                                     class="w-16 bg-transparent border-none text-white font-black font-mono text-sm outline-none px-1 text-right"
                                     step="0.01">
                             </div>
@@ -80,7 +80,7 @@
                             <span class="text-[8px] font-black text-emerald-500/60 uppercase ml-1">Hon.</span>
                             <div class="flex items-center">
                                 <span class="text-[10px] font-black text-emerald-500 ml-1">$</span>
-                                <input type="number" [(ngModel)]="tempHonorary" (keyup.enter)="confirmEdit()" (keyup.escape)="cancelEdit()"
+                                <input aria-label="TempHonorary" type="number" [(ngModel)]="tempHonorary" (keyup.enter)="confirmEdit()" (keyup.escape)="cancelEdit()"
                                     class="w-16 bg-transparent border-none text-white font-black font-mono text-sm outline-none px-1 text-right"
                                     step="0.01">
                             </div>

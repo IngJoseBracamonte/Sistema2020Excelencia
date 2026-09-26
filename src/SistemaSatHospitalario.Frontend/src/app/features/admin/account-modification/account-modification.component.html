@@ -39,7 +39,7 @@
                 
                 <div class="flex flex-col gap-3">
                     <div class="relative">
-                        <input type="text" [ngModel]="searchTerm()" (ngModelChange)="searchTerm.set($event)" (keyup.enter)="searchAccounts()"
+                        <input aria-label="Buscar por Nombre o Cédula" type="text" [ngModel]="searchTerm()" (ngModelChange)="searchTerm.set($event)" (keyup.enter)="searchAccounts()"
                             placeholder="Buscar por Nombre o Cédula..."
                             class="w-full pl-12 pr-4 py-3 bg-white/5 border border-white/10 rounded-2xl focus:border-amber-500 focus:ring-0 font-bold text-sm text-white placeholder:text-slate-600 uppercase transition-all">
                         <lucide-icon [name]="icons.Search"
@@ -60,7 +60,7 @@
                     <h3 class="text-xs font-black text-slate-400 uppercase tracking-[0.2em]">Resultados</h3>
                 </div>
                 <div class="max-h-[500px] overflow-y-auto divide-y divide-white/5">
-                    <div *ngFor="let acc of accounts()" (click)="selectAccount(acc)"
+                    <div (keydown.enter)="selectAccount(acc)" tabindex="0" role="button" aria-label="Acción interactiva" *ngFor="let acc of accounts()" (click)="selectAccount(acc)"
                         [ngClass]="selectedAccount()?.cuentaId === acc.cuentaId ? 'bg-amber-500/10 border-amber-500' : 'border-transparent'"
                         class="p-5 hover:bg-white/[0.04] cursor-pointer transition-all space-y-2 border-l-2">
                         
@@ -125,7 +125,7 @@
 
                         <!-- Buscador de paciente destino -->
                         <div class="relative">
-                            <input type="text" [ngModel]="patientSearchTerm()" (ngModelChange)="patientSearchTerm.set($event); searchTargetPatients()"
+                            <input aria-label="Buscar paciente destino por nombre o cédula" type="text" [ngModel]="patientSearchTerm()" (ngModelChange)="patientSearchTerm.set($event); searchTargetPatients()"
                                 placeholder="Buscar paciente destino por nombre o cédula..."
                                 class="w-full bg-white/5 border border-white/10 rounded-2xl px-5 py-3.5 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-500 transition-all uppercase">
                             
@@ -139,7 +139,7 @@
                         <!-- Dropdown de Pacientes Encontrados -->
                         <div *ngIf="foundPatients().length > 0" 
                             class="absolute z-50 w-[400px] mt-1 bg-[#152035] border border-white/10 rounded-2xl shadow-2xl max-h-48 overflow-y-auto divide-y divide-white/5">
-                            <div *ngFor="let p of foundPatients()" (click)="selectTargetPatient(p)"
+                            <div (keydown.enter)="selectTargetPatient(p)" tabindex="0" role="button" aria-label="Acción interactiva" *ngFor="let p of foundPatients()" (click)="selectTargetPatient(p)"
                                 class="p-4 hover:bg-white/5 cursor-pointer text-xs text-white uppercase font-bold flex justify-between items-center transition-all">
                                 <span>{{ p.nombre }}</span>
                                 <span class="text-[9px] text-slate-400 font-mono">{{ p.cedula }}</span>
@@ -159,7 +159,7 @@
                         <div class="space-y-2">
                             <label class="text-[9px] font-black text-slate-400 uppercase tracking-widest block">Tipo de Ingreso</label>
                             <div class="relative">
-                                <select [ngModel]="modTipoIngreso()" (ngModelChange)="modTipoIngreso.set($event)"
+                                <select aria-label="ModTipoIngreso()" [ngModel]="modTipoIngreso()" (ngModelChange)="modTipoIngreso.set($event)"
                                     class="w-full bg-white/5 border border-white/10 rounded-2xl px-5 py-3.5 text-xs text-white outline-none focus:border-amber-500 transition-all appearance-none cursor-pointer">
                                     <option value="Particular">PARTICULAR</option>
                                     <option value="Seguro">CONVENIO / SEGURO</option>
@@ -174,7 +174,7 @@
                         <div class="space-y-2" *ngIf="modTipoIngreso() !== 'Particular'">
                             <label class="text-[9px] font-black text-slate-400 uppercase tracking-widest block">Seleccionar Convenio</label>
                             <div class="relative">
-                                <select [ngModel]="modConvenioId()" (ngModelChange)="modConvenioId.set($event)"
+                                <select aria-label="ModConvenioId()" [ngModel]="modConvenioId()" (ngModelChange)="modConvenioId.set($event)"
                                     class="w-full bg-white/5 border border-white/10 rounded-2xl px-5 py-3.5 text-xs text-white outline-none focus:border-amber-500 transition-all appearance-none cursor-pointer">
                                     <option [ngValue]="null">SELECCIONE CONVENIO...</option>
                                     <option *ngFor="let conv of convenios()" [ngValue]="conv.id">
@@ -226,7 +226,7 @@
                                     <td class="px-6 py-3">
                                         <div class="relative flex items-center">
                                             <span class="absolute left-3 text-slate-600 font-bold">$</span>
-                                            <input type="number" [ngModel]="editedPrices()[det.id]?.precio"
+                                            <input aria-label="Precio" type="number" [ngModel]="editedPrices()[det.id]?.precio"
                                                 (ngModelChange)="updatePriceEdit(det.id, 'precio', $event)"
                                                 class="w-full pl-8 pr-3 py-2 bg-white/5 border border-white/10 rounded-xl text-right text-white font-mono font-bold focus:border-amber-500 focus:ring-0">
                                         </div>
@@ -235,7 +235,7 @@
                                     <td class="px-6 py-3">
                                         <div class="relative flex items-center">
                                             <span class="absolute left-3 text-slate-600 font-bold">$</span>
-                                            <input type="number" [ngModel]="editedPrices()[det.id]?.honorario"
+                                            <input aria-label="Honorario" type="number" [ngModel]="editedPrices()[det.id]?.honorario"
                                                 (ngModelChange)="updatePriceEdit(det.id, 'honorario', $event)"
                                                 class="w-full pl-8 pr-3 py-2 bg-white/5 border border-white/10 rounded-xl text-right text-white font-mono font-bold focus:border-amber-500 focus:ring-0">
                                         </div>

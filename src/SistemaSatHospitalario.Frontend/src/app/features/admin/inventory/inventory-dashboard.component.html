@@ -17,7 +17,7 @@
             <!-- Local Sede Dropdown -->
             <div class="flex items-center gap-2" *ngIf="sedes().length > 0">
                 <label class="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Almacén/Sede:</label>
-                <select 
+                <select aria-label="SelectedSede()" 
                     [ngModel]="selectedSede()" 
                     (ngModelChange)="onSedeChange($event)"
                     class="bg-white/5 border border-white/10 rounded-xl text-xs py-2 px-3 focus:outline-none focus:border-primary transition-all cursor-pointer text-white"
@@ -116,7 +116,7 @@
                 <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-muted">
                     <lucide-icon [name]="icons.Search" class="w-4 h-4"></lucide-icon>
                 </span>
-                <input type="text" [ngModel]="searchQuery()" (ngModelChange)="searchQuery.set($event)"
+                <input aria-label="Buscar por código o nombre del insumo" type="text" [ngModel]="searchQuery()" (ngModelChange)="searchQuery.set($event)"
                     placeholder="Buscar por código o nombre del insumo..."
                     class="w-full pl-10 pr-4 py-2.5 bg-surface-card border border-glass-border rounded-xl text-xs font-bold placeholder-muted focus:outline-none focus:border-primary/50 text-main transition-all">
             </div>
@@ -193,7 +193,7 @@
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div class="space-y-2">
                         <label class="text-[10px] font-black uppercase text-muted tracking-wider">Seleccionar Insumo *</label>
-                        <select [ngModel]="movementForm().insumoId" (ngModelChange)="movementForm().insumoId = $event" name="insumoId" required
+                        <select aria-label="InsumoId" [ngModel]="movementForm().insumoId" (ngModelChange)="movementForm().insumoId = $event" name="insumoId" required
                             class="w-full px-3 py-2.5 bg-surface-card border border-glass-border rounded-xl text-xs font-bold focus:outline-none focus:border-primary text-main">
                             <option value="" disabled>Seleccione un insumo...</option>
                             <option *ngFor="let item of insumos()" [value]="item.id">
@@ -204,7 +204,7 @@
 
                     <div class="space-y-2">
                         <label class="text-[10px] font-black uppercase text-muted tracking-wider">Tipo de Movimiento *</label>
-                        <select [ngModel]="movementForm().tipoMovimiento" (ngModelChange)="movementForm().tipoMovimiento = $event" name="tipoMovimiento" required
+                        <select aria-label="TipoMovimiento" [ngModel]="movementForm().tipoMovimiento" (ngModelChange)="movementForm().tipoMovimiento = $event" name="tipoMovimiento" required
                             class="w-full px-3 py-2.5 bg-surface-card border border-glass-border rounded-xl text-xs font-bold focus:outline-none focus:border-primary text-main">
                             <option value="Ingreso">Ingreso (Entrada/Compra)</option>
                             <option value="Descarte">Descarte (Vencimiento/Dañado)</option>
@@ -215,13 +215,13 @@
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div class="space-y-2">
                         <label class="text-[10px] font-black uppercase text-muted tracking-wider">Cantidad *</label>
-                        <input type="number" step="any" [ngModel]="movementForm().cantidadOriginal" (ngModelChange)="movementForm().cantidadOriginal = $event" name="cantidadOriginal" required
+                        <input aria-label="CantidadOriginal" type="number" step="any" [ngModel]="movementForm().cantidadOriginal" (ngModelChange)="movementForm().cantidadOriginal = $event" name="cantidadOriginal" required
                             class="w-full px-3 py-2.5 bg-surface-card border border-glass-border rounded-xl text-xs font-bold focus:outline-none focus:border-primary text-main">
                     </div>
 
                     <div class="space-y-2">
                         <label class="text-[10px] font-black uppercase text-muted tracking-wider">Unidad de Medida Original *</label>
-                        <select [ngModel]="movementForm().unidadMedidaOriginal" (ngModelChange)="movementForm().unidadMedidaOriginal = $event" name="unidadMedidaOriginal" required
+                        <select aria-label="UnidadMedidaOriginal" [ngModel]="movementForm().unidadMedidaOriginal" (ngModelChange)="movementForm().unidadMedidaOriginal = $event" name="unidadMedidaOriginal" required
                             class="w-full px-3 py-2.5 bg-surface-card border border-glass-border rounded-xl text-xs font-bold focus:outline-none focus:border-primary text-main">
                             <option *ngFor="let u of unidadesMedida" [value]="u">{{ u }}</option>
                         </select>
@@ -230,7 +230,7 @@
 
                 <div class="space-y-2">
                     <label class="text-[10px] font-black uppercase text-muted tracking-wider">Motivo / Justificación *</label>
-                    <textarea [ngModel]="movementForm().motivo" (ngModelChange)="movementForm().motivo = $event" name="motivo" required rows="3"
+                    <textarea aria-label="Describa el motivo del descarte o el número de factura/proveedor del ingreso" [ngModel]="movementForm().motivo" (ngModelChange)="movementForm().motivo = $event" name="motivo" required rows="3"
                         placeholder="Describa el motivo del descarte o el número de factura/proveedor del ingreso..."
                         class="w-full px-3 py-2.5 bg-surface-card border border-glass-border rounded-xl text-xs font-bold focus:outline-none focus:border-primary text-main"></textarea>
                 </div>
@@ -280,7 +280,7 @@
                             </td>
                             <td class="p-4 text-right text-muted">{{ item.stockActual | number:'1.2-4' }}</td>
                             <td class="p-4 text-center">
-                                <input type="number" step="any" [value]="physicalCounts()[item.id]"
+                                <input aria-label="Cantidad o monto" type="number" step="any" [value]="physicalCounts()[item.id]"
                                     (input)="setPhysicalCount(item.id, $event)"
                                     class="w-full text-center px-2 py-1.5 bg-surface-card border border-glass-border rounded-lg text-xs font-bold text-main focus:outline-none focus:border-primary">
                             </td>
@@ -311,7 +311,7 @@
         <div class="glass-card p-6 border border-glass-border rounded-2xl space-y-4">
             <div class="space-y-2">
                 <label class="text-[10px] font-black uppercase text-muted tracking-wider font-bold">Observaciones del Cierre</label>
-                <textarea [ngModel]="closingObservations()" (ngModelChange)="closingObservations.set($event)" rows="3"
+                <textarea aria-label="Escriba los comentarios o aclaraciones de las discrepancias halladas" [ngModel]="closingObservations()" (ngModelChange)="closingObservations.set($event)" rows="3"
                     placeholder="Escriba los comentarios o aclaraciones de las discrepancias halladas..."
                     class="w-full px-3 py-2.5 bg-surface-card border border-glass-border rounded-xl text-xs font-bold focus:outline-none focus:border-primary text-main"></textarea>
             </div>
@@ -333,7 +333,7 @@
             <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-muted">
                 <lucide-icon [name]="icons.Search" class="w-4 h-4"></lucide-icon>
             </span>
-            <input type="text" [ngModel]="movementSearchQuery()" (ngModelChange)="movementSearchQuery.set($event)"
+            <input aria-label="Buscar por insumo, tipo, operador o motivo" type="text" [ngModel]="movementSearchQuery()" (ngModelChange)="movementSearchQuery.set($event)"
                 placeholder="Buscar por insumo, tipo, operador o motivo..."
                 class="w-full pl-10 pr-4 py-2.5 bg-surface-card border border-glass-border rounded-xl text-xs font-bold placeholder-muted focus:outline-none focus:border-primary/50 text-main transition-all">
         </div>
@@ -405,14 +405,14 @@
         <form (ngSubmit)="saveInsumo()" class="p-6 space-y-4">
             <div class="space-y-2">
                 <label class="text-[10px] font-black uppercase text-muted tracking-wider">Código del Insumo *</label>
-                <input type="text" [disabled]="isEditingInsumo()" [ngModel]="insumoForm().codigo" (ngModelChange)="insumoForm().codigo = $event" name="codigo" required
+                <input aria-label="Ej: INS-001, AGU-05" type="text" [disabled]="isEditingInsumo()" [ngModel]="insumoForm().codigo" (ngModelChange)="insumoForm().codigo = $event" name="codigo" required
                     placeholder="Ej: INS-001, AGU-05"
                     class="w-full px-3 py-2 bg-surface-card border border-glass-border rounded-xl text-xs font-bold focus:outline-none focus:border-primary text-main">
             </div>
 
             <div class="space-y-2">
                 <label class="text-[10px] font-black uppercase text-muted tracking-wider">Nombre del Insumo *</label>
-                <input type="text" [ngModel]="insumoForm().nombre" (ngModelChange)="insumoForm().nombre = $event" name="nombre" required
+                <input aria-label="Ej: Jeringa 5cc, Alcohol Antiséptico" type="text" [ngModel]="insumoForm().nombre" (ngModelChange)="insumoForm().nombre = $event" name="nombre" required
                     placeholder="Ej: Jeringa 5cc, Alcohol Antiséptico"
                     class="w-full px-3 py-2 bg-surface-card border border-glass-border rounded-xl text-xs font-bold focus:outline-none focus:border-primary text-main">
             </div>
@@ -420,13 +420,13 @@
             <div class="grid grid-cols-2 gap-4">
                 <div class="space-y-2" *ngIf="!isEditingInsumo()">
                     <label class="text-[10px] font-black uppercase text-muted tracking-wider">Stock Inicial</label>
-                    <input type="number" step="any" [ngModel]="insumoForm().stockInicial" (ngModelChange)="insumoForm().stockInicial = $event" name="stockInicial"
+                    <input aria-label="StockInicial" type="number" step="any" [ngModel]="insumoForm().stockInicial" (ngModelChange)="insumoForm().stockInicial = $event" name="stockInicial"
                         class="w-full px-3 py-2 bg-surface-card border border-glass-border rounded-xl text-xs font-bold focus:outline-none focus:border-primary text-main">
                 </div>
 
                 <div class="space-y-2" *ngIf="!isEditingInsumo()">
                     <label class="text-[10px] font-black uppercase text-muted tracking-wider">Unidad Medida Base *</label>
-                    <select [ngModel]="insumoForm().unidadMedidaBase" (ngModelChange)="insumoForm().unidadMedidaBase = $event" name="unidadMedidaBase" required
+                    <select aria-label="UnidadMedidaBase" [ngModel]="insumoForm().unidadMedidaBase" (ngModelChange)="insumoForm().unidadMedidaBase = $event" name="unidadMedidaBase" required
                         class="w-full px-3 py-2 bg-surface-card border border-glass-border rounded-xl text-xs font-bold focus:outline-none focus:border-primary text-main">
                         <option value="UNIDAD">UNIDAD (Count)</option>
                         <option value="ML">ML (Volume)</option>
@@ -437,7 +437,7 @@
 
             <div class="space-y-2">
                 <label class="text-[10px] font-black uppercase text-muted tracking-wider">Costo Unitario Base USD *</label>
-                <input type="number" step="any" [ngModel]="insumoForm().costoUnitarioBaseUSD" (ngModelChange)="insumoForm().costoUnitarioBaseUSD = $event" name="costoUnitarioBaseUSD" required
+                <input aria-label="Costo por Unidad Base en USD" type="number" step="any" [ngModel]="insumoForm().costoUnitarioBaseUSD" (ngModelChange)="insumoForm().costoUnitarioBaseUSD = $event" name="costoUnitarioBaseUSD" required
                     placeholder="Costo por Unidad Base en USD"
                     class="w-full px-3 py-2 bg-surface-card border border-glass-border rounded-xl text-xs font-bold focus:outline-none focus:border-primary text-main">
             </div>

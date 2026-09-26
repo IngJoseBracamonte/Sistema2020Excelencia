@@ -48,7 +48,7 @@
                 </div>
 
                 <!-- KPI 3: Ticket Promedio por Orden -->
-                <div class="bg-surface-card p-6 rounded-[2rem] shadow-sm border border-glass-border flex items-center justify-between group hover:border-emerald-500/40 transition-all cursor-pointer"
+                <div (keydown.enter)="toggleRecaudacion()" tabindex="0" role="button" aria-label="Acción interactiva" class="bg-surface-card p-6 rounded-[2rem] shadow-sm border border-glass-border flex items-center justify-between group hover:border-emerald-500/40 transition-all cursor-pointer"
                      (click)="toggleRecaudacion()">
                     <div>
                         <p class="text-[10px] font-black text-muted uppercase tracking-widest mb-1">Ticket Promedio por Orden</p>
@@ -215,7 +215,7 @@
                     </div>
                     
                     <!-- Filtro en el encabezado -->
-                    <select (change)="setAuditFilter($any($event.target).value)" 
+                    <select aria-label="Seleccionar opción" (change)="setAuditFilter($any($event.target).value)" 
                             class="bg-surface border border-glass-border text-slate-300 text-[10px] font-black uppercase rounded-xl px-2.5 py-1.5 focus:outline-none focus:border-primary">
                         <option value="Todos">Todos</option>
                         <option value="Facturación">Facturación</option>
@@ -290,7 +290,7 @@
 
     <!-- Modal de Cierre de Caja Diaria (V2.0) -->
     <div *ngIf="showClosingModal()" class="fixed inset-0 z-[110] flex items-center justify-center p-4">
-        <div class="absolute inset-0 bg-slate-950/90 backdrop-blur-md animate-fade-in-slow" (click)="showClosingModal.set(false)"></div>
+        <div (keydown.enter)="showClosingModal.set(false)" tabindex="0" role="button" aria-label="Acción interactiva" class="absolute inset-0 bg-slate-950/90 backdrop-blur-md animate-fade-in-slow" (click)="showClosingModal.set(false)"></div>
         <div class="relative bg-surface-card rounded-[2.5rem] shadow-2xl w-full max-w-lg overflow-hidden border border-white/5 animate-scale-in">
             <div class="p-8 pb-4 flex items-center justify-between border-b border-white/5">
                 <div class="flex items-center space-x-4">

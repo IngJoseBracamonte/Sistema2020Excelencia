@@ -46,7 +46,7 @@
     <div class="px-0 animate-fade-in-up">
         <div class="flex flex-col md:flex-row items-stretch bg-white/[0.02] border border-white/5 rounded-[2rem] p-2 gap-2 relative overflow-hidden group">
             <div class="relative flex-[1.5] min-w-[250px]">
-                <input type="text" [ngModel]="searchTerm()" (ngModelChange)="searchTerm.set($event)" (keyup.enter)="refresh()"
+                <input aria-label="Buscar Paciente o Cédula" type="text" [ngModel]="searchTerm()" (ngModelChange)="searchTerm.set($event)" (keyup.enter)="refresh()"
                     placeholder="Buscar Paciente o Cédula..."
                     class="w-full pl-20 pr-4 py-3 bg-transparent border-none focus:ring-0 font-bold text-sm tracking-tight text-white placeholder:text-slate-600 uppercase">
                 <lucide-icon [name]="icons.Search" class="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-slate-500"></lucide-icon>
@@ -57,7 +57,7 @@
             <div class="flex items-center gap-4 px-4 flex-1 justify-around">
                 <div class="flex flex-col relative group">
                     <span class="text-[7px] font-black text-indigo-500 uppercase tracking-widest mb-0.5">Desde</span>
-                    <input type="date" [ngModel]="startDate()" (ngModelChange)="startDate.set($event); refresh()"
+                    <input aria-label="StartDate()" type="date" [ngModel]="startDate()" (ngModelChange)="startDate.set($event); refresh()"
                         class="absolute inset-0 opacity-0 cursor-pointer z-10">
                     <div class="bg-transparent border-none p-0 text-[10px] font-black text-white uppercase cursor-pointer flex items-center gap-2">
                         {{ startDate() | date:'dd/MM/yyyy' }}
@@ -67,7 +67,7 @@
                 <div class="h-6 w-px bg-white/10 mx-2"></div>
                 <div class="flex flex-col relative group">
                     <span class="text-[7px] font-black text-indigo-500 uppercase tracking-widest mb-0.5">Hasta</span>
-                    <input type="date" [ngModel]="endDate()" (ngModelChange)="endDate.set($event); refresh()"
+                    <input aria-label="EndDate()" type="date" [ngModel]="endDate()" (ngModelChange)="endDate.set($event); refresh()"
                         class="absolute inset-0 opacity-0 cursor-pointer z-10">
                     <div class="bg-transparent border-none p-0 text-[10px] font-black text-white uppercase cursor-pointer flex items-center gap-2">
                         {{ endDate() | date:'dd/MM/yyyy' }}
@@ -79,7 +79,7 @@
             <div class="hidden md:block w-px bg-white/5 my-2"></div>
 
             <div class="flex items-center gap-3 px-4">
-                <input type="checkbox" id="soloCompromiso" [ngModel]="soloCompromiso()" (ngModelChange)="soloCompromiso.set($event); refresh()"
+                <input aria-label="SoloCompromiso()" type="checkbox" id="soloCompromiso" [ngModel]="soloCompromiso()" (ngModelChange)="soloCompromiso.set($event); refresh()"
                        class="rounded bg-black/40 border-white/10 text-indigo-500 focus:ring-indigo-500/20 focus:ring-offset-0 w-4 h-4 cursor-pointer">
                 <label for="soloCompromiso" class="text-[9px] font-black uppercase tracking-widest text-slate-400 cursor-pointer select-none">
                     Con Compromiso

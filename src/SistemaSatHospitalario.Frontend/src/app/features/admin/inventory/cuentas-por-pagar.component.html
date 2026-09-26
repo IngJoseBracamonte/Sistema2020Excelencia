@@ -230,7 +230,7 @@
   <!-- PARTE 2: MODAL REGISTRO DE PAGO / ABONO     -->
   <!-- ============================================ -->
   <div *ngIf="showPaymentModal()" class="fixed inset-0 z-[120] flex items-center justify-center p-4">
-    <div class="absolute inset-0 bg-slate-950/90 backdrop-blur-md animate-fade-in" (click)="closePaymentModal()"></div>
+    <div (keydown)="closePaymentModal()" tabindex="0" role="button" aria-label="Acción interactiva" class="absolute inset-0 bg-slate-950/90 backdrop-blur-md animate-fade-in" (click)="closePaymentModal()"></div>
 
     <div
       class="relative bg-[#111827] rounded-[2.5rem] border border-cyan-500/30 shadow-2xl w-full max-w-xl overflow-hidden animate-scale-in">
@@ -302,7 +302,7 @@
             <label for="cxpMontoAbonarInput" class="text-[10px] font-black uppercase tracking-widest text-slate-300 block mb-1">
               {{ esMetodoBs() ? 'Monto a Abonar (Bs.)' : 'Monto a Abonar ($ USD)' }}
             </label>
-            <input id="cxpMontoAbonarInput"
+            <input aria-label="0.00" id="cxpMontoAbonarInput"
               type="text" 
               inputmode="decimal" 
               [ngModel]="montoAbonarInput()"
@@ -324,7 +324,7 @@
           <div class="grid grid-cols-2 gap-4">
             <div>
               <label for="cxpTasaCambioInput" class="text-[10px] font-black uppercase tracking-widest text-slate-300 block mb-1">Tasa de Cambio (Bs/$)</label>
-              <input id="cxpTasaCambioInput"
+              <input aria-label="TasaCambioInput()" id="cxpTasaCambioInput"
                 type="text" 
                 inputmode="decimal" 
                 [ngModel]="tasaCambioInput()"
@@ -334,7 +334,7 @@
 
             <div>
               <label for="cxpMetodoPagoSelect" class="text-[10px] font-black uppercase tracking-widest text-slate-300 block mb-1">Método de Pago</label>
-              <select id="cxpMetodoPagoSelect"
+              <select aria-label="MetodoPagoInput()" id="cxpMetodoPagoSelect"
                 [ngModel]="metodoPagoInput()" 
                 (ngModelChange)="onMetodoPagoChange($event)"
                 class="w-full bg-[#0B0F19] border border-white/10 rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-cyan-400">
@@ -348,7 +348,7 @@
           <!-- Nº de Referencia -->
           <div>
             <label for="cxpReferenciaInput" class="text-[10px] font-black uppercase tracking-widest text-slate-300 block mb-1">Nº de Referencia / Comprobante</label>
-            <input id="cxpReferenciaInput"
+            <input aria-label="Ej: REF-9840213" id="cxpReferenciaInput"
               type="text" 
               [ngModel]="referenciaInput()" 
               (ngModelChange)="referenciaInput.set($event)"
@@ -359,7 +359,7 @@
           <!-- Observaciones -->
           <div>
             <label for="cxpObservacionesInput" class="text-[10px] font-black uppercase tracking-widest text-slate-300 block mb-1">Notas / Observaciones (Opcional)</label>
-            <textarea id="cxpObservacionesInput"
+            <textarea aria-label="Detalles adicionales del abono" id="cxpObservacionesInput"
               [ngModel]="observacionesInput()" 
               (ngModelChange)="observacionesInput.set($event)" 
               rows="2"

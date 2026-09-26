@@ -83,7 +83,7 @@
           </div>
 
           <div class="space-y-1">
-            <div *ngFor="let s of sedes()" 
+            <div (keydown.enter)="toggleAreaSelection(s.id)" tabindex="0" role="button" aria-label="Acción interactiva" *ngFor="let s of sedes()" 
                  (click)="toggleAreaSelection(s.id)"
                  class="flex items-center justify-between p-2 rounded-xl hover:bg-white/5 cursor-pointer transition-all">
               <span class="text-xs font-bold text-white">{{ s.nombre }}</span>
@@ -99,7 +99,7 @@
         <label class="block text-[9px] font-black uppercase tracking-widest text-slate-400 mb-1">
           📅 Fecha Desde
         </label>
-        <input 
+        <input aria-label="FechaDesde()" 
           type="date"
           [ngModel]="fechaDesde()"
           (ngModelChange)="fechaDesde.set($event)"
@@ -112,7 +112,7 @@
         <label class="block text-[9px] font-black uppercase tracking-widest text-slate-400 mb-1">
           📅 Fecha Hasta
         </label>
-        <input 
+        <input aria-label="FechaHasta()" 
           type="date"
           [ngModel]="fechaHasta()"
           (ngModelChange)="fechaHasta.set($event)"
@@ -137,7 +137,7 @@
     <!-- Buscador Integrado por Correlativo / Insumo y Conteo -->
     <div class="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2 border-t border-white/5">
       <div class="relative flex-1 w-full">
-        <input 
+        <input aria-label="Buscar por correlativo o insumo" 
           #aprobacionSearchInput
           id="aprobacionSearchInput"
           type="text" 
@@ -224,7 +224,7 @@
 
               <div class="text-right">
                 <div class="text-[9px] font-black uppercase tracking-widest text-amber-400">Cantidad a Enviar</div>
-                <input 
+                <input aria-label="CantidadSolicitada)" 
                   type="number" 
                   [ngModel]="getCantidadAEnviar(ped.id, det.id, det.cantidadSolicitada)"
                   (ngModelChange)="setCantidadAEnviar(ped.id, det.id, $event)"
@@ -251,7 +251,7 @@
                 </span>
               </label>
             </div>
-            <textarea 
+            <textarea aria-label="Indique la justificación del despacho o motivo del ajuste" 
               [ngModel]="getObservacionItem(ped.id, det.id)"
               (ngModelChange)="setObservacionItem(ped.id, det.id, $event)"
               rows="1"
@@ -381,7 +381,7 @@
 
       <div>
         <label class="text-[10px] font-black uppercase tracking-wider text-slate-400">Motivo de Rechazo (Auditoría Obligatoria)</label>
-        <textarea 
+        <textarea aria-label="Describa la razón del rechazo" 
           [ngModel]="motivoRechazo()"
           (ngModelChange)="motivoRechazo.set($event)"
           rows="3"

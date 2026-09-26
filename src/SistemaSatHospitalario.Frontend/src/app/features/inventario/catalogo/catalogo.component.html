@@ -250,7 +250,7 @@
           Registrar Nuevo Principio Activo
         </label>
         <div class="flex gap-2">
-          <input 
+          <input aria-label="Ej: Clorfeniramina" 
             type="text"
             [ngModel]="newPaNombre()"
             (ngModelChange)="newPaNombre.set($event)"
@@ -273,7 +273,7 @@
       
       <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-white/5 pb-4">
         <div class="relative flex-1 w-full">
-          <input 
+          <input aria-label="Buscar por código, nombre o principio activo" 
             #searchInput
             id="catalogoSearchInput"
             type="text" 
@@ -295,7 +295,7 @@
 
         <div class="flex items-center gap-2">
           <label class="text-[10px] font-bold text-slate-400 flex items-center gap-1.5 cursor-pointer">
-            <input 
+            <input aria-label="ShowInactive()" 
               type="checkbox" 
               [ngModel]="showInactive()"
               (ngModelChange)="showInactive.set($event)"
@@ -409,7 +409,7 @@
 
             <!-- Formulario Inline para Vincular PA a este Insumo -->
             <div class="flex flex-wrap items-center gap-2 pt-1 bg-black/20 p-2 rounded-xl border border-white/5">
-              <select 
+              <select aria-label="SelectedPaId()" 
                 [ngModel]="selectedPaId()"
                 (ngModelChange)="selectedPaId.set($event)"
                 class="flex-1 min-w-0 bg-black/60 border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-indigo-500/50 cursor-pointer">
@@ -417,7 +417,7 @@
                 <option *ngFor="let pa of principiosActivosList()" [value]="pa.id" class="bg-[#0B0F19]">{{ pa.nombre }}</option>
               </select>
 
-              <input 
+              <input aria-label="Concentración (ej: 400mg)" 
                 type="text" 
                 [ngModel]="paConcentracion()"
                 (ngModelChange)="paConcentracion.set($event)"

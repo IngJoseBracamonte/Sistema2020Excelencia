@@ -30,27 +30,27 @@
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label class="block text-xs font-medium text-slate-400 mb-1.5">Nombre del Servicio *</label>
-                <input type="text" [ngModel]="nombre()" (ngModelChange)="nombre.set($event)" class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-slate-100 placeholder-slate-500 focus:border-violet-500 focus:ring-1 focus:ring-violet-500 transition" placeholder="Ej: TC Cráneo Simple" />
+                <input aria-label="Ej: TC Cráneo Simple" type="text" [ngModel]="nombre()" (ngModelChange)="nombre.set($event)" class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-slate-100 placeholder-slate-500 focus:border-violet-500 focus:ring-1 focus:ring-violet-500 transition" placeholder="Ej: TC Cráneo Simple" />
               </div>
               <div>
                 <label class="block text-xs font-medium text-slate-400 mb-1.5">Código *</label>
-                <input type="text" [ngModel]="codigo()" (ngModelChange)="codigo.set($event)" class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-slate-100 placeholder-slate-500 focus:border-violet-500 focus:ring-1 focus:ring-violet-500 transition" placeholder="TC-CRAN-001" />
+                <input aria-label="TC-CRAN-001" type="text" [ngModel]="codigo()" (ngModelChange)="codigo.set($event)" class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-slate-100 placeholder-slate-500 focus:border-violet-500 focus:ring-1 focus:ring-violet-500 transition" placeholder="TC-CRAN-001" />
               </div>
               <div>
                 <label class="block text-xs font-medium text-slate-400 mb-1.5">Precio Base USD *</label>
-                <input type="number" step="0.01" min="0" [ngModel]="precioBaseUsd()" (ngModelChange)="precioBaseUsd.set($event)" class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-slate-100 placeholder-slate-500 focus:border-violet-500 focus:ring-1 focus:ring-violet-500 transition" placeholder="0.00" />
+                <input aria-label="0.00" type="number" step="0.01" min="0" [ngModel]="precioBaseUsd()" (ngModelChange)="precioBaseUsd.set($event)" class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-slate-100 placeholder-slate-500 focus:border-violet-500 focus:ring-1 focus:ring-violet-500 transition" placeholder="0.00" />
               </div>
               <div>
                 <label class="block text-xs font-medium text-slate-400 mb-1.5">Honorario Radiólogo USD</label>
-                <input type="number" step="0.01" min="0" [ngModel]="honorarioBase()" (ngModelChange)="honorarioBase.set($event)" class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-slate-100 placeholder-slate-500 focus:border-violet-500 focus:ring-1 focus:ring-violet-500 transition" placeholder="0.00" />
+                <input aria-label="0.00" type="number" step="0.01" min="0" [ngModel]="honorarioBase()" (ngModelChange)="honorarioBase.set($event)" class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-slate-100 placeholder-slate-500 focus:border-violet-500 focus:ring-1 focus:ring-violet-500 transition" placeholder="0.00" />
               </div>
               <div class="flex items-end gap-6 md:col-span-2">
                 <div class="flex items-center gap-2">
-                  <input type="checkbox" id="activo-tomo" [ngModel]="activo()" (ngModelChange)="activo.set($event)" class="w-4 h-4 rounded border-slate-600 text-violet-500 focus:ring-violet-500 bg-slate-900 border-slate-700" />
+                  <input aria-label="Activo()" type="checkbox" id="activo-tomo" [ngModel]="activo()" (ngModelChange)="activo.set($event)" class="w-4 h-4 rounded border-slate-600 text-violet-500 focus:ring-violet-500 bg-slate-900 border-slate-700" />
                   <label for="activo-tomo" class="text-sm text-slate-300 cursor-pointer">Activo</label>
                 </div>
                 <div class="flex items-center gap-2">
-                  <input type="checkbox" id="contraste-tomo" [ngModel]="requiereContraste()" (ngModelChange)="requiereContraste.set($event)" class="w-4 h-4 rounded border-slate-600 text-violet-500 focus:ring-violet-500 bg-slate-900 border-slate-700" />
+                  <input aria-label="RequiereContraste()" type="checkbox" id="contraste-tomo" [ngModel]="requiereContraste()" (ngModelChange)="requiereContraste.set($event)" class="w-4 h-4 rounded border-slate-600 text-violet-500 focus:ring-violet-500 bg-slate-900 border-slate-700" />
                   <label for="contraste-tomo" class="text-sm text-slate-300 cursor-pointer">Requiere Contraste</label>
                 </div>
               </div>
@@ -70,7 +70,7 @@
             <!-- Search & Add Médico -->
             <div class="relative mb-4">
               <lucide-icon [img]="icons.Search" [size]="18" class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
-              <input
+              <input aria-label="Buscar médico para asignar honorario específico"
                 type="text"
                 [ngModel]="medicoSearchQuery()"
                 (ngModelChange)="medicoSearchQuery.set($event)"
@@ -111,7 +111,7 @@
                     <div class="flex items-center gap-3">
                       <div class="relative w-32">
                         <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-xs">$</span>
-                        <input
+                        <input aria-label="Cantidad o monto"
                           type="number"
                           step="0.01"
                           min="0"
@@ -153,7 +153,7 @@
             <!-- Search & Add -->
             <div class="relative mb-4">
               <lucide-icon [img]="icons.Search" [size]="18" class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
-              <input
+              <input aria-label="Buscar insumo (medio de contraste, inyectores, etc.)"
                 type="text"
                 [ngModel]="insumoSearchQuery()"
                 (ngModelChange)="insumoSearchQuery.set($event)"
@@ -211,7 +211,7 @@
                         </td>
                         <td class="py-3 text-slate-400 font-mono text-xs">{{ line.insumoCodigo }}</td>
                         <td class="py-3 text-center">
-                          <input
+                          <input aria-label="Cantidad o monto"
                             type="number"
                             min="0"
                             step="0.01"
@@ -257,7 +257,7 @@
             <!-- Search -->
             <div class="relative mb-4">
               <lucide-icon [img]="icons.Search" [size]="18" class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
-              <input
+              <input aria-label="Buscar servicio"
                 type="text"
                 [ngModel]="sugerenciasSearchQuery()"
                 (ngModelChange)="sugerenciasSearchQuery.set($event)"

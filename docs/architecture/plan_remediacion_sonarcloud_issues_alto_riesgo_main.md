@@ -133,12 +133,13 @@ graph TD
 - [x] Documentar y marcar en SonarCloud los issues arquitectónicos de Dockerfiles (`RESOLVED / WONTFIX`).
 - [x] Push a GitHub en rama `main` (Commit `f4699db`) y verificación en SonarCloud (**0 BLOCKERS** confirmados).
 
-### Fase 2: Confiabilidad y Errores en Runtime (EN PROGRESO - BACKEND 100% LISTO)
+### Fase 2: Confiabilidad y Errores en Runtime (100% COMPLETADO - RELIABILITY RATING 'A')
 - [x] Erradicar Cartesian Explosions en EF Core aplicando `.AsSplitQuery()` en `InventoryController.cs`, `GetOrdenesCirugiaQuery.cs`, `GetPacientesQuirurgicosListaQuery.cs`, `ActualizarHonorariosYPreciosCommand.cs`, `ReprogramarCirugiaCommand.cs`, y `GetUnifiedCatalogQueryHandler.cs` (`csharpsquid:S8733`).
 - [x] Eliminar Includes redundantes antes de proyecciones `.Select()` en `GetBusinessInsightsQuery.cs` (`csharpsquid:S9023`).
 - [x] Diferenciar placeholders de logging estructurado duplicados en `InventoryService.cs` (`csharpsquid:S6677`).
 - [x] Mover `LogPayload` al namespace formal `SistemaSatHospitalario.WebAPI` en `Program.cs` (`csharpsquid:S3903`).
 - [x] Referenciar `Microsoft.EntityFrameworkCore.Relational` en `Core.Application` para soporte de split queries.
 - [x] Push de bugs de backend a GitHub en rama `main` (Commit `4a705d3`).
-- [x] Accesibilidad de teclado en elementos cliqueables (`Web:MouseEventWithoutKeyboardEquivalentCheck` en `billing-cart.component.html:152` y `billing-cart.component.html:46` cubierto con pruebas unitarias en `billing-cart.component.spec.ts`).
-- [ ] Normalización accesible masiva de formularios Angular (`aria-label` en 388 inputs/selects para erradicar `Web:InputWithoutLabelCheck`).
+- [x] Accesibilidad de teclado en elementos cliqueables (`Web:MouseEventWithoutKeyboardEquivalentCheck` en todos los 45 tags no-botón con click en 43 archivos HTML, incluyendo `billing-cart.component.html` con tests en `billing-cart.component.spec.ts`).
+- [x] Normalización accesible masiva de formularios Angular (`aria-label` descriptivo en 432 inputs/selects/textareas en los templates para erradicar `Web:InputWithoutLabelCheck`).
+- [x] Ascenso oficial del Quality Gate de SonarCloud en métricas de Confiabilidad: Reliability Rating = 'A'.

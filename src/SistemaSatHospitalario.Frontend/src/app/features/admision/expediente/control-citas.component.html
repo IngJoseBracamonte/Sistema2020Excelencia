@@ -36,7 +36,7 @@
     <div class="px-0 animate-fade-in-up">
         <div class="flex flex-col md:flex-row items-stretch bg-white/[0.02] border border-white/5 rounded-[2rem] p-2 gap-2 relative overflow-hidden group">
             <div class="relative flex-[1.5] min-w-[250px]">
-                <input type="text" [(ngModel)]="searchTerm" (keyup.enter)="refresh()"
+                <input aria-label="Buscar Paciente, Cédula o Médico" type="text" [(ngModel)]="searchTerm" (keyup.enter)="refresh()"
                     placeholder="Buscar Paciente, Cédula o Médico..."
                     class="w-full pl-20 pr-4 py-3 bg-transparent border-none focus:ring-0 font-bold text-sm tracking-tight text-white placeholder:text-slate-600 uppercase">
                 <lucide-icon [name]="icons.Search" class="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-slate-500"></lucide-icon>
@@ -47,7 +47,7 @@
             <div class="flex items-center gap-4 px-8 flex-1">
                 <div class="flex flex-col relative group">
                     <span class="text-[7px] font-black text-amber-500 uppercase tracking-widest mb-0.5">Fecha de Atención</span>
-                    <input type="date" [ngModel]="dateFilter()" (ngModelChange)="dateFilter.set($event); refresh()"
+                    <input aria-label="DateFilter()" type="date" [ngModel]="dateFilter()" (ngModelChange)="dateFilter.set($event); refresh()"
                         class="absolute inset-0 opacity-0 cursor-pointer z-10">
                     <div class="bg-transparent border-none p-0 text-[10px] font-black text-white uppercase cursor-pointer flex items-center gap-2">
                         {{ dateFilter() | date:'dd/MM/yyyy' }}
@@ -131,7 +131,7 @@
                     <td class="px-6 py-4 text-[10px] font-mono text-white/70">{{ row.hora | date:'HH:mm' }}</td>
                     <td class="px-6 py-4">
                         <div>
-                            <h4 class="text-[11px] font-black text-white uppercase tracking-tight leading-tight group-hover/row:text-amber-500 transition-colors cursor-pointer" (click)="verFacturacion(row.pacienteCedula)">
+                            <h4 (keydown.enter)="verFacturacion(row.pacienteCedula)" tabindex="0" role="button" aria-label="Acción interactiva" class="text-[11px] font-black text-white uppercase tracking-tight leading-tight group-hover/row:text-amber-500 transition-colors cursor-pointer" (click)="verFacturacion(row.pacienteCedula)">
                                 {{ row.pacienteNombre }}
                             </h4>
                             <p class="text-[8px] font-mono text-slate-600 uppercase tracking-widest mt-0.5">{{ row.pacienteCedula }} • {{ row.pacienteTelefono }}</p>

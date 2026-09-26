@@ -27,7 +27,7 @@
             class="flex flex-col md:flex-row items-stretch bg-white/[0.02] border border-white/5 rounded-[2rem] p-2 gap-2 relative overflow-hidden group">
             <!-- Buscador Minimalista -->
             <div class="relative flex-[1.5] min-w-[250px]">
-                <input type="text" [ngModel]="searchTerm()" (ngModelChange)="searchTerm.set($event)"
+                <input aria-label="Buscar por Nombre o Cédula" type="text" [ngModel]="searchTerm()" (ngModelChange)="searchTerm.set($event)"
                     (keyup.enter)="refresh()" placeholder="Buscar por Nombre o Cédula..."
                     class="w-full pl-20 pr-4 py-3 bg-transparent border-none focus:ring-0 font-bold text-sm tracking-tight text-white placeholder:text-slate-600 uppercase">
                 <lucide-icon [name]="icons.Search"
@@ -41,7 +41,7 @@
                 class="flex items-center gap-4 px-4 bg-white/5 rounded-2xl md:bg-transparent md:rounded-none flex-1 justify-around">
                 <div class="flex flex-col relative group">
                     <span class="text-[7px] font-black text-rose-500 uppercase tracking-widest mb-0.5">Desde</span>
-                    <input type="date" [ngModel]="startDate()" (ngModelChange)="startDate.set($event); refresh()"
+                    <input aria-label="StartDate()" type="date" [ngModel]="startDate()" (ngModelChange)="startDate.set($event); refresh()"
                         class="absolute inset-0 opacity-0 cursor-pointer z-10">
                     <div class="bg-transparent border-none p-0 text-[10px] font-black text-white uppercase cursor-pointer flex items-center gap-2">
                         {{ startDate() | date:'dd/MM/yyyy' }}
@@ -51,7 +51,7 @@
                 <div class="h-6 w-px bg-white/10 mx-2"></div>
                 <div class="flex flex-col relative group">
                     <span class="text-[7px] font-black text-rose-500 uppercase tracking-widest mb-0.5">Hasta</span>
-                    <input type="date" [ngModel]="endDate()" (ngModelChange)="endDate.set($event); refresh()"
+                    <input aria-label="EndDate()" type="date" [ngModel]="endDate()" (ngModelChange)="endDate.set($event); refresh()"
                         class="absolute inset-0 opacity-0 cursor-pointer z-10">
                     <div class="bg-transparent border-none p-0 text-[10px] font-black text-white uppercase cursor-pointer flex items-center gap-2">
                         {{ endDate() | date:'dd/MM/yyyy' }}
@@ -64,7 +64,7 @@
 
             <!-- Selector de Estado -->
             <div class="relative flex-1">
-                <select [value]="filterEstado()" (change)="onFilterChange($any($event.target).value)"
+                <select aria-label="Seleccionar opción" [value]="filterEstado()" (change)="onFilterChange($any($event.target).value)"
                     class="w-full h-full pl-6 pr-10 bg-transparent border-none text-[10px] font-black uppercase tracking-widest text-white outline-none appearance-none cursor-pointer focus:ring-0">
                     <option value="Pendiente">PENDIENTES</option>
                     <option value="Cobrada">LIQUIDADAS</option>
@@ -77,7 +77,7 @@
             <div class="hidden md:block w-px bg-white/5 my-2"></div>
 
             <div class="flex items-center gap-3 px-4">
-                <input type="checkbox" id="soloCompromiso" [ngModel]="soloCompromiso()" (ngModelChange)="soloCompromiso.set($event); refresh()"
+                <input aria-label="SoloCompromiso()" type="checkbox" id="soloCompromiso" [ngModel]="soloCompromiso()" (ngModelChange)="soloCompromiso.set($event); refresh()"
                        class="rounded bg-black/40 border-white/10 text-rose-500 focus:ring-rose-500/20 focus:ring-offset-0 w-4 h-4 cursor-pointer">
                 <label for="soloCompromiso" class="text-[9px] font-black uppercase tracking-widest text-slate-400 cursor-pointer select-none">
                     Con Compromiso
@@ -150,7 +150,7 @@
 
                     <!-- Filas de Datos -->
                     <ng-container *ngFor="let ar of receivables()">
-                        <tr (click)="toggleRow(ar.id)"
+                        <tr (keydown.enter)="toggleRow(ar.id)" tabindex="0" role="button" aria-label="Acción interactiva" (click)="toggleRow(ar.id)"
                             class="hover:bg-white/[0.04] transition-all group/row cursor-pointer border-l-2 border-transparent"
                             [ngClass]="{'bg-white/[0.03] border-rose-500': isExpanded(ar.id)}">
                             <td class="px-6 py-4">
@@ -305,7 +305,7 @@
 
     <!-- Modal para Liquidación Premium (V2.5 Glassmorphism) -->
     <div *ngIf="selectedAR()" class="fixed inset-0 z-[120] flex items-center justify-center p-4 md:p-8">
-        <div class="absolute inset-0 bg-[#05080f]/90 backdrop-blur-3xl animate-fade-in-slow"
+        <div (keydown.enter)="selectedAR.set(null)" tabindex="0" role="button" aria-label="Acción interactiva" class="absolute inset-0 bg-[#05080f]/90 backdrop-blur-3xl animate-fade-in-slow"
             (click)="selectedAR.set(null)"></div>
 
         <div
@@ -427,7 +427,7 @@
                                 <label
                                     class="text-[8px] font-black text-slate-600 uppercase tracking-widest ml-1">Método
                                     de Pago</label>
-                                <select [ngModel]="pmSelected()" (ngModelChange)="onMethodChange($event)"
+                                <select aria-label="PmSelected()" [ngModel]="pmSelected()" (ngModelChange)="onMethodChange($event)"
                                     class="w-full bg-black/40 border border-white/10 p-3 rounded-2xl text-[10px] font-black uppercase tracking-widest focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition-all outline-none appearance-none cursor-pointer text-white shadow-inner">
                                     <optgroup label="CRÉDITO / DIVISAS (USD)">
                                         <ng-container *ngFor="let m of catalogMethods()">
@@ -445,7 +445,7 @@
                             <div class="space-y-1">
                                 <label class="text-[8px] font-black text-slate-600 uppercase tracking-widest ml-1">Monto
                                     a Abonar ({{ currentCurrency() }})</label>
-                                <input type="number" [ngModel]="amSelected()" (ngModelChange)="amSelected.set($event)"
+                                <input aria-label="AmSelected()" type="number" [ngModel]="amSelected()" (ngModelChange)="amSelected.set($event)"
                                     class="w-full bg-black/40 border border-white/10 p-3 rounded-2xl text-base font-black font-mono text-white outline-none focus:border-rose-500 transition-all shadow-inner placeholder:text-slate-800">
                                 <div *ngIf="currentCurrency() === 'USD'"
                                     class="flex items-center justify-between px-2 py-1 bg-emerald-500/5 border border-emerald-500/10 rounded-lg animate-fade-in shrink-0">
@@ -470,7 +470,7 @@
                                 <label
                                     class="text-[8px] font-black text-slate-600 uppercase tracking-widest ml-1">Referencia
                                     / No. Comprob</label>
-                                <input type="text" [ngModel]="rfSelected()" (ngModelChange)="rfSelected.set($event)"
+                                <input aria-label="EJ. #99022 / BNC" type="text" [ngModel]="rfSelected()" (ngModelChange)="rfSelected.set($event)"
                                     placeholder="EJ. #99022 / BNC"
                                     class="w-full bg-black/40 border border-white/10 p-3 rounded-2xl text-[10px] font-black uppercase text-white outline-none focus:border-rose-500 transition-all shadow-inner placeholder:text-slate-800">
                             </div>
@@ -486,7 +486,7 @@
                     <!-- Nota de Auditoría -->
                     <div class="space-y-1">
                         <label class="text-[8px] font-black text-slate-600 uppercase tracking-widest ml-1">Notas</label>
-                        <textarea [(ngModel)]="observaciones" rows="1"
+                        <textarea aria-label="OBSERVACIONES DE AUDITORÍA" [(ngModel)]="observaciones" rows="1"
                             class="w-full bg-black/40 border border-white/10 p-3 rounded-2xl text-[9px] font-bold text-slate-300 outline-none focus:border-rose-500 transition-all placeholder:text-slate-800"
                             placeholder="OBSERVACIONES DE AUDITORÍA..."></textarea>
                     </div>
@@ -504,7 +504,7 @@
                             <label
                                 class="text-[8px] font-black text-emerald-500/70 uppercase tracking-widest ml-1">Método
                                 para registrar salida</label>
-                            <select [ngModel]="methodVuelto()" (ngModelChange)="methodVuelto.set($event)"
+                            <select aria-label="MethodVuelto()" [ngModel]="methodVuelto()" (ngModelChange)="methodVuelto.set($event)"
                                 class="w-full bg-black/40 border border-emerald-500/20 p-3 rounded-2xl text-[10px] font-black uppercase text-white outline-none focus:border-emerald-500 transition-all shadow-inner cursor-pointer">
                                 <option *ngFor="let m of catalogVueltos()" [value]="m.value">{{ m.name }}</option>
                             </select>
@@ -565,23 +565,23 @@
             <div class="grid grid-cols-2 gap-4 mb-6">
                 <div class="space-y-2">
                     <label class="text-[9px] font-black text-slate-500 uppercase tracking-widest">Nombre del Responsable / Garante</label>
-                    <input type="text" [(ngModel)]="compromisoData.nombreResponsable" class="w-full bg-black/40 border border-white/5 p-4 rounded-xl text-white font-black text-xs outline-none focus:border-indigo-500 transition-all">
+                    <input aria-label="NombreResponsable" type="text" [(ngModel)]="compromisoData.nombreResponsable" class="w-full bg-black/40 border border-white/5 p-4 rounded-xl text-white font-black text-xs outline-none focus:border-indigo-500 transition-all">
                 </div>
                 <div class="space-y-2">
                     <label class="text-[9px] font-black text-slate-500 uppercase tracking-widest">Cédula del Responsable</label>
-                    <input type="text" [(ngModel)]="compromisoData.cedulaResponsable" class="w-full bg-black/40 border border-white/5 p-4 rounded-xl text-white font-black text-xs outline-none focus:border-indigo-500 transition-all">
+                    <input aria-label="CedulaResponsable" type="text" [(ngModel)]="compromisoData.cedulaResponsable" class="w-full bg-black/40 border border-white/5 p-4 rounded-xl text-white font-black text-xs outline-none focus:border-indigo-500 transition-all">
                 </div>
                 <div class="space-y-2">
                     <label class="text-[9px] font-black text-slate-500 uppercase tracking-widest">Relación con Paciente</label>
-                    <input type="text" [(ngModel)]="compromisoData.relacionResponsable" placeholder="Ej: Padre" class="w-full bg-black/40 border border-white/5 p-4 rounded-xl text-white font-black text-xs outline-none focus:border-indigo-500 transition-all">
+                    <input aria-label="Ej: Padre" type="text" [(ngModel)]="compromisoData.relacionResponsable" placeholder="Ej: Padre" class="w-full bg-black/40 border border-white/5 p-4 rounded-xl text-white font-black text-xs outline-none focus:border-indigo-500 transition-all">
                 </div>
                 <div class="space-y-2">
                     <label class="text-[9px] font-black text-slate-500 uppercase tracking-widest">Teléfono Responsable</label>
-                    <input type="text" [(ngModel)]="compromisoData.telefonoResponsable" class="w-full bg-black/40 border border-white/5 p-4 rounded-xl text-white font-black text-xs outline-none focus:border-indigo-500 transition-all">
+                    <input aria-label="TelefonoResponsable" type="text" [(ngModel)]="compromisoData.telefonoResponsable" class="w-full bg-black/40 border border-white/5 p-4 rounded-xl text-white font-black text-xs outline-none focus:border-indigo-500 transition-all">
                 </div>
                 <div class="space-y-2 col-span-2">
                     <label class="text-[9px] font-black text-slate-500 uppercase tracking-widest">Dirección Responsable</label>
-                    <input type="text" [(ngModel)]="compromisoData.direccionResponsable" class="w-full bg-black/40 border border-white/5 p-4 rounded-xl text-white font-black text-xs outline-none focus:border-indigo-500 transition-all">
+                    <input aria-label="DireccionResponsable" type="text" [(ngModel)]="compromisoData.direccionResponsable" class="w-full bg-black/40 border border-white/5 p-4 rounded-xl text-white font-black text-xs outline-none focus:border-indigo-500 transition-all">
                 </div>
 
                 <!-- Datos del Fiador (Opcional) -->
@@ -590,35 +590,35 @@
                 </div>
                 <div class="space-y-2">
                     <label class="text-[9px] font-black text-slate-500 uppercase tracking-widest">Nombre del Fiador</label>
-                    <input type="text" [(ngModel)]="compromisoData.nombreFiador" placeholder="Ej: Juan Pérez" class="w-full bg-black/40 border border-white/5 p-4 rounded-xl text-white font-black text-xs outline-none focus:border-indigo-500 transition-all">
+                    <input aria-label="Ej: Juan Pérez" type="text" [(ngModel)]="compromisoData.nombreFiador" placeholder="Ej: Juan Pérez" class="w-full bg-black/40 border border-white/5 p-4 rounded-xl text-white font-black text-xs outline-none focus:border-indigo-500 transition-all">
                 </div>
                 <div class="space-y-2">
                     <label class="text-[9px] font-black text-slate-500 uppercase tracking-widest">Cédula del Fiador</label>
-                    <input type="text" [(ngModel)]="compromisoData.cedulaFiador" placeholder="Ej: V-12345678" class="w-full bg-black/40 border border-white/5 p-4 rounded-xl text-white font-black text-xs outline-none focus:border-indigo-500 transition-all">
+                    <input aria-label="Ej: V-12345678" type="text" [(ngModel)]="compromisoData.cedulaFiador" placeholder="Ej: V-12345678" class="w-full bg-black/40 border border-white/5 p-4 rounded-xl text-white font-black text-xs outline-none focus:border-indigo-500 transition-all">
                 </div>
                 <div class="space-y-2">
                     <label class="text-[9px] font-black text-slate-500 uppercase tracking-widest">Teléfono del Fiador</label>
-                    <input type="text" [(ngModel)]="compromisoData.telefonoFiador" placeholder="Ej: 0414-1234567" class="w-full bg-black/40 border border-white/5 p-4 rounded-xl text-white font-black text-xs outline-none focus:border-indigo-500 transition-all">
+                    <input aria-label="Ej: 0414-1234567" type="text" [(ngModel)]="compromisoData.telefonoFiador" placeholder="Ej: 0414-1234567" class="w-full bg-black/40 border border-white/5 p-4 rounded-xl text-white font-black text-xs outline-none focus:border-indigo-500 transition-all">
                 </div>
                 <div class="space-y-2">
                     <label class="text-[9px] font-black text-slate-500 uppercase tracking-widest">Dirección del Fiador</label>
-                    <input type="text" [(ngModel)]="compromisoData.direccionFiador" placeholder="Ej: Urb. Centro, Calle 5" class="w-full bg-black/40 border border-white/5 p-4 rounded-xl text-white font-black text-xs outline-none focus:border-indigo-500 transition-all">
+                    <input aria-label="Ej: Urb. Centro, Calle 5" type="text" [(ngModel)]="compromisoData.direccionFiador" placeholder="Ej: Urb. Centro, Calle 5" class="w-full bg-black/40 border border-white/5 p-4 rounded-xl text-white font-black text-xs outline-none focus:border-indigo-500 transition-all">
                 </div>
                 <div class="space-y-2 col-span-2">
                     <label class="text-[9px] font-black text-slate-500 uppercase tracking-widest">Conceptos (Servicios Facturados)</label>
-                    <textarea [(ngModel)]="compromisoData.conceptos" rows="2" class="w-full bg-black/40 border border-white/5 p-4 rounded-xl text-white font-black text-xs outline-none focus:border-indigo-500 transition-all resize-none"></textarea>
+                    <textarea aria-label="Conceptos" [(ngModel)]="compromisoData.conceptos" rows="2" class="w-full bg-black/40 border border-white/5 p-4 rounded-xl text-white font-black text-xs outline-none focus:border-indigo-500 transition-all resize-none"></textarea>
                 </div>
                 <div class="space-y-2">
                     <label class="text-[9px] font-black text-slate-500 uppercase tracking-widest">Días para Liquidar</label>
-                    <input type="number" [(ngModel)]="compromisoData.diasLiquidar" class="w-full bg-black/40 border border-white/5 p-4 rounded-xl text-white font-black text-xs outline-none focus:border-indigo-500 transition-all">
+                    <input aria-label="DiasLiquidar" type="number" [(ngModel)]="compromisoData.diasLiquidar" class="w-full bg-black/40 border border-white/5 p-4 rounded-xl text-white font-black text-xs outline-none focus:border-indigo-500 transition-all">
                 </div>
                 <div class="space-y-2">
                     <label class="text-[9px] font-black text-slate-500 uppercase tracking-widest">Cuotas</label>
-                    <input type="number" [(ngModel)]="compromisoData.cuotas" class="w-full bg-black/40 border border-white/5 p-4 rounded-xl text-white font-black text-xs outline-none focus:border-indigo-500 transition-all">
+                    <input aria-label="Cuotas" type="number" [(ngModel)]="compromisoData.cuotas" class="w-full bg-black/40 border border-white/5 p-4 rounded-xl text-white font-black text-xs outline-none focus:border-indigo-500 transition-all">
                 </div>
                 <div class="space-y-2">
                     <label class="text-[9px] font-black text-slate-500 uppercase tracking-widest">Edad del Paciente</label>
-                    <input type="number" [(ngModel)]="compromisoData.edadPaciente" class="w-full bg-black/40 border border-white/5 p-4 rounded-xl text-white font-black text-xs outline-none focus:border-indigo-500 transition-all">
+                    <input aria-label="EdadPaciente" type="number" [(ngModel)]="compromisoData.edadPaciente" class="w-full bg-black/40 border border-white/5 p-4 rounded-xl text-white font-black text-xs outline-none focus:border-indigo-500 transition-all">
                 </div>
                 <!-- Datos de Garantía de Pago (Objetos en Garantía) -->
                 <div *ngIf="(isGarantia() || compromisoData.anexarGarantia) && !compromisoData.seguroNombre?.toUpperCase().includes('PDVSA')" class="col-span-2 space-y-3 pt-2 border-t border-white/5 text-left">
@@ -636,11 +636,11 @@
                             <span class="text-[9px] font-bold text-slate-500 w-5 text-center">{{ idx + 1 }}</span>
                             
                             <div class="flex-1">
-                                <input type="text" [(ngModel)]="item.descripcion" placeholder="Descripción (Ej: Vehículo Suzuki)" class="w-full bg-black/40 border border-white/5 p-3 rounded-lg text-white font-black text-xs outline-none focus:border-indigo-500 transition-all uppercase">
+                                <input aria-label="Descripción (Ej: Vehículo Suzuki)" type="text" [(ngModel)]="item.descripcion" placeholder="Descripción (Ej: Vehículo Suzuki)" class="w-full bg-black/40 border border-white/5 p-3 rounded-lg text-white font-black text-xs outline-none focus:border-indigo-500 transition-all uppercase">
                             </div>
                             
                             <div class="w-32 shrink-0">
-                                <input type="number" [(ngModel)]="item.valorEstimado" placeholder="Valor ($)" class="w-full bg-black/40 border border-white/5 p-3 rounded-lg text-white font-black text-xs outline-none focus:border-indigo-500 transition-all">
+                                <input aria-label="Valor ($)" type="number" [(ngModel)]="item.valorEstimado" placeholder="Valor ($)" class="w-full bg-black/40 border border-white/5 p-3 rounded-lg text-white font-black text-xs outline-none focus:border-indigo-500 transition-all">
                             </div>
 
                             <button type="button" (click)="removeGarantiaItem(idx)" class="p-2 rounded-lg bg-red-500/10 hover:bg-red-500/30 text-red-400 border border-red-500/10 hover:border-red-500/20 transition-all duration-200">
@@ -662,7 +662,7 @@
 
                 <!-- Opción para Anexar Garantía al Compromiso -->
                 <div *ngIf="!isGarantia() && !compromisoData.seguroNombre?.toUpperCase().includes('PDVSA')" class="flex items-center gap-3 col-span-2 py-2 border-t border-white/5">
-                    <input type="checkbox" id="anexarGarantiaModal" [(ngModel)]="compromisoData.anexarGarantia"
+                    <input aria-label="AnexarGarantia" type="checkbox" id="anexarGarantiaModal" [(ngModel)]="compromisoData.anexarGarantia"
                            class="rounded bg-black/40 border-white/10 text-indigo-500 focus:ring-indigo-500/20 focus:ring-offset-0 w-4 h-4 cursor-pointer">
                     <label for="anexarGarantiaModal" class="text-[9px] font-black uppercase tracking-widest text-slate-400 cursor-pointer select-none">
                         Anexar Garantía al Compromiso de Pago

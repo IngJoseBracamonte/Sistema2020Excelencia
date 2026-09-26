@@ -21,7 +21,7 @@
              <div class="text-right">
                 <p *ngIf="!editandoTasa()" class="text-lg sm:text-xl font-black text-primary font-mono tracking-tighter">Bs. {{ tasaCambioDia() | number:'1.2-2' }}</p>
                 <div *ngIf="editandoTasa()" class="flex items-center space-x-2 mt-1">
-                    <input type="number" [(ngModel)]="tasaEditValue" step="0.01"
+                    <input aria-label="TasaEditValue" type="number" [(ngModel)]="tasaEditValue" step="0.01"
                         class="w-20 sm:w-24 px-2 sm:px-3 py-1.5 bg-black/40 border border-primary/30 rounded-xl text-primary font-black font-mono text-xs sm:text-sm text-right focus:ring-2 focus:ring-primary/20 focus:border-primary">
                     <button (click)="guardarTasa()" class="h-8 w-8 bg-emerald-500/10 text-emerald-500 rounded-lg flex items-center justify-center hover:bg-emerald-500/20 transition-all border border-emerald-500/20">
                         <lucide-icon [name]="icons.Check" class="w-4 h-4"></lucide-icon>
@@ -63,7 +63,7 @@
 
     <!-- Modal de Ingreso/Admisión de Paciente (Estilo Premium - Posicionado en Top de Pantalla) -->
     <div *ngIf="showIngresoModal()" class="fixed inset-0 z-[100] flex items-start justify-center p-4 pt-4 md:pt-8 overflow-y-auto">
-        <div class="absolute inset-0 bg-slate-950/90 backdrop-blur-md animate-fade-in-slow" (click)="showIngresoModal.set(false)"></div>
+        <div (keydown.enter)="showIngresoModal.set(false)" tabindex="0" role="button" aria-label="Acción interactiva" class="absolute inset-0 bg-slate-950/90 backdrop-blur-md animate-fade-in-slow" (click)="showIngresoModal.set(false)"></div>
         <div class="relative bg-surface-card rounded-[2rem] shadow-[0_0_50px_rgba(0,0,0,0.5)] w-full max-w-4xl overflow-hidden border border-white/5 animate-scale-in">
             
             <!-- Encabezado Modal -->
@@ -112,7 +112,7 @@
                             <span class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-500">
                                 <lucide-icon [name]="icons.Search" class="w-4 h-4"></lucide-icon>
                             </span>
-                            <input type="text" [ngModel]="searchIngresoTerm()" (ngModelChange)="searchIngresoTerm.set($event)" (keyup.enter)="buscarPacienteIngreso()"
+                            <input aria-label="Escriba cédula o nombre (mínimo 3 caracteres)" type="text" [ngModel]="searchIngresoTerm()" (ngModelChange)="searchIngresoTerm.set($event)" (keyup.enter)="buscarPacienteIngreso()"
                                 placeholder="Escriba cédula o nombre (mínimo 3 caracteres)..."
                                 class="w-full pl-11 pr-5 py-3.5 bg-black/40 border border-white/10 rounded-xl text-xs text-white placeholder:text-slate-600 outline-none focus:border-rose-500/50 focus:ring-4 focus:ring-rose-500/10 transition-all font-bold uppercase">
                         </div>
@@ -124,7 +124,7 @@
 
                     <!-- Lista de resultados encontrados -->
                     <div *ngIf="patientsEncontrados().length > 0" class="border border-rose-500/20 bg-black/40 rounded-2xl divide-y divide-white/5 max-h-48 overflow-y-auto">
-                        <div *ngFor="let p of patientsEncontrados()" (click)="seleccionarPacienteIngreso(p)"
+                        <div (keydown.enter)="seleccionarPacienteIngreso(p)" tabindex="0" role="button" aria-label="Acción interactiva" *ngFor="let p of patientsEncontrados()" (click)="seleccionarPacienteIngreso(p)"
                              class="p-4 hover:bg-rose-500/10 cursor-pointer flex justify-between items-center transition-all group">
                             <div>
                                 <span class="text-xs font-black text-white uppercase group-hover:text-rose-400">{{ p.nombre }} {{ p.apellidos }}</span>
@@ -162,17 +162,17 @@
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                         <div class="space-y-1">
                             <label class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Cédula / Pasaporte <span class="text-rose-500 font-bold">*</span></label>
-                            <input type="text" [(ngModel)]="newPatientData.cedula"
+                            <input aria-label="Cedula" type="text" [(ngModel)]="newPatientData.cedula"
                                 class="w-full px-4 py-3 bg-black/40 border border-white/10 rounded-xl focus:border-rose-500/50 focus:outline-none text-xs text-white uppercase font-mono">
                         </div>
                         <div class="space-y-1">
                             <label class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Nombres <span class="text-rose-500 font-bold">*</span></label>
-                            <input type="text" [(ngModel)]="newPatientData.nombre"
+                            <input aria-label="Nombre" type="text" [(ngModel)]="newPatientData.nombre"
                                 class="w-full px-4 py-3 bg-black/40 border border-white/10 rounded-xl focus:border-rose-500/50 focus:outline-none text-xs text-white uppercase">
                         </div>
                         <div class="space-y-1">
                             <label class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Apellidos <span class="text-rose-500 font-bold">*</span></label>
-                            <input type="text" [(ngModel)]="newPatientData.apellidos"
+                            <input aria-label="Apellidos" type="text" [(ngModel)]="newPatientData.apellidos"
                                 class="w-full px-4 py-3 bg-black/40 border border-white/10 rounded-xl focus:border-rose-500/50 focus:outline-none text-xs text-white uppercase">
                         </div>
                     </div>
@@ -191,11 +191,11 @@
                         <div class="space-y-1">
                             <label class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Fecha de Nacimiento (DD-MM-YYYY) <span class="text-rose-500 font-bold">*</span></label>
                             <div class="relative flex items-center">
-                                <input type="text" [(ngModel)]="fechaNacimientoFormatted"
+                                <input aria-label="DD-MM-YYYY (ej: 02-07-1990)" type="text" [(ngModel)]="fechaNacimientoFormatted"
                                     placeholder="DD-MM-YYYY (ej: 02-07-1990)"
                                     maxlength="10"
                                     class="w-full px-4 py-3 bg-black/40 border border-white/10 rounded-xl focus:border-rose-500/50 focus:outline-none text-xs font-black text-white font-mono uppercase pr-10">
-                                <input type="date" [ngModel]="newPatientData.fechaNacimiento" (ngModelChange)="newPatientData.fechaNacimiento = $event"
+                                <input aria-label="FechaNacimiento" type="date" [ngModel]="newPatientData.fechaNacimiento" (ngModelChange)="newPatientData.fechaNacimiento = $event"
                                     class="absolute right-2 w-6 h-6 opacity-0 cursor-pointer z-10" title="Seleccionar fecha del calendario">
                                 <div class="absolute right-3 pointer-events-none text-slate-400">
                                     <lucide-icon [name]="icons.Calendar" class="w-4 h-4"></lucide-icon>
@@ -208,17 +208,17 @@
                         <div class="space-y-1">
                             <label class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Celular Principal <span class="text-rose-500 font-bold">*</span></label>
                             <div class="flex space-x-2">
-                                <select [(ngModel)]="newPatientData.codigoCelular" 
+                                <select aria-label="CodigoCelular" [(ngModel)]="newPatientData.codigoCelular" 
                                     class="w-24 bg-black/40 border border-white/10 rounded-xl px-2 py-3 text-[10px] font-black text-white outline-none">
                                     <option *ngFor="let c of codigosCelular" [value]="c">{{ c }}</option>
                                 </select>
-                                <input type="text" [(ngModel)]="newPatientData.celular" placeholder="0000000"
+                                <input aria-label="0000000" type="text" [(ngModel)]="newPatientData.celular" placeholder="0000000"
                                     class="flex-1 px-4 py-3 bg-black/40 border border-white/10 rounded-xl focus:border-rose-500/50 focus:outline-none text-xs text-white font-mono">
                             </div>
                         </div>
                         <div class="space-y-1">
                             <label class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Dirección de Habitación (Opcional)</label>
-                            <input type="text" [(ngModel)]="newPatientData.direccion" placeholder="Ej: Calle Principal..."
+                            <input aria-label="Ej: Calle Principal" type="text" [(ngModel)]="newPatientData.direccion" placeholder="Ej: Calle Principal..."
                                 class="w-full px-4 py-3 bg-black/40 border border-white/10 rounded-xl focus:border-rose-500/50 focus:outline-none text-xs text-white uppercase">
                         </div>
                     </div>
@@ -234,7 +234,7 @@
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div>
                             <label class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1 mb-1">Aseguradora / Convenio de Ingreso</label>
-                            <select [ngModel]="convenioIngresoId()" (ngModelChange)="convenioIngresoId.set($event)"
+                            <select aria-label="ConvenioIngresoId()" [ngModel]="convenioIngresoId()" (ngModelChange)="convenioIngresoId.set($event)"
                                     class="w-full bg-black/40 border border-white/10 px-4 py-3 rounded-xl text-xs font-black text-white outline-none focus:border-rose-500/50 min-h-[44px]">
                                 <option [value]="null">--- PARTICULAR (SIN SEGURO) ---</option>
                                 <option *ngFor="let c of convenios()" [value]="c.id">{{ c.nombre | uppercase }}</option>
@@ -242,7 +242,7 @@
                         </div>
                         <div>
                             <label class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1 mb-1">Cama / Habitación Asignada</label>
-                            <select [ngModel]="selectedCamaId()" (ngModelChange)="selectedCamaId.set($event)"
+                            <select aria-label="SelectedCamaId()" [ngModel]="selectedCamaId()" (ngModelChange)="selectedCamaId.set($event)"
                                     class="w-full bg-black/40 border border-white/10 px-4 py-3 rounded-xl text-xs font-black text-white outline-none focus:border-rose-500/50 min-h-[44px]">
                                 <option [value]="null">--- SELECCIONAR CAMA ---</option>
                                 <option *ngFor="let cama of camasDisponiblesFiltradas()" [value]="cama.camaId">
@@ -284,7 +284,7 @@
                     <div class="space-y-3">
                         <div>
                             <label class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1 mb-1">Motivo de Consulta (Relato Breve) *</label>
-                            <textarea [ngModel]="triageMotivoConsulta()" (ngModelChange)="triageMotivoConsulta.set($event)"
+                            <textarea aria-label="Ej: Ingresa por presentar dolor abdominal agudo" [ngModel]="triageMotivoConsulta()" (ngModelChange)="triageMotivoConsulta.set($event)"
                                 placeholder="Ej: Ingresa por presentar dolor abdominal agudo..."
                                 class="w-full bg-black/40 border border-white/10 px-4 py-3 rounded-xl text-xs text-white focus:border-rose-500/50 outline-none uppercase h-20"></textarea>
                         </div>
@@ -293,32 +293,32 @@
                     <div class="grid grid-cols-2 sm:grid-cols-6 gap-3">
                         <div class="space-y-1">
                             <label class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">T.A. (mmHg)</label>
-                            <input type="text" [ngModel]="triageTensionArterial()" (ngModelChange)="triageTensionArterial.set($event)" placeholder="120/80"
+                            <input aria-label="120/80" type="text" [ngModel]="triageTensionArterial()" (ngModelChange)="triageTensionArterial.set($event)" placeholder="120/80"
                                 class="w-full px-3 py-2 bg-black/40 border border-white/10 rounded-xl focus:border-rose-500/50 focus:outline-none text-xs text-white uppercase text-center font-mono">
                         </div>
                         <div class="space-y-1">
                             <label class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">F.C. (xmin)</label>
-                            <input type="number" [ngModel]="triageFrecuenciaCardiaca()" (ngModelChange)="triageFrecuenciaCardiaca.set($event)" placeholder="80"
+                            <input aria-label="80" type="number" [ngModel]="triageFrecuenciaCardiaca()" (ngModelChange)="triageFrecuenciaCardiaca.set($event)" placeholder="80"
                                 class="w-full px-3 py-2 bg-black/40 border border-white/10 rounded-xl focus:border-rose-500/50 focus:outline-none text-xs text-white text-center font-mono">
                         </div>
                         <div class="space-y-1">
                             <label class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">F.R. (xmin)</label>
-                            <input type="number" [ngModel]="triageFrecuenciaRespiratoria()" (ngModelChange)="triageFrecuenciaRespiratoria.set($event)" placeholder="18"
+                            <input aria-label="18" type="number" [ngModel]="triageFrecuenciaRespiratoria()" (ngModelChange)="triageFrecuenciaRespiratoria.set($event)" placeholder="18"
                                 class="w-full px-3 py-2 bg-black/40 border border-white/10 rounded-xl focus:border-rose-500/50 focus:outline-none text-xs text-white text-center font-mono">
                         </div>
                         <div class="space-y-1">
                             <label class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Temp (°C)</label>
-                            <input type="number" step="0.1" [ngModel]="triageTemperatura()" (ngModelChange)="triageTemperatura.set($event)" placeholder="37.0"
+                            <input aria-label="37.0" type="number" step="0.1" [ngModel]="triageTemperatura()" (ngModelChange)="triageTemperatura.set($event)" placeholder="37.0"
                                 class="w-full px-3 py-2 bg-black/40 border border-white/10 rounded-xl focus:border-rose-500/50 focus:outline-none text-xs text-white text-center font-mono">
                         </div>
                         <div class="space-y-1">
                             <label class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Sat O2 (%)</label>
-                            <input type="number" [ngModel]="triageSaturacionO2()" (ngModelChange)="triageSaturacionO2.set($event)" placeholder="98"
+                            <input aria-label="98" type="number" [ngModel]="triageSaturacionO2()" (ngModelChange)="triageSaturacionO2.set($event)" placeholder="98"
                                 class="w-full px-3 py-2 bg-black/40 border border-white/10 rounded-xl focus:border-rose-500/50 focus:outline-none text-xs text-white text-center font-mono">
                         </div>
                         <div class="space-y-1">
                             <label class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Glicemia Capilar</label>
-                            <input type="number" [ngModel]="triageGlicemiaCapilar()" (ngModelChange)="triageGlicemiaCapilar.set($event)" placeholder="Opcional"
+                            <input aria-label="Opcional" type="number" [ngModel]="triageGlicemiaCapilar()" (ngModelChange)="triageGlicemiaCapilar.set($event)" placeholder="Opcional"
                                 class="w-full px-3 py-2 bg-black/40 border border-white/10 rounded-xl focus:border-rose-500/50 focus:outline-none text-xs text-white text-center font-mono">
                         </div>
                     </div>
@@ -371,7 +371,7 @@
                                 <div class="grid grid-cols-3 gap-2">
                                     <div>
                                         <label class="block text-[7px] text-slate-500 font-black uppercase tracking-widest mb-1">Oculares</label>
-                                        <select [ngModel]="triageGlasgowOcular()" (ngModelChange)="triageGlasgowOcular.set($event)"
+                                        <select aria-label="TriageGlasgowOcular()" [ngModel]="triageGlasgowOcular()" (ngModelChange)="triageGlasgowOcular.set($event)"
                                             class="w-full bg-black/40 border border-white/10 rounded-xl px-2 py-1.5 text-[10px] font-black text-white outline-none">
                                             <option [value]="4">4 - ESPONTÁNEO</option>
                                             <option [value]="3">3 - AL HABLAR</option>
@@ -381,7 +381,7 @@
                                     </div>
                                     <div>
                                         <label class="block text-[7px] text-slate-500 font-black uppercase tracking-widest mb-1">Verbal</label>
-                                        <select [ngModel]="triageGlasgowVerbal()" (ngModelChange)="triageGlasgowVerbal.set($event)"
+                                        <select aria-label="TriageGlasgowVerbal()" [ngModel]="triageGlasgowVerbal()" (ngModelChange)="triageGlasgowVerbal.set($event)"
                                             class="w-full bg-black/40 border border-white/10 rounded-xl px-2 py-1.5 text-[10px] font-black text-white outline-none">
                                             <option [value]="5">5 - ORIENTADO</option>
                                             <option [value]="4">4 - CONFUSO</option>
@@ -392,7 +392,7 @@
                                     </div>
                                     <div>
                                         <label class="block text-[7px] text-slate-500 font-black uppercase tracking-widest mb-1">Motor</label>
-                                        <select [ngModel]="triageGlasgowMotor()" (ngModelChange)="triageGlasgowMotor.set($event)"
+                                        <select aria-label="TriageGlasgowMotor()" [ngModel]="triageGlasgowMotor()" (ngModelChange)="triageGlasgowMotor.set($event)"
                                             class="w-full bg-black/40 border border-white/10 rounded-xl px-2 py-1.5 text-[10px] font-black text-white outline-none">
                                             <option [value]="6">6 - OBEDECE</option>
                                             <option [value]="5">5 - LOCALIZA</option>
@@ -413,7 +413,7 @@
                             <div class="grid grid-cols-2 gap-4">
                                 <div class="space-y-1">
                                     <label class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Estado Circulatorio: Pulso</label>
-                                    <select [ngModel]="triagePulso()" (ngModelChange)="triagePulso.set($event)"
+                                    <select aria-label="TriagePulso()" [ngModel]="triagePulso()" (ngModelChange)="triagePulso.set($event)"
                                         class="w-full bg-black/40 border border-white/10 px-3 py-2 rounded-xl text-xs font-black text-white outline-none">
                                         <option value="Rítmico">RÍTMICO</option>
                                         <option value="Arrítmico">ARRÍTMICO</option>
@@ -423,7 +423,7 @@
                                 </div>
                                 <div class="space-y-1">
                                     <label class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Piel y Mucosas</label>
-                                    <input type="text" [ngModel]="triagePielMucosas()" (ngModelChange)="triagePielMucosas.set($event)" placeholder="Normocoloreada"
+                                    <input aria-label="Normocoloreada" type="text" [ngModel]="triagePielMucosas()" (ngModelChange)="triagePielMucosas.set($event)" placeholder="Normocoloreada"
                                         class="w-full px-3 py-2 bg-black/40 border border-white/10 rounded-xl focus:border-rose-500/50 focus:outline-none text-xs text-white uppercase">
                                 </div>
                             </div>
@@ -433,17 +433,17 @@
                                 <span class="block text-[8px] font-black text-slate-400 uppercase tracking-widest">Antecedentes Médicos</span>
                                 <div class="flex gap-4">
                                     <label class="flex items-center space-x-2 text-xs font-bold text-slate-300 cursor-pointer">
-                                        <input type="checkbox" [ngModel]="triageAntecedenteHTA()" (ngModelChange)="triageAntecedenteHTA.set($event)"
+                                        <input aria-label="TriageAntecedenteHTA()" type="checkbox" [ngModel]="triageAntecedenteHTA()" (ngModelChange)="triageAntecedenteHTA.set($event)"
                                             class="rounded border-white/10 bg-black/40 text-rose-600 focus:ring-rose-500/20">
                                         <span>HTAs</span>
                                     </label>
                                     <label class="flex items-center space-x-2 text-xs font-bold text-slate-300 cursor-pointer">
-                                        <input type="checkbox" [ngModel]="triageAntecedenteDiabetes()" (ngModelChange)="triageAntecedenteDiabetes.set($event)"
+                                        <input aria-label="TriageAntecedenteDiabetes()" type="checkbox" [ngModel]="triageAntecedenteDiabetes()" (ngModelChange)="triageAntecedenteDiabetes.set($event)"
                                             class="rounded border-white/10 bg-black/40 text-rose-600 focus:ring-rose-500/20">
                                         <span>Diabetes</span>
                                     </label>
                                     <label class="flex items-center space-x-2 text-xs font-bold text-slate-300 cursor-pointer">
-                                        <input type="checkbox" [ngModel]="triageAntecedenteCardiopatia()" (ngModelChange)="triageAntecedenteCardiopatia.set($event)"
+                                        <input aria-label="TriageAntecedenteCardiopatia()" type="checkbox" [ngModel]="triageAntecedenteCardiopatia()" (ngModelChange)="triageAntecedenteCardiopatia.set($event)"
                                             class="rounded border-white/10 bg-black/40 text-rose-600 focus:ring-rose-500/20">
                                         <span>Cardiopatía</span>
                                     </label>
@@ -457,7 +457,7 @@
                             <div class="grid grid-cols-2 gap-4">
                                 <div class="space-y-1">
                                     <label class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Vía Aérea</label>
-                                    <select [ngModel]="triageViaAerea()" (ngModelChange)="triageViaAerea.set($event)"
+                                    <select aria-label="TriageViaAerea()" [ngModel]="triageViaAerea()" (ngModelChange)="triageViaAerea.set($event)"
                                         class="w-full bg-black/40 border border-white/10 px-3 py-2 rounded-xl text-xs font-black text-white outline-none">
                                         <option value="Permeable">PERMEABLE</option>
                                         <option value="Obstruida">OBSTRUIDA</option>
@@ -466,7 +466,7 @@
                                 </div>
                                 <div class="space-y-1">
                                     <label class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Ventilación</label>
-                                    <select [ngModel]="triageVentilacion()" (ngModelChange)="triageVentilacion.set($event)"
+                                    <select aria-label="TriageVentilacion()" [ngModel]="triageVentilacion()" (ngModelChange)="triageVentilacion.set($event)"
                                         class="w-full bg-black/40 border border-white/10 px-3 py-2 rounded-xl text-xs font-black text-white outline-none">
                                         <option value="Normal">NORMAL</option>
                                         <option value="Taquipnea">TAQUIPNEA</option>
@@ -480,7 +480,7 @@
                             <div class="grid grid-cols-2 gap-4">
                                 <div class="space-y-1">
                                     <label class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Llenado Capilar</label>
-                                    <select [ngModel]="triageLlenadoCapilar()" (ngModelChange)="triageLlenadoCapilar.set($event)"
+                                    <select aria-label="TriageLlenadoCapilar()" [ngModel]="triageLlenadoCapilar()" (ngModelChange)="triageLlenadoCapilar.set($event)"
                                         class="w-full bg-black/40 border border-white/10 px-3 py-2 rounded-xl text-xs font-black text-white outline-none">
                                         <option value="< 2 segundos">&lt; 2 SEGUNDOS</option>
                                         <option value="> 2 segundos">&gt; 2 SEGUNDOS</option>
@@ -488,7 +488,7 @@
                                 </div>
                                 <div class="space-y-1">
                                     <label class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Pupilas</label>
-                                    <select [ngModel]="triagePupilas()" (ngModelChange)="triagePupilas.set($event)"
+                                    <select aria-label="TriagePupilas()" [ngModel]="triagePupilas()" (ngModelChange)="triagePupilas.set($event)"
                                         class="w-full bg-black/40 border border-white/10 px-3 py-2 rounded-xl text-xs font-black text-white outline-none">
                                         <option value="Isocóricas">ISOCÓRICAS</option>
                                         <option value="Anisocóricas">ANISOCÓRICAS</option>
@@ -513,7 +513,7 @@
                                 </div>
                                 <div class="space-y-1 sm:col-span-2">
                                     <label class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Especificar Alergias</label>
-                                    <input type="text" [disabled]="triageAlergiasNinguna()" [ngModel]="triageAlergiasEspecificar()" (ngModelChange)="triageAlergiasEspecificar.set($event)" placeholder="Ej: Penicilina"
+                                    <input aria-label="Ej: Penicilina" type="text" [disabled]="triageAlergiasNinguna()" [ngModel]="triageAlergiasEspecificar()" (ngModelChange)="triageAlergiasEspecificar.set($event)" placeholder="Ej: Penicilina"
                                         class="w-full px-3 py-2 bg-black/40 border border-white/10 rounded-xl focus:border-rose-500/50 focus:outline-none text-xs text-white uppercase disabled:opacity-30">
                                 </div>
                             </div>
@@ -533,7 +533,7 @@
                                 </div>
                                 <div class="space-y-1 sm:col-span-2">
                                     <label class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Especificar Lugar</label>
-                                    <input type="text" [disabled]="!triageAccesosVenososTrae()" [ngModel]="triageAccesosVenososLugar()" (ngModelChange)="triageAccesosVenososLugar.set($event)" placeholder="Ej: Antiguas de MSD"
+                                    <input aria-label="Ej: Antiguas de MSD" type="text" [disabled]="!triageAccesosVenososTrae()" [ngModel]="triageAccesosVenososLugar()" (ngModelChange)="triageAccesosVenososLugar.set($event)" placeholder="Ej: Antiguas de MSD"
                                         class="w-full px-3 py-2 bg-black/40 border border-white/10 rounded-xl focus:border-rose-500/50 focus:outline-none text-xs text-white uppercase disabled:opacity-30">
                                 </div>
                             </div>
@@ -629,7 +629,7 @@
                         <span class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-500">
                             <lucide-icon [name]="icons.Search" class="w-4 h-4"></lucide-icon>
                         </span>
-                        <input type="text" [ngModel]="searchTerm()" (ngModelChange)="searchTerm.set($event)"
+                        <input aria-label="Buscar paciente por Nombre o Cédula" type="text" [ngModel]="searchTerm()" (ngModelChange)="searchTerm.set($event)"
                             placeholder="Buscar paciente por Nombre o Cédula..."
                             class="w-full pl-11 pr-5 py-2.5 sm:py-3 bg-black/40 border border-white/10 rounded-xl text-xs text-white placeholder:text-slate-600 outline-none focus:border-primary/50 focus:ring-4 focus:ring-primary/10 transition-all font-bold">
                     </div>
@@ -637,7 +637,7 @@
 
                 <!-- Patient Cards List -->
                 <div *ngIf="!isLoading() && enrichedAccounts().length > 0" class="space-y-3 sm:space-y-4">
-                    <div *ngFor="let acc of enrichedAccounts()" (click)="selectAccount(acc)"
+                    <div (keydown.enter)="selectAccount(acc)" tabindex="0" role="button" aria-label="Acción interactiva" *ngFor="let acc of enrichedAccounts()" (click)="selectAccount(acc)"
                         class="premium-card p-4 sm:p-5 border border-white/5 hover:border-primary/30 cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 group relative overflow-hidden transition-all shadow-xl rounded-2xl">
                         
                         <!-- Left vertical border status indicator -->
@@ -772,12 +772,12 @@
                     </div>
                     <div class="flex justify-between py-1.5 border-b border-white/[0.02] items-center">
                         <span class="text-slate-500">Fecha de Egreso</span>
-                        <input *ngIf="canCollectAndClose()" type="date" [(ngModel)]="fechaEgreso" class="bg-black/30 border border-white/10 px-2 py-1 rounded text-white text-[11px] font-bold outline-none focus:border-primary">
+                        <input aria-label="FechaEgreso" *ngIf="canCollectAndClose()" type="date" [(ngModel)]="fechaEgreso" class="bg-black/30 border border-white/10 px-2 py-1 rounded text-white text-[11px] font-bold outline-none focus:border-primary">
                         <span *ngIf="!canCollectAndClose()" class="text-white font-mono text-[11px] font-bold">{{ fechaEgreso() }}</span>
                     </div>
                     <div class="flex justify-between py-1.5 border-b border-white/[0.02] items-center">
                         <span class="text-slate-500">Hora de Egreso</span>
-                        <input *ngIf="canCollectAndClose()" type="time" [(ngModel)]="horaEgreso" class="bg-black/30 border border-white/10 px-2 py-1 rounded text-white text-[11px] font-bold outline-none focus:border-primary">
+                        <input aria-label="HoraEgreso" *ngIf="canCollectAndClose()" type="time" [(ngModel)]="horaEgreso" class="bg-black/30 border border-white/10 px-2 py-1 rounded text-white text-[11px] font-bold outline-none focus:border-primary">
                         <span *ngIf="!canCollectAndClose()" class="text-white font-mono text-[11px] font-bold">{{ horaEgreso() }}</span>
                     </div>
                     <div class="flex justify-between py-1.5 border-b border-white/[0.02]">
@@ -786,7 +786,7 @@
                     </div>
                     <div class="flex justify-between py-1.5 border-b border-white/[0.02] items-center">
                         <span class="text-slate-500">Médico Tratante</span>
-                        <select *ngIf="canCollectAndClose()" [ngModel]="medicoTratanteId()" (ngModelChange)="medicoTratanteId.set($event)"
+                        <select aria-label="MedicoTratanteId()" *ngIf="canCollectAndClose()" [ngModel]="medicoTratanteId()" (ngModelChange)="medicoTratanteId.set($event)"
                             class="bg-black/30 border border-white/10 px-2 py-1 rounded text-white text-[11px] font-bold outline-none focus:border-primary max-w-[150px] truncate">
                             <option [value]="null">NO ASIGNADO</option>
                             <option *ngFor="let m of medicos()" [value]="m.id">{{ m.nombre | uppercase }}</option>
@@ -795,7 +795,7 @@
                     </div>
                     <div class="flex flex-col gap-1.5 pt-2">
                         <span class="text-slate-500">Diagnóstico Principal</span>
-                        <textarea *ngIf="canCollectAndClose()" [(ngModel)]="diagnostico" class="w-full bg-black/40 border border-white/10 px-3 py-2 rounded-xl text-[10px] font-black text-white outline-none focus:border-primary h-20 uppercase"></textarea>
+                        <textarea aria-label="Diagnostico" *ngIf="canCollectAndClose()" [(ngModel)]="diagnostico" class="w-full bg-black/40 border border-white/10 px-3 py-2 rounded-xl text-[10px] font-black text-white outline-none focus:border-primary h-20 uppercase"></textarea>
                         <p *ngIf="!canCollectAndClose()" class="text-white text-[11px] font-bold uppercase bg-black/25 border border-white/5 px-3 py-2 rounded-xl min-h-[40px]">{{ diagnostico() }}</p>
                     </div>
 
@@ -858,7 +858,7 @@
                                 <td class="py-4 px-2 text-right font-mono text-white">$ {{ item.precio | number:'1.2-2' }}</td>
                                 <td class="py-4 px-2 text-right font-mono text-white">$ {{ (item.precio * item.cantidad) | number:'1.2-2' }}</td>
                                 <td class="py-4 px-2 text-center">
-                                    <input type="checkbox" 
+                                    <input aria-label="Seleccionar opción" type="checkbox" 
                                         [checked]="item.incluidoEnTarifaBase" 
                                         [disabled]="selectedAccount()?.estado === 'Facturada'"
                                         (change)="toggleCortesiaDetalle(item, !item.incluidoEnTarifaBase)"
@@ -1109,7 +1109,7 @@
                     <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
                         <div class="md:col-span-5 space-y-1">
                             <label class="text-[8px] font-black text-slate-500 uppercase tracking-widest ml-1">Método de Pago</label>
-                            <select [(ngModel)]="nuevoPagoMetodo" class="w-full bg-black/40 border border-white/10 px-4 py-3 rounded-xl text-[10px] font-black text-white min-h-[44px]">
+                            <select aria-label="NuevoPagoMetodo" [(ngModel)]="nuevoPagoMetodo" class="w-full bg-black/40 border border-white/10 px-4 py-3 rounded-xl text-[10px] font-black text-white min-h-[44px]">
                                 <option *ngFor="let opt of metodosPagoDb()" [value]="opt.nombre || opt.valor">
                                   [{{ opt.grupoMoneda === 1 ? 'USD' : 'Bs' }}] {{ opt.nombre || opt.valor }}
                                 </option>
@@ -1117,11 +1117,11 @@
                         </div>
                         <div class="md:col-span-3 space-y-1">
                             <label class="text-[8px] font-black text-slate-500 uppercase tracking-widest ml-1">Referencia</label>
-                            <input type="text" [(ngModel)]="nuevoPagoReferencia" placeholder="Ref. Bancaria" class="w-full bg-black/40 border border-white/10 px-4 py-3 rounded-xl text-[10px] font-black text-white outline-none">
+                            <input aria-label="Ref. Bancaria" type="text" [(ngModel)]="nuevoPagoReferencia" placeholder="Ref. Bancaria" class="w-full bg-black/40 border border-white/10 px-4 py-3 rounded-xl text-[10px] font-black text-white outline-none">
                         </div>
                         <div class="md:col-span-3 space-y-1">
                             <label class="text-[8px] font-black text-slate-500 uppercase tracking-widest ml-1">Monto Abonado</label>
-                            <input type="number" [(ngModel)]="nuevoPagoMontoMoneda" placeholder="0.00" class="w-full bg-black/40 border border-white/10 px-4 py-3 rounded-xl text-[10px] font-black text-white outline-none">
+                            <input aria-label="0.00" type="number" [(ngModel)]="nuevoPagoMontoMoneda" placeholder="0.00" class="w-full bg-black/40 border border-white/10 px-4 py-3 rounded-xl text-[10px] font-black text-white outline-none">
                         </div>
                         <div class="md:col-span-1">
                             <button type="button" (click)="agregarPago()" class="h-11 w-full bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl flex items-center justify-center shadow-lg active:scale-95 transition-all">
@@ -1135,14 +1135,14 @@
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div class="space-y-1">
                                 <label class="text-[8px] font-black text-slate-500 uppercase tracking-widest ml-1">Aseguradora / Convenio</label>
-                                <select [(ngModel)]="convenioSeleccionadoId" class="w-full bg-black/40 border border-white/10 px-4 py-3 rounded-xl text-[10px] font-black text-white min-h-[44px]">
+                                <select aria-label="ConvenioSeleccionadoId" [(ngModel)]="convenioSeleccionadoId" class="w-full bg-black/40 border border-white/10 px-4 py-3 rounded-xl text-[10px] font-black text-white min-h-[44px]">
                                     <option [value]="null">--- Seleccionar Convenio ---</option>
                                     <option *ngFor="let c of convenios()" [value]="c.id">{{ c.nombre }}</option>
                                 </select>
                             </div>
                             <div class="space-y-1">
                                 <label class="text-[8px] font-black text-slate-500 uppercase tracking-widest ml-1">Porcentaje Cobertura Aseguradora (%)</label>
-                                <input type="number" [(ngModel)]="seguroCoberturaPorcentaje" class="w-full bg-black/40 border border-white/10 px-4 py-3 rounded-xl text-[10px] font-black text-white">
+                                <input aria-label="SeguroCoberturaPorcentaje" type="number" [(ngModel)]="seguroCoberturaPorcentaje" class="w-full bg-black/40 border border-white/10 px-4 py-3 rounded-xl text-[10px] font-black text-white">
                             </div>
                         </div>
                     </div>
@@ -1205,7 +1205,7 @@
 
                             <!-- Checkbox opcional para forzar cierre definitivo con saldo pendiente (CxC) -->
                             <label *ngIf="totalAPagarPaciente() > 0.01" class="flex items-center space-x-2 cursor-pointer mt-2 bg-white/5 p-3 rounded-xl border border-white/10 hover:border-amber-500/30 transition-all">
-                                <input type="checkbox" [ngModel]="cerrarConSaldoPendiente()" (ngModelChange)="cerrarConSaldoPendiente.set($event)" class="accent-rose-500 w-4 h-4 rounded">
+                                <input aria-label="CerrarConSaldoPendiente()" type="checkbox" [ngModel]="cerrarConSaldoPendiente()" (ngModelChange)="cerrarConSaldoPendiente.set($event)" class="accent-rose-500 w-4 h-4 rounded">
                                 <span class="text-[9px] font-black text-amber-400 uppercase tracking-wider">
                                     Dar Alta / Cerrar Definitivamente registrando Saldo Pendiente en Cuentas por Cobrar (CxC)
                                 </span>
@@ -1282,7 +1282,7 @@
 
         <!-- Modal de Edición de Servicio (Admin) -->
         <div *ngIf="selectedDetailToEdit()" class="fixed inset-0 z-[100] flex items-center justify-center p-4">
-            <div class="absolute inset-0 bg-slate-950/90 backdrop-blur-md animate-fade-in-slow" (click)="cancelarEdicionDetalle()"></div>
+            <div (keydown)="cancelarEdicionDetalle()" tabindex="0" role="button" aria-label="Acción interactiva" class="absolute inset-0 bg-slate-950/90 backdrop-blur-md animate-fade-in-slow" (click)="cancelarEdicionDetalle()"></div>
             <div class="bg-slate-900 border border-white/10 p-6 rounded-[2rem] w-full max-w-md space-y-4 shadow-3xl relative overflow-hidden">
                 <div class="flex items-center justify-between pb-3 border-b border-white/5">
                     <h3 class="text-sm font-black text-white tracking-tight uppercase">Modificar Servicio</h3>
@@ -1298,18 +1298,18 @@
                     <div class="grid grid-cols-2 gap-4">
                         <div>
                             <label class="text-[8px] font-black text-slate-500 uppercase tracking-widest block mb-1">Cantidad:</label>
-                            <input type="number" [(ngModel)]="editCantidad" min="1" step="any"
+                            <input aria-label="EditCantidad" type="number" [(ngModel)]="editCantidad" min="1" step="any"
                                 class="w-full bg-slate-950 border border-white/10 rounded-xl px-3 py-2 text-xs text-white font-mono focus:outline-none focus:border-indigo-500 transition-colors">
                         </div>
                         <div>
                             <label class="text-[8px] font-black text-slate-500 uppercase tracking-widest block mb-1">Precio Unit. ($):</label>
-                            <input type="number" [(ngModel)]="editPrecio" min="0" step="any"
+                            <input aria-label="EditPrecio" type="number" [(ngModel)]="editPrecio" min="0" step="any"
                                 class="w-full bg-slate-950 border border-white/10 rounded-xl px-3 py-2 text-xs text-white font-mono focus:outline-none focus:border-indigo-500 transition-colors">
                         </div>
                     </div>
                     <div *ngIf="selectedDetailToEdit()?.tipoServicio === 'Medico'">
                         <label class="text-[8px] font-black text-slate-500 uppercase tracking-widest block mb-1">Honorario ($):</label>
-                        <input type="number" [(ngModel)]="editHonorario" min="0" step="any"
+                        <input aria-label="EditHonorario" type="number" [(ngModel)]="editHonorario" min="0" step="any"
                             class="w-full bg-slate-950 border border-white/10 rounded-xl px-3 py-2 text-xs text-white font-mono focus:outline-none focus:border-indigo-500 transition-colors">
                     </div>
                 </div>
