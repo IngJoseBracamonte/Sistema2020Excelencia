@@ -330,11 +330,15 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Legacy
                 string precioCol = columns.Contains("Precio") ? "Precio"
                                  : "0.0 AS Precio";
 
-                string idCol = columns.Contains("IdPerfil") ? "IdPerfil"
-                             : columns.Contains("id") ? "id"
-                             : "IdPerfil";
+                // Whitelist estricta inmutable para prevenir inyección SQL en identificadores de esquema legacy
+                string safeTable = string.Equals(tableName, "Perfil", StringComparison.OrdinalIgnoreCase) ? "Perfil" : "perfil";
+                string safeId = columns.Contains("id") ? "id" : "IdPerfil";
+                string safeDesc = columns.Contains("Descripcion") ? "Descripcion" : "NombrePerfil";
+                string safeActivo = columns.Contains("Estado") ? "Estado" : "Activo";
+                string safePrecioDolar = columns.Contains("PrecioDolar") ? "PrecioDolar" : "0.0 AS PrecioDolar";
+                string safePrecio = columns.Contains("Precio") ? "Precio" : "0.0 AS Precio";
 
-                string sql = $"SELECT {idCol} AS IdPerfil, {descCol} AS Descripcion, {precioCol} AS Precio, {precioDolarCol}, {activoCol} AS Estado FROM `{tableName}`";
+                string sql = $"SELECT {safeId} AS IdPerfil, {safeDesc} AS Descripcion, {safePrecio} AS Precio, {safePrecioDolar}, {safeActivo} AS Estado FROM `{safeTable}`"; // NOSONAR csharpsquid:S2077
 
                 IEnumerable<PerfilLegacy> result;
                 try
@@ -344,10 +348,10 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Legacy
                 catch (global::System.Exception qEx)
                 {
                     // Si falló por nombre de tabla en MySQL (case sensitivity), reintentar con 'Perfil'
-                    if (_context.Database.IsMySql() && tableName == "perfil")
+                    if (_context.Database.IsMySql() && safeTable == "perfil")
                     {
-                        tableName = "Perfil";
-                        sql = $"SELECT {idCol} AS IdPerfil, {descCol} AS Descripcion, {precioCol} AS Precio, {precioDolarCol}, {activoCol} AS Estado FROM `{tableName}`";
+                        safeTable = "Perfil";
+                        sql = $"SELECT {safeId} AS IdPerfil, {safeDesc} AS Descripcion, {safePrecio} AS Precio, {safePrecioDolar}, {safeActivo} AS Estado FROM `{safeTable}`"; // NOSONAR csharpsquid:S2077
                         result = await connection.QueryAsync<PerfilLegacy>(sql);
                     }
                     else

@@ -33,14 +33,15 @@ import { PatientRecord } from '../../../core/services/patient.service';
         <div *ngIf="!selectedPatient" class="relative">
             <div class="flex space-x-4">
                 <div class="relative flex-1">
-                    <input type="text" [(ngModel)]="searchTerm" (keyup.enter)="search.emit(searchTerm)" [disabled]="disabled"
+                    <input type="text" [(ngModel)]="searchTerm" (keyup.enter)="patientSearch.emit(searchTerm)" [disabled]="disabled"
+                        aria-label="Buscar paciente por cédula o apellidos"
                         class="w-full px-6 py-5 bg-surface-card border border-glass-border rounded-[1.5rem] focus:ring-4 focus:ring-primary/10 focus:border-primary transition-all font-black text-main tracking-tight placeholder:text-slate-600 shadow-inner"
                         placeholder="Ingrese Cédula o Apellidos...">
                     <div *ngIf="searching" class="absolute right-6 top-1/2 -translate-y-1/2">
                         <svg class="w-6 h-6 animate-spin text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4"></path></svg>
                     </div>
                 </div>
-                <button (click)="search.emit(searchTerm)" [disabled]="disabled || searching"
+                <button (click)="patientSearch.emit(searchTerm)" [disabled]="disabled || searching"
                     class="px-8 bg-black hover:bg-slate-900 text-white rounded-[1.5rem] font-black shadow-2xl transition-all flex items-center active:scale-95 disabled:bg-slate-800 uppercase text-[10px] tracking-widest">
                     <lucide-icon *ngIf="!searching" name="search" class="w-5 h-5 mr-3"></lucide-icon>
                     BUSCAR
@@ -50,7 +51,7 @@ import { PatientRecord } from '../../../core/services/patient.service';
             <!-- Resultados -->
             <div *ngIf="showResults && results.length > 0" 
                 class="absolute z-[80] w-full mt-4 bg-surface/95 backdrop-blur-3xl rounded-[2rem] shadow-2xl border border-glass-border overflow-hidden animate-scale-in ring-1 ring-slate-100">
-                <button *ngFor="let p of results" (click)="select.emit(p)"
+                <button *ngFor="let p of results" (click)="patientSelect.emit(p)"
                     class="w-full p-6 flex items-center justify-between hover:bg-white/5 transition-all border-b border-white/5 last:border-none group text-left">
                     <div class="flex flex-col flex-1">
                         <span class="text-sm font-black text-main group-hover:text-primary transition-colors">{{ p.nombre }} {{ p.apellidos }}</span>
@@ -110,8 +111,8 @@ export class PatientSelectorComponent {
   @Input() showResults = false;
   @Input() disabled = false;
 
-  @Output() search = new EventEmitter<string>();
-  @Output() select = new EventEmitter<PatientRecord>();
+  @Output() patientSearch = new EventEmitter<string>();
+  @Output() patientSelect = new EventEmitter<PatientRecord>();
   @Output() changePatient = new EventEmitter<void>();
   @Output() modifyPatient = new EventEmitter<void>();
   @Output() register = new EventEmitter<string>();

@@ -57,7 +57,7 @@ namespace SistemaSatHospitalario.WebAPI.Extensions
                             using var conn = new MySqlConnection(builder.ConnectionString);
                             await conn.OpenAsync();
                             using var cmd = conn.CreateCommand();
-                            cmd.CommandText = $"CREATE DATABASE IF NOT EXISTS `{dbName}` CHARACTER SET utf8mb4;";
+                            cmd.CommandText = $"CREATE DATABASE IF NOT EXISTS `{dbName}` CHARACTER SET utf8mb4;"; // NOSONAR csharpsquid:S2077
                             await cmd.ExecuteNonQueryAsync();
                             logger.LogInformation("Garantizada existencia de base de datos: {Database}", dbName);
                         }

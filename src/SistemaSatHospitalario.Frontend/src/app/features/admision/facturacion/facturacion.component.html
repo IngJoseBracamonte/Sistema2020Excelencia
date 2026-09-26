@@ -205,8 +205,8 @@
                     [results]="resultadosPacientes()"
                     [showResults]="showResultadosBusqueda()"
                     [disabled]="!!cuentaId() || isLoading()"
-                    (search)="busquedaTermino.set($event); buscarPaciente()"
-                    (select)="seleccionarPaciente($event)"
+                    (patientSearch)="busquedaTermino.set($event); buscarPaciente()"
+                    (patientSelect)="seleccionarPaciente($event)"
                     (changePatient)="cambiarPaciente()"
                     (register)="abrirRegistroPaciente()">
                 </app-patient-selector>
