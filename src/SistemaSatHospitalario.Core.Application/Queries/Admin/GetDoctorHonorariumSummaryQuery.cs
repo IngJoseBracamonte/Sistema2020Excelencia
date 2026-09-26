@@ -67,12 +67,12 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admin
                    && cs.EstadoId != EstadoCuentaConstants.AnuladaId
                    && detail.Honorario > 0
                    && detail.MedicoResponsableId != null
-                   && !(detail.TipoServicioId == TipoServicioConstants.Medico)
+                   && detail.TipoServicioId != TipoServicioConstants.Medico
                    && (detail.FechaRealizacion ?? detail.FechaCarga) >= start
                    && (detail.FechaRealizacion ?? detail.FechaCarga) <= end
                 select new
                 {
-                    MedicoId = (Guid?)detail.MedicoResponsableId,
+                    MedicoId = detail.MedicoResponsableId,
                     detail.Honorario,
                     detail.Precio,
                     detail.Cantidad

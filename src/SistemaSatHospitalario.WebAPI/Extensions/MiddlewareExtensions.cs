@@ -85,16 +85,16 @@ namespace SistemaSatHospitalario.WebAPI.Extensions
                             logger.LogWarning("❌ Intento {Attempt}/{Total} FALLIDO. Motivo: {ErrorMessage}", i, retries, ex.Message);
                             
                             // Si el error es "Access denied" o similar y estamos en modo diseño, podríamos continuar
-                            if (ex.Message.Contains("Access denied") || ex.Message.Contains("Unknown database") || ex.Message.Contains("Connect failure"))
+                            if ((ex.Message.Contains("Access denied") || ex.Message.Contains("Unknown database") || ex.Message.Contains("Connect failure")) && i == retries)
                             {
-                                if (i == retries) logger.LogWarning("⚠️ No se pudo conectar a la DB. Continuando carga de host para permitir herramientas de diseño (Migrations).");
+                                logger.LogWarning("⚠️ No se pudo conectar a la DB. Continuando carga de host para permitir herramientas de diseño (Migrations).");
                             }
 
                             if (i < retries) await Task.Delay(TimeSpan.FromSeconds(delaySeconds));
                         }
                     }
 
-                    if (!canConnect) throw new Exception("No se pudo alcanzar el servidor de base de datos.");
+                    if (!canConnect) throw new InvalidOperationException("No se pudo alcanzar el servidor de base de datos.");
 
                     logger.LogInformation("Iniciando secuencia de inicialización de esquemas...");
                     var initializers = services.GetServices<IDatabaseInitializer>();

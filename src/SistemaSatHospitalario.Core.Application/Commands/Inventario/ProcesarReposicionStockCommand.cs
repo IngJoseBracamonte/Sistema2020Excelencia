@@ -50,11 +50,11 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Inventario
         public async Task<bool> Handle(ProcesarReposicionStockCommand request, CancellationToken cancellationToken)
         {
             if (request.SedeOrigenId == Guid.Empty)
-                throw new ArgumentException("La sede origen es obligatoria.", nameof(request.SedeOrigenId));
+                throw new ArgumentException("La sede origen es obligatoria.");
             if (request.SedeDestinoId == Guid.Empty)
-                throw new ArgumentException("La sede destino es obligatoria.", nameof(request.SedeDestinoId));
+                throw new ArgumentException("La sede destino es obligatoria.");
             if (request.SedeOrigenId == request.SedeDestinoId)
-                throw new ArgumentException("La sede origen y destino no pueden ser iguales.", nameof(request.SedeDestinoId));
+                throw new ArgumentException("La sede origen y destino no pueden ser iguales.");
 
             // 1. Normalizar lista de ítems (soporte N items y fallback legacy de 1 item)
             var itemsToProcess = new List<InsumoTransferenciaItemDto>();

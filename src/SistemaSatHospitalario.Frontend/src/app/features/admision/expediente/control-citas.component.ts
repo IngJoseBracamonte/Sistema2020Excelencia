@@ -164,9 +164,9 @@ export class ControlCitasComponent implements OnInit {
       const honorario = `$${valHonorario.toFixed(2)}`;
       
       // Determinamos habitación/box de forma consistente y determinista
-      const seed = c.pacienteCedula.split('').reduce((sum, char) => sum + char.charCodeAt(0), 0) || 0;
+      const seed = c.pacienteCedula.split('').reduce((sum, char) => sum + (char.codePointAt(0) ?? 0), 0) || 0;
       const roomNum = 100 + (seed % 15);
-      const roomLet = String.fromCharCode(65 + (seed % 3));
+      const roomLet = String.fromCodePoint(65 + (seed % 3));
       
       if (tipo === 'Hospitalizacion') {
         hospitalizacion.push(`{IDX}. ${c.pacienteNombre} (${honorario}) • Hab. ${roomNum}${roomLet}`);

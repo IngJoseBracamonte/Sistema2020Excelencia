@@ -20,17 +20,17 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
 
             if (string.IsNullOrWhiteSpace(cedula))
             {
-                throw new ArgumentException("La cédula o pasaporte es obligatorio.", nameof(request.Cedula));
+                throw new ArgumentException("La cédula o pasaporte es obligatorio.");
             }
 
             if (string.IsNullOrWhiteSpace(nombre))
             {
-                throw new ArgumentException("El nombre del paciente es obligatorio.", nameof(request.Nombre));
+                throw new ArgumentException("El nombre del paciente es obligatorio.");
             }
 
             if (request.FechaNacimiento.HasValue && request.FechaNacimiento.Value.Date > DateTime.UtcNow.Date)
             {
-                throw new ArgumentException("La fecha de nacimiento no puede ser futura.", nameof(request.FechaNacimiento));
+                throw new ArgumentException("La fecha de nacimiento no puede ser futura.");
             }
 
             var existingPatient = await context.PacientesAdmision

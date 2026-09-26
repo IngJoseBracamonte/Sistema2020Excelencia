@@ -163,11 +163,11 @@ try
         return Results.Ok(new { Success = true });
     }).AllowAnonymous();
 
-    app.Run();
+    await app.RunAsync();
 }
 catch (Exception ex)
 {
-    File.WriteAllText("startup_error.txt", ex.ToString());
+    await File.WriteAllTextAsync("startup_error.txt", ex.ToString());
     Log.Fatal(ex, "El sistema falló durante el arranque.");
     throw;
 }
@@ -186,4 +186,7 @@ namespace SistemaSatHospitalario.WebAPI
     }
 }
 
-public partial class Program { }
+public partial class Program
+{
+    protected Program() { }
+}

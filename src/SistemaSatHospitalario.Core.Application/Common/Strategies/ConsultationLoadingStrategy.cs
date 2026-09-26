@@ -68,12 +68,9 @@ namespace SistemaSatHospitalario.Core.Application.Common.Strategies
                 citaAreaClinicaId = areaEnf.Id;
             }
 
-            if (!citaAreaClinicaId.HasValue && cuenta.AreaClinicaId.HasValue)
+            if (!citaAreaClinicaId.HasValue && cuenta.AreaClinicaId.HasValue && await _context.AreasClinicas.AnyAsync(a => a.Id == cuenta.AreaClinicaId.Value, cancellationToken))
             {
-                if (await _context.AreasClinicas.AnyAsync(a => a.Id == cuenta.AreaClinicaId.Value, cancellationToken))
-                {
-                    citaAreaClinicaId = cuenta.AreaClinicaId;
-                }
+                citaAreaClinicaId = cuenta.AreaClinicaId;
             }
 
             // Bifurcación: Facturación (HoraCita programada) vs Enfermería/Demanda (HoraCita == null)

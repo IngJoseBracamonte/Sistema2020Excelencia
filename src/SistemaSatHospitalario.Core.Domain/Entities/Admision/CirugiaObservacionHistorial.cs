@@ -39,7 +39,7 @@ public class CirugiaObservacionHistorial
         if (ordenCirugiaId == Guid.Empty)
             throw new ArgumentException("El ID de la orden de cirugía es obligatorio.", nameof(ordenCirugiaId));
 
-        ArgumentException.ThrowIfNullOrWhiteSpace(observacion, nameof(observacion));
+        ArgumentException.ThrowIfNullOrWhiteSpace(observacion);
 
         Id = Guid.NewGuid();
         OrdenCirugiaId = ordenCirugiaId;

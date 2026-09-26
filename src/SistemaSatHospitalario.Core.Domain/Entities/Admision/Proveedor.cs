@@ -16,8 +16,8 @@ public class Proveedor
 
     public Proveedor(string rif, string razonSocial, string? direccion = null, string? telefono = null)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(rif, nameof(rif));
-        ArgumentException.ThrowIfNullOrWhiteSpace(razonSocial, nameof(razonSocial));
+        ArgumentException.ThrowIfNullOrWhiteSpace(rif);
+        ArgumentException.ThrowIfNullOrWhiteSpace(razonSocial);
 
         Id = Guid.NewGuid();
         RIF = rif.Trim().ToUpperInvariant();
@@ -30,8 +30,8 @@ public class Proveedor
 
     public void Actualizar(string rif, string razonSocial, string? direccion, string? telefono)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(rif, nameof(rif));
-        ArgumentException.ThrowIfNullOrWhiteSpace(razonSocial, nameof(razonSocial));
+        ArgumentException.ThrowIfNullOrWhiteSpace(rif);
+        ArgumentException.ThrowIfNullOrWhiteSpace(razonSocial);
 
         RIF = rif.Trim().ToUpperInvariant();
         RazonSocial = razonSocial.Trim();

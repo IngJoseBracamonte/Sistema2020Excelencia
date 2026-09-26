@@ -28,7 +28,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
         {
             if (request.Monto <= 0)
             {
-                throw new ArgumentException("El monto de la tasa de cambio debe ser mayor a cero.", nameof(request.Monto));
+                throw new ArgumentException("El monto de la tasa de cambio debe ser mayor a cero.");
             }
 
             // 1. Sanear base de datos: desactivar todas las previas (independientemente de estado actual)

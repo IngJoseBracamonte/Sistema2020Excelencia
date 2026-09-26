@@ -65,12 +65,9 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Repositories
             var query = _context.CajasDiarias
                                 .Where(c => c.EstadoId == EstadoCajaConstants.CerradaId && c.FechaCierre >= start && c.FechaCierre <= end);
 
-            if (!string.IsNullOrEmpty(usuarioId))
+            if (!string.IsNullOrEmpty(usuarioId) && Guid.TryParse(usuarioId, out var userIdGuid))
             {
-                if (Guid.TryParse(usuarioId, out var userIdGuid))
-                {
-                    query = query.Where(c => c.UsuarioIdentityId == userIdGuid);
-                }
+                query = query.Where(c => c.UsuarioIdentityId == userIdGuid);
             }
 
             return await query.OrderByDescending(c => c.FechaCierre)

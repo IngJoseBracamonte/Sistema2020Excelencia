@@ -30,15 +30,14 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
 
     public class ExportGenericListQueryHandler : IRequestHandler<ExportGenericListQuery, byte[]>
     {
+        private const string ColumnaPaciente = "PACIENTE";
         private readonly IApplicationDbContext _context;
         private readonly IExcelService _excelService;
-        private readonly IUserResolverService _userResolver;
 
-        public ExportGenericListQueryHandler(IApplicationDbContext context, IExcelService excelService, IUserResolverService userResolver)
+        public ExportGenericListQueryHandler(IApplicationDbContext context, IExcelService excelService)
         {
             _context = context;
             _excelService = excelService;
-            _userResolver = userResolver;
         }
 
         public async Task<byte[]> Handle(ExportGenericListQuery request, CancellationToken cancellationToken)
@@ -65,7 +64,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     sheetName = "Calculo Honorarios";
                     break;
                 case ReportType.Patients:
-                    dt = await GetPatientsReport(request, cancellationToken);
+                    dt = await GetPatientsReport(cancellationToken);
                     sheetName = "Expedientes Pacientes";
                     break;
             }
@@ -77,17 +76,15 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
         {
             var date = req.StartDate?.Date ?? DateTime.Today;
             var query = _context.CitasMedicas
-                .Include(c => c.Medico)
-                    .ThenInclude(m => m.Especialidad)
-                .Include(c => c.CuentaServicio)
-                    .ThenInclude(cs => cs.Paciente)
+                .Include(c => c.Medico.Especialidad)
+                .Include(c => c.CuentaServicio.Paciente)
                 .Where(c => c.HoraPautada.Date == date);
 
             var list = await query.OrderBy(c => c.HoraPautada).ToListAsync(ct);
             
             DataTable dt = new DataTable();
             dt.Columns.Add("HORA", typeof(string));
-            dt.Columns.Add("PACIENTE", typeof(string));
+            dt.Columns.Add(ColumnaPaciente, typeof(string));
             dt.Columns.Add("MEDICO", typeof(string));
             dt.Columns.Add("ESPECIALIDAD", typeof(string));
             dt.Columns.Add("ESTADO", typeof(string));
@@ -130,7 +127,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
             DataTable dt = new DataTable();
             dt.Columns.Add("FECHA", typeof(DateTime));
             dt.Columns.Add("TIPO", typeof(string));
-            dt.Columns.Add("PACIENTE", typeof(string));
+            dt.Columns.Add(ColumnaPaciente, typeof(string));
             dt.Columns.Add("ESTUDIO", typeof(string));
             dt.Columns.Add("ESTADO", typeof(string));
 
@@ -170,7 +167,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
 
             DataTable dt = new DataTable();
             dt.Columns.Add("FECHA", typeof(DateTime));
-            dt.Columns.Add("PACIENTE", typeof(string));
+            dt.Columns.Add(ColumnaPaciente, typeof(string));
             dt.Columns.Add("ESTUDIO/SERVICIO", typeof(string));
             dt.Columns.Add("MONTO USD", typeof(decimal));
             dt.Columns.Add("ESTADO", typeof(string));
@@ -221,12 +218,12 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
             return dt;
         }
 
-        private async Task<DataTable> GetPatientsReport(ExportGenericListQuery req, CancellationToken ct)
+        private async Task<DataTable> GetPatientsReport(CancellationToken ct)
         {
             var list = await _context.PacientesAdmision.AsNoTracking().OrderBy(p => p.NombreCorto).ToListAsync(ct);
             
             DataTable dt = new DataTable();
-            dt.Columns.Add("PACIENTE", typeof(string));
+            dt.Columns.Add(ColumnaPaciente, typeof(string));
             dt.Columns.Add("CEDULA/PASAPORTE", typeof(string));
             dt.Columns.Add("TELEFONO", typeof(string));
             

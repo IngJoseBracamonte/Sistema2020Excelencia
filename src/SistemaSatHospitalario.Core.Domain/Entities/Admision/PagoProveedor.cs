@@ -37,9 +37,9 @@ public class PagoProveedor
         if (ordenCompraId == Guid.Empty)
             throw new ArgumentException("El ID de la orden de compra es obligatorio.", nameof(ordenCompraId));
 
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(montoAbonadoUSD, nameof(montoAbonadoUSD));
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(tasaCambio, nameof(tasaCambio));
-        ArgumentException.ThrowIfNullOrWhiteSpace(metodoPago, nameof(metodoPago));
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(montoAbonadoUSD);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(tasaCambio);
+        ArgumentException.ThrowIfNullOrWhiteSpace(metodoPago);
 
         Id = Guid.NewGuid();
         OrdenCompraId = ordenCompraId;

@@ -12,7 +12,7 @@ import { firstValueFrom } from 'rxjs';
 import { FacturacionService, CargarServicioACuentaRequest } from '../../../core/services/facturacion.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { AppointmentsService, ScheduleEntry } from '../../../core/services/appointments.service';
-import { SpecialtyService, Especialidad as Specialty } from '../../../core/services/specialty.service';
+import { SpecialtyService } from '../../../core/services/specialty.service';
 import { ActivatedRoute } from '@angular/router';
 import { CatalogService } from '../../../core/services/catalog.service';
 import { CatalogItem } from '../../../core/models/priced-item.model';

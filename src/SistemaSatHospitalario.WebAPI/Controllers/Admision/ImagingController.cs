@@ -250,11 +250,9 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
                             _currentUserService.UserId, "Asignado manualmente al procesar orden de imagen"));
                     }
                     // 3. Fallback: Si no tiene médico asignado y tiene honorario, auto-asignar desde HonorarioConfig
-                    else if (detalle.MedicoResponsableId == null && detalle.Honorario > 0)
+                    else if (detalle.MedicoResponsableId == null && detalle.Honorario > 0 && categoria != HonorarioConstants.CategoriaOtros)
                     {
-                        if (categoria != HonorarioConstants.CategoriaOtros)
-                        {
-                            var config = await _context.HonorariosConfig
+                        var config = await _context.HonorariosConfig
                                 .FirstOrDefaultAsync(h => h.CategoriaServicio == categoria);
                             if (config?.MedicoDefaultId != null)
                             {

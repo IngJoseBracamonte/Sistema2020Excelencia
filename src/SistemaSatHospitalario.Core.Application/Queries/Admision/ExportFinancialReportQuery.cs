@@ -59,12 +59,8 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
 
             var data = await query.OrderByDescending(x => x.FechaCreacion).ToListAsync(cancellationToken);
 
-            // Fetch details and payments in memory for complex report
+            // Fetch payments in memory for complex report
             var accountIds = data.Select(x => x.CuentaId).ToList();
-            
-            var details = await _context.DetallesServicioCuenta
-                .Where(d => accountIds.Contains(d.CuentaServicioId))
-                .ToListAsync(cancellationToken);
 
             var payments = await _context.DetallesPago
                 .Include(dp => dp.ReciboFactura)

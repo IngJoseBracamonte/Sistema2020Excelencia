@@ -19,7 +19,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Auth
         {
             if (request.NewPassword != request.ConfirmPassword)
             {
-                throw new Exception("Las contraseñas no coinciden.");
+                throw new InvalidOperationException("Las contraseñas no coinciden.");
             }
 
             return await _identityService.CompletePasswordResetAsync(request.Username, request.NewPassword);

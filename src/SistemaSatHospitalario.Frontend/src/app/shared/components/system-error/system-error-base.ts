@@ -79,8 +79,7 @@ export abstract class BaseErrorComponent {
     }
   };
 
-  getErrorConfig(errorCode: string | null | undefined): ErrorUIConfig {
-    const code = errorCode || 'default';
-    return this.ERROR_CONFIGS[code] || this.ERROR_CONFIGS['default'];
+  getErrorConfig(errorCode: string = 'default'): ErrorUIConfig {
+    return this.ERROR_CONFIGS[errorCode] || this.ERROR_CONFIGS['default'];
   }
 }
