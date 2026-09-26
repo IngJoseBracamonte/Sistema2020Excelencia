@@ -476,5 +476,119 @@ describe('EnfermeriaComponent - Ordenamiento de Pacientes Activos por fecha más
       expect(itemPayload.sedeId).not.toBe('');
     });
   });
+
+  describe('Reactividad de Stock y Filtro de Existencia en Carga de Insumos', () => {
+    it('debe filtrar insumos con stock cero cuando soloConStock es true pero mantener servicios no inventariables', () => {
+      component.servicesCatalog.set([
+        {
+          id: 'insumo-1',
+          codigo: 'INS-001',
+          descripcion: 'LAPIZ ELECTROBISTURI CON STOCK',
+          precioUsd: 5.0,
+          honorarioBase: 0,
+          stockActual: 10,
+          esInventariable: true,
+          tipo: 'Insumo'
+        } as any,
+        {
+          id: 'insumo-2',
+          codigo: 'INS-002',
+          descripcion: 'LAPIZ ELECTROBISTURI AGOTADO',
+          precioUsd: 5.0,
+          honorarioBase: 0,
+          stockActual: 0,
+          esInventariable: true,
+          tipo: 'Insumo'
+        } as any,
+        {
+          id: 'servicio-1',
+          codigo: 'SRV-001',
+          descripcion: 'ELECTROCARDIOGRAMA DE REPOSO',
+          precioUsd: 15.0,
+          honorarioBase: 5.0,
+          stockActual: 0,
+          esInventariable: false,
+          tipo: 'Servicio'
+        } as any
+      ]);
+
+      component.soloConStock.set(true);
+      component.fastChargeSearchTerm.set('electro');
+      component.reapplySearchFilter();
+
+      const results = component.filteredServices();
+      // Debe incluir insumo con stock > 0 y servicio no inventariable; debe excluir insumo con stock = 0
+      expect(results.length).toBe(2);
+      expect(results.some(r => r.id === 'insumo-1')).toBeTrue();
+      expect(results.some(r => r.id === 'servicio-1')).toBeTrue();
+      expect(results.some(r => r.id === 'insumo-2')).toBeFalse();
+    });
+
+    it('debe deducir reactivamente el stock disponible considerando los items en el carrito local', () => {
+      const itemCatalogo = {
+        id: 'insumo-gasas',
+        codigo: 'GAS-001',
+        descripcion: 'GASAS ESTERILES 10X10',
+        precioUsd: 2.0,
+        honorarioBase: 0,
+        stockActual: 8,
+        esInventariable: true,
+        tipo: 'Insumo'
+      } as any;
+
+      component.servicesCatalog.set([itemCatalogo]);
+      component.selectedService.set(itemCatalogo);
+
+      // Sin items en carrito: stock disponible = 8
+      expect(component.selectedServiceStockDisponible()).toBe(8);
+
+      // Agregamos 3 al carrito
+      component.cartItems.set([
+        {
+          servicioId: 'insumo-gasas',
+          descripcion: 'GASAS ESTERILES 10X10',
+          cantidad: 3,
+          precioBase: 2.0,
+          honorario: 0,
+          classification: 'Medicamento'
+        } as any
+      ]);
+
+      // Stock disponible ahora es 8 - 3 = 5
+      expect(component.selectedServiceStockDisponible()).toBe(5);
+
+      // Verificamos reapplySearchFilter con stock efectivo
+      component.fastChargeSearchTerm.set('gasas');
+      component.reapplySearchFilter();
+      const filtered = component.filteredServices();
+      expect(filtered.length).toBe(1);
+      expect(filtered[0].stockActual).toBe(5);
+    });
+
+    it('debe alertar y bloquear si la cantidad solicitada supera el stock disponible en insumos inventariables', () => {
+      const itemCatalogo = {
+        id: 'insumo-guantes',
+        codigo: 'GUA-001',
+        descripcion: 'GUANTES QUIRURGICOS #7',
+        precioUsd: 1.5,
+        honorarioBase: 0,
+        stockActual: 4,
+        esInventariable: true,
+        tipo: 'Insumo'
+      } as any;
+
+      component.selectedService.set(itemCatalogo);
+      component.activeStepperMode.set('medicamento');
+      component.cartItems.set([]);
+
+      // Cantidad 3 <= 4 -> no supera
+      component.fastChargeQuantity.set(3);
+      expect(component.isQuantityExceedingStock()).toBeFalse();
+
+      // Cantidad 5 > 4 -> supera el stock
+      component.fastChargeQuantity.set(5);
+      expect(component.isQuantityExceedingStock()).toBeTrue();
+    });
+  });
 });
 

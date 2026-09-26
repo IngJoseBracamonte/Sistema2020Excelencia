@@ -52,7 +52,8 @@ import { AreaClinica, MultiSedeService, Sede } from '../../core/services/multi-s
           <div>
             <label class="text-[11px] font-semibold text-gray-400 block mb-1.5">Sede / Sub-Área Origen</label>
             <select
-              [(ngModel)]="sedeOrigenId"
+              [ngModel]="sedeOrigenId"
+              (ngModelChange)="onSedeOrigenChange($event)"
               class="w-full bg-gray-950 border border-gray-800 rounded-xl p-2.5 text-xs text-white focus:border-sky-500 focus:ring-1 focus:ring-sky-500 transition"
             >
               @for (s of sedes(); track s.id) {
@@ -92,9 +93,21 @@ import { AreaClinica, MultiSedeService, Sede } from '../../core/services/multi-s
 
         <!-- Entrada de Insumo Individual con su Observación Específica -->
         <div class="bg-gray-950/60 p-4 rounded-xl border border-gray-800/80 space-y-3">
-          <div class="flex items-center gap-2">
-            <lucide-icon name="plus-circle" class="w-4 h-4 text-emerald-400"></lucide-icon>
-            <h4 class="text-xs font-semibold text-gray-200 uppercase tracking-wider">Agregar Insumo a la Lista de Transferencia</h4>
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <lucide-icon name="plus-circle" class="w-4 h-4 text-emerald-400"></lucide-icon>
+              <h4 class="text-xs font-semibold text-gray-200 uppercase tracking-wider">Agregar Insumo a la Lista de Transferencia</h4>
+            </div>
+            <!-- Toggle Solo con Stock en Origen -->
+            <button
+              type="button"
+              (click)="soloConExistencia.set(!soloConExistencia())"
+              [ngClass]="soloConExistencia() ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30' : 'bg-gray-900 text-gray-400 border-gray-800'"
+              class="px-2.5 py-1 rounded-lg border text-[11px] font-bold transition flex items-center gap-1.5"
+            >
+              <span class="w-1.5 h-1.5 rounded-full" [class.bg-emerald-400]="soloConExistencia()" [class.bg-gray-500]="!soloConExistencia()"></span>
+              {{ soloConExistencia() ? 'Solo con Stock en Origen' : 'Todos los Insumos' }}
+            </button>
           </div>
 
           <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
@@ -119,8 +132,15 @@ import { AreaClinica, MultiSedeService, Sede } from '../../core/services/multi-s
                       (mousedown)="seleccionarInsumo(ins)"
                       class="w-full text-left px-3 py-2 text-xs hover:bg-sky-500/10 border-b border-gray-800/60 last:border-0 transition"
                     >
-                      <span class="font-bold text-white block">{{ ins.nombre }}</span>
-                      <span class="text-[10px] text-gray-400 font-mono">{{ ins.codigo }} | Stock: {{ ins.stockActual }}</span>
+                      <div class="flex items-center justify-between">
+                        <span class="font-bold text-white block">{{ ins.nombre }}</span>
+                        <span
+                          [ngClass]="ins.stockActual > 0 ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20' : 'text-rose-400 bg-rose-500/10 border-rose-500/20'"
+                          class="text-[10px] px-1.5 py-0.5 rounded border font-mono">
+                          Stock Origen: {{ ins.stockActual }}
+                        </span>
+                      </div>
+                      <span class="text-[10px] text-gray-400 font-mono">{{ ins.codigo }}</span>
                     </button>
                   }
                 </div>
@@ -379,9 +399,14 @@ export class ReposicionInventarioComponent implements OnInit {
   insumoBusqueda = signal<string>('');
   mostrarSugerenciasInsumo = signal<boolean>(false);
 
+  soloConExistencia = signal<boolean>(true);
+
   sugerenciasInsumo = computed(() => {
     const term = this.insumoBusqueda().trim().toLowerCase();
-    const catalogo = this.catalogoInsumos();
+    let catalogo = this.catalogoInsumos();
+    if (this.soloConExistencia()) {
+      catalogo = catalogo.filter(i => (i.stockActual ?? 0) > 0);
+    }
     if (!term) return catalogo.slice(0, 50);
     return catalogo
       .filter(i =>
@@ -471,10 +496,6 @@ export class ReposicionInventarioComponent implements OnInit {
   }
 
   cargarDatosMaestros() {
-    this.inventoryService.getInsumos().subscribe(ins => {
-      this.catalogoInsumos.set(ins || []);
-    });
-
     this.multiSedeService.getSedes().subscribe(sedes => {
       this.sedes.set(sedes || []);
       if (sedes && sedes.length >= 2) {
@@ -484,11 +505,25 @@ export class ReposicionInventarioComponent implements OnInit {
         this.sedeOrigenId = sedes[0].id;
         this.sedeDestinoId = sedes[0].id;
       }
+      this.cargarInsumosPorSede(this.sedeOrigenId);
     });
 
     this.multiSedeService.getAreasClinicas().subscribe(areas => {
       this.subAreas.set((areas || []).filter(area => area.activo !== false));
     });
+  }
+
+  cargarInsumosPorSede(sedeId?: string) {
+    this.inventoryService.getInsumos(true, undefined, sedeId).subscribe(ins => {
+      this.catalogoInsumos.set(ins || []);
+    });
+  }
+
+  onSedeOrigenChange(nuevaSedeId: string) {
+    this.sedeOrigenId = nuevaSedeId;
+    this.insumoSeleccionado.set(null);
+    this.insumoBusqueda.set('');
+    this.cargarInsumosPorSede(nuevaSedeId);
   }
 
   etiquetaAreaYSubAreas(sede: Sede): string {
@@ -546,6 +581,7 @@ export class ReposicionInventarioComponent implements OnInit {
         this.mostrarMensaje(`Reposición / Transferencia de ${items.length} insumo(s) procesada exitosamente. Stock actualizado en ambas sedes.`, false);
         this.limpiarLista();
         this.cargarHistorial();
+        this.cargarInsumosPorSede(this.sedeOrigenId);
       },
       error: (err) => {
         this.procesando.set(false);

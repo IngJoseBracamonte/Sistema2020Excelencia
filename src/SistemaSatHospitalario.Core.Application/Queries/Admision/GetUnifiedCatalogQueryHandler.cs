@@ -133,12 +133,33 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 .AsNoTracking()
                 .Include(i => i.CategoriaInsumo)
                 .Include(i => i.UnidadMedidaNav)
+                .Include(i => i.StocksPorSede)
                 .Where(i => !i.IsDeleted)
                 .ToListAsync(cancellationToken);
 
             foreach (var insumo in directInsumos)
             {
                 if (existingCodes.Contains(insumo.Codigo))
+                {
+                    continue;
+                }
+
+                decimal stockInSede;
+                if (request.SedeId.HasValue && request.SedeId.Value != Guid.Empty)
+                {
+                    stockInSede = insumo.StocksPorSede
+                        .Where(s => s.SedeId == request.SedeId.Value)
+                        .Select(s => s.StockActual)
+                        .FirstOrDefault();
+                }
+                else
+                {
+                    stockInSede = insumo.StocksPorSede != null && insumo.StocksPorSede.Any()
+                        ? insumo.StocksPorSede.Sum(s => s.StockActual)
+                        : 0m;
+                }
+
+                if (request.SoloConStock && stockInSede <= 0)
                 {
                     continue;
                 }
@@ -176,6 +197,8 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     HonorarioBase = 0m,
                     UnidadMedida = unidadMedidaNombre,
                     PermiteFraccionamiento = insumo.PermiteFraccionamiento,
+                    StockActual = stockInSede,
+                    EsInventariable = true,
                     Receta = selfReceta,
                     InsumosReceta = selfReceta
                 };

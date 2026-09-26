@@ -34,9 +34,19 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
 
         [HttpGet]
         [HttpGet("unified")]
-        public async Task<ActionResult<List<CatalogItemDto>>> GetUnifiedCatalog([FromQuery] int? convenioId, [FromQuery] bool incluirInactivos = true)
+        public async Task<ActionResult<List<CatalogItemDto>>> GetUnifiedCatalog(
+            [FromQuery] int? convenioId, 
+            [FromQuery] Guid? sedeId, 
+            [FromQuery] bool? soloConStock, 
+            [FromQuery] bool incluirInactivos = true)
         {
-            var query = new GetUnifiedCatalogQuery { ConvenioId = convenioId, IncluirInactivos = incluirInactivos };
+            var query = new GetUnifiedCatalogQuery 
+            { 
+                ConvenioId = convenioId, 
+                SedeId = sedeId, 
+                SoloConStock = soloConStock ?? false, 
+                IncluirInactivos = incluirInactivos 
+            };
             var result = await _mediator.Send(query);
             return Ok(result);
         }

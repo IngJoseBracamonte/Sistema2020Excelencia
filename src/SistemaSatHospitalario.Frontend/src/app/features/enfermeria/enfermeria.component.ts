@@ -67,6 +67,9 @@ export interface ServicioCatalogo {
   permiteFraccionamiento?: boolean;
   requiereMedico?: boolean;
   esInventariable?: boolean;
+  stockActual?: number;
+  stockDisponible?: number;
+  enCarrito?: number;
   tipoServicioId?: number;
   sugerenciasIds?: string[];
   SugerenciasIds?: string[];
@@ -401,6 +404,27 @@ export class EnfermeriaComponent implements OnInit {
   public customPrecio = signal<number | null>(null);
   public customHonorario = signal<number | null>(null);
 
+  // ** Control reactivo de existencias por sede y filtro de disponibilidad **
+  public soloConStock = signal<boolean>(true);
+
+  public selectedServiceStockDisponible = computed<number>(() => {
+    const service = this.selectedService();
+    if (!service) return 0;
+    if (!service.esInventariable) return 999999;
+    const baseStock = service.stockActual ?? 0;
+    const inCart = this.cartItems()
+      .filter(item => item.servicioId === String(service.id))
+      .reduce((sum, item) => sum + item.cantidad, 0);
+    return Math.max(0, baseStock - inCart);
+  });
+
+  public isQuantityExceedingStock = computed<boolean>(() => {
+    const service = this.selectedService();
+    if (!service || !service.esInventariable) return false;
+    const stock = this.selectedServiceStockDisponible();
+    return this.fastChargeQuantity() > stock;
+  });
+
   public itemClassification = computed<ItemClassification>(() => classifyService(this.selectedService()));
 
   public medicosFiltrados = computed(() => {
@@ -680,12 +704,25 @@ export class EnfermeriaComponent implements OnInit {
     this.actionMessage.set(errorStr);
   }
 
-  private loadCatalogAndConvenios(): void {
-    this.http.get<ServicioCatalogo[]>(`${environment.apiUrl}/api/Catalog/unified`)
+  public loadCatalogForSede(sedeId: string | null, soloStock: boolean = this.soloConStock()): void {
+    let url = `${environment.apiUrl}/api/Catalog/unified`;
+    const params: string[] = [];
+    if (sedeId) params.push(`sedeId=${sedeId}`);
+    if (soloStock) params.push(`soloConStock=true`);
+    if (params.length > 0) url += `?${params.join('&')}`;
+
+    this.http.get<ServicioCatalogo[]>(url)
       .subscribe({
-        next: (res) => this.servicesCatalog.set(res),
+        next: (res) => {
+          this.servicesCatalog.set(res || []);
+          this.reapplySearchFilter();
+        },
         error: (err) => console.error('[ENFERMERIA] Error loading catalog:', err)
       });
+  }
+
+  private loadCatalogAndConvenios(): void {
+    this.loadCatalogForSede(this.selectedSedeId());
 
     this.http.get<Convenio[]>(`${environment.apiUrl}/api/Convenios`)
       .subscribe({
@@ -901,12 +938,42 @@ export class EnfermeriaComponent implements OnInit {
 
   public onFastChargeSearchChange(val: string): void {
     this.fastChargeSearchTerm.set(val);
-    const term = val.trim().toLowerCase();
+    this.reapplySearchFilter();
+  }
+
+  public onToggleSoloConStock(val: boolean): void {
+    this.soloConStock.set(val);
+    this.loadCatalogForSede(this.selectedSedeId(), val);
+  }
+
+  public reapplySearchFilter(): void {
+    const term = this.fastChargeSearchTerm().trim().toLowerCase();
     if (term.length >= 1) {
-      const filtered = this.servicesCatalog().filter(s =>
-        (s.descripcion || '').toLowerCase().includes(term) ||
-        (s.codigo || '').toLowerCase().includes(term)
-      );
+      const cartMap = new Map<string, number>();
+      this.cartItems().forEach(ci => {
+        const curr = cartMap.get(ci.servicioId) || 0;
+        cartMap.set(ci.servicioId, curr + ci.cantidad);
+      });
+
+      const filtered = this.servicesCatalog()
+        .map(s => {
+          const inCart = cartMap.get(String(s.id)) || 0;
+          const effectiveStock = s.esInventariable ? Math.max(0, (s.stockActual ?? 0) - inCart) : (s.stockActual ?? 0);
+          return {
+            ...s,
+            stockDisponible: effectiveStock,
+            enCarrito: inCart
+          };
+        })
+        .filter(s => {
+          const match = (s.descripcion || '').toLowerCase().includes(term) ||
+                        (s.codigo || '').toLowerCase().includes(term);
+          if (!match) return false;
+          if (this.soloConStock() && s.esInventariable && (s.stockDisponible ?? 0) <= 0) {
+            return false;
+          }
+          return true;
+        });
       this.filteredServices.set(filtered);
     } else {
       this.filteredServices.set([]);
@@ -1043,6 +1110,7 @@ export class EnfermeriaComponent implements OnInit {
 
   public removeCartItem(itemId: string): void {
     this.cartItems.update(prev => prev.filter(i => i.id !== itemId));
+    this.reapplySearchFilter();
   }
 
   public editCartItem(itemId: string): void {
@@ -1110,6 +1178,7 @@ export class EnfermeriaComponent implements OnInit {
           this.resetCurrentItemSelection();
           this.isSavingFastCharge.set(false);
           this.refreshAccounts();
+          this.loadCatalogForSede(this.selectedSedeId());
         },
         error: (err: any) => {
           let errorMsg = 'Error al procesar la solicitud.';
@@ -1139,6 +1208,7 @@ export class EnfermeriaComponent implements OnInit {
 
   public onSedeSelected(sedeId: string | null): void {
     this.selectedSedeId.set(sedeId);
+    this.loadCatalogForSede(sedeId);
   }
 
   public submitTransfer(): void {

@@ -294,6 +294,34 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
   public currentStep = signal<number>(1);
   public activeStepperMode = signal<StepperMode>('catalog');
   public cartItems = signal<CartItem[]>([]);
+  public soloConStock = signal<boolean>(true);
+
+  public selectedSedeNombre = computed<string>(() => {
+    const areaId = this.selectedAreaClinicaId();
+    if (!areaId) return 'Sede No Seleccionada';
+    const area = this.areasClinicas().find(a => a.id === areaId);
+    return area ? area.nombre : 'Sede Seleccionada';
+  });
+
+  public selectedServiceStockDisponible = computed<number>(() => {
+    const service = this.selectedService();
+    if (!service || !service.esInventariable) return 999999;
+    const inCart = this.cartItems()
+      .filter(i => String(i.servicioId) === String(service.id))
+      .reduce((acc, i) => acc + i.cantidad, 0);
+    const baseStock = Number(service.stockActual ?? 0);
+    return Math.max(0, baseStock - inCart);
+  });
+
+  public isQuantityExceedingStock = computed<boolean>(() => {
+    const service = this.selectedService();
+    if (!service || !service.esInventariable) return false;
+    const mode = this.activeStepperMode();
+    if (mode !== 'medicamento' && mode !== 'procedimiento') return false;
+    const requested = Number(this.fastChargeQuantity() || 0);
+    const available = this.selectedServiceStockDisponible();
+    return requested > available;
+  });
 
   // Computed: cart total
   public cartTotalUSD = computed(() =>
@@ -681,14 +709,8 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
       }
     });
 
-    // 4. Cargar catálogo unificado de servicios/medicamentos
-    this.http.get<any[]>(`${environment.apiUrl}/api/Catalog/unified`)
-      .subscribe({
-        next: (res) => {
-          this.servicesCatalog.set(res);
-        },
-        error: (err) => console.error('[CIERRE-CUENTA] Error al cargar catálogo unificado:', err)
-      });
+    // 4. Cargar catálogo unificado de servicios/medicamentos con filtro de stock inicial
+    this.loadCatalogForSede(this.selectedAreaClinicaId(), this.soloConStock());
 
     // 5. Cargar catálogo de médicos activos
     this.medicoService.getAll().subscribe({
@@ -848,6 +870,7 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
 
       if (matched) {
         this.selectedAreaClinicaId.set(matched.id);
+        this.loadCatalogForSede(matched.id, this.soloConStock());
         return;
       }
     }
@@ -855,6 +878,7 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
     // Fallback por defecto si no hay coincidencia
     if (areas.length > 0) {
       this.selectedAreaClinicaId.set(areas[0].id);
+      this.loadCatalogForSede(areas[0].id, this.soloConStock());
     }
   }
 
@@ -1466,18 +1490,56 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
   }
 
   // --- Wizard: Fast Charge (shared logic with Enfermeria) ---
-  public onFastChargeSearchChange(val: string): void {
-    this.fastChargeSearchTerm.set(val);
-    const term = val.trim().toLowerCase();
+  public onToggleSoloConStock(value: boolean): void {
+    this.soloConStock.set(value);
+    this.loadCatalogForSede(this.selectedAreaClinicaId(), value);
+  }
+
+  public loadCatalogForSede(sedeId?: string | null, soloStock: boolean = this.soloConStock()): void {
+    let url = `${environment.apiUrl}/api/Catalog/unified?soloConStock=${soloStock}`;
+    if (sedeId) {
+      url += `&sedeId=${encodeURIComponent(sedeId)}`;
+    }
+    this.http.get<any[]>(url).subscribe({
+      next: (res) => {
+        this.servicesCatalog.set(res);
+        this.reapplySearchFilter();
+      },
+      error: (err) => console.error('[CIERRE-CUENTA] Error al cargar catálogo unificado:', err)
+    });
+  }
+
+  public reapplySearchFilter(): void {
+    const term = this.fastChargeSearchTerm().trim().toLowerCase();
     if (term.length >= 1) {
       const filtered = this.servicesCatalog().filter(s =>
         (s.descripcion || '').toLowerCase().includes(term) ||
         (s.codigo || '').toLowerCase().includes(term)
-      );
-      this.filteredServices.set(filtered);
+      ).map(s => {
+        if (!s.esInventariable) return s;
+        const inCart = this.cartItems()
+          .filter(ci => String(ci.servicioId) === String(s.id))
+          .reduce((acc, ci) => acc + ci.cantidad, 0);
+        const effectiveStock = Math.max(0, (s.stockActual ?? 0) - inCart);
+        return {
+          ...s,
+          stockActual: effectiveStock
+        };
+      });
+
+      if (this.soloConStock()) {
+        this.filteredServices.set(filtered.filter(s => !s.esInventariable || (s.stockActual ?? 0) > 0));
+      } else {
+        this.filteredServices.set(filtered);
+      }
     } else {
       this.filteredServices.set([]);
     }
+  }
+
+  public onFastChargeSearchChange(val: string): void {
+    this.fastChargeSearchTerm.set(val);
+    this.reapplySearchFilter();
   }
 
   public selectCatalogService(service: ServicioCatalogo): void {
@@ -1549,6 +1611,7 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
       this.selectedMedicoId.set(null);
       this.customHonorario.set(null);
     }
+    this.loadCatalogForSede(areaId, this.soloConStock());
   }
 
   public getMedicoNombre(medicoId: string | null): string {
@@ -1654,10 +1717,12 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
 
     this.cartItems.update(prev => [...prev, ...newItems]);
     this.resetCurrentItemSelection();
+    this.reapplySearchFilter();
   }
 
   public removeCartItem(itemId: string): void {
     this.cartItems.update(prev => prev.filter(i => i.id !== itemId));
+    this.reapplySearchFilter();
   }
 
   public editCartItem(itemId: string): void {
@@ -1715,6 +1780,7 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
           this.resetCurrentItemSelection();
           this.isSavingFastCharge.set(false);
           this.loadOpenAccounts();
+          this.loadCatalogForSede(this.selectedAreaClinicaId(), this.soloConStock());
           setTimeout(() => this.actionMessage.set(null), 4000);
         },
         error: (err: any) => {

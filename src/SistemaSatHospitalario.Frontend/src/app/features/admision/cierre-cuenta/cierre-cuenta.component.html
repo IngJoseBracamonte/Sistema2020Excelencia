@@ -927,8 +927,11 @@
                             *ngIf="currentStep() === 1"
                             [searchTerm]="fastChargeSearchTerm()"
                             [filteredServices]="filteredServices()"
+                            [soloConStock]="soloConStock()"
+                            [sedeNombre]="selectedSedeNombre()"
                             (searchChange)="onFastChargeSearchChange($event)"
-                            (itemSelected)="selectCatalogService($event)">
+                            (itemSelected)="selectCatalogService($event)"
+                            (toggleSoloConStock)="onToggleSoloConStock($event)">
                         </app-step-catalog-search>
 
                         <!-- PASO 2: CONFIGURACIÓN POR MODO -->
@@ -966,6 +969,8 @@
                             [quantity]="fastChargeQuantity()"
                             [unitLabel]="selectedService()?.unidadMedida || 'UD'"
                             [permiteFraccionamiento]="selectedService()?.permiteFraccionamiento ?? false"
+                            [stockDisponible]="selectedServiceStockDisponible()"
+                            [esInventariable]="selectedService()?.esInventariable ?? false"
                             [areasClinicas]="areasClinicas()"
                             [selectedAreaClinicaId]="selectedAreaClinicaId()"
                             [precioFinalCalculado]="precioFinalCalculado()"
@@ -1018,7 +1023,7 @@
                                 type="button"
                                 *ngIf="currentStep() === 2"
                                 id="btnStep2Next"
-                                [disabled]="activeStepperMode() === 'consulta' && !selectedMedicoId()"
+                                [disabled]="(activeStepperMode() === 'consulta' && !selectedMedicoId()) || isQuantityExceedingStock()"
                                 (click)="currentStep.set(3)"
                                 class="bg-rose-600 hover:bg-rose-500 text-white px-8 py-3 rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all active:scale-95 disabled:opacity-30">
                                 Siguiente
