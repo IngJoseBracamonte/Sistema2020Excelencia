@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { InventoryService } from '../../../core/services/inventory.service';
 import { MultiSedeService, Sede, PedidoInterSede } from '../../../core/services/multi-sede.service';
-import { Insumo, CreateInsumo, UpdateInsumo, RecordPurchase, PurchaseItem } from '../../../core/models/inventory.model';
+import { Insumo, CreateInsumo, UpdateInsumo, RecordPurchase } from '../../../core/models/inventory.model';
 import { 
   LucideAngularModule, 
   Package, 

@@ -22,21 +22,21 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Legacy
             _context = context;
         }
 
-        public async Task<IEnumerable<AnalysisMappingDto>> GetAnalysesForProfilesAsync(List<int> profileIds, CancellationToken ct, System.Data.IDbTransaction? transaction = null)
+        public async Task<IEnumerable<AnalysisMappingDto>> GetAnalysesForProfilesAsync(List<int> profileIds, CancellationToken cancellationToken, System.Data.IDbTransaction? transaction = null)
         {
             if (profileIds == null || profileIds.Count == 0) return Array.Empty<AnalysisMappingDto>();
 
             var connection = _context.Database.GetDbConnection();
-            if (connection.State != System.Data.ConnectionState.Open) await connection.OpenAsync(ct);
+            if (connection.State != System.Data.ConnectionState.Open) await connection.OpenAsync(cancellationToken);
 
             const string sqlAnalisis = "SELECT IDOrganizador, IdAnalisis FROM perfilesanalisis WHERE IdPerfil IN @Ids";
             return await connection.QueryAsync<AnalysisMappingDto>(sqlAnalisis, new { Ids = profileIds }, transaction);
         }
 
-        public async Task<int> GetCurrentDayOrderCountAsync(CancellationToken ct)
+        public async Task<int> GetCurrentDayOrderCountAsync(CancellationToken cancellationToken)
         {
             var connection = _context.Database.GetDbConnection();
-            if (connection.State != System.Data.ConnectionState.Open) await connection.OpenAsync(ct);
+            if (connection.State != System.Data.ConnectionState.Open) await connection.OpenAsync(cancellationToken);
 
             string sqlNumeroDia;
             if (_context.Database.IsSqlite())

@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AdminBillingService, CuentaAdministrativaDto, CuentaAdministrativaDetailDto } from '../../../core/services/admin-billing.service';
-import { FacturacionService, DetallePagoDto, ReceiptPrintData, CloseAccountRequest } from '../../../core/services/facturacion.service';
+import { FacturacionService, DetallePagoDto, CloseAccountRequest } from '../../../core/services/facturacion.service';
 import { PatientService, PatientRecord } from '../../../core/services/patient.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { PrintService } from '../../../core/services/print.service';

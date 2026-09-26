@@ -21,20 +21,24 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Legacy
         private readonly Sistema2020LegacyDbContext _context;
         private readonly ILegacyQueryService _queryService;
         private readonly ILegacyErrorReportingService _logger;
-        private readonly string _connectionString;
+
+        public LegacyLabRepository(
+            Sistema2020LegacyDbContext context, 
+            ILegacyQueryService queryService, 
+            ILegacyErrorReportingService logger)
+        {
+            _context = context;
+            _queryService = queryService;
+            _logger = logger;
+        }
 
         public LegacyLabRepository(
             Sistema2020LegacyDbContext context, 
             ILegacyQueryService queryService, 
             IConfiguration configuration,
             ILegacyErrorReportingService logger)
+            : this(context, queryService, logger)
         {
-            _context = context;
-            _queryService = queryService;
-            _logger = logger;
-            
-            var rawConnStr = configuration.GetConnectionString("LegacyConnection") ?? "";
-            _connectionString = ConnectionStringHelper.NormalizeMySqlConnectionString(rawConnStr, forceLowercase: false);
         }
 
         public async Task<int> GenerarOrdenLaboratorioAsync(

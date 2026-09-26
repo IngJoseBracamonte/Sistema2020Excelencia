@@ -1,4 +1,4 @@
-import { Component, inject, OnInit, signal, computed, ChangeDetectionStrategy } from '@angular/core';
+import { Component, inject, OnInit, signal, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
@@ -14,7 +14,7 @@ import {
 import { MedicoService } from '../../../core/services/medico.service';
 import { PatientService, PatientRecord, RegisterSurgicalPatientRequest } from '../../../core/services/patient.service';
 import { MultiSedeService, AreaClinica } from '../../../core/services/multi-sede.service';
-import { environment } from '../../../../environments/environment';
+
 
 import { PabellonCalendarioComponent } from './pabellon-calendario.component';
 import { PabellonPacientesListaComponent } from './pabellon-pacientes-lista.component';

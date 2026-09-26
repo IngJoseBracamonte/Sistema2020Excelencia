@@ -2,13 +2,7 @@ import { Component, ChangeDetectionStrategy, input, output, signal, inject, OnIn
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { LucideAngularModule } from 'lucide-angular';
-import {
-  PabellonService,
-  PacienteQuirurgicoItem,
-  MedicoHonorarioItem,
-  OrdenCirugiaRequisito,
-  RequisitoCirugia
-} from '../../../core/services/pabellon.service';
+import { PabellonService, PacienteQuirurgicoItem, OrdenCirugiaRequisito, RequisitoCirugia } from '../../../core/services/pabellon.service';
 import { MedicoService, Medico } from '../../../core/services/medico.service';
 import { InventoryService } from '../../../core/services/inventory.service';
 import { MultiSedeService, Sede, AreaClinica } from '../../../core/services/multi-sede.service';

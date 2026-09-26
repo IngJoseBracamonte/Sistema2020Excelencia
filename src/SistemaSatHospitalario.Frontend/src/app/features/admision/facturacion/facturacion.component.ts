@@ -1,17 +1,17 @@
 import { environment } from '../../../../environments/environment';
-import { ServiceCategory } from '../../../core/models/service-category.enum';
-import { AtmAmountDirective } from '../../../shared/directives/atm-amount.directive';
+
+
 import { CurrencyBsPipe } from '../../../shared/pipes/currency-bs.pipe';
 import { Component, inject, signal, computed, effect } from '@angular/core';
 import { PermissionService } from '../../../core/services/permission.service';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { HttpClient } from '@angular/common/http';
-import { Observable, BehaviorSubject, first, from, of, switchMap, firstValueFrom } from 'rxjs';
-import { concatMap, tap, catchError, finalize } from 'rxjs/operators';
-import { FacturacionService, DetallePagoDto, CargarServicioACuentaRequest, ReceiptPrintData } from '../../../core/services/facturacion.service';
+
+import { firstValueFrom } from 'rxjs';
+
+import { FacturacionService, CargarServicioACuentaRequest } from '../../../core/services/facturacion.service';
 import { AuthService } from '../../../core/services/auth.service';
-import { AppointmentsService, Doctor, ScheduleEntry } from '../../../core/services/appointments.service';
+import { AppointmentsService, ScheduleEntry } from '../../../core/services/appointments.service';
 import { SpecialtyService, Especialidad as Specialty } from '../../../core/services/specialty.service';
 import { ActivatedRoute } from '@angular/router';
 import { CatalogService } from '../../../core/services/catalog.service';
@@ -22,7 +22,7 @@ import { ServiceCatalogComponent } from './components/service-catalog/service-ca
 import { BillingCartComponent } from './components/billing-cart/billing-cart.component';
 import { PaymentModuleComponent } from './components/payment-module/payment-module.component';
 import { PatientService, PatientRecord } from '../../../core/services/patient.service';
-import { CajaService, DailyClosingReport } from '../../../core/services/caja.service';
+import { CajaService } from '../../../core/services/caja.service';
 import { PrintService } from '../../../core/services/print.service';
 import { ConveniosService } from '../../../core/services/convenios.service';
 import { SettingsService } from '../../../core/services/settings.service';
@@ -36,7 +36,7 @@ import { resolveItemPriceBs, resolveItemPriceUsd } from '../../../core/utils/cur
 import { SupervisorAuthDialogComponent } from '../../../shared/components/supervisor-auth-dialog/supervisor-auth-dialog.component';
 import { FilterByDayPipe } from '../../../shared/pipes/filter-by-day.pipe';
 import { ViewChild } from '@angular/core';
-import { toObservable, toSignal, takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   LucideAngularModule,
   CreditCard,

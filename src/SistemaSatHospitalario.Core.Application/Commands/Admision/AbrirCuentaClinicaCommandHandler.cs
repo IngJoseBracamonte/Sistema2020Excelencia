@@ -32,6 +32,8 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
 
         public async Task<Guid> Handle(AbrirCuentaClinicaCommand request, CancellationToken cancellationToken)
         {
+            _logger.LogInformation("[CUENTA] Apertura de cuenta clínica para paciente {PacienteId} en área {AreaId}", request.PacienteId, request.AreaClinicaId);
+
             // 1. Validar que el paciente existe por GUID o por ID Legacy
             var pacSearchStr = !string.IsNullOrWhiteSpace(request.RawPacienteId) ? request.RawPacienteId.Trim() : request.PacienteId.ToString();
 

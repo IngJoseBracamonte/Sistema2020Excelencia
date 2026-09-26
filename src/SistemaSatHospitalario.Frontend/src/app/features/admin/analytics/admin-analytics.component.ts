@@ -1,7 +1,7 @@
-import { Component, inject, signal, OnInit, ViewChild } from '@angular/core';
+import { Component, inject, signal, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { DashboardService, BusinessInsights } from '../../../core/services/dashboard.service';
-import { NgApexchartsModule, ChartComponent } from 'ng-apexcharts';
+import { NgApexchartsModule } from 'ng-apexcharts';
 import { 
   LucideAngularModule, 
   TrendingUp, 

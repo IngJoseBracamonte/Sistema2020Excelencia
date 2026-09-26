@@ -5,7 +5,7 @@ import { InventoryService } from '../../../core/services/inventory.service';
 import { CuentasPorPagarService } from '../../../core/services/cuentas-por-pagar.service';
 import { SettingsService } from '../../../core/services/settings.service';
 import { CatalogService } from '../../../core/services/catalog.service';
-import { Insumo, RecordPurchase, PurchaseItem, PrincipioActivo, Proveedor } from '../../../core/models/inventory.model';
+import { Insumo, RecordPurchase, PrincipioActivo, Proveedor } from '../../../core/models/inventory.model';
 import { OrdenCompraInventario, PagoProveedor, RegistrarPagoRequest, CatalogoMetodoPagoDto, MONEDA_USD_ID, MONEDA_BS_ID } from '../../../core/models/cuentas-por-pagar.model';
 import { SearchFocusDirective } from '../../../shared/directives/search-focus.directive';
 import { 

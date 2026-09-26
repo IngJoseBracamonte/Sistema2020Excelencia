@@ -33,7 +33,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             _logger = logger;
         }
 
-        public async Task<bool> Handle(ValidateTechnicalServiceCommand request, CancellationToken ct)
+        public async Task<bool> Handle(ValidateTechnicalServiceCommand request, CancellationToken cancellationToken)
         {
             _logger.LogInformation("[VALIDATION] Iniciando validación para {Type} ID: {Id} por {Usuario}", 
                 request.IsAppointment ? "Cita" : "Servicio", request.TargetId, request.UsuarioOperador);
@@ -43,7 +43,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
 
             if (request.IsAppointment)
             {
-                var cita = await _context.CitasMedicas.FindAsync(new object[] { request.TargetId }, ct);
+                var cita = await _context.CitasMedicas.FindAsync(new object[] { request.TargetId }, cancellationToken);
                 if (cita == null) return false;
 
                 cita.ActualizarComentario((cita.Comentario ?? "") + $" [Validado por {request.UsuarioOperador}]");
@@ -55,7 +55,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             else
             {
                 var detalle = await _context.DetallesServicioCuenta
-                    .FirstOrDefaultAsync(d => d.Id == request.TargetId, ct);
+                    .FirstOrDefaultAsync(d => d.Id == request.TargetId, cancellationToken);
                 
                 if (detalle == null) return false;
 
@@ -65,7 +65,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 category = "Imagen";
             }
 
-            await _context.SaveChangesAsync(ct);
+            await _context.SaveChangesAsync(cancellationToken);
 
             // [PHASE-6] Real-time Push Notification via abstraction
             await _notificationService.SendValidationAlertAsync(
@@ -73,7 +73,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 alertMessage,
                 category,
                 new { request.TargetId, request.UsuarioOperador },
-                ct);
+                cancellationToken);
 
             return true;
         }

@@ -157,9 +157,10 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Contexts
                 .HaveConversion<SistemaSatHospitalario.Infrastructure.Persistence.Conventions.DateTimeZeroConverter>();
         }
 
-        protected override void OnModelCreating(ModelBuilder builder)
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
-            base.OnModelCreating(builder);
+            var builder = modelBuilder;
+            base.OnModelCreating(modelBuilder);
 
             builder.Ignore<DomainEvent>();
 

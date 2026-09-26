@@ -1,4 +1,4 @@
-import { Component, signal, OnInit } from '@angular/core';
+import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import {
@@ -8,7 +8,7 @@ import {
 import { BaseCatalogEditComponent } from './base-catalog-edit.component';
 import { CatalogItem } from '../../../../core/services/catalog.service';
 import { Insumo } from '../../../../core/models/inventory.model';
-import { BOMLine, MedicoOption, CATALOG_EDITOR_TYPES, formatAndSanitizeCatalogItem } from '../models/catalog-edit.models';
+import { MedicoOption, CATALOG_EDITOR_TYPES, formatAndSanitizeCatalogItem } from '../models/catalog-edit.models';
 
 @Component({
   selector: 'app-edit-hospitalario',

@@ -1,22 +1,10 @@
-import { Component, inject, Input, Output, EventEmitter, OnInit, signal, computed } from '@angular/core';
+import { Component, inject, Input, Output, EventEmitter, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { PabellonService, OrdenCirugiaDetalle, InsumoCirugiaConsumo, CirugiaLog } from '../../../core/services/pabellon.service';
+import { PabellonService, OrdenCirugiaDetalle, InsumoCirugiaConsumo } from '../../../core/services/pabellon.service';
 import { InventoryService } from '../../../core/services/inventory.service';
 import { Insumo } from '../../../core/models/inventory.model';
-import { 
-  LucideAngularModule, 
-  X, 
-  RotateCcw, 
-  Plus, 
-  History, 
-  CheckCircle2, 
-  AlertCircle, 
-  Package, 
-  DollarSign,
-  FileText,
-  Search
-} from 'lucide-angular';
+import { LucideAngularModule } from 'lucide-angular';
 
 @Component({
   selector: 'app-gestion-consumo-modal',

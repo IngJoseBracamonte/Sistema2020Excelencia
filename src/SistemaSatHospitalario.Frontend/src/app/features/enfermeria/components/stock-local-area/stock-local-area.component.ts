@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { LucideAngularModule, Search, Printer, RefreshCcw, PackageCheck, FileText, X, CheckCircle, UserCheck } from 'lucide-angular';
 import { InventoryService } from '../../../../core/services/inventory.service';
-import { MultiSedeService, AreaClinica } from '../../../../core/services/multi-sede.service';
+import { MultiSedeService } from '../../../../core/services/multi-sede.service';
 
 export interface StockSedeItem {
   insumoId: string;

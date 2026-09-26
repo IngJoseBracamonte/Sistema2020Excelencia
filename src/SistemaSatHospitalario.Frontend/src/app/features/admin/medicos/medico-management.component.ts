@@ -3,23 +3,10 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MedicoService, Medico } from '../../../core/services/medico.service';
 import { SpecialtyService, Especialidad } from '../../../core/services/specialty.service';
-import {
-    LucideAngularModule,
-    X,
-    Save,
-    Stethoscope,
-    FileText,
-    Clock,
-    Plus as PlusIcon,
-    ArrowLeft,
-    Database,
-    UserPlus,
-    UserCog,
-    Trash2
-} from 'lucide-angular';
+import { LucideAngularModule, X, Save, Stethoscope, FileText, Clock, Plus as PlusIcon, ArrowLeft, UserPlus, UserCog, Trash2 } from 'lucide-angular';
 import { RouterModule } from '@angular/router';
 import { SettingsService } from '../../../core/services/settings.service';
-import { AppointmentsService } from '../../../core/services/appointments.service';
+
 import { FilterByDayPipe } from '../../../shared/pipes/filter-by-day.pipe';
 
 @Component({

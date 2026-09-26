@@ -101,8 +101,9 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             _strategyFactory = strategyFactory;
         }
 
-        public async Task<SyncCarritoResult> Handle(SyncCarritoCommand request, CancellationToken ct)
+        public async Task<SyncCarritoResult> Handle(SyncCarritoCommand request, CancellationToken cancellationToken)
         {
+            var ct = cancellationToken;
             using var activity = DiagnosticsConfig.ActivitySource.StartActivity("SyncCarrito.Handle");
             activity?.SetTag("paciente.id", request.PacienteId);
             activity?.SetTag("paciente.id_legacy", request.IdPacienteLegacy);

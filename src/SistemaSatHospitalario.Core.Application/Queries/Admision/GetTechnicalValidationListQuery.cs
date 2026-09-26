@@ -53,7 +53,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
             _context = context;
         }
 
-        public async Task<ValidationDashboardDto> Handle(GetTechnicalValidationListQuery request, CancellationToken ct)
+        public async Task<ValidationDashboardDto> Handle(GetTechnicalValidationListQuery request, CancellationToken cancellationToken)
         {
             var response = new ValidationDashboardDto();
             var targetDate = request.Fecha?.Date ?? DateTime.Today;
@@ -77,7 +77,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                         Estado = EstadoCitaConstants.ToLegacyString(c.EstadoId),
                         Comentario = c.Comentario
                     })
-                    .ToListAsync(ct);
+                    .ToListAsync(cancellationToken);
                 
                 // Nota: El nombre del paciente se resolvería via join o post-proceso si no está en la entidad CitaMedica directamente.
                 // En este sistema, CitaMedica tiene PacienteId.
@@ -103,7 +103,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                                          FechaCarga = d.FechaCarga,
                                          Realizado = d.Realizado,
                                          TipoSeguro = c.TipoIngresoNav != null ? c.TipoIngresoNav.Nombre : "Particular"
-                                     }).ToListAsync(ct);
+                                     }).ToListAsync(cancellationToken);
                 response.Estudios.AddRange(rxItems);
             }
             else if (request.Role.Contains("Tomografía", StringComparison.OrdinalIgnoreCase))
@@ -121,7 +121,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                                          FechaCarga = d.FechaCarga,
                                          Realizado = d.Realizado,
                                          TipoSeguro = c.TipoIngresoNav != null ? c.TipoIngresoNav.Nombre : "Particular"
-                                     }).ToListAsync(ct);
+                                     }).ToListAsync(cancellationToken);
                 response.Estudios.AddRange(tomoItems);
             }
 

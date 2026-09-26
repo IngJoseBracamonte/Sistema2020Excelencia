@@ -35,7 +35,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admin
 
         public GetServiciosSinAsignarQueryHandler(IApplicationDbContext context) { _context = context; }
 
-        public async Task<List<ServicioSinAsignarDto>> Handle(GetServiciosSinAsignarQuery request, CancellationToken ct)
+        public async Task<List<ServicioSinAsignarDto>> Handle(GetServiciosSinAsignarQuery request, CancellationToken cancellationToken)
         {
             var excluirLista = new List<string> { "Laboratorio", "LAB", "INSUMO", "Insumo", "Consulta", "CONSULTA" };
             var query = _context.DetallesServicioCuenta
@@ -71,11 +71,11 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admin
                     FechaCarga = d.FechaCarga,
                     MedicoAsignadoId = d.MedicoResponsableId
                 })
-                .ToListAsync(ct);
+                .ToListAsync(cancellationToken);
 
             // Enrich with medico names
             var medicoIds = data.Where(d => d.MedicoAsignadoId.HasValue).Select(d => d.MedicoAsignadoId.Value).Distinct().ToList();
-            var medicos = await _context.Medicos.Where(m => medicoIds.Contains(m.Id)).ToDictionaryAsync(m => m.Id, m => m.Nombre, ct);
+            var medicos = await _context.Medicos.Where(m => medicoIds.Contains(m.Id)).ToDictionaryAsync(m => m.Id, m => m.Nombre, cancellationToken);
             foreach (var item in data)
             {
                 if (item.MedicoAsignadoId.HasValue && medicos.ContainsKey(item.MedicoAsignadoId.Value))

@@ -1,5 +1,5 @@
 import { Injectable, inject, signal, effect } from '@angular/core';
-import { AuthService, AuthResponse } from './auth.service';
+import { AuthService } from './auth.service';
 import { StorageService } from './storage.service';
 
 @Injectable({

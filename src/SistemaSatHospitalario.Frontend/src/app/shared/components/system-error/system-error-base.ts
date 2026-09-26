@@ -1,10 +1,4 @@
-import { 
-  Ghost, 
-  ShieldAlert, 
-  WifiOff, 
-  AlertTriangle,
-  LucideIconData 
-} from 'lucide-angular';
+import { Ghost, ShieldAlert, WifiOff, AlertTriangle } from 'lucide-angular';
 
 export interface ErrorUIConfig {
   title: string;

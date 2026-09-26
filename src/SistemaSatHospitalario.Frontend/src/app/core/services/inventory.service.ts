@@ -2,23 +2,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, of, catchError, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { 
-  Insumo, 
-  CategoriaInsumo,
-  MovimientoInsumo, 
-  ServicioInsumoReceta, 
-  CreateInsumo, 
-  UpdateInsumo, 
-  RecordMovement, 
-  PerformClosing, 
-  CreateRecipe,
-  RecordPurchase,
-  PrincipioActivo,
-  DescarteRequest,
-  Proveedor,
-  TransferenciaReposicionItem,
-  ProcesarReposicionRequest
-} from '../models/inventory.model';
+import { Insumo, CategoriaInsumo, ServicioInsumoReceta, CreateInsumo, UpdateInsumo, PerformClosing, CreateRecipe, RecordPurchase, PrincipioActivo, DescarteRequest, Proveedor, TransferenciaReposicionItem, ProcesarReposicionRequest } from '../models/inventory.model';
 
 @Injectable({ providedIn: 'root' })
 export class InventoryService {
