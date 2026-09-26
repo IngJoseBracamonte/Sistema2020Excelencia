@@ -108,15 +108,15 @@ export class StepQuantityComponent {
   readonly icons = { Plus, Minus, AlertTriangle, CheckCircle, Package };
 
   onInputChange(val: any) {
-    const num = parseFloat(val);
-    if (!isNaN(num)) {
+    const num = Number.parseFloat(val);
+    if (!Number.isNaN(num)) {
       this.quantityChange.emit(num);
     }
   }
 
   increment() {
     const step = this.permiteFraccionamiento ? 0.1 : 1;
-    const nextVal = parseFloat((this.quantity + step).toFixed(2));
+    const nextVal = Number.parseFloat((this.quantity + step).toFixed(2));
     if (this.esInventariable && this.stockDisponible !== undefined && nextVal > this.stockDisponible) {
       return;
     }
@@ -126,7 +126,7 @@ export class StepQuantityComponent {
   decrement() {
     const step = this.permiteFraccionamiento ? 0.1 : 1;
     if (this.quantity > step) {
-      this.quantityChange.emit(parseFloat((this.quantity - step).toFixed(2)));
+      this.quantityChange.emit(Number.parseFloat((this.quantity - step).toFixed(2)));
     }
   }
 }

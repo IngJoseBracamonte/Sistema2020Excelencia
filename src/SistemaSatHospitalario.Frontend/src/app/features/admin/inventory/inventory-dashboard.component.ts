@@ -312,10 +312,10 @@ export class InventoryDashboardComponent implements OnInit {
 
   // Inventory closing
   setPhysicalCount(insumoId: string, event: Event) {
-    const value = parseFloat((event.target as HTMLInputElement).value);
+    const value = Number.parseFloat((event.target as HTMLInputElement).value);
     this.physicalCounts.update(prev => ({
       ...prev,
-      [insumoId]: isNaN(value) ? 0 : value
+      [insumoId]: Number.isNaN(value) ? 0 : value
     }));
   }
   submitClosing() {
