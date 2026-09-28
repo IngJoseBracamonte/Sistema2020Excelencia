@@ -32,11 +32,6 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
             _logger = logger;
         }
 
-        public BillingController(IMediator mediator, ICurrentUserService currentUserService, ILogger<BillingController> logger)
-            : this(mediator, logger)
-        {
-        }
-
         [HttpPost("CargarServicio")]
         [Idempotent]
         [ProducesResponseType(StatusCodes.Status200OK)]

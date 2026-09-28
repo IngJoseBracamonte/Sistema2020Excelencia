@@ -253,17 +253,16 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
                     else if (detalle.MedicoResponsableId == null && detalle.Honorario > 0 && categoria != HonorarioConstants.CategoriaOtros)
                     {
                         var config = await _context.HonorariosConfig
-                                .FirstOrDefaultAsync(h => h.CategoriaServicio == categoria);
-                            if (config?.MedicoDefaultId != null)
-                            {
-                                detalle.AsignarMedicoResponsable(config.MedicoDefaultId.Value);
+                            .FirstOrDefaultAsync(h => h.CategoriaServicio == categoria);
+                        if (config?.MedicoDefaultId != null)
+                        {
+                            detalle.AsignarMedicoResponsable(config.MedicoDefaultId.Value);
 
-                                var medicoNombre = (await _context.Medicos.FindAsync(config.MedicoDefaultId.Value))?.Nombre;
-                                _context.LogsAsignacionHonorario.Add(new LogAsignacionHonorario(
-                                    detalle.Id, detalle.Descripcion, HonorarioConstants.AccionAsignacionDefault,
-                                    null, null, config.MedicoDefaultId.Value, medicoNombre,
-                                    _currentUserService.UserId, "Auto-asignado al procesar orden de imagen"));
-                            }
+                            var medicoNombre = (await _context.Medicos.FindAsync(config.MedicoDefaultId.Value))?.Nombre;
+                            _context.LogsAsignacionHonorario.Add(new LogAsignacionHonorario(
+                                detalle.Id, detalle.Descripcion, HonorarioConstants.AccionAsignacionDefault,
+                                null, null, config.MedicoDefaultId.Value, medicoNombre,
+                                _currentUserService.UserId, "Auto-asignado al procesar orden de imagen"));
                         }
                     }
                 } // Cierre correcto de if (detalle != null)
