@@ -68,9 +68,9 @@ export class ImagingMonitorComponent implements OnInit {
     Tv
   };
 
-  private http = inject(HttpClient);
-  private authService = inject(AuthService);
-  private signalRService = inject(SignalrService);
+  private readonly http = inject(HttpClient);
+  private readonly authService = inject(AuthService);
+  private readonly signalRService = inject(SignalrService);
 
   // Filters & State Signals
   public orders = signal<ImagingOrder[]>([]);

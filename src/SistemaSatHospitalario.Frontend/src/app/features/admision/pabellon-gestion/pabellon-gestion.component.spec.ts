@@ -140,10 +140,10 @@ describe('PabellonGestionComponent', () => {
     expect(mockPabellonService.getCalendario).toHaveBeenCalled();
     expect(mockMedicoService.getAll).toHaveBeenCalled();
     expect(mockMultiSedeService.getAreasClinicas).toHaveBeenCalled();
-    expect(component.pacientesQuirurgicos().length).toBe(1);
-    expect(component.calendarioItems().length).toBe(1);
-    expect(component.medicos().length).toBe(2);
-    expect(component.quirofanos().length).toBe(2);
+    expect(component.pacientesQuirurgicos()).toHaveSize(1);
+    expect(component.calendarioItems()).toHaveSize(1);
+    expect(component.medicos()).toHaveSize(2);
+    expect(component.quirofanos()).toHaveSize(2);
     expect(component.quirofanos().some(q => q.nombre === 'Habitación 101')).toBeFalse();
   });
 

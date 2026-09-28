@@ -9,8 +9,8 @@ export { CatalogItem };
   providedIn: 'root'
 })
 export class CatalogService {
-  private http = inject(HttpClient);
-  private apiUrl = `${environment.apiUrl}/api/Catalog`;
+  private readonly http = inject(HttpClient);
+  private readonly apiUrl = `${environment.apiUrl}/api/Catalog`;
 
   getUnifiedCatalog(convenioId?: number | null, incluirInactivos: boolean = true): Observable<CatalogItem[]> {
     let url = `${this.apiUrl}/unified?incluirInactivos=${incluirInactivos}`;

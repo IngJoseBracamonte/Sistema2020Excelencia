@@ -14,9 +14,9 @@ import { OrdenCompraInventario, PagoProveedor, RegistrarPagoRequest, CatalogoMet
   templateUrl: './cuentas-por-pagar.component.html'
 })
 export class CuentasPorPagarComponent implements OnInit, OnDestroy {
-  private cuentasService = inject(CuentasPorPagarService);
-  private settingsService = inject(SettingsService);
-  private catalogService = inject(CatalogService);
+  private readonly cuentasService = inject(CuentasPorPagarService);
+  private readonly settingsService = inject(SettingsService);
+  private readonly catalogService = inject(CatalogService);
   private tasaSubscription?: Subscription;
 
   // Estado Principal

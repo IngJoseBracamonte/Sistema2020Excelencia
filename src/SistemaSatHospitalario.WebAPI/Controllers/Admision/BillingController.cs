@@ -24,13 +24,11 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
     public class BillingController : ControllerBase
     {
         private readonly IMediator _mediator;
-        private readonly ICurrentUserService _currentUserService;
         private readonly ILogger<BillingController> _logger;
  
-        public BillingController(IMediator mediator, ICurrentUserService currentUserService, ILogger<BillingController> logger)
+        public BillingController(IMediator mediator, ILogger<BillingController> logger)
         {
             _mediator = mediator;
-            _currentUserService = currentUserService;
             _logger = logger;
         }
 

@@ -34,7 +34,7 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2 sm:gap-3 items-center">
                 <!-- Buscador -->
                 <div class="relative col-span-1 sm:col-span-2 lg:col-span-4 bg-white/5 rounded-xl sm:rounded-2xl border border-white/5">
-                    <input type="text" [ngModel]="searchTerm()" (ngModelChange)="searchTerm.set($event)"
+                    <input aria-label="Buscar por Paciente, Cédula, Estudio u ID" type="text" [ngModel]="searchTerm()" (ngModelChange)="searchTerm.set($event)"
                            (keyup.enter)="refresh()" placeholder="Buscar por Paciente, Cédula, Estudio u ID..."
                            class="w-full pl-11 pr-4 py-2.5 sm:py-3 bg-transparent border-none focus:ring-0 font-bold text-xs sm:text-sm tracking-tight text-white placeholder:text-slate-500 uppercase outline-none">
                     <lucide-icon [name]="icons.Search"
@@ -46,7 +46,7 @@
                 <div class="col-span-1 sm:col-span-2 lg:col-span-3 flex items-center justify-around gap-2 px-3 py-2 bg-white/5 rounded-xl sm:rounded-2xl border border-white/5">
                     <div class="flex flex-col relative group">
                         <span [ngClass]="isTomoRoute() ? 'text-sky-500' : 'text-rose-500'" class="text-[7px] font-black uppercase tracking-widest mb-0.5">Desde</span>
-                        <input type="date" [ngModel]="startDate()" (ngModelChange)="startDate.set($event); refresh()"
+                        <input aria-label="StartDate()" type="date" [ngModel]="startDate()" (ngModelChange)="startDate.set($event); refresh()"
                                class="absolute inset-0 opacity-0 cursor-pointer z-10">
                         <div class="bg-transparent border-none p-0 text-[10px] font-black text-white uppercase cursor-pointer flex items-center gap-1.5">
                             {{ startDate() | date:'dd/MM/yyyy' }}
@@ -56,7 +56,7 @@
                     <div class="h-5 w-px bg-white/10 mx-1"></div>
                     <div class="flex flex-col relative group">
                         <span [ngClass]="isTomoRoute() ? 'text-sky-500' : 'text-rose-500'" class="text-[7px] font-black uppercase tracking-widest mb-0.5">Hasta</span>
-                        <input type="date" [ngModel]="endDate()" (ngModelChange)="endDate.set($event); refresh()"
+                        <input aria-label="EndDate()" type="date" [ngModel]="endDate()" (ngModelChange)="endDate.set($event); refresh()"
                                class="absolute inset-0 opacity-0 cursor-pointer z-10">
                         <div class="bg-transparent border-none p-0 text-[10px] font-black text-white uppercase cursor-pointer flex items-center gap-1.5">
                             {{ endDate() | date:'dd/MM/yyyy' }}
@@ -67,7 +67,7 @@
 
                 <!-- Selector de Estado -->
                 <div class="relative col-span-1 sm:col-span-1 lg:col-span-2 bg-white/5 rounded-xl sm:rounded-2xl border border-white/5">
-                    <select [value]="filterAudit()" (change)="onFilterChange($any($event.target).value)"
+                    <select aria-label="Seleccionar opción" [value]="filterAudit()" (change)="onFilterChange($any($event.target).value)"
                             class="w-full py-2.5 sm:py-3 pl-4 pr-8 bg-transparent border-none text-[10px] font-black uppercase tracking-widest text-white outline-none appearance-none cursor-pointer focus:ring-0">
                         <option value="Pendiente" class="bg-slate-900 text-white">POR PROCESAR</option>
                         <option value="Procesada" class="bg-slate-900 text-white">PROCESADAS</option>
@@ -79,7 +79,7 @@
 
                 <!-- Selector de Categoría Médica (RX vs TOMO) -->
                 <div class="relative col-span-1 sm:col-span-1 lg:col-span-2 bg-white/5 rounded-xl sm:rounded-2xl border border-white/5">
-                    <select [value]="filterTipoServicio()" (change)="filterTipoServicio.set($any($event.target).value); refresh()"
+                    <select aria-label="Seleccionar opción" [value]="filterTipoServicio()" (change)="filterTipoServicio.set($any($event.target).value); refresh()"
                             class="w-full py-2.5 sm:py-3 pl-4 pr-8 bg-transparent border-none text-[10px] font-black uppercase tracking-widest text-white outline-none appearance-none cursor-pointer focus:ring-0">
                         <option value="TODOS" class="bg-slate-900 text-white">TODOS</option>
                         <option value="RX" class="bg-slate-900 text-white">RAYOS X [RX]</option>
@@ -139,7 +139,7 @@
 
                     <!-- Lista de registros -->
                     <ng-container *ngFor="let order of incomingTickets()">
-                        <tr (click)="toggleRow(order.orderId)"
+                        <tr (keydown.enter)="toggleRow(order.orderId)" tabindex="0" role="button" aria-label="Acción interactiva" (click)="toggleRow(order.orderId)"
                             class="hover:bg-white/[0.04] transition-all group/row cursor-pointer border-l-2 border-transparent"
                             [ngClass]="{'bg-white/[0.03]': isExpanded(order.orderId), 
                                         'border-sky-500': isExpanded(order.orderId) && isTomoRoute(), 
@@ -349,7 +349,7 @@
                                             INFORME MÉDICO DEL ESTUDIO
                                         </h5>
                                         <div class="space-y-3">
-                                            <textarea [(ngModel)]="order.tempInforme" 
+                                            <textarea aria-label="Escriba aquí el informe detallado del estudio de imagen" [(ngModel)]="order.tempInforme" 
                                                       placeholder="Escriba aquí el informe detallado del estudio de imagen..."
                                                       rows="4"
                                                       class="w-full bg-[#152035]/50 border border-white/10 rounded-2xl p-4 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-white/20 transition-all uppercase"></textarea>
@@ -412,8 +412,8 @@
             <!-- Form -->
             <div class="space-y-4">
                 <div class="space-y-2">
-                    <label class="text-[9px] font-black text-slate-400 uppercase tracking-widest block">Médico Imagenólogo Intérprete</label>
-                    <select [(ngModel)]="selectedMedicoIdForProcess"
+                    <span class="text-[9px] font-black text-slate-400 uppercase tracking-widest block">Médico Imagenólogo Intérprete</span>
+                    <select aria-label="SelectedMedicoIdForProcess" [(ngModel)]="selectedMedicoIdForProcess"
                             class="w-full bg-[#152035] border border-white/10 rounded-2xl px-5 py-3 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-white/20 transition-all uppercase appearance-none cursor-pointer">
                         <option value="">-- Asignación Automática (Por Defecto) --</option>
                         <option *ngFor="let medico of medicosImagenologos()" [value]="medico.id">

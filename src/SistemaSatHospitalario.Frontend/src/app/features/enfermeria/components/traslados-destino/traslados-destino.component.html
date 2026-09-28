@@ -69,9 +69,9 @@
         </div>
 
         <div class="space-y-2">
-          <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest block">Seleccionar Nueva Cama
-            Disponible en la Misma Área</label>
-          <select [ngModel]="selectedCamaId()" (ngModelChange)="selectedCamaId.set($event)"
+          <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest block">Seleccionar Nueva Cama
+            Disponible en la Misma Área</span>
+          <select aria-label="SelectedCamaId()" [ngModel]="selectedCamaId()" (ngModelChange)="selectedCamaId.set($event)"
             class="w-full h-14 bg-white/5 border border-white/10 rounded-2xl px-5 text-sm text-white outline-none focus:border-cyan-500/40 uppercase">
             <option [value]="null" class="bg-[#152035]">--- SELECCIONAR CAMA EN MISMA ÁREA ---</option>
             <option *ngFor="let cama of filteredCamas()" [value]="cama.camaId" class="bg-[#152035]">
@@ -128,19 +128,19 @@
         </div>
 
         <div class="space-y-2">
-          <label
+          <span
             class="text-[10px] font-black text-rose-400 uppercase tracking-widest flex items-center justify-between">
             <span>Monto a Cobrar (USD - Editable)</span>
             <span class="text-[9px] text-slate-500 font-normal">Tarifa Catálogo Sugerida</span>
-          </label>
-          <input type="number" [ngModel]="montoTrasladoInput()" (ngModelChange)="montoTrasladoInput.set($event)"
+          </span>
+          <input aria-label="450.00" type="number" [ngModel]="montoTrasladoInput()" (ngModelChange)="montoTrasladoInput.set($event)"
             placeholder="450.00"
             class="w-full h-14 bg-rose-500/10 border border-rose-500/30 rounded-2xl px-5 text-sm font-bold text-white outline-none focus:border-rose-500">
         </div>
 
         <div class="space-y-2 col-span-1 md:col-span-2">
           <label class="flex items-center space-x-3 p-3 bg-white/5 rounded-xl border border-white/5 cursor-pointer">
-            <input type="checkbox" [ngModel]="cambiaMedico()" (ngModelChange)="cambiaMedico.set($event)"
+            <input aria-label="CambiaMedico()" type="checkbox" [ngModel]="cambiaMedico()" (ngModelChange)="cambiaMedico.set($event)"
               class="h-4 w-4 rounded border-white/10 text-rose-600 focus:ring-rose-500 focus:ring-offset-0 bg-black/30">
             <span class="text-[10px] font-black text-white uppercase tracking-wider">Cambiar Médico Tratante
               Principal</span>
@@ -148,9 +148,9 @@
         </div>
 
         <div class="space-y-2 col-span-1 md:col-span-2" *ngIf="cambiaMedico()">
-          <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest block">Seleccionar Nuevo Médico
-            Tratante</label>
-          <select [ngModel]="nuevoMedicoId()" (ngModelChange)="nuevoMedicoId.set($event)"
+          <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest block">Seleccionar Nuevo Médico
+            Tratante</span>
+          <select aria-label="NuevoMedicoId()" [ngModel]="nuevoMedicoId()" (ngModelChange)="nuevoMedicoId.set($event)"
             class="w-full h-14 bg-white/5 border border-white/10 rounded-2xl px-5 text-sm text-white outline-none focus:border-rose-500/30 uppercase">
             <option [value]="null" class="bg-[#152035]">--- SELECCIONAR MÉDICO ---</option>
             <option *ngFor="let m of medicos" [value]="m.id" class="bg-[#152035]">
@@ -160,9 +160,9 @@
         </div>
 
         <div class="space-y-2 col-span-1 md:col-span-2">
-          <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest block">Observaciones del
-            Traslado</label>
-          <textarea [ngModel]="observacionTraslado()" (ngModelChange)="observacionTraslado.set($event)" rows="2"
+          <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest block">Observaciones del
+            Traslado</span>
+          <textarea aria-label="Motivo clínico o justificación de traslado" [ngModel]="observacionTraslado()" (ngModelChange)="observacionTraslado.set($event)" rows="2"
             placeholder="Motivo clínico o justificación de traslado..."
             class="w-full bg-white/5 border border-white/10 rounded-2xl p-4 text-sm text-white outline-none focus:border-rose-500/30"></textarea>
         </div>
@@ -179,7 +179,7 @@
 
   <!-- MODAL INTERYECTOR DE SOLVENCIA -->
   <div *ngIf="showSolvenciaModal()" class="fixed inset-0 z-[120] flex items-center justify-center p-4">
-    <div class="absolute inset-0 bg-slate-950/90 backdrop-blur-md" (click)="cancelarAccionInsolvente()"></div>
+    <div (keydown)="cancelarAccionInsolvente()" tabindex="0" role="button" aria-label="Acción interactiva" class="absolute inset-0 bg-slate-950/90 backdrop-blur-md" (click)="cancelarAccionInsolvente()"></div>
     <div
       class="relative bg-surface-card border border-amber-500/30 rounded-[2rem] p-8 max-w-md w-full shadow-2xl space-y-6">
       <div class="flex items-center space-x-4">
@@ -213,7 +213,7 @@
 
   <!-- MODAL PROCESAMIENTO ALTA MÉDICA -->
   <div *ngIf="showAltaModal()" class="fixed inset-0 z-[120] flex items-center justify-center p-4">
-    <div class="absolute inset-0 bg-slate-950/90 backdrop-blur-md" (click)="showAltaModal.set(false)"></div>
+    <div (keydown.enter)="showAltaModal.set(false)" tabindex="0" role="button" aria-label="Acción interactiva" class="absolute inset-0 bg-slate-950/90 backdrop-blur-md" (click)="showAltaModal.set(false)"></div>
     <div
       class="relative bg-surface-card border border-rose-500/30 rounded-[2rem] p-8 max-w-lg w-full shadow-2xl space-y-6">
       <div class="flex items-center justify-between border-b border-white/5 pb-4">
@@ -234,8 +234,8 @@
 
       <div class="space-y-4">
         <div>
-          <label class="block text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1">Tipo de Alta
-            Médica</label>
+          <span class="block text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1">Tipo de Alta
+            Médica</span>
           <div class="grid grid-cols-3 gap-2">
             <button type="button" (click)="tipoAltaSeleccionada.set(0)"
               [class]="tipoAltaSeleccionada() === 0 ? 'bg-emerald-600 text-white border-emerald-500' : 'bg-black/40 text-slate-400 border-white/10'"
@@ -256,9 +256,9 @@
         </div>
 
         <div>
-          <label class="block text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1">Observaciones /
-            Justificación Médica</label>
-          <textarea [ngModel]="observacionesAlta()" (ngModelChange)="observacionesAlta.set($event)" rows="3"
+          <span class="block text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1">Observaciones /
+            Justificación Médica</span>
+          <textarea aria-label="Detalles de egreso o indicaciones especiales" [ngModel]="observacionesAlta()" (ngModelChange)="observacionesAlta.set($event)" rows="3"
             placeholder="Detalles de egreso o indicaciones especiales..."
             class="w-full bg-black/40 border border-white/10 rounded-xl p-3 text-xs text-white outline-none focus:border-rose-500/40"></textarea>
         </div>

@@ -311,7 +311,7 @@
 
     <!-- Modal Confirmar Eliminación -->
     <div *ngIf="itemToDelete()" class="fixed inset-0 z-[300] flex items-center justify-center p-4">
-        <div class="fixed inset-0 bg-black/80 backdrop-blur-sm" (click)="cancelDelete()"></div>
+        <div (keydown)="cancelDelete()" tabindex="0" role="button" aria-label="Acción interactiva" class="fixed inset-0 bg-black/80 backdrop-blur-sm" (click)="cancelDelete()"></div>
         <div
             class="relative bg-[#0b1120] border border-indigo-500/20 rounded-[2.5rem] p-8 max-w-lg w-full animate-scale-in">
             <h3 class="text-xl font-black text-white uppercase mb-2 tracking-tighter">¿DESACTIVAR SERVICIO?</h3>

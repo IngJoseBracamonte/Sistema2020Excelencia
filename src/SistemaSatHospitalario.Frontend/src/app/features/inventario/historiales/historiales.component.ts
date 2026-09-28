@@ -1,4 +1,4 @@
-import { Component, inject, signal, OnInit, computed } from '@angular/core';
+import { Component, inject, signal, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { InventoryService } from '../../../core/services/inventory.service';
@@ -29,9 +29,9 @@ export type HistorialTab = 'ingresos' | 'compras' | 'pedidos' | 'envios' | 'desc
   templateUrl: './historiales.component.html'
 })
 export class HistorialesComponent implements OnInit {
-  private inventoryService = inject(InventoryService);
-  private cxpService = inject(CuentasPorPagarService);
-  private multiSedeService = inject(MultiSedeService);
+  private readonly inventoryService = inject(InventoryService);
+  private readonly cxpService = inject(CuentasPorPagarService);
+  private readonly multiSedeService = inject(MultiSedeService);
 
   public activeTab = signal<HistorialTab>('ingresos');
   public isLoading = signal<boolean>(false);

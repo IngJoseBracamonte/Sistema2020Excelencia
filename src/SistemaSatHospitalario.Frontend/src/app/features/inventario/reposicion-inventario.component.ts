@@ -370,8 +370,8 @@ import { AreaClinica, MultiSedeService, Sede } from '../../core/services/multi-s
   `
 })
 export class ReposicionInventarioComponent implements OnInit {
-  private inventoryService = inject(InventoryService);
-  private multiSedeService = inject(MultiSedeService);
+  private readonly inventoryService = inject(InventoryService);
+  private readonly multiSedeService = inject(MultiSedeService);
 
   catalogoInsumos = signal<Insumo[]>([]);
   sedes = signal<Sede[]>([]);

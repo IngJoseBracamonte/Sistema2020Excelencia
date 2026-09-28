@@ -6,8 +6,8 @@ import { SeguroConvenio } from '../models/convenio.model';
 
 @Injectable({ providedIn: 'root' })
 export class ConveniosService {
-  private http = inject(HttpClient);
-  private apiUrl = `${environment.apiUrl}/api/convenios`;
+  private readonly http = inject(HttpClient);
+  private readonly apiUrl = `${environment.apiUrl}/api/convenios`;
 
   getAll(): Observable<SeguroConvenio[]> { 
     return this.http.get<SeguroConvenio[]>(this.apiUrl); 

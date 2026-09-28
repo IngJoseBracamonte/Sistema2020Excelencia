@@ -119,8 +119,8 @@ import { LucideAngularModule, BarChart3, TrendingUp, AlertCircle, ShieldCheck, D
   `]
 })
 export class ManagementInsuranceDashboardComponent implements OnInit {
-  private http = inject(HttpClient);
-  private apiUrl = `${environment.apiUrl}/api/Seguros`;
+  private readonly http = inject(HttpClient);
+  private readonly apiUrl = `${environment.apiUrl}/api/Seguros`;
 
   public icons = { BarChart3, TrendingUp, AlertCircle, ShieldCheck, Download, Filter };
 

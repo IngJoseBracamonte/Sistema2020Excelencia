@@ -69,9 +69,9 @@ describe('PedidosAprobacionComponent', () => {
   it('debe cargar pedidos pendientes e historial al inicializarse', () => {
     expect(multiSedeServiceMock.getPedidosPendientes).toHaveBeenCalled();
     expect(multiSedeServiceMock.getPedidosHistorial).toHaveBeenCalled();
-    expect(component.pedidos().length).toBe(1);
-    expect(component.historialPedidos().length).toBe(1);
-    expect(component.filteredHistorial().length).toBe(1);
+    expect(component.pedidos()).toHaveSize(1);
+    expect(component.historialPedidos()).toHaveSize(1);
+    expect(component.filteredHistorial()).toHaveSize(1);
   });
 
   it('debe cambiar de pestaña a historial al invocar activeTab.set', () => {

@@ -68,7 +68,7 @@
         </div>
         <div class="flex items-center gap-3">
           <div class="relative">
-            <input type="text" [(ngModel)]="searchQuery" (ngModelChange)="searchQuery.set($event)"
+            <input aria-label="Buscar correlativo, sede o insumo" type="text" [(ngModel)]="searchQuery" (ngModelChange)="searchQuery.set($event)"
               placeholder="Buscar correlativo, sede o insumo..."
               class="w-64 bg-slate-900/80 border border-white/10 rounded-xl px-4 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500">
             <lucide-icon [name]="icons.Search" class="w-4 h-4 text-slate-500 absolute right-3 top-2.5"></lucide-icon>

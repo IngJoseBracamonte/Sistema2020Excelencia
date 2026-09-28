@@ -1,6 +1,6 @@
 import { Component, EventEmitter, Input, Output, inject, computed, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { LucideAngularModule, User, Edit3, Check, X, ShieldCheck, Slash, Trash2, RefreshCcw, ChevronDown, ShieldCheck as ShieldCheckIcon } from 'lucide-angular';
+import { LucideAngularModule, User, Edit3, Check, X, ShieldCheck, Slash, Trash2, RefreshCcw, ChevronDown } from 'lucide-angular';
 import { FormsModule } from '@angular/forms';
 import { BillingFacadeService } from '../../../../../core/services/billing-facade.service';
 import { CurrencyBsPipe } from '../../../../../shared/pipes/currency-bs.pipe';
@@ -25,8 +25,8 @@ import { FacturacionService } from '../../../../../core/services/facturacion.ser
   templateUrl: './billing-cart.component.html'
 })
 export class BillingCartComponent {
-  public billingFacade = inject(BillingFacadeService);
-  private facturacionService = inject(FacturacionService);
+  public readonly billingFacade = inject(BillingFacadeService);
+  private readonly facturacionService = inject(FacturacionService);
 
   // --- Inputs de Contexto ---
   @Input() isAdmin = false;

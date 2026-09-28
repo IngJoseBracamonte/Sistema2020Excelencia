@@ -1,4 +1,4 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
@@ -13,8 +13,8 @@ export interface Especialidad {
   providedIn: 'root'
 })
 export class SpecialtyService {
-  private http = inject(HttpClient);
-  private baseUrl = `${environment.apiUrl}/api/Especialidades`;
+  private readonly http = inject(HttpClient);
+  private readonly baseUrl = `${environment.apiUrl}/api/Especialidades`;
 
   getAll(): Observable<Especialidad[]> {
     return this.http.get<Especialidad[]>(this.baseUrl);

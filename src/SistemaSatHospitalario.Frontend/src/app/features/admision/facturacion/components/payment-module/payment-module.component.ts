@@ -16,7 +16,7 @@ import { AtmAmountDirective } from '../../../../../shared/directives/atm-amount.
   templateUrl: './payment-module.component.html'
 })
 export class PaymentModuleComponent implements OnInit {
-  public billingFacade = inject(BillingFacadeService);
+  public readonly billingFacade = inject(BillingFacadeService);
 
   // --- Estado Local del Formulario de Pago ---
   public currentPago = {
@@ -54,8 +54,8 @@ export class PaymentModuleComponent implements OnInit {
    */
   public onManualInput(event: any) {
     const val = event.target.value.replace(',', '.');
-    const numeric = parseFloat(val);
-    if (!isNaN(numeric)) {
+    const numeric = Number.parseFloat(val);
+    if (!Number.isNaN(numeric)) {
       this.currentPago.montoAbonadoMoneda = numeric;
       // No actualizamos displayMonto aquí para evitar saltos en el cursor mientras el usuario escribe
     } else {

@@ -13,21 +13,27 @@ namespace SistemaSatHospitalario.Infrastructure.Identity.Seeds
 {
     public class IdentityDbInitializer : IDatabaseInitializer
     {
-        private readonly SatHospitalarioIdentityDbContext _context;
         private readonly UserManager<UsuarioHospital> _userManager;
         private readonly RoleManager<IdentityRole<Guid>> _roleManager;
         private readonly ILogger<IdentityDbInitializer> _logger;
+
+        public IdentityDbInitializer(
+            UserManager<UsuarioHospital> userManager,
+            RoleManager<IdentityRole<Guid>> roleManager,
+            ILogger<IdentityDbInitializer> logger)
+        {
+            _userManager = userManager;
+            _roleManager = roleManager;
+            _logger = logger;
+        }
 
         public IdentityDbInitializer(
             SatHospitalarioIdentityDbContext context,
             UserManager<UsuarioHospital> userManager,
             RoleManager<IdentityRole<Guid>> roleManager,
             ILogger<IdentityDbInitializer> logger)
+            : this(userManager, roleManager, logger)
         {
-            _context = context;
-            _userManager = userManager;
-            _roleManager = roleManager;
-            _logger = logger;
         }
 
         public async Task InitializeAsync()

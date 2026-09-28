@@ -28,8 +28,8 @@ import {
   templateUrl: './catalogo.component.html'
 })
 export class CatalogoComponent implements OnInit {
-  private inventoryService = inject(InventoryService);
-  private catalogLookup = inject(CatalogLookupService);
+  private readonly inventoryService = inject(InventoryService);
+  private readonly catalogLookup = inject(CatalogLookupService);
 
   @ViewChild('searchInput') searchInput!: ElementRef<HTMLInputElement>;
 

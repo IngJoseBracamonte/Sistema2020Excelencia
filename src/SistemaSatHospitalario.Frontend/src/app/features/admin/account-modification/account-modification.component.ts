@@ -49,9 +49,9 @@ export class AccountModificationComponent implements OnInit {
     History
   };
 
-  private adminBillingService = inject(AdminBillingService);
-  private patientService = inject(PatientService);
-  private conveniosService = inject(ConveniosService);
+  private readonly adminBillingService = inject(AdminBillingService);
+  private readonly patientService = inject(PatientService);
+  private readonly conveniosService = inject(ConveniosService);
 
   // signals
   public searchTerm = signal<string>('');

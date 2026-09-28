@@ -2,6 +2,7 @@ using Serilog;
 using Serilog.Events;
 using SistemaSatHospitalario.Core.Application;
 using SistemaSatHospitalario.Infrastructure;
+using SistemaSatHospitalario.WebAPI;
 using SistemaSatHospitalario.WebAPI.Extensions;
 using SistemaSatHospitalario.WebAPI.Infrastructure;
 using System.IdentityModel.Tokens.Jwt;
@@ -162,11 +163,11 @@ try
         return Results.Ok(new { Success = true });
     }).AllowAnonymous();
 
-    app.Run();
+    await app.RunAsync();
 }
 catch (Exception ex)
 {
-    File.WriteAllText("startup_error.txt", ex.ToString());
+    await File.WriteAllTextAsync("startup_error.txt", ex.ToString());
     Log.Fatal(ex, "El sistema falló durante el arranque.");
     throw;
 }
@@ -175,10 +176,17 @@ finally
     Log.CloseAndFlush();
 }
 
-public class LogPayload {
-    public string Level { get; set; } = "info";
-    public string Message { get; set; } = string.Empty;
-    public object? Context { get; set; }
+namespace SistemaSatHospitalario.WebAPI
+{
+    public class LogPayload
+    {
+        public string Level { get; set; } = "info";
+        public string Message { get; set; } = string.Empty;
+        public object? Context { get; set; }
+    }
 }
 
-public partial class Program { }
+public partial class Program
+{
+    protected Program() { }
+}

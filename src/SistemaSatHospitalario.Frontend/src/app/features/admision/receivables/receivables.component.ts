@@ -54,11 +54,11 @@ export class ReceivablesComponent implements OnInit {
     FileText,
     ShieldCheck
   };
-  private arService = inject(ReceivablesService);
-  private facturacionService = inject(FacturacionService);
-  private settingsService = inject(SettingsService);
-  private catalogService = inject(CatalogService);
-  private catalogLookup = inject(CatalogLookupService);
+  private readonly arService = inject(ReceivablesService);
+  private readonly facturacionService = inject(FacturacionService);
+  private readonly settingsService = inject(SettingsService);
+  private readonly catalogService = inject(CatalogService);
+  private readonly catalogLookup = inject(CatalogLookupService);
   private tasaSubscription?: Subscription;
 
   // Signals para estado

@@ -15,9 +15,9 @@ import { AuthService } from '../../../core/services/auth.service';
   styleUrls: ['./reset-password.component.css']
 })
 export class ResetPasswordComponent {
-  private http = inject(HttpClient);
-  private router = inject(Router);
-  private auth = inject(AuthService);
+  private readonly http = inject(HttpClient);
+  private readonly router = inject(Router);
+  private readonly auth = inject(AuthService);
 
   readonly icons = { Lock, ShieldCheck, Save, AlertCircle };
   

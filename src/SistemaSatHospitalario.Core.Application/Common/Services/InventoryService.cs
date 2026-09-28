@@ -14,6 +14,7 @@ namespace SistemaSatHospitalario.Core.Application.Common.Services
 {
     public class InventoryService : IInventoryService
     {
+        private const string CirugiaAdHocPrefix = "[CIRUGIA_ADHOC:";
         private readonly IApplicationDbContext _context;
         private readonly ILogger<InventoryService> _logger;
 
@@ -46,8 +47,7 @@ namespace SistemaSatHospitalario.Core.Application.Common.Services
 
             // Fetch recipes through the normalized service relationship.
             var recipes = await _context.ServiciosInsumoRecetas
-                .Include(r => r.Insumo)
-                    .ThenInclude(i => i.UnidadMedidaNav)
+                .Include(r => r.Insumo.UnidadMedidaNav)
                 .Where(r => serviceId != Guid.Empty && r.ServicioClinicoId == serviceId)
                 .ToListAsync(cancellationToken);
 
@@ -137,7 +137,7 @@ namespace SistemaSatHospitalario.Core.Application.Common.Services
                         if (stockSede.StockActual < 0)
                         {
                             var unidadMedidaNombre = recipe.Insumo.UnidadMedidaNav?.Nombre ?? "UND";
-                            _logger.LogWarning("ALERTA DE STOCK INSUFICIENTE EN SEDE: El insumo '{InsumoNombre}' ({InsumoCodigo}) ha quedado en stock negativo ({StockActual} {UnidadMedida}) tras consumir {Consumido} {UnidadMedida} para el servicio '{ServicioDescripcion}' (Detalle Cuenta: {DetalleId}) en Sede {SedeId}.",
+                            _logger.LogWarning("ALERTA DE STOCK INSUFICIENTE EN SEDE: El insumo '{InsumoNombre}' ({InsumoCodigo}) ha quedado en stock negativo ({StockActual} {UnidadMedidaActual}) tras consumir {Consumido} {UnidadMedidaConsumida} para el servicio '{ServicioDescripcion}' (Detalle Cuenta: {DetalleId}) en Sede {SedeId}.",
                                 recipe.Insumo.Nombre, recipe.Insumo.Codigo, stockSede.StockActual, unidadMedidaNombre, qtyBaseNeeded, unidadMedidaNombre, serviceDescripcion, detalleId, targetSedeId);
                         }
 
@@ -329,7 +329,7 @@ namespace SistemaSatHospitalario.Core.Application.Common.Services
                         pedido.Observaciones.Contains("[GASTO_INTERNO_LABORATORIO]", StringComparison.OrdinalIgnoreCase);
 
                     bool esCirugiaAdHoc = (pedido.SedeSolicitanteId == SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.SedeId_Cirugia) ||
-                        (!string.IsNullOrEmpty(pedido.Observaciones) && pedido.Observaciones.Contains("[CIRUGIA_ADHOC:"));
+                        (!string.IsNullOrEmpty(pedido.Observaciones) && pedido.Observaciones.Contains(CirugiaAdHocPrefix));
 
                     // Validar stock disponible en la sede proveedora y descontar stock
                     foreach (var detalle in pedido.Detalles)
@@ -385,7 +385,6 @@ namespace SistemaSatHospitalario.Core.Application.Common.Services
                             detalle.SetRecibido(cantidadADespachar);
 
                             // Registrar movimiento de salida en Sede Proveedora
-                            var tipoMovSalida = esGastoInterno ? "ConsumoInterno" : (esCirugiaAdHoc ? "DespachoQuirofano" : "TransferenciaSalida");
                             var motivoSalidaTxt = esGastoInterno 
                                 ? $"Nota de Entrega por Consumo Interno de Laboratorio/Mantenimiento ({pedido.Correlativo})"
                                 : (esCirugiaAdHoc 
@@ -434,29 +433,26 @@ namespace SistemaSatHospitalario.Core.Application.Common.Services
                             }
 
                             // 3. Si viene asociado a una Solicitud Ad-Hoc de Cirugía, marcar la solicitud como despachada y registrar en log
-                            if (esCirugiaAdHoc)
+                            if (esCirugiaAdHoc && !string.IsNullOrEmpty(pedido.Observaciones) && pedido.Observaciones.Contains(CirugiaAdHocPrefix))
                             {
-                                if (!string.IsNullOrEmpty(pedido.Observaciones) && pedido.Observaciones.Contains("[CIRUGIA_ADHOC:"))
+                                var startIdx = pedido.Observaciones.IndexOf(CirugiaAdHocPrefix) + 15;
+                                var endIdx = pedido.Observaciones.IndexOf(':', startIdx);
+                                var ordenEndIdx = pedido.Observaciones.IndexOf(']', endIdx);
+                                if (endIdx > startIdx && ordenEndIdx > endIdx)
                                 {
-                                    var startIdx = pedido.Observaciones.IndexOf("[CIRUGIA_ADHOC:") + 15;
-                                    var endIdx = pedido.Observaciones.IndexOf(':', startIdx);
-                                    var ordenEndIdx = pedido.Observaciones.IndexOf(']', endIdx);
-                                    if (endIdx > startIdx && ordenEndIdx > endIdx)
+                                    var solIdStr = pedido.Observaciones.Substring(startIdx, endIdx - startIdx);
+                                    var ordIdStr = pedido.Observaciones.Substring(endIdx + 1, ordenEndIdx - endIdx - 1);
+                                    if (Guid.TryParse(solIdStr, out var solId) && Guid.TryParse(ordIdStr, out var ordId))
                                     {
-                                        var solIdStr = pedido.Observaciones.Substring(startIdx, endIdx - startIdx);
-                                        var ordIdStr = pedido.Observaciones.Substring(endIdx + 1, ordenEndIdx - endIdx - 1);
-                                        if (Guid.TryParse(solIdStr, out var solId) && Guid.TryParse(ordIdStr, out var ordId))
-                                        {
-                                            var sol = await _context.SolicitudesInsumosCirugia
-                                                .Include(s => s.OrdenCirugia)
-                                                .FirstOrDefaultAsync(s => s.Id == solId, cancellationToken);
+                                        var sol = await _context.SolicitudesInsumosCirugia
+                                            .Include(s => s.OrdenCirugia)
+                                            .FirstOrDefaultAsync(s => s.Id == solId, cancellationToken);
 
-                                            if (sol != null && sol.EstadoSolicitud == SistemaSatHospitalario.Core.Domain.Entities.Admision.EstadoSolicitudInsumoConstants.Pendiente)
-                                            {
-                                                var log = new SistemaSatHospitalario.Core.Domain.Entities.Admision.CirugiaLog(ordId, usuarioId, SistemaSatHospitalario.Core.Domain.Entities.Admision.CirugiaEventoConstants.DespachoInsumos,
-                                                    $"Despachado pedido {pedido.Correlativo} desde Almacén Central: {cantidadADespachar} {detalle.Insumo.UnidadMedidaNav.Nombre} de '{detalle.Insumo.Nombre}'.");
-                                                _context.CirugiaLogs.Add(log);
-                                            }
+                                        if (sol != null && sol.EstadoSolicitud == SistemaSatHospitalario.Core.Domain.Entities.Admision.EstadoSolicitudInsumoConstants.Pendiente)
+                                        {
+                                            var log = new SistemaSatHospitalario.Core.Domain.Entities.Admision.CirugiaLog(ordId, usuarioId, SistemaSatHospitalario.Core.Domain.Entities.Admision.CirugiaEventoConstants.DespachoInsumos,
+                                                $"Despachado pedido {pedido.Correlativo} desde Almacén Central: {cantidadADespachar} {detalle.Insumo.UnidadMedidaNav.Nombre} de '{detalle.Insumo.Nombre}'.");
+                                            _context.CirugiaLogs.Add(log);
                                         }
                                     }
                                 }
@@ -506,11 +502,11 @@ namespace SistemaSatHospitalario.Core.Application.Common.Services
             pedido.SetObservaciones($"{pedido.Observaciones} | [RECHAZADO por {usuarioId}: {motivo}]".Trim());
 
             // Si es pedido quirúrgico ad-hoc, sincronizar rechazo en SolicitudInsumoCirugia
-            if (!string.IsNullOrEmpty(pedido.Observaciones) && pedido.Observaciones.Contains("[CIRUGIA_ADHOC:"))
+            if (!string.IsNullOrEmpty(pedido.Observaciones) && pedido.Observaciones.Contains(CirugiaAdHocPrefix))
             {
                 try
                 {
-                    var startIdx = pedido.Observaciones.IndexOf("[CIRUGIA_ADHOC:") + 15;
+                    var startIdx = pedido.Observaciones.IndexOf(CirugiaAdHocPrefix) + 15;
                     var endIdx = pedido.Observaciones.IndexOf(':', startIdx);
                     if (endIdx > startIdx)
                     {

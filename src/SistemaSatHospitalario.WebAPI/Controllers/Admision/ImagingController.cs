@@ -237,42 +237,32 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
                     var categoria = await _mapperService.MapToCategoryAsync(order.TipoServicio);
 
                     // 2. Asignar médico responsable si se especifica
-                    if (medicoId.HasValue)
+                    if (selectedMedicoId.HasValue)
                     {
                         decimal? honorarioConfigurado = null;
-                        if (!string.IsNullOrEmpty(categoria))
-                        {
-                            var configH = await _context.HonorariosConfig
-                                .FirstOrDefaultAsync(h => h.CategoriaServicio == categoria);
-                            // Si tu entidad HonorariosConfig tiene una propiedad de monto, actívala aquí (ej. honorarioConfigurado = configH?.Monto;)
-                        }
-
                         // Asignamos el médico con el honorario configurado (o null si se maneja por defecto)
-                        detalle.AsignarMedicoResponsable(medicoId.Value, honorarioConfigurado);
+                        detalle.AsignarMedicoResponsable(selectedMedicoId.Value, honorarioConfigurado);
 
-                        var medicoNombre = (await _context.Medicos.FindAsync(medicoId.Value))?.Nombre;
+                        var medicoNombre = (await _context.Medicos.FindAsync(selectedMedicoId.Value))?.Nombre;
                         _context.LogsAsignacionHonorario.Add(new LogAsignacionHonorario(
                             detalle.Id, detalle.Descripcion, HonorarioConstants.AccionAsignacionManual,
-                            null, null, medicoId.Value, medicoNombre,
+                            null, null, selectedMedicoId.Value, medicoNombre,
                             _currentUserService.UserId, "Asignado manualmente al procesar orden de imagen"));
                     }
                     // 3. Fallback: Si no tiene médico asignado y tiene honorario, auto-asignar desde HonorarioConfig
-                    else if (detalle.MedicoResponsableId == null && detalle.Honorario > 0)
+                    else if (detalle.MedicoResponsableId == null && detalle.Honorario > 0 && categoria != HonorarioConstants.CategoriaOtros)
                     {
-                        if (categoria != HonorarioConstants.CategoriaOtros)
+                        var config = await _context.HonorariosConfig
+                            .FirstOrDefaultAsync(h => h.CategoriaServicio == categoria);
+                        if (config?.MedicoDefaultId != null)
                         {
-                            var config = await _context.HonorariosConfig
-                                .FirstOrDefaultAsync(h => h.CategoriaServicio == categoria);
-                            if (config?.MedicoDefaultId != null)
-                            {
-                                detalle.AsignarMedicoResponsable(config.MedicoDefaultId.Value);
+                            detalle.AsignarMedicoResponsable(config.MedicoDefaultId.Value);
 
-                                var medicoNombre = (await _context.Medicos.FindAsync(config.MedicoDefaultId.Value))?.Nombre;
-                                _context.LogsAsignacionHonorario.Add(new LogAsignacionHonorario(
-                                    detalle.Id, detalle.Descripcion, HonorarioConstants.AccionAsignacionDefault,
-                                    null, null, config.MedicoDefaultId.Value, medicoNombre,
-                                    _currentUserService.UserId, "Auto-asignado al procesar orden de imagen"));
-                            }
+                            var medicoNombre = (await _context.Medicos.FindAsync(config.MedicoDefaultId.Value))?.Nombre;
+                            _context.LogsAsignacionHonorario.Add(new LogAsignacionHonorario(
+                                detalle.Id, detalle.Descripcion, HonorarioConstants.AccionAsignacionDefault,
+                                null, null, config.MedicoDefaultId.Value, medicoNombre,
+                                _currentUserService.UserId, "Auto-asignado al procesar orden de imagen"));
                         }
                     }
                 } // Cierre correcto de if (detalle != null)
@@ -341,7 +331,6 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
                 return BadRequest(new { Message = "El nombre del paciente, al menos un estudio y el tipo de servicio son obligatorios." });
             }
 
-            var usuario = User.Identity?.Name ?? "Sistema";
             var category = await _mapperService.MapToCategoryAsync(request.TipoServicio);
             Guid? defaultMedicoId = null;
             string? defaultMedicoNombre = null;
@@ -583,15 +572,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
 
             if (medicoId.HasValue)
             {
-
-                var category = await _mapperService.MapToCategoryAsync(order.TipoServicio, servicio.Id);
                 decimal? honorarioConfigurado = null;
-                if (!string.IsNullOrEmpty(category))
-                {
-                    var configH = await _context.HonorariosConfig
-                        .FirstOrDefaultAsync(h => h.CategoriaServicio == category);
-                    // Si tu entidad HonorariosConfig tiene una propiedad de monto, actívala aquí (ej. honorarioConfigurado = configH?.Monto;)
-                }
                 detalle.AsignarMedicoResponsable(medicoId.Value, honorarioConfigurado);
 
                 if (string.IsNullOrEmpty(medicoNombre))

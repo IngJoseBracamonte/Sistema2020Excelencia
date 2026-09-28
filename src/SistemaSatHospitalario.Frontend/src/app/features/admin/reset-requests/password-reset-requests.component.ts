@@ -11,7 +11,7 @@ import { environment } from '../../../../environments/environment';
   templateUrl: './password-reset-requests.component.html'
 })
 export class PasswordResetRequestsComponent implements OnInit {
-  private http = inject(HttpClient);
+  private readonly http = inject(HttpClient);
   
   readonly icons = { ShieldCheck, CheckCircle, XCircle, Clock, Search, RefreshCw };
   

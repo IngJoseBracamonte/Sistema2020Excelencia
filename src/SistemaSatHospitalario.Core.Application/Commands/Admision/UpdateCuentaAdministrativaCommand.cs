@@ -45,9 +45,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
 
         public async Task<bool> Handle(UpdateCuentaAdministrativaCommand request, CancellationToken cancellationToken)
         {
-            try
-            {
-                // 1. Cargar cuenta de servicios con sus detalles y tipo de ingreso
+            // 1. Cargar cuenta de servicios con sus detalles y tipo de ingreso
                 var cuenta = await _context.CuentasServicios
                     .Include(c => c.Detalles)
                     .Include(c => c.TipoIngresoNav)
@@ -106,7 +104,6 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                         }
                     }
                 }
-                string? detalleServiciosCambiosJson = serviceChanges.Any() ? JsonSerializer.Serialize(serviceChanges) : null;
 
                 // 2. Modificar paciente si es provisto
                 Guid? pacienteNuevoId = null;
@@ -322,11 +319,6 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 _context.HistorialModificacionCuentas.Add(logAuditoria);
                 await _context.SaveChangesAsync(cancellationToken);
                 return true;
-            }
-            catch (Exception)
-            {
-                throw;
-            }
         }
     }
 }

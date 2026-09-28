@@ -29,8 +29,8 @@ import {
   templateUrl: './pedidos-aprobacion.component.html'
 })
 export class PedidosAprobacionComponent implements OnInit {
-  private multiSedeService = inject(MultiSedeService);
-  private inventoryService = inject(InventoryService);
+  private readonly multiSedeService = inject(MultiSedeService);
+  private readonly inventoryService = inject(InventoryService);
 
   @ViewChild('aprobacionSearchInput') aprobacionSearchInput!: ElementRef<HTMLInputElement>;
 

@@ -1,4 +1,4 @@
-import { Component, inject, signal, OnInit, computed, ViewChild, ElementRef, HostListener } from '@angular/core';
+import { Component, inject, signal, OnInit, computed, ViewChild, ElementRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { forkJoin } from 'rxjs';
@@ -42,8 +42,8 @@ export interface EnvioSubAreaForm {
   templateUrl: './envios-recepciones.component.html'
 })
 export class EnviosRecepcionesComponent implements OnInit {
-  private multiSedeService = inject(MultiSedeService);
-  private inventoryService = inject(InventoryService);
+  private readonly multiSedeService = inject(MultiSedeService);
+  private readonly inventoryService = inject(InventoryService);
 
   @ViewChild('searchInputRef') searchInputRef!: ElementRef<HTMLInputElement>;
 

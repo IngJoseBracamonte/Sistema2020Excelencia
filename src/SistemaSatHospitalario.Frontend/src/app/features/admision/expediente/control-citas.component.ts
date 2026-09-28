@@ -1,7 +1,7 @@
 import { Component, inject, signal, computed, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterLink, Router } from '@angular/router';
+import { Router } from '@angular/router';
 import { 
   LucideAngularModule, 
   Calendar, 
@@ -46,9 +46,9 @@ export class ControlCitasComponent implements OnInit {
     MessageSquare
   };
 
-  private expedienteService = inject(ExpedienteService);
-  private catalogLookup = inject(CatalogLookupService);
-  private router = inject(Router);
+  private readonly expedienteService = inject(ExpedienteService);
+  private readonly catalogLookup = inject(CatalogLookupService);
+  private readonly router = inject(Router);
 
   // Signals
   public records = signal<ControlCitaRow[]>([]);
@@ -164,9 +164,9 @@ export class ControlCitasComponent implements OnInit {
       const honorario = `$${valHonorario.toFixed(2)}`;
       
       // Determinamos habitación/box de forma consistente y determinista
-      const seed = c.pacienteCedula.split('').reduce((sum, char) => sum + char.charCodeAt(0), 0) || 0;
+      const seed = c.pacienteCedula.split('').reduce((sum, char) => sum + (char.codePointAt(0) ?? 0), 0) || 0;
       const roomNum = 100 + (seed % 15);
-      const roomLet = String.fromCharCode(65 + (seed % 3));
+      const roomLet = String.fromCodePoint(65 + (seed % 3));
       
       if (tipo === 'Hospitalizacion') {
         hospitalizacion.push(`{IDX}. ${c.pacienteNombre} (${honorario}) • Hab. ${roomNum}${roomLet}`);

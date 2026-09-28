@@ -102,7 +102,7 @@ describe('EnviosRecepcionesComponent', () => {
 
   it('debe incluir los pedidos en estado "Solicitado" y "Pendiente" en las requisiciones pendientes', () => {
     const pendientes = component.filteredPedidosPendientes();
-    expect(pendientes.length).toBe(2);
+    expect(pendientes).toHaveSize(2);
     expect(pendientes.some(p => p.id === 'ped-1')).toBeTrue();
     expect(pendientes.some(p => p.id === 'ped-2')).toBeTrue();
     expect(pendientes.some(p => p.id === 'ped-3')).toBeFalse();
@@ -125,7 +125,7 @@ describe('EnviosRecepcionesComponent', () => {
     component.loadData();
 
     const disponibles = component.subAreasDisponibles();
-    expect(disponibles.length).toBe(2);
+    expect(disponibles).toHaveSize(2);
     expect(disponibles.some(d => d.nombre === 'Área de Hospitalización')).toBeTrue();
     expect(disponibles.some(d => d.nombre === 'Farmacia')).toBeTrue();
     expect(disponibles.some(d => d.nombre === 'Área de Emergencia')).toBeFalse();

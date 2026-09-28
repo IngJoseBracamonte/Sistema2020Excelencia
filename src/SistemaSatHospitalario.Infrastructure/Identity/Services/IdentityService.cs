@@ -106,7 +106,7 @@ namespace SistemaSatHospitalario.Infrastructure.Identity.Services
             }
             
             var errorMsg = string.Join(" | ", result.Errors.Select(e => e.Description));
-            throw new Exception(errorMsg);
+            throw new InvalidOperationException(errorMsg);
         }
 
         public async Task<bool> UpdateUserRolesAsync(Guid userId, List<string> roles)

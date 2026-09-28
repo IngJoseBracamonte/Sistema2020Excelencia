@@ -43,7 +43,12 @@
                         <lucide-icon name="shield-check" class="w-4 h-4"></lucide-icon>
                     </button>
 
-                    <div class="text-right cursor-pointer group/price" (click)="editarPrecio.emit({index: s._index, isBackend: s._isBackend})">
+                    <div class="text-right cursor-pointer group/price" 
+                         (click)="editarPrecio.emit({index: s._index, isBackend: s._isBackend})"
+                         (keydown.enter)="editarPrecio.emit({index: s._index, isBackend: s._isBackend})"
+                         tabindex="0"
+                         role="button"
+                         aria-label="Editar precio del servicio">
                         <div class="flex items-center justify-end space-x-2">
                             <p class="text-base font-black text-white font-mono tracking-tighter group-hover/price:text-rose-500 transition-colors">$ {{ getDisplayPriceUsd(s) }}</p>
                             <lucide-icon name="edit-3" class="w-3 h-3 text-rose-500/40 opacity-0 group-hover/price:opacity-100 transition-all"></lucide-icon>
@@ -62,7 +67,7 @@
                             <span class="text-[8px] font-black text-rose-500/60 uppercase ml-1">{{ s.isConsultation ? 'Cons.' : 'Total' }}</span>
                             <div class="flex items-center">
                                 <span class="text-[10px] font-black text-rose-500 ml-1">$</span>
-                                <input type="number" [(ngModel)]="tempPrice" (keyup.enter)="confirmEdit()" (keyup.escape)="cancelEdit()"
+                                <input aria-label="TempPrice" type="number" [(ngModel)]="tempPrice" (keyup.enter)="confirmEdit()" (keyup.escape)="cancelEdit()"
                                     class="w-16 bg-transparent border-none text-white font-black font-mono text-sm outline-none px-1 text-right"
                                     step="0.01">
                             </div>
@@ -75,7 +80,7 @@
                             <span class="text-[8px] font-black text-emerald-500/60 uppercase ml-1">Hon.</span>
                             <div class="flex items-center">
                                 <span class="text-[10px] font-black text-emerald-500 ml-1">$</span>
-                                <input type="number" [(ngModel)]="tempHonorary" (keyup.enter)="confirmEdit()" (keyup.escape)="cancelEdit()"
+                                <input aria-label="TempHonorary" type="number" [(ngModel)]="tempHonorary" (keyup.enter)="confirmEdit()" (keyup.escape)="cancelEdit()"
                                     class="w-16 bg-transparent border-none text-white font-black font-mono text-sm outline-none px-1 text-right"
                                     step="0.01">
                             </div>
@@ -149,7 +154,13 @@
         <ng-container *ngIf="!isInsuranceFlow">
             <div class="relative w-full">
                 <!-- Backdrop invisible para cerrar al dar click afuera -->
-                <div *ngIf="isComboOpen()" (click)="closeCombo()" class="fixed inset-0 z-40"></div>
+                <div *ngIf="isComboOpen()" 
+                     (click)="closeCombo()" 
+                     (keydown)="closeCombo()"
+                     tabindex="0"
+                     role="button"
+                     aria-label="Cerrar opciones desplegables"
+                     class="fixed inset-0 z-40"></div>
 
                 <!-- Botón Principal Disparador del Combo Box -->
                 <button type="button" 

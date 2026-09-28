@@ -33,11 +33,11 @@ import {
   templateUrl: './rx-orders.component.html'
 })
 export class RxOrdersComponent implements OnInit {
-  private authService = inject(AuthService);
-  private signalRService = inject(SignalrService);
-  private route = inject(ActivatedRoute);
-  private http = inject(HttpClient);
-  private patientService = inject(PatientService);
+  private readonly authService = inject(AuthService);
+  private readonly signalRService = inject(SignalrService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly http = inject(HttpClient);
+  private readonly patientService = inject(PatientService);
 
   readonly icons = {
     Search,

@@ -227,8 +227,8 @@ export interface ActualizarHonorariosYPreciosRequest {
 
 @Injectable({ providedIn: 'root' })
 export class PabellonService {
-  private http = inject(HttpClient);
-  private apiUrl = `${environment.apiUrl}/api/Pabellon`;
+  private readonly http = inject(HttpClient);
+  private readonly apiUrl = `${environment.apiUrl}/api/Pabellon`;
 
   // Reactive State mediante Signals
   public calendarioItems = signal<CirugiaCalendarioItem[]>([]);

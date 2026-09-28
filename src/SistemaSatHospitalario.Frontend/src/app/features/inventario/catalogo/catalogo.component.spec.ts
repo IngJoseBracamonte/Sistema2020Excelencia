@@ -66,9 +66,9 @@ describe('CatalogoComponent', () => {
 
   it('debe crearse correctamente y cargar la lista de categorías e insumos', () => {
     expect(component).toBeTruthy();
-    expect(component.insumos().length).toBe(2);
-    expect(component.categoriasInsumoList().length).toBe(2);
-    expect(component.principiosActivosList().length).toBe(1);
+    expect(component.insumos()).toHaveSize(2);
+    expect(component.categoriasInsumoList()).toHaveSize(2);
+    expect(component.principiosActivosList()).toHaveSize(1);
   });
 
   it('debe preseleccionar dinámicamente el GUID de "Medicamento" como categoriaInsumoId', () => {
@@ -80,7 +80,7 @@ describe('CatalogoComponent', () => {
     component.loadData();
 
     expect(mockInventoryService.getCategorias).toHaveBeenCalled();
-    expect(component.categoriasInsumoList().length).toBe(2);
+    expect(component.categoriasInsumoList()).toHaveSize(2);
   });
 
   it('debe recurrir al fallback de inventoryService si catalogLookup falla con error', () => {
@@ -88,7 +88,7 @@ describe('CatalogoComponent', () => {
     component.loadData();
 
     expect(mockInventoryService.getCategorias).toHaveBeenCalled();
-    expect(component.categoriasInsumoList().length).toBe(2);
+    expect(component.categoriasInsumoList()).toHaveSize(2);
   });
 
   it('debe asignar categoriaInsumoId al editar un insumo existente', () => {

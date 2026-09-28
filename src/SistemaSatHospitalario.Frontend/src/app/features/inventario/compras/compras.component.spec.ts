@@ -101,7 +101,7 @@ describe('ComprasComponent', () => {
     component.addToCart();
 
     const cart = component.cart();
-    expect(cart.length).toBe(1);
+    expect(cart).toHaveSize(1);
     expect(cart[0].cantidad).toBe(10000);
     expect(cart[0].precioCostoUSD).toBe(0.25);
     expect(cart[0].totalUSD).toBe(2500);

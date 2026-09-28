@@ -39,7 +39,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
             _context = context;
         }
 
-        public async Task<List<PriceAuditLogDto>> Handle(GetPriceAuditLogsQuery request, CancellationToken ct)
+        public async Task<List<PriceAuditLogDto>> Handle(GetPriceAuditLogsQuery request, CancellationToken cancellationToken)
         {
             var query = _context.AuditLogsPrecios.AsNoTracking();
 
@@ -67,7 +67,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     NuevoHonorario = x.NuevoHonorario,
                     FechaModificacion = x.FechaModificacion
                 })
-                .ToListAsync(ct);
+                .ToListAsync(cancellationToken);
         }
     }
 }

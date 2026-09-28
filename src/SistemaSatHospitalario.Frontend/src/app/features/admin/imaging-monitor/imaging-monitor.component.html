@@ -81,7 +81,7 @@
             
             <!-- Buscador Superior de Paciente / Estudio -->
             <div class="relative flex-[1.5] min-w-[250px] flex items-center">
-                <input type="text" [ngModel]="searchTerm()" (ngModelChange)="searchTerm.set($event)" (keyup.enter)="refresh()" placeholder="Buscar por Paciente, Cédula, Estudio u ID..."
+                <input aria-label="Buscar por Paciente, Cédula, Estudio u ID" type="text" [ngModel]="searchTerm()" (ngModelChange)="searchTerm.set($event)" (keyup.enter)="refresh()" placeholder="Buscar por Paciente, Cédula, Estudio u ID..."
                     class="w-full pl-14 pr-4 py-3 bg-transparent border-none focus:ring-0 font-bold text-sm tracking-tight text-white placeholder:text-slate-600 uppercase">
                 <lucide-icon [name]="icons.Search"
                     class="w-5 h-5 absolute left-5 top-1/2 -translate-y-1/2 text-slate-500 group-focus-within:text-rose-500 transition-colors"></lucide-icon>
@@ -93,7 +93,7 @@
             <div class="flex items-center gap-4 px-4 bg-white/5 rounded-2xl lg:bg-transparent lg:rounded-none flex-1 justify-around py-3 lg:py-0">
                 <div class="flex flex-col relative group cursor-pointer">
                     <span class="text-[7px] font-black text-rose-400 uppercase tracking-widest mb-0.5">Desde</span>
-                    <input type="date" [ngModel]="startDate()" (ngModelChange)="startDate.set($event); refresh()"
+                    <input aria-label="StartDate()" type="date" [ngModel]="startDate()" (ngModelChange)="startDate.set($event); refresh()"
                         class="absolute inset-0 opacity-0 cursor-pointer z-10">
                     <div class="bg-transparent border-none p-0 text-[10px] font-black text-white uppercase cursor-pointer flex items-center gap-2">
                         {{ startDate() | date:'dd/MM/yyyy' }}
@@ -105,7 +105,7 @@
                 
                 <div class="flex flex-col relative group cursor-pointer">
                     <span class="text-[7px] font-black text-rose-400 uppercase tracking-widest mb-0.5">Hasta</span>
-                    <input type="date" [ngModel]="endDate()" (ngModelChange)="endDate.set($event); refresh()"
+                    <input aria-label="EndDate()" type="date" [ngModel]="endDate()" (ngModelChange)="endDate.set($event); refresh()"
                         class="absolute inset-0 opacity-0 cursor-pointer z-10">
                     <div class="bg-transparent border-none p-0 text-[10px] font-black text-white uppercase cursor-pointer flex items-center gap-2">
                         {{ endDate() | date:'dd/MM/yyyy' }}
@@ -120,7 +120,7 @@
             <div class="relative flex-1 flex items-center py-2 lg:py-0">
                 <div class="w-full relative">
                     <span class="absolute left-6 top-1 text-[6px] font-black text-rose-400 uppercase tracking-widest pointer-events-none">Servicio</span>
-                    <select [ngModel]="filterType()" (ngModelChange)="filterType.set($event); refresh()"
+                    <select aria-label="FilterType()" [ngModel]="filterType()" (ngModelChange)="filterType.set($event); refresh()"
                         class="w-full pl-6 pr-10 pt-4 pb-2 bg-transparent border-none text-[10px] font-black uppercase tracking-widest text-white outline-none appearance-none cursor-pointer focus:ring-0">
                         <option value="ALL">TODOS LOS SERVICIOS</option>
                         <option value="RX">RX (RADIOLOGÍA)</option>
@@ -137,7 +137,7 @@
             <div class="relative flex-1 flex items-center py-2 lg:py-0">
                 <div class="w-full relative">
                     <span class="absolute left-6 top-1 text-[6px] font-black text-rose-400 uppercase tracking-widest pointer-events-none">Estado</span>
-                    <select [ngModel]="filterStatus()" (ngModelChange)="filterStatus.set($event); refresh()"
+                    <select aria-label="FilterStatus()" [ngModel]="filterStatus()" (ngModelChange)="filterStatus.set($event); refresh()"
                         class="w-full pl-6 pr-10 pt-4 pb-2 bg-transparent border-none text-[10px] font-black uppercase tracking-widest text-white outline-none appearance-none cursor-pointer focus:ring-0">
                         <option value="ALL">TODOS LOS ESTADOS</option>
                         <option value="Pendiente">POR PROCESAR (PENDIENTES)</option>
@@ -199,7 +199,7 @@
                     </tr>
 
                     <ng-container *ngFor="let order of orders()">
-                        <tr (click)="toggleRow(order.id)"
+                        <tr (keydown.enter)="toggleRow(order.id)" tabindex="0" role="button" aria-label="Acción interactiva" (click)="toggleRow(order.id)"
                             class="hover:bg-white/[0.03] transition-all group/row cursor-pointer border-l-2 border-transparent"
                             [ngClass]="{
                                 'bg-white/[0.02] border-rose-500': isExpanded(order.id),
@@ -272,7 +272,7 @@
                             </td>
 
                             <!-- Acciones Rápidas -->
-                            <td class="px-6 py-4 text-center" (click)="$event.stopPropagation()">
+                            <td (keydown.enter)="$event.stopPropagation()" tabindex="0" role="button" aria-label="Acción interactiva" class="px-6 py-4 text-center" (click)="$event.stopPropagation()">
                                 <button *ngIf="order.estado !== 'Anulado'" (click)="cancelOrder(order)"
                                     class="inline-flex items-center gap-2 px-4 py-2 bg-rose-500/10 hover:bg-rose-500 text-rose-500 hover:text-white rounded-xl text-[9px] font-black uppercase tracking-widest transition-all hover:scale-105 active:scale-95 group/btn border border-rose-500/20 shadow-lg shadow-rose-500/5">
                                     ANULAR

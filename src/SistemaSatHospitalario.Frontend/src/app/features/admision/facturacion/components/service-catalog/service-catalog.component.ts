@@ -17,7 +17,7 @@ import { CatalogItem } from '../../../../../core/models/priced-item.model';
   templateUrl: './service-catalog.component.html'
 })
 export class ServiceCatalogComponent {
-  public billingFacade = inject(BillingFacadeService);
+  public readonly billingFacade = inject(BillingFacadeService);
 
   // --- Inputs de Control UI ---
   @Input() isRxAssistant = false;

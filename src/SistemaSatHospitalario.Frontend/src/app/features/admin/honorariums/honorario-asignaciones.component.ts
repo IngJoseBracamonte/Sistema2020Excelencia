@@ -143,7 +143,7 @@ import { environment } from '../../../../environments/environment';
   styles: []
 })
 export class HonorarioAsignacionesComponent implements OnInit {
-  private http = inject(HttpClient);
+  private readonly http = inject(HttpClient);
   
   items = signal<any[]>([]);
   medicos = signal<any[]>([]);

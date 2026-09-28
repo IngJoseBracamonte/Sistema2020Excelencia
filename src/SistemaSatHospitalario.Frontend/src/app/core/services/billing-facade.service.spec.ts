@@ -59,7 +59,7 @@ describe('BillingFacadeService - getSearchKey and Filter Tests', () => {
     const result = service.serviciosFiltrados();
 
     // Assert: should match 'GINECO'
-    expect(result.length).toBe(1);
+    expect(result).toHaveSize(1);
     expect(result[0].id).toBe('1');
   });
 
@@ -76,7 +76,7 @@ describe('BillingFacadeService - getSearchKey and Filter Tests', () => {
     const result = service.serviciosFiltrados();
 
     // Assert: should match 'PEDI'
-    expect(result.length).toBe(1);
+    expect(result).toHaveSize(1);
     expect(result[0].id).toBe('1');
   });
 
@@ -93,7 +93,7 @@ describe('BillingFacadeService - getSearchKey and Filter Tests', () => {
     const result = service.serviciosFiltrados();
 
     // Assert: should match 'RX'
-    expect(result.length).toBe(1);
+    expect(result).toHaveSize(1);
     expect(result[0].id).toBe('1');
   });
 });

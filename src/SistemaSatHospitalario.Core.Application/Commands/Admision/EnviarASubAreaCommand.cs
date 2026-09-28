@@ -47,7 +47,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
         {
             if (request.Cantidad <= 0)
             {
-                throw new ArgumentException("La cantidad a enviar debe ser mayor a cero.", nameof(request.Cantidad));
+                throw new ArgumentException("La cantidad a enviar debe ser mayor a cero.");
             }
 
             var insumo = await _context.Insumos.FirstOrDefaultAsync(i => i.Id == request.InsumoId, cancellationToken);

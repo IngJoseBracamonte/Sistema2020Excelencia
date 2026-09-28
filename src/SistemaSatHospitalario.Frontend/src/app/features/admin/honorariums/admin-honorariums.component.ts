@@ -2,7 +2,7 @@ import { Component, inject, signal, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MedicoService, DoctorHonorariumSummaryDto } from '../../../core/services/medico.service';
-import { LucideAngularModule, Stethoscope, Calendar, DollarSign, Activity } from 'lucide-angular';
+import { LucideAngularModule } from 'lucide-angular';
 
 @Component({
   selector: 'app-admin-honorariums',
@@ -158,7 +158,7 @@ import { LucideAngularModule, Stethoscope, Calendar, DollarSign, Activity } from
   `]
 })
 export class AdminHonorariumsComponent implements OnInit {
-  private medicoService = inject(MedicoService);
+  private readonly medicoService = inject(MedicoService);
 
   public startDate = signal<string>(new Date().toLocaleDateString('sv-SE'));
   public endDate = signal<string>(new Date().toLocaleDateString('sv-SE'));

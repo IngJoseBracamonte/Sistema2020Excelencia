@@ -42,7 +42,6 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 .FirstOrDefaultAsync(o => o.Id == request.OrdenCirugiaId, cancellationToken)
                 ?? throw new InvalidOperationException("La orden de cirugía no fue encontrada.");
 
-            var usuario = string.IsNullOrWhiteSpace(request.UsuarioId) ? "Sistema" : request.UsuarioId.Trim();
             var targetState = request.NuevoEstado?.Trim() ?? string.Empty;
 
             if (targetState.Equals(EstadoCirugiaConstants.EnEspera, StringComparison.OrdinalIgnoreCase))

@@ -9,7 +9,7 @@ export const DIAS_SEMANA = [
 export function getDayFromDate(dateStr: string | null | undefined): number {
   if (!dateStr) return 0;
   const d = new Date(dateStr + 'T00:00:00');
-  return isNaN(d.getTime()) ? 0 : d.getDay();
+  return Number.isNaN(d.getTime()) ? 0 : d.getDay();
 }
 
 /**
@@ -35,7 +35,7 @@ export function formatHoraRango(hora: string | null | undefined, duracionMinutos
   if (!timePart.includes(':')) return timePart;
 
   const [h, m] = timePart.split(':').map(Number);
-  if (isNaN(h) || isNaN(m)) return timePart;
+  if (Number.isNaN(h) || Number.isNaN(m)) return timePart;
 
   const totalMinutes = h * 60 + m + duracionMinutos;
   const endH = Math.floor(totalMinutes / 60) % 24;

@@ -59,12 +59,8 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
 
             var data = await query.OrderByDescending(x => x.FechaCreacion).ToListAsync(cancellationToken);
 
-            // Fetch details and payments in memory for complex report
+            // Fetch payments in memory for complex report
             var accountIds = data.Select(x => x.CuentaId).ToList();
-            
-            var details = await _context.DetallesServicioCuenta
-                .Where(d => accountIds.Contains(d.CuentaServicioId))
-                .ToListAsync(cancellationToken);
 
             var payments = await _context.DetallesPago
                 .Include(dp => dp.ReciboFactura)
@@ -72,7 +68,11 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 .ToListAsync(cancellationToken);
 
             var reportData = data.Select(x => {
-                var firstDetail = details.FirstOrDefault(d => d.CuentaServicioId == x.CuentaId);
+                string auditor = "N/A";
+                if (x.UsuarioAuditoriaId.HasValue && userMap.TryGetValue(x.UsuarioAuditoriaId.Value.ToString(), out var name))
+                {
+                    auditor = name;
+                }
                 
                 return new {
                     FechaEmision = x.FechaCreacion,
@@ -83,7 +83,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     x.Estado,
                     x.IsAudited,
                     x.FechaCreacion,
-                    UsuarioAuditoria = x.UsuarioAuditoriaId.HasValue && userMap.TryGetValue(x.UsuarioAuditoriaId.Value.ToString(), out var auditorName),
+                    UsuarioAuditoria = auditor,
                     x.FechaAuditoria,
                     Pagos = payments.Where(p => p.ReciboFactura.CuentaServicioId == x.CuentaId)
                                     .Select(p => new {

@@ -59,8 +59,8 @@ import { BaseErrorComponent, ErrorUIConfig } from './system-error-base';
   `]
 })
 export class SystemErrorComponent extends BaseErrorComponent implements OnInit {
-  private route = inject(ActivatedRoute);
-  private router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   
   errorCode: string = '500';
   currentConfig!: ErrorUIConfig;

@@ -1,13 +1,13 @@
 import { Injectable, inject, signal, effect } from '@angular/core';
-import { AuthService, AuthResponse } from './auth.service';
+import { AuthService } from './auth.service';
 import { StorageService } from './storage.service';
 
 @Injectable({
   providedIn: 'root'
 })
 export class PermissionService {
-  private authService = inject(AuthService);
-  private storageService = inject(StorageService);
+  private readonly authService = inject(AuthService);
+  private readonly storageService = inject(StorageService);
 
   // Load permissions from storage initialy, then sync with auth
   private permissionsSignal = signal<string[]>(this.getPermissionsFromStorage());

@@ -36,7 +36,7 @@
         <span class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-500">
             <lucide-icon [name]="icons.Search" class="w-4 h-4"></lucide-icon>
         </span>
-        <input type="text" [ngModel]="searchTerm()" (ngModelChange)="searchTerm.set($event)"
+        <input aria-label="Filtrar por código o nombre de insumo" type="text" [ngModel]="searchTerm()" (ngModelChange)="searchTerm.set($event)"
             placeholder="Filtrar por código o nombre de insumo en {{ areaNombreSignal() }}..."
             class="w-full pl-11 pr-4 py-3 bg-black/40 border border-white/10 rounded-xl text-xs text-white placeholder:text-slate-500 outline-none focus:border-emerald-500/50 transition-all uppercase font-bold">
     </div>
@@ -84,7 +84,7 @@
 
 <!-- MODAL DATOS PARA EL ACTA DE ENTREGA -->
 <div *ngIf="showActaModal()" class="fixed inset-0 z-[110] flex items-center justify-center p-4 no-print">
-    <div class="absolute inset-0 bg-slate-950/90 backdrop-blur-md" (click)="showActaModal.set(false)"></div>
+    <div (keydown.enter)="showActaModal.set(false)" tabindex="0" role="button" aria-label="Acción interactiva" class="absolute inset-0 bg-slate-950/90 backdrop-blur-md" (click)="showActaModal.set(false)"></div>
     <div class="relative bg-surface-card rounded-[2rem] shadow-2xl w-full max-w-xl border border-white/10 overflow-hidden animate-scale-in p-6 space-y-6">
         
         <div class="flex items-center justify-between border-b border-white/10 pb-4">
@@ -113,14 +113,14 @@
                 <span class="block text-[9px] font-black text-rose-400 uppercase tracking-widest">1. PERSONAL QUIEN ENTREGA (Saliente)</span>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                        <label class="block text-[8px] font-black text-slate-500 uppercase tracking-widest mb-1">Nombre Completo</label>
-                        <input type="text" [ngModel]="usuarioEntregaNombre()" (ngModelChange)="usuarioEntregaNombre.set($event)"
+                        <span class="block text-[8px] font-black text-slate-500 uppercase tracking-widest mb-1">Nombre Completo</span>
+                        <input aria-label="Ej: Lic. María Pérez" type="text" [ngModel]="usuarioEntregaNombre()" (ngModelChange)="usuarioEntregaNombre.set($event)"
                             placeholder="Ej: Lic. María Pérez"
                             class="w-full bg-black/40 border border-white/10 rounded-xl px-3 py-2 text-white outline-none focus:border-rose-500/50 uppercase">
                     </div>
                     <div>
-                        <label class="block text-[8px] font-black text-slate-500 uppercase tracking-widest mb-1">Cédula de Identidad</label>
-                        <input type="text" [ngModel]="usuarioEntregaCedula()" (ngModelChange)="usuarioEntregaCedula.set($event)"
+                        <span class="block text-[8px] font-black text-slate-500 uppercase tracking-widest mb-1">Cédula de Identidad</span>
+                        <input aria-label="Ej: V-12.345.678" type="text" [ngModel]="usuarioEntregaCedula()" (ngModelChange)="usuarioEntregaCedula.set($event)"
                             placeholder="Ej: V-12.345.678"
                             class="w-full bg-black/40 border border-white/10 rounded-xl px-3 py-2 text-white outline-none focus:border-rose-500/50 font-mono">
                     </div>
@@ -132,14 +132,14 @@
                 <span class="block text-[9px] font-black text-emerald-400 uppercase tracking-widest">2. PERSONAL QUIEN RECIBE (Entrante)</span>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                        <label class="block text-[8px] font-black text-slate-500 uppercase tracking-widest mb-1">Nombre Completo</label>
-                        <input type="text" [ngModel]="usuarioRecibeNombre()" (ngModelChange)="usuarioRecibeNombre.set($event)"
+                        <span class="block text-[8px] font-black text-slate-500 uppercase tracking-widest mb-1">Nombre Completo</span>
+                        <input aria-label="Ej: Lic. Carlos Gómez" type="text" [ngModel]="usuarioRecibeNombre()" (ngModelChange)="usuarioRecibeNombre.set($event)"
                             placeholder="Ej: Lic. Carlos Gómez"
                             class="w-full bg-black/40 border border-white/10 rounded-xl px-3 py-2 text-white outline-none focus:border-emerald-500/50 uppercase">
                     </div>
                     <div>
-                        <label class="block text-[8px] font-black text-slate-500 uppercase tracking-widest mb-1">Cédula de Identidad</label>
-                        <input type="text" [ngModel]="usuarioRecibeCedula()" (ngModelChange)="usuarioRecibeCedula.set($event)"
+                        <span class="block text-[8px] font-black text-slate-500 uppercase tracking-widest mb-1">Cédula de Identidad</span>
+                        <input aria-label="Ej: V-18.765.432" type="text" [ngModel]="usuarioRecibeCedula()" (ngModelChange)="usuarioRecibeCedula.set($event)"
                             placeholder="Ej: V-18.765.432"
                             class="w-full bg-black/40 border border-white/10 rounded-xl px-3 py-2 text-white outline-none focus:border-emerald-500/50 font-mono">
                     </div>

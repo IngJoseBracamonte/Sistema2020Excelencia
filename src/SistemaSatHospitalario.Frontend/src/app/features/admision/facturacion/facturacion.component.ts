@@ -1,18 +1,18 @@
 import { environment } from '../../../../environments/environment';
-import { ServiceCategory } from '../../../core/models/service-category.enum';
-import { AtmAmountDirective } from '../../../shared/directives/atm-amount.directive';
+
+
 import { CurrencyBsPipe } from '../../../shared/pipes/currency-bs.pipe';
 import { Component, inject, signal, computed, effect } from '@angular/core';
 import { PermissionService } from '../../../core/services/permission.service';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { HttpClient } from '@angular/common/http';
-import { Observable, BehaviorSubject, first, from, of, switchMap, firstValueFrom } from 'rxjs';
-import { concatMap, tap, catchError, finalize } from 'rxjs/operators';
-import { FacturacionService, DetallePagoDto, CargarServicioACuentaRequest, ReceiptPrintData } from '../../../core/services/facturacion.service';
+
+import { firstValueFrom } from 'rxjs';
+
+import { FacturacionService, CargarServicioACuentaRequest } from '../../../core/services/facturacion.service';
 import { AuthService } from '../../../core/services/auth.service';
-import { AppointmentsService, Doctor, ScheduleEntry } from '../../../core/services/appointments.service';
-import { SpecialtyService, Especialidad as Specialty } from '../../../core/services/specialty.service';
+import { AppointmentsService, ScheduleEntry } from '../../../core/services/appointments.service';
+import { SpecialtyService } from '../../../core/services/specialty.service';
 import { ActivatedRoute } from '@angular/router';
 import { CatalogService } from '../../../core/services/catalog.service';
 import { CatalogItem } from '../../../core/models/priced-item.model';
@@ -22,7 +22,7 @@ import { ServiceCatalogComponent } from './components/service-catalog/service-ca
 import { BillingCartComponent } from './components/billing-cart/billing-cart.component';
 import { PaymentModuleComponent } from './components/payment-module/payment-module.component';
 import { PatientService, PatientRecord } from '../../../core/services/patient.service';
-import { CajaService, DailyClosingReport } from '../../../core/services/caja.service';
+import { CajaService } from '../../../core/services/caja.service';
 import { PrintService } from '../../../core/services/print.service';
 import { ConveniosService } from '../../../core/services/convenios.service';
 import { SettingsService } from '../../../core/services/settings.service';
@@ -36,7 +36,7 @@ import { resolveItemPriceBs, resolveItemPriceUsd } from '../../../core/utils/cur
 import { SupervisorAuthDialogComponent } from '../../../shared/components/supervisor-auth-dialog/supervisor-auth-dialog.component';
 import { FilterByDayPipe } from '../../../shared/pipes/filter-by-day.pipe';
 import { ViewChild } from '@angular/core';
-import { toObservable, toSignal, takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   LucideAngularModule,
   CreditCard,
@@ -86,7 +86,7 @@ import {
   styleUrl: './facturacion.component.css'
 })
 export class FacturacionComponent {
-  public systemVersion = environment.systemVersion;
+  public readonly systemVersion = environment.systemVersion;
   readonly icons = {
     CreditCard,
     RefreshCcw,
@@ -115,19 +115,19 @@ export class FacturacionComponent {
     Edit3,
     Sparkles
   };
-  private facturacionService = inject(FacturacionService);
-  private authService = inject(AuthService);
-  private appointmentsService = inject(AppointmentsService);
-  private specialtyService = inject(SpecialtyService);
-  private catalogService = inject(CatalogService);
-  private patientService = inject(PatientService);
-  private cajaService = inject(CajaService);
-  private printService = inject(PrintService);
-  private conveniosService = inject(ConveniosService);
-  private settingsService = inject(SettingsService);
-  public billingFacade = inject(BillingFacadeService);
-  public permissionService = inject(PermissionService);
-  private route = inject(ActivatedRoute);
+  private readonly facturacionService = inject(FacturacionService);
+  private readonly authService = inject(AuthService);
+  private readonly appointmentsService = inject(AppointmentsService);
+  private readonly specialtyService = inject(SpecialtyService);
+  private readonly catalogService = inject(CatalogService);
+  private readonly patientService = inject(PatientService);
+  private readonly cajaService = inject(CajaService);
+  private readonly printService = inject(PrintService);
+  private readonly conveniosService = inject(ConveniosService);
+  private readonly settingsService = inject(SettingsService);
+  public readonly billingFacade = inject(BillingFacadeService);
+  public readonly permissionService = inject(PermissionService);
+  private readonly route = inject(ActivatedRoute);
 
   @ViewChild('supervisorDialog') supervisorDialog!: SupervisorAuthDialogComponent;
   @ViewChild('billingCart') billingCart!: BillingCartComponent;
@@ -632,7 +632,7 @@ export class FacturacionComponent {
   onPrecioCambiado(event: { index: number, isBackend: boolean, newPrice: number, newHonorary: number }) {
     const { index, isBackend, newPrice, newHonorary } = event;
 
-    if (isNaN(newPrice) || newPrice < 0) {
+    if (Number.isNaN(newPrice) || newPrice < 0) {
       this.errorMessage.set("Ingrese un precio válido (mayor o igual a cero).");
       return;
     }

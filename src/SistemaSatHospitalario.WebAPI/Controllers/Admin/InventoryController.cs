@@ -25,6 +25,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
     [Route("api/v1/[controller]")]
     public class InventoryController : ControllerBase
     {
+        private const string CatalogCategoriasInsumoCacheKey = "CATALOG_CATEGORIAS_INSUMO";
         private readonly IApplicationDbContext _context;
         private readonly IInventoryService _inventoryService;
         private readonly IMediator _mediator;
@@ -107,6 +108,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
             var targetSedeId = sedeId ?? SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.SedeId_Principal;
 
             var query = _context.Insumos
+                .AsSplitQuery()
                 .Include(i => i.PrincipiosActivos)
                     .ThenInclude(pa => pa.PrincipioActivo)
                 .Include(i => i.StocksPorSede)
@@ -160,6 +162,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
         public async Task<IActionResult> GetInsumoById(Guid id, CancellationToken ct)
         {
             var insumo = await _context.Insumos
+                .AsSplitQuery()
                 .Include(i => i.PrincipiosActivos)
                     .ThenInclude(pa => pa.PrincipioActivo)
                 .Include(i => i.StocksPorSede)
@@ -246,8 +249,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
         {
             var pedidosDespachados = await _context.PedidosInterSede
                 .Include(p => p.Detalles)
-                    .ThenInclude(d => d.Insumo)
-                        .ThenInclude(i => i.UnidadMedidaNav)
+                    .ThenInclude(d => d.Insumo.UnidadMedidaNav)
                 .Where(p => p.SedeSolicitanteId == sedeId && p.Estado == EstadoPedidoInterSedeConstants.Recibido)
                 .ToListAsync(ct);
 
@@ -301,8 +303,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
             if (sedeId == SeedConstants.SedeId_Principal)
             {
                 var devolucionesCirugia = await _context.InsumosCirugiasPacientes
-                    .Include(i => i.Insumo)
-                        .ThenInclude(i => i.UnidadMedidaNav)
+                    .Include(i => i.Insumo.UnidadMedidaNav)
                     .Where(i => i.CantidadDevuelta > 0)
                     .ToListAsync(ct);
 
@@ -570,26 +571,23 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
                 .OrderBy(c => c.Nombre)
                 .ToListAsync(ct);
 
-            if (categorias.Count == 0)
+            if (categorias.Count == 0 && !await _context.CategoriasInsumo.AnyAsync(ct))
             {
-                if (!await _context.CategoriasInsumo.AnyAsync(ct))
-                {
-                    _context.CategoriasInsumo.AddRange(
-                        new CategoriaInsumo("Medicamento", "MED", SeedConstants.CategoriaId_Medicamento, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)),
-                        new CategoriaInsumo("Descartable", "DESC", SeedConstants.CategoriaId_Descartable, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)),
-                        new CategoriaInsumo("Material Médico", "MAT-MED", SeedConstants.CategoriaId_MaterialMedico, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)),
-                        new CategoriaInsumo("Reactivo", "REACT", SeedConstants.CategoriaId_Reactivo, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)),
-                        new CategoriaInsumo("Material Quirúrgico", "MAT-QX", SeedConstants.CategoriaId_MaterialQuirurgico, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)),
-                        new CategoriaInsumo("Otro", "OTRO", SeedConstants.CategoriaId_Otro, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc))
-                    );
-                    await _context.SaveChangesAsync(ct);
-                    _catalogLookup.Invalidate("CATALOG_CATEGORIAS_INSUMO");
+                _context.CategoriasInsumo.AddRange(
+                    new CategoriaInsumo("Medicamento", "MED", SeedConstants.CategoriaId_Medicamento, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)),
+                    new CategoriaInsumo("Descartable", "DESC", SeedConstants.CategoriaId_Descartable, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)),
+                    new CategoriaInsumo("Material Médico", "MAT-MED", SeedConstants.CategoriaId_MaterialMedico, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)),
+                    new CategoriaInsumo("Reactivo", "REACT", SeedConstants.CategoriaId_Reactivo, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)),
+                    new CategoriaInsumo("Material Quirúrgico", "MAT-QX", SeedConstants.CategoriaId_MaterialQuirurgico, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)),
+                    new CategoriaInsumo("Otro", "OTRO", SeedConstants.CategoriaId_Otro, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc))
+                );
+                await _context.SaveChangesAsync(ct);
+                _catalogLookup.Invalidate(CatalogCategoriasInsumoCacheKey);
 
-                    categorias = await _context.CategoriasInsumo
-                        .Where(c => c.Activo)
-                        .OrderBy(c => c.Nombre)
-                        .ToListAsync(ct);
-                }
+                categorias = await _context.CategoriasInsumo
+                    .Where(c => c.Activo)
+                    .OrderBy(c => c.Nombre)
+                    .ToListAsync(ct);
             }
 
             return Ok(categorias);
@@ -613,7 +611,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
                 {
                     existing.SetEstado(true);
                     await _context.SaveChangesAsync(ct);
-                    _catalogLookup.Invalidate("CATALOG_CATEGORIAS_INSUMO");
+                    _catalogLookup.Invalidate(CatalogCategoriasInsumoCacheKey);
                 }
                 return Ok(existing);
             }
@@ -621,7 +619,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
             var categoria = new CategoriaInsumo(nombreNormalizado, dto.Codigo);
             _context.CategoriasInsumo.Add(categoria);
             await _context.SaveChangesAsync(ct);
-            _catalogLookup.Invalidate("CATALOG_CATEGORIAS_INSUMO");
+            _catalogLookup.Invalidate(CatalogCategoriasInsumoCacheKey);
             return Ok(categoria);
         }
 
@@ -648,7 +646,6 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
                 return BadRequest(new { Message = $"Ya existe otra categoría con el nombre '{nombreNormalizado}'." });
             }
 
-            var nombreAnterior = categoria.Nombre;
             categoria.ActualizarNombre(nombreNormalizado, dto.Codigo);
 
             if (dto.Activo.HasValue)
@@ -668,7 +665,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
             }
 
             await _context.SaveChangesAsync(ct);
-            _catalogLookup.Invalidate("CATALOG_CATEGORIAS_INSUMO");
+            _catalogLookup.Invalidate(CatalogCategoriasInsumoCacheKey);
             return Ok(categoria);
         }
 
@@ -683,7 +680,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
 
             categoria.SetEstado(false);
             await _context.SaveChangesAsync(ct);
-            _catalogLookup.Invalidate("CATALOG_CATEGORIAS_INSUMO");
+            _catalogLookup.Invalidate(CatalogCategoriasInsumoCacheKey);
             return NoContent();
         }
 
@@ -848,7 +845,6 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
         [HttpPost("cierre")]
         public async Task<IActionResult> PerformClosing([FromBody] PerformClosingDto dto, CancellationToken ct)
         {
-            var username = User.Identity?.Name ?? dto.Usuario ?? "System";
             await _inventoryService.PerformClosingAsync(
                 dto.SedeId,
                 _currentUserService.UserId,
@@ -904,7 +900,6 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
                 return BadRequest(new { Message = "No hay ítems en la compra." });
             }
 
-            var username = User.Identity?.Name ?? "System";
             var principalSedeId = SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.SedeId_Principal;
 
             decimal totalBaseImponibleUSD = 0m;

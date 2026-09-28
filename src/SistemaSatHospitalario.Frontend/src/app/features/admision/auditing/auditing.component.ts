@@ -65,11 +65,11 @@ export class AuditingComponent implements OnInit {
     Settings
   };
 
-  private arService = inject(ReceivablesService);
-  private conveniosService = inject(ConveniosService);
-  private medicoService = inject(MedicoService);
-  private http = inject(HttpClient);
-  private route = inject(ActivatedRoute);
+  private readonly arService = inject(ReceivablesService);
+  private readonly conveniosService = inject(ConveniosService);
+  private readonly medicoService = inject(MedicoService);
+  private readonly http = inject(HttpClient);
+  private readonly route = inject(ActivatedRoute);
 
   // Tabs layout
   public currentTab = signal<AuditingTabType>(AUDITING_TABS.CUENTAS);

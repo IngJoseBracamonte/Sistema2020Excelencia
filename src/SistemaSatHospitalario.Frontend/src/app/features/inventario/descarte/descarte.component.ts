@@ -1,4 +1,4 @@
-import { Component, inject, signal, OnInit, computed, ViewChild, ElementRef, HostListener } from '@angular/core';
+import { Component, inject, signal, OnInit, ViewChild, ElementRef, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { InventoryService } from '../../../core/services/inventory.service';
@@ -23,8 +23,8 @@ import { MultiSedeService, Sede } from '../../../core/services/multi-sede.servic
   templateUrl: './descarte.component.html'
 })
 export class DescarteComponent implements OnInit {
-  private inventoryService = inject(InventoryService);
-  public multiSedeService = inject(MultiSedeService);
+  private readonly inventoryService = inject(InventoryService);
+  public readonly multiSedeService = inject(MultiSedeService);
 
   @ViewChild('descarteSearchInput') descarteSearchInput!: ElementRef<HTMLInputElement>;
 

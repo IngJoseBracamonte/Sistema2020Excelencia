@@ -59,7 +59,7 @@ export class AtmAmountDirective {
 
   private render() {
     const digits = this.digitBuffer || '0';
-    const numericValue = parseInt(digits, 10) / 100;
+    const numericValue = Number.parseInt(digits, 10) / 100;
 
     // toFixed(2) garantiza SIEMPRE 2 decimales (4.40, no 4.4)
     // Luego sustituimos el punto por coma para el formato Venezuela
@@ -73,7 +73,7 @@ export class AtmAmountDirective {
   @HostListener('blur')
   onBlur() {
     if (!this.enabled) return;
-    const current = parseFloat(this.el.nativeElement.value.replace(',', '.'));
+    const current = Number.parseFloat(this.el.nativeElement.value.replace(',', '.'));
     if (current === 0) this.digitBuffer = '';
   }
 }

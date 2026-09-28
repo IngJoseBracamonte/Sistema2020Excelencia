@@ -130,7 +130,7 @@
                                 <div class="flex items-center gap-4 mt-4">
                                     <div class="flex items-center gap-3 px-5 py-2.5 bg-black/40 border border-white/5 rounded-xl">
                                         <lucide-icon [name]="icons.Clock" class="w-3.5 h-3.5 text-amber-500"></lucide-icon>
-                                        <input type="text" [(ngModel)]="m.telefono" placeholder="Teléfono del Médico" class="bg-transparent border-none p-0 text-[11px] font-black text-white outline-none w-40">
+                                        <input aria-label="Teléfono del Médico" type="text" [(ngModel)]="m.telefono" placeholder="Teléfono del Médico" class="bg-transparent border-none p-0 text-[11px] font-black text-white outline-none w-40">
                                     </div>
                                 </div>
                             </div>
@@ -161,11 +161,11 @@
                                     <div class="space-y-4">
                                         <div class="flex flex-col">
                                             <span class="text-[7px] font-black text-slate-600 uppercase tracking-widest mb-1">Entrada</span>
-                                            <input type="time" [(ngModel)]="h.inicio" class="bg-white/5 border border-white/5 p-2.5 rounded-xl text-xs font-black text-white outline-none focus:border-amber-500/50 transition-all">
+                                            <input aria-label="Inicio" type="time" [(ngModel)]="h.inicio" class="bg-white/5 border border-white/5 p-2.5 rounded-xl text-xs font-black text-white outline-none focus:border-amber-500/50 transition-all">
                                         </div>
                                         <div class="flex flex-col">
                                             <span class="text-[7px] font-black text-slate-600 uppercase tracking-widest mb-1">Salida</span>
-                                            <input type="time" [(ngModel)]="h.fin" class="bg-white/5 border border-white/5 p-2.5 rounded-xl text-xs font-black text-white outline-none focus:border-amber-500/50 transition-all">
+                                            <input aria-label="Fin" type="time" [(ngModel)]="h.fin" class="bg-white/5 border border-white/5 p-2.5 rounded-xl text-xs font-black text-white outline-none focus:border-amber-500/50 transition-all">
                                         </div>
                                     </div>
                                     
@@ -197,7 +197,7 @@
     <!-- Modal Form (Estructura de Centrado Profesional) -->
     <div *ngIf="showModal()" class="fixed inset-0 z-[150] overflow-y-auto py-8">
         <!-- Backdrop -->
-        <div class="fixed inset-0 bg-slate-900/95 backdrop-blur-md animate-fade-in" (click)="showModal.set(false)">
+        <div (keydown.enter)="showModal.set(false)" tabindex="0" role="button" aria-label="Acción interactiva" class="fixed inset-0 bg-slate-900/95 backdrop-blur-md animate-fade-in" (click)="showModal.set(false)">
         </div>
 
         <!-- Modal Container (Flex para Centrado Dinámico) -->
@@ -220,19 +220,19 @@
                 <div class="p-8 space-y-8 bg-surface-card">
                     <div class="space-y-6">
                         <div class="space-y-2">
-                            <label
+                            <span
                                 class="block text-[9px] font-black text-slate-500 uppercase tracking-widest px-1">Nombre
-                                Completo</label>
-                            <input [ngModel]="currentMedico().nombre" (ngModelChange)="patch('nombre', $event)" type="text"
+                                Completo</span>
+                            <input aria-label="Dr. Ej. Juan Pérez" [ngModel]="currentMedico().nombre" (ngModelChange)="patch('nombre', $event)" type="text"
                                 class="w-full bg-black/20 border border-white/5 rounded-2xl px-5 py-4 text-xs font-black text-white focus:border-rose-500 focus:ring-4 focus:ring-rose-500/10 outline-none transition-all placeholder:text-slate-700 uppercase"
                                 placeholder="Dr. Ej. Juan Pérez">
                         </div>
                         <div class="space-y-2">
-                            <label
+                            <span
                                 class="block text-[9px] font-black text-slate-500 uppercase tracking-widest px-1">Especialidad
-                                Materia</label>
+                                Materia</span>
                             <div class="relative">
-                                <select [ngModel]="currentMedico().especialidadId" (ngModelChange)="patch('especialidadId', $event)"
+                                <select aria-label="EspecialidadId" [ngModel]="currentMedico().especialidadId" (ngModelChange)="patch('especialidadId', $event)"
                                     class="w-full bg-black/20 border border-white/5 rounded-2xl px-5 py-4 text-xs font-black text-white focus:border-rose-500 focus:ring-4 focus:ring-rose-500/10 outline-none transition-all uppercase appearance-none cursor-pointer">
                                     <option value="" disabled>SELECCIONE ESPECIALIDAD...</option>
                                     <option *ngFor="let esp of especialidadesCatalogo()" [value]="esp.id">{{ esp.nombre
@@ -241,29 +241,29 @@
                             </div>
                         </div>
                         <div class="space-y-2">
-                            <label
+                            <span
                                 class="block text-[9px] font-black text-slate-500 uppercase tracking-widest px-1">Honorario
-                                Base (USD)</label>
+                                Base (USD)</span>
                             <div class="relative">
                                 <span
                                     class="absolute left-5 top-1/2 -translate-y-1/2 text-emerald-500 font-black text-xs">$</span>
-                                <input [ngModel]="currentMedico().honorarioBase" (ngModelChange)="patch('honorarioBase', $event)" type="number" step="0.01"
+                                <input aria-label="0.00" [ngModel]="currentMedico().honorarioBase" (ngModelChange)="patch('honorarioBase', $event)" type="number" step="0.01"
                                     class="w-full bg-black/20 border border-white/5 rounded-2xl pl-10 pr-5 py-4 text-xs font-black text-white focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 outline-none transition-all placeholder:text-slate-700 uppercase"
                                     placeholder="0.00">
                             </div>
                         </div>
                         <div class="space-y-2">
-                            <label
+                            <span
                                 class="block text-[9px] font-black text-slate-500 uppercase tracking-widest px-1">Teléfono
-                                de Contacto</label>
+                                de Contacto</span>
                             <div class="relative">
-                                <input [ngModel]="currentMedico().telefono" (ngModelChange)="patch('telefono', $event)" type="text"
+                                <input aria-label="Número de Teléfono" [ngModel]="currentMedico().telefono" (ngModelChange)="patch('telefono', $event)" type="text"
                                     class="w-full bg-black/20 border border-white/5 rounded-2xl px-5 py-4 text-xs font-black text-white focus:border-rose-500 focus:ring-4 focus:ring-rose-500/10 outline-none transition-all placeholder:text-slate-700 uppercase"
                                     placeholder="Número de Teléfono">
                             </div>
                         </div>
                         <div class="flex items-center space-x-4 bg-white/2 p-5 rounded-2xl border border-white/5">
-                            <input [ngModel]="currentMedico().activo" (ngModelChange)="patch('activo', $event)" type="checkbox" id="chkActPremium"
+                            <input aria-label="Activo" [ngModel]="currentMedico().activo" (ngModelChange)="patch('activo', $event)" type="checkbox" id="chkActPremium"
                                 class="w-5 h-5 rounded border-white/10 bg-black/20 text-rose-500 focus:ring-rose-500/20 transition-all cursor-pointer">
                             <label for="chkActPremium"
                                 class="text-[10px] font-black text-slate-300 uppercase tracking-widest cursor-pointer">Especialista

@@ -44,7 +44,7 @@ describe('PabellonService', () => {
     ];
 
     service.getOrdenes().subscribe(res => {
-      expect(res.length).toBe(1);
+      expect(res).toHaveSize(1);
       expect(res[0].descripcionCirugia).toBe('Apendicectomía');
     });
 
@@ -78,8 +78,8 @@ describe('PabellonService', () => {
 
     service.getOrdenDetalle('ord-1').subscribe(res => {
       expect(res.id).toBe('ord-1');
-      expect(res.logs.length).toBe(1);
-      expect(res.insumosAsignados.length).toBe(1);
+      expect(res.logs).toHaveSize(1);
+      expect(res.insumosAsignados).toHaveSize(1);
     });
 
     const req = httpMock.expectOne(`${environment.apiUrl}/api/Pabellon/Ordenes/ord-1`);

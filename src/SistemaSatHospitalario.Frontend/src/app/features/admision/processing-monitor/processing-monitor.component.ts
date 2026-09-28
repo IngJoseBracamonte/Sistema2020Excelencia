@@ -208,7 +208,7 @@ interface MonitoringOrder {
   `]
 })
 export class ProcessingMonitorComponent implements OnInit {
-  private http = inject(HttpClient);
+  private readonly http = inject(HttpClient);
   private signalR: SignalrService = inject(SignalrService);
   private auth: AuthService = inject(AuthService);
  

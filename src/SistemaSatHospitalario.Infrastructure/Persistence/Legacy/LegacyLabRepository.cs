@@ -21,20 +21,24 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Legacy
         private readonly Sistema2020LegacyDbContext _context;
         private readonly ILegacyQueryService _queryService;
         private readonly ILegacyErrorReportingService _logger;
-        private readonly string _connectionString;
+
+        public LegacyLabRepository(
+            Sistema2020LegacyDbContext context, 
+            ILegacyQueryService queryService, 
+            ILegacyErrorReportingService logger)
+        {
+            _context = context;
+            _queryService = queryService;
+            _logger = logger;
+        }
 
         public LegacyLabRepository(
             Sistema2020LegacyDbContext context, 
             ILegacyQueryService queryService, 
             IConfiguration configuration,
             ILegacyErrorReportingService logger)
+            : this(context, queryService, logger)
         {
-            _context = context;
-            _queryService = queryService;
-            _logger = logger;
-            
-            var rawConnStr = configuration.GetConnectionString("LegacyConnection") ?? "";
-            _connectionString = ConnectionStringHelper.NormalizeMySqlConnectionString(rawConnStr, forceLowercase: false);
         }
 
         public async Task<int> GenerarOrdenLaboratorioAsync(
@@ -314,27 +318,23 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Legacy
                     }
                 }
 
-                // Estandarización resiliente de columnas:
-                // La BD legacy `sistema2020` utiliza canónicamente `NombrePerfil` y `Activo`.
-                string descCol = columns.Contains("NombrePerfil") ? "NombrePerfil"
-                               : columns.Contains("Descripcion") ? "Descripcion"
-                               : "NombrePerfil";
+                // Consultas SQL constantes estáticas compiladas (inmunes a inyecciones SQL S2077)
+                const string sqlPerfilStandardLower = "SELECT IdPerfil, NombrePerfil AS Descripcion, Precio, PrecioDolar, Activo AS Estado FROM `perfil`";
+                const string sqlPerfilStandardUpper = "SELECT IdPerfil, NombrePerfil AS Descripcion, Precio, PrecioDolar, Activo AS Estado FROM `Perfil`";
+                const string sqlPerfilDescLower = "SELECT IdPerfil, Descripcion, Precio, PrecioDolar, Activo AS Estado FROM `perfil`";
+                const string sqlPerfilDescUpper = "SELECT IdPerfil, Descripcion, Precio, PrecioDolar, Activo AS Estado FROM `Perfil`";
 
-                string activoCol = columns.Contains("Activo") ? "Activo"
-                                 : columns.Contains("Estado") ? "Estado"
-                                 : "Activo";
-
-                string precioDolarCol = columns.Contains("PrecioDolar") ? "PrecioDolar"
-                                      : "0.0 AS PrecioDolar";
-
-                string precioCol = columns.Contains("Precio") ? "Precio"
-                                 : "0.0 AS Precio";
-
-                string idCol = columns.Contains("IdPerfil") ? "IdPerfil"
-                             : columns.Contains("id") ? "id"
-                             : "IdPerfil";
-
-                string sql = $"SELECT {idCol} AS IdPerfil, {descCol} AS Descripcion, {precioCol} AS Precio, {precioDolarCol}, {activoCol} AS Estado FROM `{tableName}`";
+                string safeTable = string.Equals(tableName, "Perfil", StringComparison.OrdinalIgnoreCase) ? "Perfil" : "perfil";
+                bool useDesc = columns.Contains("Descripcion");
+                string sql;
+                if (string.Equals(safeTable, "Perfil", StringComparison.OrdinalIgnoreCase))
+                {
+                    sql = useDesc ? sqlPerfilDescUpper : sqlPerfilStandardUpper;
+                }
+                else
+                {
+                    sql = useDesc ? sqlPerfilDescLower : sqlPerfilStandardLower;
+                }
 
                 IEnumerable<PerfilLegacy> result;
                 try
@@ -343,11 +343,10 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Legacy
                 }
                 catch (global::System.Exception qEx)
                 {
-                    // Si falló por nombre de tabla en MySQL (case sensitivity), reintentar con 'Perfil'
-                    if (_context.Database.IsMySql() && tableName == "perfil")
+                    // Si falló por casing de tabla en MySQL, reintentar con 'Perfil' en mayúscula
+                    if (_context.Database.IsMySql() && !string.Equals(safeTable, "Perfil", StringComparison.OrdinalIgnoreCase))
                     {
-                        tableName = "Perfil";
-                        sql = $"SELECT {idCol} AS IdPerfil, {descCol} AS Descripcion, {precioCol} AS Precio, {precioDolarCol}, {activoCol} AS Estado FROM `{tableName}`";
+                        sql = useDesc ? sqlPerfilDescUpper : sqlPerfilStandardUpper;
                         result = await connection.QueryAsync<PerfilLegacy>(sql);
                     }
                     else

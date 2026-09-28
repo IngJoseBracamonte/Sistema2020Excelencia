@@ -2,8 +2,8 @@ import { Component, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { LucideAngularModule } from 'lucide-angular';
-import { BillingFacadeService } from '../../../core/services/billing-facade.service';
-import { CatalogService, CatalogItem } from '../../../core/services/catalog.service';
+
+import { CatalogService } from '../../../core/services/catalog.service';
 import { PdfService } from '../../../../app/core/services/pdf.service';
 import { SettingsService } from '../../../core/services/settings.service';
 import { environment } from '../../../../environments/environment';

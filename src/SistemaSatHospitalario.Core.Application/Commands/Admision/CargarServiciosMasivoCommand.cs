@@ -40,20 +40,26 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
     public class CargarServiciosMasivoCommandHandler : IRequestHandler<CargarServiciosMasivoCommand, List<CargarServicioResult>>
     {
         private readonly IRequestHandler<CargarServicioACuentaCommand, CargarServicioResult> _singleHandler;
-        private readonly IApplicationDbContext _context;
         private readonly ILogger<CargarServiciosMasivoCommandHandler> _logger;
         private readonly ICurrentUserService _currentUserService;
+
+        public CargarServiciosMasivoCommandHandler(
+            IRequestHandler<CargarServicioACuentaCommand, CargarServicioResult> singleHandler,
+            ILogger<CargarServiciosMasivoCommandHandler> logger,
+            ICurrentUserService currentUserService)
+        {
+            _singleHandler = singleHandler;
+            _logger = logger;
+            _currentUserService = currentUserService;
+        }
 
         public CargarServiciosMasivoCommandHandler(
             IRequestHandler<CargarServicioACuentaCommand, CargarServicioResult> singleHandler,
             IApplicationDbContext context,
             ILogger<CargarServiciosMasivoCommandHandler> logger,
             ICurrentUserService currentUserService)
+            : this(singleHandler, logger, currentUserService)
         {
-            _singleHandler = singleHandler;
-            _context = context;
-            _logger = logger;
-            _currentUserService = currentUserService;
         }
 
         public async Task<List<CargarServicioResult>> Handle(CargarServiciosMasivoCommand request, CancellationToken cancellationToken)

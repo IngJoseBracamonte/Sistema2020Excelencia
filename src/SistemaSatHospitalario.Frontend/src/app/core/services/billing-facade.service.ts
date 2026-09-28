@@ -1,17 +1,17 @@
 import { Injectable, inject, signal, computed } from '@angular/core';
-import { FacturacionService, CargarServicioACuentaRequest, DetallePagoDto, SyncCarritoMasivoRequest } from './facturacion.service';
+import { FacturacionService, DetallePagoDto, SyncCarritoMasivoRequest } from './facturacion.service';
 import { CatalogItem } from '../models/priced-item.model';
 import { CurrencyIds } from '../models/currency.model';
 import { SpecialtyService } from './specialty.service';
 import { AppointmentsService, Doctor } from './appointments.service';
 import { AuthService } from './auth.service';
 import { CatalogService } from './catalog.service';
-import { BehaviorSubject, Observable, from, of } from 'rxjs';
-import { concatMap, tap, catchError, finalize, switchMap } from 'rxjs/operators';
-import { takeUntilDestroyed, toSignal, toObservable } from '@angular/core/rxjs-interop';
+import { Observable, of } from 'rxjs';
+import { tap, catchError, switchMap } from 'rxjs/operators';
+import { toSignal, toObservable } from '@angular/core/rxjs-interop';
 import { SettingsService } from './settings.service';
 import { generateSecureUuid } from '../utils/secure-id';
-import { resolverDetallesInformeServicio, esEstudioTecnico } from '../utils/servicio-informe.resolver';
+import { resolverDetallesInformeServicio } from '../utils/servicio-informe.resolver';
 
 /**
  * BillingFacadeService (Pachón Pro V7.0)
@@ -22,12 +22,12 @@ import { resolverDetallesInformeServicio, esEstudioTecnico } from '../utils/serv
   providedIn: 'root'
 })
 export class BillingFacadeService {
-  private facturacionService = inject(FacturacionService);
-  private authService = inject(AuthService);
-  private settingsService = inject(SettingsService);
-  private specialtyService = inject(SpecialtyService);
-  private appointmentsService = inject(AppointmentsService);
-  private catalogService = inject(CatalogService);
+  private readonly facturacionService = inject(FacturacionService);
+  private readonly authService = inject(AuthService);
+  private readonly settingsService = inject(SettingsService);
+  private readonly specialtyService = inject(SpecialtyService);
+  private readonly appointmentsService = inject(AppointmentsService);
+  private readonly catalogService = inject(CatalogService);
 
   // --- Estado Requerido (Signals) ---
   public carritoLocal = signal<any[]>([]);

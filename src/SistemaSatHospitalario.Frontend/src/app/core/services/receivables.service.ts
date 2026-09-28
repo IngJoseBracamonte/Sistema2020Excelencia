@@ -58,8 +58,8 @@ export interface PaymentItemDto {
   providedIn: 'root'
 })
 export class ReceivablesService {
-  private http = inject(HttpClient);
-  private baseUrl = `${environment.apiUrl}/api/Receivables`;
+  private readonly http = inject(HttpClient);
+  private readonly baseUrl = `${environment.apiUrl}/api/Receivables`;
 
   getPending(searchTerm?: string, estado?: string, startDate?: string, endDate?: string, soloCompromiso?: boolean): Observable<PendingAR[]> {
     let params = new HttpParams();

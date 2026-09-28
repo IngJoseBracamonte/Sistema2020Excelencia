@@ -1,0 +1,173 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { BillingCartComponent } from './billing-cart.component';
+import { BillingFacadeService } from '../../../../../core/services/billing-facade.service';
+import { FacturacionService } from '../../../../../core/services/facturacion.service';
+import { signal } from '@angular/core';
+import { ACCIONES_CIERRE } from '../../../../../core/constants/billing-action.constants';
+import { By } from '@angular/platform-browser';
+
+describe('BillingCartComponent', () => {
+  let component: BillingCartComponent;
+  let fixture: ComponentFixture<BillingCartComponent>;
+
+  let mockBillingFacade: any;
+  let mockFacturacionService: any;
+
+  const mockServicios = [
+    {
+      _index: 0,
+      _isBackend: false,
+      descripcion: 'Consulta Médica General',
+      precioUsd: 50,
+      honorarioUsd: 30,
+      tipoServicioId: 'CONSULTA'
+    }
+  ];
+
+  beforeEach(async () => {
+    mockBillingFacade = {
+      serviciosCargados: signal([...mockServicios]),
+      totalCargadoBS: signal(2000),
+      totalCargadoUSD: signal(50),
+      totalFacturadoUSD: signal(50),
+      tasaCambioDia: signal(40),
+      cuentaId: signal('ACC-001')
+    };
+
+    mockFacturacionService = jasmine.createSpyObj('FacturacionService', ['generarGarantiaPdf']);
+
+    await TestBed.configureTestingModule({
+      imports: [BillingCartComponent],
+      providers: [
+        { provide: BillingFacadeService, useValue: mockBillingFacade },
+        { provide: FacturacionService, useValue: mockFacturacionService }
+      ]
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(BillingCartComponent);
+    component = fixture.componentInstance;
+    component.pacienteSeleccionado = true;
+    component.currentStep = 2;
+    component.isLoading = false;
+    fixture.detectChanges();
+  });
+
+  it('debe crearse correctamente', () => {
+    expect(component).toBeTruthy();
+  });
+
+  describe('Control y accesibilidad del Combobox de acciones', () => {
+    it('no debe abrir el combobox si isLoading es true', () => {
+      component.isLoading = true;
+      component.toggleCombo();
+      expect(component.isComboOpen()).toBeFalse();
+    });
+
+    it('debe abrir y alternar el combobox cuando las condiciones son válidas', () => {
+      expect(component.isComboOpen()).toBeFalse();
+      component.toggleCombo();
+      expect(component.isComboOpen()).toBeTrue();
+      component.toggleCombo();
+      expect(component.isComboOpen()).toBeFalse();
+    });
+
+    it('debe cerrar el combobox al llamar a closeCombo', () => {
+      component.isComboOpen.set(true);
+      component.closeCombo();
+      expect(component.isComboOpen()).toBeFalse();
+    });
+
+    it('debe cerrar el combo al presionar una tecla (keydown) en el backdrop accesible', () => {
+      component.isComboOpen.set(true);
+      fixture.detectChanges();
+
+      const backdrop = fixture.debugElement.query(By.css('.fixed.inset-0.z-40'));
+      expect(backdrop).toBeTruthy();
+
+      backdrop.triggerEventHandler('keydown', new KeyboardEvent('keydown', { key: 'Escape' }));
+      fixture.detectChanges();
+
+      expect(component.isComboOpen()).toBeFalse();
+    });
+
+    it('debe cerrar el combo al dar click en el backdrop', () => {
+      component.isComboOpen.set(true);
+      fixture.detectChanges();
+
+      const backdrop = fixture.debugElement.query(By.css('.fixed.inset-0.z-40'));
+      expect(backdrop).toBeTruthy();
+
+      backdrop.triggerEventHandler('click', null);
+      fixture.detectChanges();
+
+      expect(component.isComboOpen()).toBeFalse();
+    });
+  });
+
+  describe('Acciones de Cierre Financiero', () => {
+    it('debe emitir procesar al seleccionar COMPROBANTE', () => {
+      spyOn(component.procesar, 'emit');
+      component.isComboOpen.set(true);
+
+      component.ejecutarAccionCombo(ACCIONES_CIERRE.COMPROBANTE);
+
+      expect(component.isComboOpen()).toBeFalse();
+      expect(component.procesar.emit).toHaveBeenCalled();
+    });
+
+    it('debe emitir omitir(true) al seleccionar COMPROMISO', () => {
+      spyOn(component.omitir, 'emit');
+      component.isComboOpen.set(true);
+
+      component.ejecutarAccionCombo(ACCIONES_CIERRE.COMPROMISO);
+
+      expect(component.isComboOpen()).toBeFalse();
+      expect(component.omitir.emit).toHaveBeenCalledWith(true);
+    });
+
+    it('debe emitir omitir(false) al seleccionar OMITIR', () => {
+      spyOn(component.omitir, 'emit');
+      component.isComboOpen.set(true);
+
+      component.ejecutarAccionCombo(ACCIONES_CIERRE.OMITIR);
+
+      expect(component.isComboOpen()).toBeFalse();
+      expect(component.omitir.emit).toHaveBeenCalledWith(false);
+    });
+  });
+
+  describe('Edición de Precios Inline', () => {
+    it('debe iniciar la edición temporal de un item', () => {
+      component.startEdit(0, false, 50, 30);
+      expect(component.editingIndex()).toBe(0);
+      expect(component.isEditingBackend()).toBeFalse();
+      expect(component.tempPrice()).toBe(50);
+      expect(component.tempHonorary()).toBe(30);
+    });
+
+    it('debe confirmar la edición y emitir precioCambiado', () => {
+      spyOn(component.precioCambiado, 'emit');
+      component.startEdit(0, false, 50, 30);
+      component.tempPrice.set(65);
+      component.tempHonorary.set(35);
+
+      component.confirmEdit();
+
+      expect(component.precioCambiado.emit).toHaveBeenCalledWith({
+        index: 0,
+        isBackend: false,
+        newPrice: 65,
+        newHonorary: 35
+      });
+      expect(component.editingIndex()).toBeNull();
+    });
+
+    it('debe cancelar la edición limpiando los estados temporales', () => {
+      component.startEdit(0, false, 50, 30);
+      component.cancelEdit();
+      expect(component.editingIndex()).toBeNull();
+      expect(component.tempPrice()).toBe(0);
+      expect(component.tempHonorary()).toBe(0);
+    });
+  });
+});

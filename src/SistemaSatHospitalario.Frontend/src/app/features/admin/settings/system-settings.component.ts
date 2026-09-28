@@ -1,5 +1,5 @@
 import { Component, inject, signal, computed, OnInit } from '@angular/core';
-import { Observable } from 'rxjs';
+
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
@@ -52,13 +52,13 @@ import { PatientService, PatientRecord } from '../../../core/services/patient.se
   templateUrl: './system-settings.component.html'
 })
 export class SystemSettingsComponent implements OnInit {
-  private settingsService = inject(SettingsService);
-  private conveniosService = inject(ConveniosService);
-  private appointmentsService = inject(AppointmentsService);
-  public permissionService = inject(PermissionService);
-  private route = inject(ActivatedRoute);
-  private catalogService = inject(CatalogService);
-  private patientService = inject(PatientService);
+  private readonly settingsService = inject(SettingsService);
+  private readonly conveniosService = inject(ConveniosService);
+  private readonly appointmentsService = inject(AppointmentsService);
+  public readonly permissionService = inject(PermissionService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly catalogService = inject(CatalogService);
+  private readonly patientService = inject(PatientService);
 
   public activeTab: 'general' | 'convenios' | 'usuarios' | 'citas' | 'metodosPago' | 'pacientes' = 'general';
   public isLoading = signal<boolean>(false);

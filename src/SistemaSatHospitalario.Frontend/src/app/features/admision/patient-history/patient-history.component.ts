@@ -14,10 +14,10 @@ import { LucideAngularModule, UserPlus, X, Check, Edit3, User, Calendar } from '
   templateUrl: './patient-history.component.html'
 })
 export class PatientHistoryComponent implements OnInit {
-  private patientService = inject(PatientService);
-  private facturacionService = inject(FacturacionService);
-  private printService = inject(PrintService);
-  private route = inject(ActivatedRoute);
+  private readonly patientService = inject(PatientService);
+  private readonly facturacionService = inject(FacturacionService);
+  private readonly printService = inject(PrintService);
+  private readonly route = inject(ActivatedRoute);
 
   readonly icons = { UserPlus, X, Check, Edit3, User, Calendar };
 

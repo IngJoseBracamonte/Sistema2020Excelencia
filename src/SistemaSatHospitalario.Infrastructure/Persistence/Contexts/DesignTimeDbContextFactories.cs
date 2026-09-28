@@ -42,12 +42,12 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Contexts
                         var mapping = mappingSource.FindMapping(prop);
                         if (mapping == null)
                         {
-                            throw new Exception($"\n\n>>> LA PROPIEDAD NO TIENE MAPEO DE MYSQL: [{entity.ClrType.Name}].[{prop.Name}] (Tipo: {prop.ClrType.FullName}) <<<\n\n");
+                            throw new InvalidOperationException($"\n\n>>> LA PROPIEDAD NO TIENE MAPEO DE MYSQL: [{entity.ClrType.Name}].[{prop.Name}] (Tipo: {prop.ClrType.FullName}) <<<\n\n");
                         }
                     }
                     catch (Exception ex) when (!ex.Message.Contains("LA PROPIEDAD"))
                     {
-                        throw new Exception($"\n\n>>> LA PROPIEDAD QUE HACE CRASH ES: [{entity.ClrType.Name}].[{prop.Name}] (Tipo: {prop.ClrType.FullName}) <<<\n\n", ex);
+                        throw new InvalidOperationException($"\n\n>>> LA PROPIEDAD QUE HACE CRASH ES: [{entity.ClrType.Name}].[{prop.Name}] (Tipo: {prop.ClrType.FullName}) <<<\n\n", ex);
                     }
                 }
             }

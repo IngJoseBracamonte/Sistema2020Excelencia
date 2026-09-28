@@ -102,7 +102,7 @@ export interface UnprocessedReportOrder {
 export class UnprocessedImagingReportsComponent implements OnInit {
   protected readonly icons = { Search, AlertCircle, RefreshCcw, FileText, Check, Link };
   
-  private http = inject(HttpClient);
+  private readonly http = inject(HttpClient);
   
   public orders = signal<UnprocessedReportOrder[]>([]);
   public isLoading = signal<boolean>(false);

@@ -40,7 +40,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
         {
             if (request.CantidadDevuelta <= 0)
             {
-                throw new ArgumentException("La cantidad devuelta debe ser mayor a cero.", nameof(request.CantidadDevuelta));
+                throw new ArgumentException("La cantidad devuelta debe ser mayor a cero.");
             }
 
             var asignado = await _context.InsumosCirugiasPacientes

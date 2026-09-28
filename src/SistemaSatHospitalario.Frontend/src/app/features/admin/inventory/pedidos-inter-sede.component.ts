@@ -277,9 +277,9 @@ export class PedidosInterSedeComponent implements OnInit {
   public areaNombreContext: string = '';
   public overrideSedeSolicitanteId: string = '';
 
-  public multiSedeService = inject(MultiSedeService);
-  private inventoryService = inject(InventoryService);
-  private authService = inject(AuthService);
+  public readonly multiSedeService = inject(MultiSedeService);
+  private readonly inventoryService = inject(InventoryService);
+  private readonly authService = inject(AuthService);
 
   public sedes: Sede[] = [];
   public insumos: Insumo[] = [];

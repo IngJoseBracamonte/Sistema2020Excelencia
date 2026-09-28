@@ -148,7 +148,7 @@ import { HONORARIO_CATEGORIAS } from '../../../core/constants/honorario.constant
   styles: []
 })
 export class HonorarioConfigComponent implements OnInit {
-  private http = inject(HttpClient);
+  private readonly http = inject(HttpClient);
   
   categorias = signal<any[]>([
     { nombre: HONORARIO_CATEGORIAS.CONSULTA, medicoId: null },

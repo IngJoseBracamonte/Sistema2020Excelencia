@@ -60,8 +60,8 @@ export interface CategoriaInsumoDto {
  */
 @Injectable({ providedIn: 'root' })
 export class CatalogLookupService {
-  private http = inject(HttpClient);
-  private apiUrl = `${environment.apiUrl}/api/Catalog/catalogos`;
+  private readonly http = inject(HttpClient);
+  private readonly apiUrl = `${environment.apiUrl}/api/Catalog/catalogos`;
 
   // Signals cacheados (se actualizan al llamar load*())
   public unidadesMedida = signal<UnidadMedidaDto[]>([]);

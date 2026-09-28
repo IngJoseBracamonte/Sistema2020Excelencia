@@ -13,7 +13,12 @@ RUN apk add --no-cache curl
 COPY package*.json ./
 RUN npm ci --ignore-scripts --prefer-offline --no-audit --legacy-peer-deps
 
-COPY . .
+COPY src/ ./src/
+COPY public/ ./public/
+COPY angular.json tsconfig*.json tailwind.config.js ./
+
+RUN chown -R node:node /app
+USER node
 
 ENV CHOKIDAR_USEPOLLING=true
 ENV WATCHPACK_POLLING=true

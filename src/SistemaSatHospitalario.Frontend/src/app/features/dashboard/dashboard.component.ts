@@ -1,6 +1,6 @@
 import { Component, inject, OnInit, OnDestroy, signal, computed } from '@angular/core';
-import { NgFor, NgIf, NgClass, DecimalPipe, DatePipe, PercentPipe, NgTemplateOutlet } from '@angular/common';
-import { RouterLink, Router } from '@angular/router';
+import { NgFor, NgIf, NgClass, DecimalPipe, DatePipe, NgTemplateOutlet } from '@angular/common';
+import { Router } from '@angular/router';
 import { NgApexchartsModule } from 'ng-apexcharts';
 import { SignalrService } from '../../core/services/signalr.service';
 import { AuthService } from '../../core/services/auth.service';
@@ -45,12 +45,12 @@ export type ChartOptions = {
   templateUrl: './dashboard.component.html'
 })
 export class DashboardComponent implements OnInit, OnDestroy {
-  public signalRService = inject(SignalrService);
-  public authService = inject(AuthService);
-  public dashboardService = inject(DashboardService);
-  public cajaService = inject(CajaService);
-  public settingsService = inject(SettingsService);
-  private router = inject(Router);
+  public readonly signalRService = inject(SignalrService);
+  public readonly authService = inject(AuthService);
+  public readonly dashboardService = inject(DashboardService);
+  public readonly cajaService = inject(CajaService);
+  public readonly settingsService = inject(SettingsService);
+  private readonly router = inject(Router);
 
   private jwtToken = this.authService.getToken() || '';
   private tasaSubscription?: Subscription;

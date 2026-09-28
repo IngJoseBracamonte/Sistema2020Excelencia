@@ -36,8 +36,8 @@ export interface DoctorScheduleResponse {
   providedIn: 'root'
 })
 export class AppointmentsService {
-  private http = inject(HttpClient);
-  private baseUrl = `${environment.apiUrl}/api/Appointments`;
+  private readonly http = inject(HttpClient);
+  private readonly baseUrl = `${environment.apiUrl}/api/Appointments`;
 
   getDoctorsBySpecialty(specialty: string): Observable<Doctor[]> {
     return this.http.get<Doctor[]>(`${this.baseUrl}/Doctors/${specialty}`);

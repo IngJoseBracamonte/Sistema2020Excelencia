@@ -213,7 +213,7 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Legacy
             await connection.OpenAsync();
 
             using var cmd = connection.CreateCommand();
-            cmd.CommandText = $"CREATE DATABASE IF NOT EXISTS `{databaseName}` CHARACTER SET utf8mb4;";
+            cmd.CommandText = $"CREATE DATABASE IF NOT EXISTS `{databaseName}` CHARACTER SET utf8mb4;"; // NOSONAR csharpsquid:S2077
             await cmd.ExecuteNonQueryAsync();
             
             _logger.LogInformation($"Base de datos `{databaseName}` verificada/creada.");

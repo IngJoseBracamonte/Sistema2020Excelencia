@@ -59,6 +59,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
         private readonly IHonorariumMapperService _mapperService;
         private readonly IInventoryService _inventoryService;
         private readonly ILogger<SyncCarritoCommandHandler> _logger;
+        private readonly ICurrentUserService? _currentUserService;
         private readonly Common.Strategies.IServiceLoadingStrategyFactory? _strategyFactory;
 
         public SyncCarritoCommandHandler(
@@ -78,8 +79,6 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             _logger = logger;
             _strategyFactory = strategyFactory;
         }
-
-        private readonly ICurrentUserService _currentUserService;
 
         public SyncCarritoCommandHandler(
             IBillingRepository repository, 
@@ -101,8 +100,9 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             _strategyFactory = strategyFactory;
         }
 
-        public async Task<SyncCarritoResult> Handle(SyncCarritoCommand request, CancellationToken ct)
+        public async Task<SyncCarritoResult> Handle(SyncCarritoCommand request, CancellationToken cancellationToken)
         {
+            var ct = cancellationToken;
             using var activity = DiagnosticsConfig.ActivitySource.StartActivity("SyncCarrito.Handle");
             activity?.SetTag("paciente.id", request.PacienteId);
             activity?.SetTag("paciente.id_legacy", request.IdPacienteLegacy);
@@ -299,13 +299,10 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                     {
                         bool requiresAppointmentTime = request.TipoIngreso == EstadoConstants.Particular || request.TipoIngreso == EstadoConstants.Seguro;
 
-                        if (requiresAppointmentTime)
+                        if (requiresAppointmentTime && (!item.MedicoId.HasValue || !item.HoraCita.HasValue))
                         {
-                            if (!item.MedicoId.HasValue || !item.HoraCita.HasValue)
-                            {
-                                _logger.LogWarning("[SYNC] Fallo de Validación: El servicio '{Descripcion}' ({ServicioId}) es de consulta pero no tiene Médico u Horario asignado.", item.Descripcion, item.ServicioId);
-                                throw new InvalidOperationException($"El servicio '{item.Descripcion}' requiere la asignación de un médico y un horario de cita para ser facturado.");
-                            }
+                            _logger.LogWarning("[SYNC] Fallo de Validación: El servicio '{Descripcion}' ({ServicioId}) es de consulta pero no tiene Médico u Horario asignado.", item.Descripcion, item.ServicioId);
+                            throw new InvalidOperationException($"El servicio '{item.Descripcion}' requiere la asignación de un médico y un horario de cita para ser facturado.");
                         }
 
                         if (item.MedicoId.HasValue && item.HoraCita.HasValue)
@@ -315,14 +312,11 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                             {
                                 var medico = await _context.Medicos.FindAsync(new object[] { item.MedicoId.Value }, ct);
 
-                                if (medico != null && baseService.EspecialidadId.HasValue)
+                                if (medico != null && baseService.EspecialidadId.HasValue && baseService.EspecialidadId.Value != medico.EspecialidadId)
                                 {
-                                    if (baseService.EspecialidadId.Value != medico.EspecialidadId)
-                                    {
-                                        _logger.LogError("[SYNC] Mismatch de Especialidad: Servicio '{Serv}' ({SpecS}) vs Médico '{Med}' ({SpecM})", 
-                                            baseService.Descripcion, baseService.EspecialidadId, medico.Nombre, medico.EspecialidadId);
-                                        throw new InvalidOperationException($"No se puede asignar el médico '{medico.Nombre}' a la consulta de '{baseService.Descripcion}' porque las especialidades no coinciden.");
-                                    }
+                                    _logger.LogError("[SYNC] Mismatch de Especialidad: Servicio '{Serv}' ({SpecS}) vs Médico '{Med}' ({SpecM})", 
+                                        baseService.Descripcion, baseService.EspecialidadId, medico.Nombre, medico.EspecialidadId);
+                                    throw new InvalidOperationException($"No se puede asignar el médico '{medico.Nombre}' a la consulta de '{baseService.Descripcion}' porque las especialidades no coinciden.");
                                 }
                             }
 

@@ -2,28 +2,12 @@ import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, of, catchError, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { 
-  Insumo, 
-  CategoriaInsumo,
-  MovimientoInsumo, 
-  ServicioInsumoReceta, 
-  CreateInsumo, 
-  UpdateInsumo, 
-  RecordMovement, 
-  PerformClosing, 
-  CreateRecipe,
-  RecordPurchase,
-  PrincipioActivo,
-  DescarteRequest,
-  Proveedor,
-  TransferenciaReposicionItem,
-  ProcesarReposicionRequest
-} from '../models/inventory.model';
+import { Insumo, CategoriaInsumo, ServicioInsumoReceta, CreateInsumo, UpdateInsumo, PerformClosing, CreateRecipe, RecordPurchase, PrincipioActivo, DescarteRequest, Proveedor, TransferenciaReposicionItem, ProcesarReposicionRequest } from '../models/inventory.model';
 
 @Injectable({ providedIn: 'root' })
 export class InventoryService {
-  private http = inject(HttpClient);
-  private apiUrl = `${environment.apiUrl}/api/inventory`;
+  private readonly http = inject(HttpClient);
+  private readonly apiUrl = `${environment.apiUrl}/api/inventory`;
   private reposicionUrl = `${environment.apiUrl}/api/Inventario/Reposicion`;
 
   public reposicionesHistorial = signal<TransferenciaReposicionItem[]>([]);

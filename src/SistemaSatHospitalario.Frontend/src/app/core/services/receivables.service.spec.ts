@@ -27,7 +27,7 @@ describe('ReceivablesService', () => {
         ];
 
         service.getPending('JUAN', 'Pendiente').subscribe(ars => {
-            expect(ars.length).toBe(1);
+            expect(ars).toHaveSize(1);
             expect(ars[0].pacienteNombre).toBe('JUAN PEREZ');
         });
 

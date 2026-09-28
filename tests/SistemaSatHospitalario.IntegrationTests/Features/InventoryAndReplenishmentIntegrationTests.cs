@@ -102,7 +102,8 @@ namespace SistemaSatHospitalario.IntegrationTests.Features
                     {
                         insumoId = insumoId,
                         cantidad = 200m,
-                        precioCostoUSD = 3.00m
+                        precioCostoUSD = 3.00m,
+                        aplicaIva = false
                     }
                 }
             };

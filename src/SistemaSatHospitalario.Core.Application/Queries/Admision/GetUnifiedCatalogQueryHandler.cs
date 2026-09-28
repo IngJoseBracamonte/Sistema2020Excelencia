@@ -42,6 +42,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
             // 1. Obtener servicios nativos (RX, Consultas, etc.)
             // V11.16 Senior Fix: Filtramos por Categoría, no por Descripción (Evita colisiones con stubs de $0.00)
             var queryServicios = _context.ServiciosClinicos
+                .AsSplitQuery()
                 .Include(s => s.Sugerencias)
                 .Include(s => s.HonorariosMedicos)
                     .ThenInclude(hm => hm.Medico)

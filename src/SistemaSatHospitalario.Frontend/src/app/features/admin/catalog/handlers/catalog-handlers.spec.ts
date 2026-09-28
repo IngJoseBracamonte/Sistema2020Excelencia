@@ -23,7 +23,7 @@ describe('Catalog Handlers (Angular 19 Signals)', () => {
 
     it('should add an insumo to BOM lines', () => {
       bomHandler.addInsumo(mockInsumo, 2);
-      expect(bomHandler.bomLines().length).toBe(1);
+      expect(bomHandler.bomLines()).toHaveSize(1);
       expect(bomHandler.bomLines()[0].insumoId).toBe('ins-1');
       expect(bomHandler.bomLines()[0].cantidad).toBe(2);
     });
@@ -31,22 +31,22 @@ describe('Catalog Handlers (Angular 19 Signals)', () => {
     it('should update quantity if insumo already exists in BOM lines', () => {
       bomHandler.addInsumo(mockInsumo, 2);
       bomHandler.addInsumo(mockInsumo, 3);
-      expect(bomHandler.bomLines().length).toBe(1);
+      expect(bomHandler.bomLines()).toHaveSize(1);
       expect(bomHandler.bomLines()[0].cantidad).toBe(5);
     });
 
     it('should filter available insumos based on search query', () => {
       bomHandler.insumoSearchQuery.set('JERINGA');
-      expect(bomHandler.filteredInsumos().length).toBe(1);
+      expect(bomHandler.filteredInsumos()).toHaveSize(1);
 
       bomHandler.insumoSearchQuery.set('ALGODON');
-      expect(bomHandler.filteredInsumos().length).toBe(0);
+      expect(bomHandler.filteredInsumos()).toHaveSize(0);
     });
 
     it('should remove a line from BOM', () => {
       bomHandler.addInsumo(mockInsumo, 2);
       bomHandler.removeLine('ins-1');
-      expect(bomHandler.bomLines().length).toBe(0);
+      expect(bomHandler.bomLines()).toHaveSize(0);
     });
   });
 
@@ -65,7 +65,7 @@ describe('Catalog Handlers (Angular 19 Signals)', () => {
 
     it('should add a medical fee entry', () => {
       honorariosHandler.addHonorario(mockMedico, 50);
-      expect(honorariosHandler.honorarios().length).toBe(1);
+      expect(honorariosHandler.honorarios()).toHaveSize(1);
       expect(honorariosHandler.honorarios()[0].medicoId).toBe('med-1');
       expect(honorariosHandler.honorarios()[0].honorarioUsd).toBe(50);
     });
@@ -78,7 +78,7 @@ describe('Catalog Handlers (Angular 19 Signals)', () => {
 
     it('should filter available medicos excluding already added ones', () => {
       honorariosHandler.addHonorario(mockMedico, 50);
-      expect(honorariosHandler.filteredMedicos().length).toBe(0);
+      expect(honorariosHandler.filteredMedicos()).toHaveSize(0);
     });
   });
 
@@ -102,11 +102,11 @@ describe('Catalog Handlers (Angular 19 Signals)', () => {
     it('should toggle suggestion selection', () => {
       sugerenciasHandler.toggleSugerencia('item-1');
       expect(sugerenciasHandler.sugerenciasIds()).toContain('item-1');
-      expect(sugerenciasHandler.selectedSugerenciasCards().length).toBe(1);
+      expect(sugerenciasHandler.selectedSugerenciasCards()).toHaveSize(1);
 
       sugerenciasHandler.toggleSugerencia('item-1');
       expect(sugerenciasHandler.sugerenciasIds()).not.toContain('item-1');
-      expect(sugerenciasHandler.selectedSugerenciasCards().length).toBe(0);
+      expect(sugerenciasHandler.selectedSugerenciasCards()).toHaveSize(0);
     });
   });
 });

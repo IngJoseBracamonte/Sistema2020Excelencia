@@ -279,8 +279,8 @@ import { LucideAngularModule, Shield, Download, Calendar, Search, RefreshCcw, Ch
   `
 })
 export class SegurosDashboardComponent implements OnInit {
-  private http = inject(HttpClient);
-  private apiUrl = `${environment.apiUrl}/api/Seguros`;
+  private readonly http = inject(HttpClient);
+  private readonly apiUrl = `${environment.apiUrl}/api/Seguros`;
 
   public icons = { Shield, Download, Calendar, Search, RefreshCcw, ChevronRight, Check, AlertTriangle };
 

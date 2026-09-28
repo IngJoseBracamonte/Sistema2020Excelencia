@@ -7,8 +7,8 @@ import { environment } from '../../../environments/environment';
   providedIn: 'root'
 })
 export class PdfService {
-  private http = inject(HttpClient);
-  private receiptUrl = `${environment.apiUrl}/api/ReciboFactura`;
+  private readonly http = inject(HttpClient);
+  private readonly receiptUrl = `${environment.apiUrl}/api/ReciboFactura`;
   private segurosUrl = `${environment.apiUrl}/api/Seguros`;
 
   generateRecibo(data: any): Observable<Blob> {

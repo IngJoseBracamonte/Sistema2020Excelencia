@@ -1,7 +1,7 @@
 import { Component, inject, signal, OnInit } from '@angular/core';
-import { CommonModule, CurrencyPipe } from '@angular/common';
+import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+
 import { 
   LucideAngularModule, 
   FileText, 
@@ -41,8 +41,8 @@ export class ExpedienteFacturacionComponent implements OnInit {
     Calendar
   };
 
-  private expedienteService = inject(ExpedienteService);
-  private facturacionService = inject(FacturacionService);
+  private readonly expedienteService = inject(ExpedienteService);
+  private readonly facturacionService = inject(FacturacionService);
 
   // Signals
   public records = signal<ExpedienteFacturacionRow[]>([]);

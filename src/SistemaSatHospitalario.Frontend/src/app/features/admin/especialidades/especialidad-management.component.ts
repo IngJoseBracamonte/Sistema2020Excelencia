@@ -19,7 +19,7 @@ import {
   templateUrl: './especialidad-management.component.html'
 })
 export class EspecialidadManagementComponent implements OnInit {
-  private specialtyService = inject(SpecialtyService);
+  private readonly specialtyService = inject(SpecialtyService);
 
   public especialidades = signal<Especialidad[]>([]);
   public isLoading = signal<boolean>(false);

@@ -20,7 +20,7 @@ import { RouterModule } from '@angular/router';
   templateUrl: './honoraria-report.component.html'
 })
 export class HonorariaReportComponent implements OnInit {
-  private medicoService = inject(MedicoService);
+  private readonly medicoService = inject(MedicoService);
   
   public reportData = signal<DoctorHonorariaDto[]>([]);
   public isLoading = signal<boolean>(false);

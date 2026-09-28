@@ -1,6 +1,6 @@
 export function generateSecureUuid(): string {
-  if (typeof globalThis.crypto === 'undefined') {
-    throw new Error('Web Crypto API no está disponible para generar un identificador seguro.');
+  if (globalThis.crypto === undefined) {
+    throw new TypeError('Web Crypto API no está disponible para generar un identificador seguro.');
   }
 
   if (typeof globalThis.crypto.randomUUID === 'function') {

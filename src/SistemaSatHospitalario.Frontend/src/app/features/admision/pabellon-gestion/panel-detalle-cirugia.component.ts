@@ -2,13 +2,7 @@ import { Component, ChangeDetectionStrategy, input, output, signal, inject, OnIn
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { LucideAngularModule } from 'lucide-angular';
-import {
-  PabellonService,
-  PacienteQuirurgicoItem,
-  MedicoHonorarioItem,
-  OrdenCirugiaRequisito,
-  RequisitoCirugia
-} from '../../../core/services/pabellon.service';
+import { PabellonService, PacienteQuirurgicoItem, OrdenCirugiaRequisito, RequisitoCirugia } from '../../../core/services/pabellon.service';
 import { MedicoService, Medico } from '../../../core/services/medico.service';
 import { InventoryService } from '../../../core/services/inventory.service';
 import { MultiSedeService, Sede, AreaClinica } from '../../../core/services/multi-sede.service';
@@ -758,10 +752,10 @@ import { Insumo } from '../../../core/models/inventory.model';
   `
 })
 export class PanelDetalleCirugiaComponent implements OnInit {
-  private pabellonService = inject(PabellonService);
-  private medicoService = inject(MedicoService);
-  private inventoryService = inject(InventoryService);
-  private multiSedeService = inject(MultiSedeService);
+  private readonly pabellonService = inject(PabellonService);
+  private readonly medicoService = inject(MedicoService);
+  private readonly inventoryService = inject(InventoryService);
+  private readonly multiSedeService = inject(MultiSedeService);
 
   paciente = input<PacienteQuirurgicoItem | null>(null);
   cerrar = output<void>();
@@ -1178,8 +1172,8 @@ export class PanelDetalleCirugiaComponent implements OnInit {
   abrirDevolucionModal(ins: any) {
     const cantStr = prompt(`Cantidad a devolver de ${ins.insumoNombre} (Máx: ${ins.cantidadConsumida}):`, '1');
     if (!cantStr) return;
-    const cant = parseFloat(cantStr);
-    if (isNaN(cant) || cant <= 0 || cant > ins.cantidadConsumida) {
+    const cant = Number.parseFloat(cantStr);
+    if (Number.isNaN(cant) || cant <= 0 || cant > ins.cantidadConsumida) {
       alert('Cantidad inválida.');
       return;
     }

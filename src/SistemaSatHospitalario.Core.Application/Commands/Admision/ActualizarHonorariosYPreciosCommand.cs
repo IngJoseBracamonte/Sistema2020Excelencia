@@ -45,6 +45,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
         public async Task<bool> Handle(ActualizarHonorariosYPreciosCommand request, CancellationToken cancellationToken)
         {
             var orden = await _context.OrdenesCirugia
+                .AsSplitQuery()
                 .Include(o => o.MedicosHonorarios)
                 .Include(o => o.Logs)
                 .FirstOrDefaultAsync(o => o.Id == request.OrdenCirugiaId, cancellationToken);
@@ -88,8 +89,8 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 _context.CirugiasMedicosHonorarios.Add(nuevo);
             }
 
-            var log = new CirugiaLog(orden.Id, request.UsuarioId, "AjustePrecios",
-                $"Precios actualizados: DerechoSala=${request.PrecioDerechoSalaUsd:N2}, Base=${request.PrecioBaseUsd:N2}, PabellónAlquilado={request.EsAlquilado}");
+            var log = new CirugiaLog(orden.Id, usuarioId: request.UsuarioId, evento: "AjustePrecios",
+                detalle: $"Precios actualizados: DerechoSala=${request.PrecioDerechoSalaUsd:N2}, Base=${request.PrecioBaseUsd:N2}, PabellónAlquilado={request.EsAlquilado}");
             _context.CirugiaLogs.Add(log);
 
             await _context.SaveChangesAsync(cancellationToken);

@@ -11,7 +11,7 @@ namespace SistemaSatHospitalario.Core.Domain.Entities
         // Auditoría e Identidad (3FN Limpio)
         public Guid? UsuarioAsociadoId { get; set; }
         public string? UsuarioAsociado { get; set; } // Alias legacy opcional
-        public DateTime FechaCreacion { get; set; } = DateTime.UtcNow;
+        public DateTime FechaCreacion { get; set; }
 
         // Resolución del Ticket
         public bool Resuelto { get; set; }
