@@ -21,9 +21,12 @@ import { environment } from '../../../../environments/environment';
         </span>
       </button>
 
-      <!-- Dropdown Estilo Facebook -->
+      <!-- Overlay transparente para cerrar dropdown al hacer clic fuera -->
+      <div *ngIf="showDropdown()" (click)="showDropdown.set(false)" class="fixed inset-0 z-[200]"></div>
+
+      <!-- Dropdown de Notificaciones -->
       <div *ngIf="showDropdown()" 
-        class="absolute right-0 mt-4 w-80 max-h-[500px] overflow-hidden bg-surface-card border border-white/10 rounded-3xl shadow-2xl z-[300] animate-scale-in">
+        class="absolute right-0 mt-3 w-80 sm:w-96 max-h-[500px] overflow-hidden bg-surface-card border border-white/10 rounded-2xl shadow-2xl z-[250] animate-scale-in">
         
         <div class="p-4 border-b border-white/5 flex items-center justify-between">
           <h3 class="text-[10px] font-black text-white uppercase tracking-widest">Notificaciones</h3>
@@ -59,9 +62,6 @@ import { environment } from '../../../../environments/environment';
         </div>
 
       </div>
-
-      <!-- Overlay para cerrar dropdown -->
-      <div *ngIf="showDropdown()" (click)="showDropdown.set(false)" class="fixed inset-0 z-[-1]"></div>
     </div>
   `,
   styles: [`

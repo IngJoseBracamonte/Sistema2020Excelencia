@@ -2896,6 +2896,12 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
                     b.Property<DateTime>("FechaRegistro")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<decimal>("PorcentajeRetencionIva")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasDefaultValue(75.00m);
+
                     b.Property<string>("RIF")
                         .IsRequired()
                         .HasMaxLength(30)

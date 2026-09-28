@@ -160,6 +160,7 @@ export interface Proveedor {
   razonSocial: string;
   direccion?: string;
   telefono?: string;
+  porcentajeRetencionIva?: number;
   activo?: boolean;
   fechaRegistro?: string;
 }
