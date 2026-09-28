@@ -470,16 +470,17 @@
 
         <!-- Banner informativo cuando la lista está vacía -->
         <div *ngIf="cart().length === 0" class="p-3.5 bg-black/30 border border-white/5 rounded-2xl flex items-center gap-3">
-          <div class="h-8 w-8 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 shrink-0">
+          <div class="h-8 w-8 rounded-xl flex items-center justify-center shrink-0"
+            [ngClass]="purchaseAplicaIva() && purchasePorcentajeIva() > 0 ? 'bg-cyan-500/10 border border-cyan-500/20 text-cyan-400' : 'bg-emerald-500/10 border border-emerald-500/20 text-emerald-400'">
             <lucide-icon [name]="icons.Info" class="w-4 h-4"></lucide-icon>
           </div>
           <div class="text-[11px] text-slate-400">
-            <span class="font-bold text-slate-200">Régimen Fiscal Configurado: </span>
-            <strong [ngClass]="retencionIvaPorcentaje() > 0 ? 'text-amber-300' : 'text-slate-300'">
-              {{ retencionIvaPorcentaje() > 0 ? 'Aplica Retención de IVA al ' + retencionIvaPorcentaje() + '% (SENIAT)' : 'Sin Retención de IVA (0%)' }}
+            <span class="font-bold text-slate-200">Régimen Fiscal de Entrada: </span>
+            <strong [ngClass]="purchaseAplicaIva() && purchasePorcentajeIva() > 0 ? 'text-cyan-300' : 'text-emerald-400'">
+              {{ (purchaseAplicaIva() && purchasePorcentajeIva() > 0) ? 'Gravado (' + purchasePorcentajeIva() + '% IVA) — Retención: ' + retencionIvaPorcentaje() + '%' : 'Exento (0% IVA) — Sin Retención (0%)' }}
             </strong>.
             <span class="block text-[10px] text-slate-500 mt-0.5">
-              {{ retencionIvaPorcentaje() > 0 ? 'Al agregar renglones gravados con IVA, el sistema retendrá automáticamente el ' + retencionIvaPorcentaje() + '% del IVA para enterarlo al SENIAT y abonará la diferencia al proveedor.' : 'Al agregar renglones, el monto neto adeudado al proveedor será el 100% de la factura.' }}
+              {{ (purchaseAplicaIva() && purchasePorcentajeIva() > 0) ? 'Al agregar renglones gravados, el sistema retendrá el porcentaje de IVA configurado para enterarlo al SENIAT.' : 'Al agregar renglones exentos, no se aplica retención y se cancela el 100% de la factura al proveedor.' }}
             </span>
           </div>
         </div>
@@ -514,8 +515,8 @@
             </div>
           </div>
 
-          <!-- Selector de Retención SENIAT Sincronizado -->
-          <div class="pt-2 border-t border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <!-- Selector de Retención SENIAT Sincronizado (Sólo visible si la factura genera IVA) -->
+          <div *ngIf="totalIvaUSD() > 0" class="pt-2 border-t border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-fade-in">
             <div>
               <span class="text-[9px] font-black uppercase tracking-wider text-amber-400 block flex items-center gap-1">
                 <lucide-icon [name]="icons.FileText" class="w-3 h-3 text-amber-400"></lucide-icon>
@@ -549,8 +550,8 @@
             </div>
           </div>
 
-          <!-- Explicación Detallada de la Retención y Liquidación -->
-          <div class="p-3 bg-black/50 border rounded-xl space-y-2 text-xs"
+          <!-- Explicación Detallada de la Retención y Liquidación (Sólo visible si la factura genera IVA) -->
+          <div *ngIf="totalIvaUSD() > 0" class="p-3 bg-black/50 border rounded-xl space-y-2 text-xs animate-fade-in"
             [ngClass]="retencionIvaPorcentaje() > 0 ? 'border-amber-500/30' : 'border-white/10'">
             <div class="flex items-center justify-between">
               <span class="text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5"
@@ -589,13 +590,29 @@
             </div>
           </div>
 
+          <!-- Banner Limpio cuando la Factura es 100% Exenta (Sin IVA): Oculta opciones de retención para no confundir a los auxiliares -->
+          <div *ngIf="totalIvaUSD() === 0" class="p-3 bg-emerald-500/10 border border-emerald-500/20 rounded-xl flex items-center justify-between gap-3 text-xs animate-fade-in">
+            <div class="flex items-center gap-2.5">
+              <div class="h-8 w-8 rounded-lg bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
+                <lucide-icon [name]="icons.Check" class="w-4 h-4"></lucide-icon>
+              </div>
+              <div>
+                <span class="text-[10px] font-black uppercase tracking-wider text-emerald-400 block">Factura Exenta de IVA — Sin Retención SENIAT</span>
+                <span class="text-[9px] text-slate-400">Esta compra no genera débito fiscal de IVA. No aplica retención tributaria y el saldo neto a pagar al proveedor es el 100% de la factura.</span>
+              </div>
+            </div>
+            <span class="text-[9px] font-mono font-black bg-emerald-500/20 text-emerald-300 px-2.5 py-1 rounded-md border border-emerald-500/30 shrink-0">
+              0% RETENCIÓN
+            </span>
+          </div>
+
           <!-- Resultado Neto a Pagar Proveedor -->
           <div class="bg-gradient-to-r from-emerald-500/10 to-teal-500/10 border border-emerald-500/30 p-3 rounded-xl flex items-center justify-between flex-wrap gap-2">
             <div>
               <span class="text-[10px] font-black text-emerald-400 uppercase tracking-widest block">Saldo Neto a Pagar Proveedor (CxP)</span>
               <span class="text-[9px] text-slate-400">
                 Total Factura (${{ totalFacturaUSD() | number:'1.2-2' }})
-                <span *ngIf="montoIvaRetenidoUSD() > 0" class="text-amber-400"> - Ret. IVA ${{ montoIvaRetenidoUSD() | number:'1.2-2' }} ({{ retencionIvaPorcentaje() }}%)</span>
+                <span *ngIf="totalIvaUSD() > 0 && montoIvaRetenidoUSD() > 0" class="text-amber-400"> - Ret. IVA ${{ montoIvaRetenidoUSD() | number:'1.2-2' }} ({{ retencionIvaPorcentaje() }}%)</span>
               </span>
             </div>
             <div class="text-right">

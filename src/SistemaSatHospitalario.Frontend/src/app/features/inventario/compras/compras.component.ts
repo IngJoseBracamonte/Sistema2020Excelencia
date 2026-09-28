@@ -534,16 +534,24 @@ export class ComprasComponent implements OnInit {
     const parsed = this.parseNumeric(val);
     this.purchasePorcentajeIva.set(Math.max(0, parsed));
     this.purchaseAplicaIva.set(parsed > 0);
+    if (parsed === 0) {
+      this.retencionIvaPorcentaje.set(0);
+    }
   }
 
   public setIvaExento(): void {
     this.purchaseAplicaIva.set(false);
     this.purchasePorcentajeIva.set(0);
+    this.retencionIvaPorcentaje.set(0);
   }
 
   public setIvaGravado(pct: number = 16.00): void {
     this.purchaseAplicaIva.set(true);
     this.purchasePorcentajeIva.set(pct > 0 ? pct : 16.00);
+    if (this.retencionIvaPorcentaje() === 0) {
+      const defaultRet = this.selectedProveedor()?.porcentajeRetencionIva ?? 75.00;
+      this.retencionIvaPorcentaje.set(defaultRet);
+    }
   }
 
   selectInsumo(insumo: Insumo) {
@@ -622,17 +630,37 @@ export class ComprasComponent implements OnInit {
       ]);
     }
 
+    // Auto-ajustar retención según presencia de IVA en el carrito
+    if (this.totalIvaUSD() === 0) {
+      this.retencionIvaPorcentaje.set(0);
+    } else if (this.retencionIvaPorcentaje() === 0) {
+      const defaultRet = this.selectedProveedor()?.porcentajeRetencionIva ?? 75.00;
+      this.retencionIvaPorcentaje.set(defaultRet);
+    }
+
     // Reset selección
     this.selectedInsumo.set(null);
     this.purchaseSearchTerm.set('');
     this.purchaseQty.set(1);
     this.purchaseCost.set(0);
     this.costMode.set('total');
-    this.purchaseAplicaIva.set(true);
+    
+    // Mantener la modalidad exenta si todos los renglones agregados a la factura son exentos
+    const allExempt = this.cart().length > 0 && this.cart().every(x => !x.aplicaIva);
+    if (allExempt) {
+      this.purchaseAplicaIva.set(false);
+      this.purchasePorcentajeIva.set(0);
+    } else {
+      this.purchaseAplicaIva.set(true);
+      this.purchasePorcentajeIva.set(16.00);
+    }
   }
 
   removeFromCart(index: number) {
     this.cart.update(prev => prev.filter((_, i) => i !== index));
+    if (this.totalIvaUSD() === 0) {
+      this.retencionIvaPorcentaje.set(0);
+    }
   }
 
   submitPurchase() {
@@ -648,7 +676,7 @@ export class ComprasComponent implements OnInit {
       proveedorNombre: this.selectedProveedor()?.razonSocial || this.proveedorNombreInput().trim() || 'Proveedor General',
       numeroFactura: this.numeroFacturaInput().trim() || undefined,
       tasaCambio: this.tasaCompra(),
-      porcentajeRetencionIva: this.retencionIvaPorcentaje(),
+      porcentajeRetencionIva: this.totalIvaUSD() > 0 ? this.retencionIvaPorcentaje() : 0,
       items: this.cart().map(i => ({
         insumoId: i.insumoId,
         cantidad: i.cantidad,
