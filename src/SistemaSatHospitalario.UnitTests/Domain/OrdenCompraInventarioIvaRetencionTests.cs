@@ -129,4 +129,52 @@ public class OrdenCompraInventarioIvaRetencionTests
         Assert.Equal(0.00m, orden.SaldoPendienteUSD);
         Assert.Equal("Pagado", orden.Estado);
     }
+
+    [Fact]
+    public void Constructor_ConTasaCambio_CalculaMontosEnBolivaresCorrectamente()
+    {
+        // Factura con Base 100 USD, Exento 0, IVA 16 USD, Retención 75% (12 USD retenidos)
+        // Neto a Pagar Proveedor: 104 USD. Tasa vinculada: 52.50 Bs/$
+        decimal tasa = 52.50m;
+        var orden = new OrdenCompraInventario(
+            "FAC-TASA-TEST",
+            DateTime.Now,
+            new DesgloseTributario(100.00m, 0.00m, 16.00m, 75.00m),
+            tasaCambio: tasa
+        );
+
+        Assert.Equal(52.50m, orden.TasaCambio);
+        Assert.Equal(116.00m, orden.MontoTotalFacturaUSD);
+        Assert.Equal(104.00m, orden.MontoTotalUSD);
+        Assert.Equal(104.00m, orden.SaldoPendienteUSD);
+
+        // Cálculos en Bolívares vinculados
+        // Factura Total: 116 * 52.50 = 6,090.00 Bs.
+        Assert.Equal(6090.00m, orden.MontoTotalFacturaBs);
+        // Neto Proveedor: 104 * 52.50 = 5,460.00 Bs.
+        Assert.Equal(5460.00m, orden.MontoTotalBs);
+        Assert.Equal(5460.00m, orden.SaldoPendienteBs);
+    }
+
+    [Fact]
+    public void RegistrarAbono_ActualizaSaldoPendienteEnBolivaresConTasaVinculada()
+    {
+        decimal tasa = 50.00m;
+        var orden = new OrdenCompraInventario(
+            "FAC-ABONO-BS-TEST",
+            DateTime.Now,
+            new DesgloseTributario(200.00m, 0.00m, 0.00m, 0.00m),
+            tasaCambio: tasa
+        );
+
+        // Inicial: 200 USD = 10,000.00 Bs.
+        Assert.Equal(10000.00m, orden.SaldoPendienteBs);
+
+        // Abono de 50 USD
+        orden.RegistrarAbono(50.00m, 50.00m, "Pago Móvil", "REF-BS-1", "user-caja");
+        // Saldo restante: 150 USD = 7,500.00 Bs.
+        Assert.Equal(150.00m, orden.SaldoPendienteUSD);
+        Assert.Equal(7500.00m, orden.SaldoPendienteBs);
+    }
 }
+

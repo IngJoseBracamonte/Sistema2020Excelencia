@@ -4,6 +4,8 @@ using System.Threading.Tasks;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using SistemaSatHospitalario.Core.Application.Commands.Inventario;
 using SistemaSatHospitalario.Core.Application.Queries.Inventario;
 using SistemaSatHospitalario.Core.Application.DTOs.Inventario;
@@ -16,10 +18,12 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Inventario
     public class CuentasPorPagarController : ControllerBase
     {
         private readonly IMediator _mediator;
+        private readonly ILogger<CuentasPorPagarController> _logger;
 
-        public CuentasPorPagarController(IMediator mediator)
+        public CuentasPorPagarController(IMediator mediator, ILogger<CuentasPorPagarController> logger)
         {
             _mediator = mediator;
+            _logger = logger;
         }
 
         [HttpGet("ordenes")]
@@ -44,7 +48,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Inventario
         [HttpPost("registrar-pago")]
         public async Task<ActionResult<PagoProveedorDto>> RegistrarPago([FromBody] RegistrarPagoProveedorRequest request)
         {
-            if (request == null) return BadRequest("La solicitud de pago es requerida.");
+            if (request == null) return BadRequest(new { message = "La solicitud de pago es requerida." });
 
             var command = new RegistrarPagoProveedorCommand
             {
@@ -73,9 +77,17 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Inventario
             {
                 return BadRequest(new { message = ex.Message });
             }
+            catch (DbUpdateException ex)
+            {
+                var details = ex.InnerException?.Message ?? ex.Message;
+                _logger.LogError(ex, "Error de base de datos al registrar pago a proveedor: {Details}", details);
+                return StatusCode(500, new { message = $"Error de base de datos al procesar el pago: {details}" });
+            }
             catch (Exception ex)
             {
-                return StatusCode(500, new { message = $"Error interno al procesar el pago: {ex.Message}" });
+                var details = ex.InnerException?.Message ?? ex.Message;
+                _logger.LogError(ex, "Error interno inesperado al registrar pago a proveedor: {Message}", details);
+                return StatusCode(500, new { message = $"Error interno al procesar el pago: {details}" });
             }
         }
 

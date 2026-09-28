@@ -128,9 +128,12 @@ namespace SistemaSatHospitalario.IntegrationTests.Features
                 var orden = await db.OrdenesCompraInventario
                     .FirstOrDefaultAsync(o => o.NumeroFactura == purchasePayload.numeroFactura);
                 Assert.NotNull(orden);
-                Assert.Equal(purchasePayload.numeroFactura, orden.NumeroFactura);
                 Assert.Equal(600.00m, orden.MontoTotalUSD);
                 Assert.Equal(600.00m, orden.SaldoPendienteUSD);
+                Assert.Equal(50.00m, orden.TasaCambio);
+                Assert.Equal(30000.00m, orden.MontoTotalBs);
+                Assert.Equal(30000.00m, orden.SaldoPendienteBs);
+                Assert.Contains("50.00", orden.Observaciones);
                 Assert.Equal("PorPagar", orden.Estado);
             });
         }

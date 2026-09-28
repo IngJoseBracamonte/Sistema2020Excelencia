@@ -1,5 +1,5 @@
 import { Component, inject, signal, OnInit, computed } from '@angular/core';
-import { CommonModule, DecimalPipe, DatePipe } from '@angular/common';
+import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { InventoryService } from '../../../core/services/inventory.service';
 import { CuentasPorPagarService } from '../../../core/services/cuentas-por-pagar.service';
@@ -35,6 +35,8 @@ interface CartItem {
   cantidad: number;
   precioCostoUSD: number;
   totalUSD: number;
+  precioCostoBs: number;
+  totalBs: number;
   aplicaIva: boolean;
   porcentajeIva: number;
   principiosActivosNames?: string[];
@@ -43,7 +45,7 @@ interface CartItem {
 @Component({
   selector: 'app-compras',
   standalone: true,
-  imports: [CommonModule, FormsModule, DecimalPipe, DatePipe, LucideAngularModule, SearchFocusDirective],
+  imports: [CommonModule, FormsModule, LucideAngularModule, SearchFocusDirective],
   templateUrl: './compras.component.html'
 })
 export class ComprasComponent implements OnInit {
@@ -77,6 +79,8 @@ export class ComprasComponent implements OnInit {
   public proveedorNombreInput = signal<string>('');
   public numeroFacturaInput = signal<string>('');
   public tasaOficial = signal<number>(50.00);
+  public tasaCompra = signal<number>(50.00);
+  public currencyMode = signal<'USD' | 'BS'>('USD');
 
   // Búsqueda e Insumo Seleccionado
   public purchaseSearchTerm = signal<string>('');
@@ -138,18 +142,44 @@ export class ComprasComponent implements OnInit {
     X
   };
 
+  public redondearCuatroDecimales(valor: number): number {
+    return Math.round(valor * 10000) / 10000;
+  }
+
   public calculatedUnitCost = computed(() => {
     const qty = Number(this.purchaseQty());
     const cost = Number(this.purchaseCost());
+    const tasa = Number(this.tasaCompra()) > 0 ? Number(this.tasaCompra()) : 1;
     if (qty <= 0) return 0;
-    return this.costMode() === 'total' ? (cost / qty) : cost;
+
+    if (this.currencyMode() === 'BS') {
+      const costUSD = cost / tasa;
+      return this.redondearCuatroDecimales(this.costMode() === 'total' ? (costUSD / qty) : costUSD);
+    }
+    return this.redondearCuatroDecimales(this.costMode() === 'total' ? (cost / qty) : cost);
   });
 
   public calculatedTotalCost = computed(() => {
     const qty = Number(this.purchaseQty());
     const cost = Number(this.purchaseCost());
+    const tasa = Number(this.tasaCompra()) > 0 ? Number(this.tasaCompra()) : 1;
     if (qty <= 0) return 0;
-    return this.costMode() === 'total' ? cost : (qty * cost);
+
+    if (this.currencyMode() === 'BS') {
+      const costUSD = cost / tasa;
+      return this.redondearDosDecimales(this.costMode() === 'total' ? costUSD : (qty * costUSD));
+    }
+    return this.redondearDosDecimales(this.costMode() === 'total' ? cost : (qty * cost));
+  });
+
+  public calculatedUnitCostBs = computed(() => {
+    const tasa = Number(this.tasaCompra()) > 0 ? Number(this.tasaCompra()) : 1;
+    return this.redondearDosDecimales(this.calculatedUnitCost() * tasa);
+  });
+
+  public calculatedTotalCostBs = computed(() => {
+    const tasa = Number(this.tasaCompra()) > 0 ? Number(this.tasaCompra()) : 1;
+    return this.redondearDosDecimales(this.calculatedTotalCost() * tasa);
   });
 
   // Cálculos Tributarios y Desglose de Factura (SENIAT)
@@ -190,29 +220,29 @@ export class ComprasComponent implements OnInit {
     );
   });
 
-  // Equivalentes en Bolívares (Bs.) según tasa del día
+  // Equivalentes en Bolívares (Bs.) según tasa de compra vinculada
   public totalFacturaBs = computed(() => {
-    return this.redondearDosDecimales(this.totalFacturaUSD() * this.tasaOficial());
+    return this.redondearDosDecimales(this.totalFacturaUSD() * this.tasaCompra());
   });
 
   public baseImponibleBs = computed(() => {
-    return this.redondearDosDecimales(this.baseImponibleGravadaUSD() * this.tasaOficial());
+    return this.redondearDosDecimales(this.baseImponibleGravadaUSD() * this.tasaCompra());
   });
 
   public baseExentaBs = computed(() => {
-    return this.redondearDosDecimales(this.baseExentaUSD() * this.tasaOficial());
+    return this.redondearDosDecimales(this.baseExentaUSD() * this.tasaCompra());
   });
 
   public totalIvaBs = computed(() => {
-    return this.redondearDosDecimales(this.totalIvaUSD() * this.tasaOficial());
+    return this.redondearDosDecimales(this.totalIvaUSD() * this.tasaCompra());
   });
 
   public montoIvaRetenidoBs = computed(() => {
-    return this.redondearDosDecimales(this.montoIvaRetenidoUSD() * this.tasaOficial());
+    return this.redondearDosDecimales(this.montoIvaRetenidoUSD() * this.tasaCompra());
   });
 
   public montoPagarProveedorBs = computed(() => {
-    return this.redondearDosDecimales(this.montoPagarProveedorUSD() * this.tasaOficial());
+    return this.redondearDosDecimales(this.montoPagarProveedorUSD() * this.tasaCompra());
   });
 
   public cartTotal = computed(() => {
@@ -255,6 +285,9 @@ export class ComprasComponent implements OnInit {
       if (val > 0) {
         this.tasaOficial.set(val);
         this.tasaCambioInput.set(val);
+        if (this.tasaCompra() === 50.00 || this.tasaCompra() <= 0) {
+          this.tasaCompra.set(val);
+        }
       }
     });
 
@@ -455,13 +488,44 @@ export class ComprasComponent implements OnInit {
     }
   }
 
+  public setCurrencyMode(mode: 'USD' | 'BS'): void {
+    if (this.currencyMode() === mode) return;
+    const currentCost = this.purchaseCost();
+    const tasa = this.tasaCompra() > 0 ? this.tasaCompra() : 1;
+    if (mode === 'BS') {
+      this.purchaseCost.set(this.redondearDosDecimales(currentCost * tasa));
+    } else {
+      this.purchaseCost.set(this.redondearCuatroDecimales(currentCost / tasa));
+    }
+    this.currencyMode.set(mode);
+  }
+
+  public onTasaCompraChange(val: any): void {
+    const parsed = this.parseNumeric(val);
+    this.tasaCompra.set(parsed > 0 ? parsed : 1);
+  }
+
+  public onPurchaseCostChange(val: any): void {
+    this.purchaseCost.set(this.parseNumeric(val));
+  }
+
+  public onPurchaseQtyChange(val: any): void {
+    this.purchaseQty.set(this.parseNumeric(val));
+  }
+
   selectInsumo(insumo: Insumo) {
     this.selectedInsumo.set(insumo);
     this.purchaseSearchTerm.set(insumo.nombre);
     this.filteredInsumos.set([]);
-    this.purchaseCost.set(insumo.costoUnitarioBaseUSD);
     this.purchaseQty.set(1);
     this.costMode.set('total');
+
+    if (this.currencyMode() === 'BS') {
+      const tasa = this.tasaCompra() > 0 ? this.tasaCompra() : 1;
+      this.purchaseCost.set(this.redondearDosDecimales(insumo.costoUnitarioBaseUSD * tasa));
+    } else {
+      this.purchaseCost.set(insumo.costoUnitarioBaseUSD);
+    }
   }
 
   addToCart() {
@@ -486,6 +550,8 @@ export class ComprasComponent implements OnInit {
     const qty = Number(this.purchaseQty());
     const unitCost = this.calculatedUnitCost();
     const totalUSD = this.calculatedTotalCost();
+    const unitCostBs = this.calculatedUnitCostBs();
+    const totalBs = this.calculatedTotalCostBs();
     const aplicaIva = this.purchaseAplicaIva();
     const porcentajeIva = this.purchasePorcentajeIva();
 
@@ -498,6 +564,8 @@ export class ComprasComponent implements OnInit {
         updated[existingIndex].cantidad = qty;
         updated[existingIndex].precioCostoUSD = unitCost;
         updated[existingIndex].totalUSD = totalUSD;
+        updated[existingIndex].precioCostoBs = unitCostBs;
+        updated[existingIndex].totalBs = totalBs;
         updated[existingIndex].aplicaIva = aplicaIva;
         updated[existingIndex].porcentajeIva = porcentajeIva;
         return updated;
@@ -512,6 +580,8 @@ export class ComprasComponent implements OnInit {
           cantidad: qty,
           precioCostoUSD: unitCost,
           totalUSD: totalUSD,
+          precioCostoBs: unitCostBs,
+          totalBs: totalBs,
           aplicaIva: aplicaIva,
           porcentajeIva: porcentajeIva,
           principiosActivosNames: paNames
@@ -544,7 +614,7 @@ export class ComprasComponent implements OnInit {
       proveedorId: this.selectedProveedor()?.id,
       proveedorNombre: this.selectedProveedor()?.razonSocial || this.proveedorNombreInput().trim() || 'Proveedor General',
       numeroFactura: this.numeroFacturaInput().trim() || undefined,
-      tasaCambio: this.tasaOficial(),
+      tasaCambio: this.tasaCompra(),
       porcentajeRetencionIva: this.retencionIvaPorcentaje(),
       items: this.cart().map(i => ({
         insumoId: i.insumoId,
@@ -557,7 +627,7 @@ export class ComprasComponent implements OnInit {
 
     this.inventoryService.recordPurchase(dto).subscribe({
       next: () => {
-        this.showSuccess('Ingreso de compras e inserción en Cuentas por Pagar procesados exitosamente.');
+        this.showSuccess('Ingreso de compras e inserción en Cuentas por Pagar procesados exitosamente con tasa vinculada.');
         this.cart.set([]);
         this.clearSelectedProveedor();
         this.numeroFacturaInput.set('');

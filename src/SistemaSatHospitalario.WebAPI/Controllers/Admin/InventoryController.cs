@@ -945,6 +945,9 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
 
                 var descPres = !string.IsNullOrWhiteSpace(item.PresentacionCompra) ? $" [Pres: {item.PresentacionCompra.Trim()}]" : "";
                 var descIva = item.AplicaIva ? " [IVA 16%]" : " [Exento]";
+                var tasa = (dto.TasaCambio.HasValue && dto.TasaCambio.Value > 0) ? dto.TasaCambio.Value : 1m;
+                var costoUnitBs = Math.Round(item.PrecioCostoUSD * tasa, 2);
+                var descTasa = tasa > 1m ? $" (Bs. {costoUnitBs:N2} @ Tasa: {tasa:N4} Bs/$)" : "";
                 var mov = new MovimientoInsumo(
                     item.InsumoId,
                     principalSedeId,
@@ -952,7 +955,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
                     item.Cantidad,
                     (UnidadMedidaEnum)(insumo.UnidadMedidaNav != null ? insumo.UnidadMedidaNav.Id : insumo.UnidadMedidaId),
                     item.Cantidad,
-                    $"Compra de insumos registrada a costo unitario ${item.PrecioCostoUSD} USD.{descPres}{descIva} Prov: {dto.ProveedorNombre ?? "General"}",
+                    $"Compra de insumos registrada a costo unitario ${item.PrecioCostoUSD} USD{descTasa}.{descPres}{descIva} Prov: {dto.ProveedorNombre ?? "General"}",
                     _currentUserService.UserId
                 );
                 _context.MovimientosInsumo.Add(mov);
@@ -967,14 +970,24 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
                 var numFact = !string.IsNullOrWhiteSpace(dto.NumeroFactura) ? dto.NumeroFactura.Trim() : $"FAC-{DateTime.Now:yyyyMMddHHmmss}";
                 var retencion = dto.PorcentajeRetencionIva ?? 75.00m; // Default estándar SENIAT 75%
                 var montoIvaUSD = Math.Round(totalBaseImponibleUSD * 0.16m, 2);
+                var tasa = (dto.TasaCambio.HasValue && dto.TasaCambio.Value > 0) ? dto.TasaCambio.Value : 1m;
 
                 var desglose = new DesgloseTributario(totalBaseImponibleUSD, totalExentoUSD, montoIvaUSD, retencion);
+                var totalFacturaUSD = Math.Round(totalBaseImponibleUSD + totalExentoUSD + montoIvaUSD, 2);
+                var totalFacturaBs = Math.Round(totalFacturaUSD * tasa, 2);
+                var montoRetenidoUSD = Math.Round(montoIvaUSD * (retencion / 100m), 2);
+                var netoPagarUSD = Math.Round(totalFacturaUSD - montoRetenidoUSD, 2);
+                var netoPagarBs = Math.Round(netoPagarUSD * tasa, 2);
+
+                var obs = $"Ingreso de compra registrado por {_currentUserService.UserId}. Retención IVA: {retencion}%. Tasa vinculada: {tasa:N4} Bs/$. Total Factura: Bs. {totalFacturaBs:N2} (${totalFacturaUSD:N2} USD). Neto por pagar: Bs. {netoPagarBs:N2} (${netoPagarUSD:N2} USD).";
+
                 var ordenCompra = new OrdenCompraInventario(
                     numFact,
                     DateTime.Now,
                     desglose,
                     dto.ProveedorId,
-                    $"Ingreso de compra registrado por {_currentUserService.UserId}. Retención IVA: {retencion}%."
+                    obs,
+                    tasaCambio: tasa
                 );
                 _context.OrdenesCompraInventario.Add(ordenCompra);
                 await _context.SaveChangesAsync(ct);

@@ -86,6 +86,10 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Inventario
                         MontoTotalFacturaUSD = o.MontoTotalFacturaUSD,
                         TotalAbonadoUSD = totalAbonado,
                         SaldoPendienteUSD = Math.Max(0m, o.MontoTotalUSD - totalAbonado),
+                        TasaCambio = o.TasaCambio,
+                        MontoTotalFacturaBs = o.MontoTotalFacturaBs,
+                        MontoTotalBs = o.MontoTotalBs,
+                        SaldoPendienteBs = o.SaldoPendienteBs,
                         Estado = o.Estado,
                         Observaciones = o.Observaciones,
                         Pagos = (o.Pagos ?? new List<PagoProveedor>()).Select(p => new PagoProveedorDto

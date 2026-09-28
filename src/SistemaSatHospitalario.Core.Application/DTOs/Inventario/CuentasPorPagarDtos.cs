@@ -19,6 +19,10 @@ namespace SistemaSatHospitalario.Core.Application.DTOs.Inventario
         public decimal MontoTotalFacturaUSD { get; set; }
         public decimal TotalAbonadoUSD { get; set; }
         public decimal SaldoPendienteUSD { get; set; }
+        public decimal TasaCambio { get; set; } = 1m;
+        public decimal MontoTotalFacturaBs { get; set; }
+        public decimal MontoTotalBs { get; set; }
+        public decimal SaldoPendienteBs { get; set; }
         public string Estado { get; set; } = "PorPagar";
         public string? Observaciones { get; set; }
         public List<PagoProveedorDto> Pagos { get; set; } = new();

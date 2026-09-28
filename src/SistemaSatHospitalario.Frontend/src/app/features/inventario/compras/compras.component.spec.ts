@@ -140,6 +140,8 @@ describe('ComprasComponent', () => {
         cantidad: 1,
         precioCostoUSD: 41.03,
         totalUSD: 41.03,
+        precioCostoBs: 2051.50,
+        totalBs: 2051.50,
         aplicaIva: true,
         porcentajeIva: 16
       },
@@ -150,6 +152,8 @@ describe('ComprasComponent', () => {
         cantidad: 1,
         precioCostoUSD: 10.00,
         totalUSD: 10.00,
+        precioCostoBs: 500.00,
+        totalBs: 500.00,
         aplicaIva: false,
         porcentajeIva: 0
       }
@@ -176,6 +180,47 @@ describe('ComprasComponent', () => {
     expect(component.montoPagarProveedorUSD()).toBe(57.59);
   });
 
+  it('debe permitir ingresar el costo en Bs con tasa de compra y calcular el costo en dolares', () => {
+    component.selectedInsumo.set(mockInsumos[0]);
+    component.setCurrencyMode('BS');
+    component.tasaCompra.set(50.00);
+    component.costMode.set('unitario');
+    component.purchaseCost.set(250.00); // 250 Bs.
+    component.purchaseQty.set(10); // 10 unidades
+
+    // 250 Bs / 50 Bs/$ = 5.00 USD unitario
+    expect(component.calculatedUnitCost()).toBe(5.00);
+    // 10 * 5.00 USD = 50.00 USD total
+    expect(component.calculatedTotalCost()).toBe(50.00);
+    expect(component.calculatedUnitCostBs()).toBe(250.00);
+    expect(component.calculatedTotalCostBs()).toBe(2500.00);
+
+    component.addToCart();
+
+    const cart = component.cart();
+    expect(cart).toHaveSize(1);
+    expect(cart[0].precioCostoUSD).toBe(5.00);
+    expect(cart[0].totalUSD).toBe(50.00);
+    expect(cart[0].precioCostoBs).toBe(250.00);
+    expect(cart[0].totalBs).toBe(2500.00);
+  });
+
+  it('debe conmutar entre moneda USD y BS recalculando purchaseCost de forma tolerante', () => {
+    component.currencyMode.set('USD');
+    component.tasaCompra.set(50.00);
+    component.purchaseCost.set(10.00);
+
+    // Cambiar a BS: 10 * 50 = 500 Bs.
+    component.setCurrencyMode('BS');
+    expect(component.currencyMode()).toBe('BS');
+    expect(component.purchaseCost()).toBe(500.00);
+
+    // Cambiar de vuelta a USD: 500 / 50 = 10 USD
+    component.setCurrencyMode('USD');
+    expect(component.currencyMode()).toBe('USD');
+    expect(component.purchaseCost()).toBe(10.00);
+  });
+
   it('debe enviar la compra al backend con los items del carrito, flag de IVA y retencion SENIAT', () => {
     component.cart.set([
       {
@@ -185,12 +230,15 @@ describe('ComprasComponent', () => {
         cantidad: 10000,
         precioCostoUSD: 0.25,
         totalUSD: 2500,
+        precioCostoBs: 12.50,
+        totalBs: 125000,
         aplicaIva: true,
         porcentajeIva: 16
       }
     ]);
     component.numeroFacturaInput.set('FAC-001');
     component.retencionIvaPorcentaje.set(75);
+    component.tasaCompra.set(50.00);
 
     component.submitPurchase();
 
@@ -198,6 +246,7 @@ describe('ComprasComponent', () => {
       jasmine.objectContaining({
         numeroFactura: 'FAC-001',
         porcentajeRetencionIva: 75,
+        tasaCambio: 50.00,
         items: [
           {
             insumoId: 'ins-1',

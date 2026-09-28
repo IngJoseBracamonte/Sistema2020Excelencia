@@ -14,6 +14,7 @@ public class OrdenCompraInventario
     public decimal MontoTotalUSD { get; private set; } // Monto neto a pagar al proveedor (Total Factura - IVA Retenido)
     public string Estado { get; private set; } = "PorPagar"; // PorPagar, Pagado
     public string? Observaciones { get; private set; }
+    public decimal TasaCambio { get; private set; } = 1m;
 
     // Desglose Tributario e Impositivo (SENIAT - Contribuyentes Especiales)
     public decimal MontoBaseImponibleUSD { get; private set; }
@@ -29,6 +30,9 @@ public class OrdenCompraInventario
     // Propiedades calculadas en memoria (3FN Pura - No persistidas)
     public decimal TotalAbonadoUSD => _pagos.Sum(p => p.MontoAbonadoUSD);
     public decimal SaldoPendienteUSD => Math.Max(0m, MontoTotalUSD - TotalAbonadoUSD);
+    public decimal MontoTotalFacturaBs => Math.Round(MontoTotalFacturaUSD * (TasaCambio > 0 ? TasaCambio : 1m), 2);
+    public decimal MontoTotalBs => Math.Round(MontoTotalUSD * (TasaCambio > 0 ? TasaCambio : 1m), 2);
+    public decimal SaldoPendienteBs => Math.Round(SaldoPendienteUSD * (TasaCambio > 0 ? TasaCambio : 1m), 2);
 
     protected OrdenCompraInventario() { }
 
@@ -37,7 +41,8 @@ public class OrdenCompraInventario
         DateTime fechaEmision, 
         decimal montoTotalUSD, 
         Guid? proveedorId = null, 
-        string? observaciones = null)
+        string? observaciones = null,
+        decimal tasaCambio = 1m)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(numeroFactura);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(montoTotalUSD);
@@ -55,6 +60,7 @@ public class OrdenCompraInventario
         MontoTotalUSD = MontoTotalFacturaUSD;
         Estado = "PorPagar";
         Observaciones = observaciones?.Trim();
+        TasaCambio = tasaCambio > 0 ? tasaCambio : 1m;
     }
 
     public OrdenCompraInventario(
@@ -62,7 +68,8 @@ public class OrdenCompraInventario
         DateTime fechaEmision, 
         DesgloseTributario desglose,
         Guid? proveedorId = null, 
-        string? observaciones = null)
+        string? observaciones = null,
+        decimal tasaCambio = 1m)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(numeroFactura);
         ArgumentNullException.ThrowIfNull(desglose);
@@ -91,6 +98,7 @@ public class OrdenCompraInventario
         MontoTotalUSD = Math.Round(MontoTotalFacturaUSD - MontoIvaRetenidoUSD, 2);
         Estado = "PorPagar";
         Observaciones = observaciones?.Trim();
+        TasaCambio = tasaCambio > 0 ? tasaCambio : 1m;
     }
 
     public void AsignarProveedor(Proveedor proveedor)

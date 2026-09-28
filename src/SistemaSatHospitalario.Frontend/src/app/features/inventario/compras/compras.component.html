@@ -98,19 +98,38 @@
           </div>
         </div>
 
-        <!-- Nº Factura / Control (Abajo) -->
-        <div>
-          <span class="text-[9px] font-black uppercase tracking-wider text-emerald-400 block mb-1 flex items-center gap-1">
-            <lucide-icon [name]="icons.FileText" class="w-3 h-3 text-emerald-400"></lucide-icon>
-            Nº Factura / Control
-          </span>
-          <input aria-label="Ej: FAC-987654" 
-            type="text"
-            [ngModel]="numeroFacturaInput()"
-            (ngModelChange)="numeroFacturaInput.set($event)"
-            placeholder="Ej: FAC-987654"
-            class="w-full bg-black/40 border border-white/10 rounded-xl px-3 py-2 text-xs text-white uppercase placeholder-slate-500 focus:outline-none focus:border-emerald-500/50 font-mono"
-          />
+        <!-- Fila: Nº Factura / Control & Tasa de Compra Vinculada -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <span class="text-[9px] font-black uppercase tracking-wider text-emerald-400 block mb-1 flex items-center gap-1">
+              <lucide-icon [name]="icons.FileText" class="w-3 h-3 text-emerald-400"></lucide-icon>
+              Nº Factura / Control
+            </span>
+            <input aria-label="Ej: FAC-987654" 
+              type="text"
+              [ngModel]="numeroFacturaInput()"
+              (ngModelChange)="numeroFacturaInput.set($event)"
+              placeholder="Ej: FAC-987654"
+              class="w-full bg-black/40 border border-white/10 rounded-xl px-3 py-2 text-xs text-white uppercase placeholder-slate-500 focus:outline-none focus:border-emerald-500/50 font-mono"
+            />
+          </div>
+
+          <div>
+            <span class="text-[9px] font-black uppercase tracking-wider text-cyan-400 block mb-1 flex items-center justify-between">
+              <span class="flex items-center gap-1">
+                <lucide-icon [name]="icons.DollarSign" class="w-3 h-3 text-cyan-400"></lucide-icon>
+                Tasa de Compra (Bs/$)
+              </span>
+              <span class="text-[8px] font-mono text-slate-400">Oficial: {{ tasaOficial() | number:'1.2-2' }}</span>
+            </span>
+            <input aria-label="Tasa de compra en Bolívares por Dólar" 
+              type="text"
+              [ngModel]="tasaCompra()"
+              (ngModelChange)="onTasaCompraChange($event)"
+              placeholder="Ej: 50.00"
+              class="w-full bg-black/40 border border-cyan-500/30 rounded-xl px-3 py-2 text-xs text-cyan-300 font-mono font-bold text-center focus:outline-none focus:border-cyan-500/70"
+            />
+          </div>
         </div>
       </div>
 
@@ -195,50 +214,85 @@
         </div>
       </div>
 
-      <!-- Modalidad de Ingreso de Costo -->
-      <div>
-        <span class="text-[10px] font-black uppercase tracking-wider text-slate-400">Modalidad de Ingreso de Costo</span>
-        <div class="grid grid-cols-2 gap-2 mt-1">
+      <!-- Modalidad y Moneda de Ingreso de Costo -->
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-[10px] font-black uppercase tracking-wider text-slate-400">Modalidad de Ingreso de Costo</span>
+          <!-- Selector de Moneda: Dólares ($) vs Bolívares (Bs.) -->
+          <div class="flex items-center gap-1 bg-black/40 p-0.5 rounded-xl border border-white/10">
+            <button 
+              type="button"
+              (click)="setCurrencyMode('USD')"
+              [ngClass]="currencyMode() === 'USD' ? 'bg-emerald-500/20 border-emerald-500 text-emerald-300 font-black shadow-lg shadow-emerald-500/10' : 'bg-transparent text-slate-400 border-transparent hover:text-white'"
+              class="px-2.5 py-1 text-[10px] rounded-lg border transition-all flex items-center gap-1">
+              <span>💵 Dólares ($)</span>
+            </button>
+            <button 
+              type="button"
+              (click)="setCurrencyMode('BS')"
+              [ngClass]="currencyMode() === 'BS' ? 'bg-cyan-500/20 border-cyan-500 text-cyan-300 font-black shadow-lg shadow-cyan-500/10' : 'bg-transparent text-slate-400 border-transparent hover:text-white'"
+              class="px-2.5 py-1 text-[10px] rounded-lg border transition-all flex items-center gap-1">
+              <span>🇻🇪 Bolívares (Bs.)</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
           <button 
+            type="button"
             (click)="costMode.set('total')"
             [ngClass]="costMode() === 'total' ? 'bg-emerald-500/20 border-emerald-500 text-emerald-400 font-bold' : 'bg-black/20 border-white/10 text-slate-400'"
             class="py-2 px-3 border rounded-xl text-xs flex items-center justify-center gap-2 transition-all">
-            <span>💵 Costo Total Renglón ($)</span>
+            <span>📦 Costo Total Renglón</span>
           </button>
           <button 
+            type="button"
             (click)="costMode.set('unitario')"
             [ngClass]="costMode() === 'unitario' ? 'bg-emerald-500/20 border-emerald-500 text-emerald-400 font-bold' : 'bg-black/20 border-white/10 text-slate-400'"
             class="py-2 px-3 border rounded-xl text-xs flex items-center justify-center gap-2 transition-all">
-            <span>🏷️ Costo Unitario ($)</span>
+            <span>🏷️ Costo Unitario</span>
           </button>
         </div>
       </div>
 
-      <!-- Cantidad Kardex y Costo -->
+      <!-- Cantidad Kardex y Costo con Conversión Reactiva -->
       <div class="grid grid-cols-2 gap-4">
         <div>
           <span class="text-[10px] font-black uppercase tracking-wider text-slate-400">Cant. Kardex (Total Unidades)</span>
-          <input aria-label="Ej: 10000" 
-            type="number"
+          <input aria-label="Cantidad Kardex" 
+            type="text"
             [ngModel]="purchaseQty()"
-            (ngModelChange)="purchaseQty.set($event)"
-            min="1"
-            placeholder="Ej: 10000"
-            class="w-full mt-1 bg-black/40 border border-white/10 rounded-2xl px-4 py-2.5 text-xs font-bold text-white text-center focus:outline-none focus:border-emerald-500/50"
+            (ngModelChange)="onPurchaseQtyChange($event)"
+            placeholder="Ej: 1000"
+            class="w-full mt-1 bg-black/40 border border-white/10 rounded-2xl px-4 py-2.5 text-xs font-bold text-white text-center focus:outline-none focus:border-emerald-500/50 font-mono"
           />
         </div>
         <div>
-          <span class="text-[10px] font-black uppercase tracking-wider text-slate-400">
-            {{ costMode() === 'total' ? 'Costo Total Renglón ($)' : 'Costo Unitario ($)' }}
+          <span class="text-[10px] font-black uppercase tracking-wider flex items-center justify-between"
+            [ngClass]="currencyMode() === 'BS' ? 'text-cyan-400' : 'text-emerald-400'">
+            <span>
+              {{ costMode() === 'total' ? 'Costo Total' : 'Costo Unitario' }}
+              ({{ currencyMode() === 'BS' ? 'Bs.' : '$ USD' }})
+            </span>
+            <span class="text-[8px] font-normal font-mono text-slate-400">&#64; {{ tasaCompra() | number:'1.2-2' }}</span>
           </span>
-          <input aria-label="PurchaseCost()" 
-            type="number"
+          <input aria-label="Costo del renglón de compra" 
+            type="text"
             [ngModel]="purchaseCost()"
-            (ngModelChange)="purchaseCost.set($event)"
-            min="0"
-            step="0.01"
-            class="w-full mt-1 bg-black/40 border border-white/10 rounded-2xl px-4 py-2.5 text-xs font-bold text-emerald-400 text-center focus:outline-none focus:border-emerald-500/50"
+            (ngModelChange)="onPurchaseCostChange($event)"
+            placeholder="0.00"
+            [ngClass]="currencyMode() === 'BS' ? 'text-cyan-300 border-cyan-500/40 focus:border-cyan-500' : 'text-emerald-400 border-white/10 focus:border-emerald-500/50'"
+            class="w-full mt-1 bg-black/40 border rounded-2xl px-4 py-2.5 text-xs font-bold text-center focus:outline-none font-mono"
           />
+          <!-- Badge de conversión en tiempo real -->
+          <div class="mt-1 text-center">
+            <span *ngIf="currencyMode() === 'BS'" class="text-[9px] font-bold text-emerald-400 font-mono bg-emerald-500/10 px-2 py-0.5 rounded-lg border border-emerald-500/20">
+              ≈ ${{ (costMode() === 'total' ? calculatedTotalCost() : calculatedUnitCost()) | number:'1.2-4' }} USD
+            </span>
+            <span *ngIf="currencyMode() === 'USD'" class="text-[9px] font-bold text-cyan-300 font-mono bg-cyan-500/10 px-2 py-0.5 rounded-lg border border-cyan-500/20">
+              ≈ Bs. {{ (costMode() === 'total' ? calculatedTotalCostBs() : calculatedUnitCostBs()) | number:'1.2-2' }}
+            </span>
+          </div>
         </div>
       </div>
 
@@ -267,9 +321,16 @@
       </div>
 
       <!-- Badges de Desglose de Cálculo -->
-      <div *ngIf="selectedInsumo()" class="flex items-center justify-between text-[10px] font-bold bg-white/5 p-3 rounded-2xl border border-white/5">
-        <span class="text-slate-400">Costo Unit. Base: <strong class="text-emerald-400">${{ calculatedUnitCost() | number:'1.2-4' }}</strong> / {{ selectedInsumo()?.unidadMedidaBase }}</span>
-        <span class="text-slate-400">Subtotal Renglón: <strong class="text-white">${{ calculatedTotalCost() | number:'1.2-2' }}</strong></span>
+      <div *ngIf="selectedInsumo()" class="flex items-center justify-between text-[10px] font-bold bg-white/5 p-3 rounded-2xl border border-white/5 flex-wrap gap-2">
+        <div class="text-slate-400">
+          Costo Unit: <strong class="text-emerald-400">${{ calculatedUnitCost() | number:'1.2-4' }}</strong>
+          <span class="text-cyan-400 font-mono text-[9px]"> (Bs. {{ calculatedUnitCostBs() | number:'1.2-2' }})</span>
+          / {{ selectedInsumo()?.unidadMedidaBase }}
+        </div>
+        <div class="text-slate-400">
+          Subtotal: <strong class="text-white">${{ calculatedTotalCost() | number:'1.2-2' }}</strong>
+          <span class="text-cyan-300 font-mono text-[9px]"> (Bs. {{ calculatedTotalCostBs() | number:'1.2-2' }})</span>
+        </div>
       </div>
 
       <button 
@@ -289,12 +350,17 @@
             <lucide-icon [name]="icons.ShoppingCart" class="w-4 h-4 text-emerald-400"></lucide-icon>
             Lista de Ítems a Recibir
           </h2>
-          <div class="flex items-center gap-2">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-[10px] font-mono text-cyan-300 bg-cyan-500/10 border border-cyan-500/20 px-2.5 py-1 rounded-xl">
+              Tasa: {{ tasaCompra() | number:'1.2-4' }} Bs/$
+            </span>
             <span class="text-xs font-black text-white bg-white/5 border border-white/10 px-3 py-1 rounded-xl">
               Factura: ${{ totalFacturaUSD() | number:'1.2-2' }}
+              <span class="text-[10px] font-normal text-slate-400 font-mono"> (Bs. {{ totalFacturaBs() | number:'1.2-2' }})</span>
             </span>
             <span class="text-xs font-black text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-3 py-1 rounded-xl">
               Neto Proveedor: ${{ montoPagarProveedorUSD() | number:'1.2-2' }}
+              <span class="text-[10px] font-normal text-emerald-400/80 font-mono"> (Bs. {{ montoPagarProveedorBs() | number:'1.2-2' }})</span>
             </span>
           </div>
         </div>
@@ -323,7 +389,10 @@
                   </div>
                 </td>
                 <td class="py-3 text-center font-black text-white font-mono">{{ item.cantidad }}</td>
-                <td class="py-3 text-right font-bold text-emerald-400">${{ item.precioCostoUSD | number:'1.2-4' }}</td>
+                <td class="py-3 text-right">
+                  <div class="font-bold text-emerald-400">${{ item.precioCostoUSD | number:'1.2-4' }}</div>
+                  <div class="text-[9px] text-cyan-400 font-mono">Bs. {{ item.precioCostoBs | number:'1.2-2' }}</div>
+                </td>
                 <td class="py-3 text-center">
                   <span *ngIf="item.aplicaIva" class="text-[8px] font-black text-cyan-300 bg-cyan-500/10 border border-cyan-500/20 px-2 py-0.5 rounded">
                     16% IVA
@@ -332,7 +401,10 @@
                     EXENTO
                   </span>
                 </td>
-                <td class="py-3 text-right font-black text-white">${{ item.totalUSD | number:'1.2-2' }}</td>
+                <td class="py-3 text-right font-black">
+                  <div class="text-white">${{ item.totalUSD | number:'1.2-2' }}</div>
+                  <div class="text-[9px] text-cyan-300 font-mono">Bs. {{ item.totalBs | number:'1.2-2' }}</div>
+                </td>
                 <td class="py-3 text-center">
                   <button (click)="removeFromCart(idx)" class="text-rose-400 hover:text-rose-300 p-1">
                     <lucide-icon [name]="icons.Trash2" class="w-4 h-4"></lucide-icon>
@@ -352,7 +424,7 @@
         <div *ngIf="cart().length > 0" class="p-4 bg-black/40 border border-white/5 rounded-2xl space-y-3 animate-fade-in">
           <div class="flex items-center justify-between border-b border-white/5 pb-2">
             <span class="text-[10px] font-black uppercase tracking-wider text-slate-400">Desglose Fiscal de la Factura</span>
-            <span class="text-[10px] font-mono text-slate-400">Tasa BCV: Bs. {{ tasaOficial() | number:'1.2-2' }}</span>
+            <span class="text-[10px] font-mono text-cyan-300">Tasa Vinculada: {{ tasaCompra() | number:'1.2-4' }} Bs/$</span>
           </div>
 
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
@@ -521,11 +593,15 @@
               <td class="p-4">
                 <div class="font-black text-white">$ {{ orden.montoTotalUSD | number:'1.2-2' }}</div>
                 <div class="text-[9px] text-slate-400 font-bold">Bs. {{ orden.montoTotalBs | number:'1.2-2' }}</div>
+                <div *ngIf="orden.tasaCambio && orden.tasaCambio > 1" class="text-[8px] text-cyan-400 font-mono">&#64; {{ orden.tasaCambio | number:'1.2-4' }} Bs/$</div>
               </td>
               <td class="p-4 font-black text-emerald-400">$ {{ orden.totalAbonadoUSD | number:'1.2-2' }}</td>
               <td class="p-4">
                 <div [ngClass]="orden.saldoPendienteUSD > 0 ? 'text-amber-400' : 'text-slate-400'" class="font-black">
                   $ {{ orden.saldoPendienteUSD | number:'1.2-2' }}
+                </div>
+                <div *ngIf="orden.saldoPendienteBs" class="text-[9px] text-slate-400 font-bold">
+                  Bs. {{ orden.saldoPendienteBs | number:'1.2-2' }}
                 </div>
               </td>
               <td class="p-4">

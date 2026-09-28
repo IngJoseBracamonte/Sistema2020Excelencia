@@ -2509,6 +2509,12 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
                     b.Property<Guid?>("ProveedorId")
                         .HasColumnType("char(36)");
 
+                    b.Property<decimal>("TasaCambio")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)")
+                        .HasDefaultValue(1m);
+
                     b.HasKey("Id");
 
                     b.HasIndex("Estado");

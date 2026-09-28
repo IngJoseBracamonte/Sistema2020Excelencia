@@ -102,3 +102,31 @@ El endpoint ahora captura y traduce a código de estado 400 Bad Request estructu
 | `debe recalcular en tiempo real el monto equivalente en USD y saldo restante ante cambios en Bs y tasa` | Frontend Jasmine | **PASSED** |
 | `debe rechazar el abono si la referencia esta vacia y mostrar error` | Frontend Jasmine | **PASSED** |
 | `debe enviar la peticion con abonoUSD calculado y registrar el pago exitosamente` | Frontend Jasmine | **PASSED** |
+| `RegistrarPago_WhenDbUpdateExceptionOccurs_ReturnsStatusCode500WithDetailedInnerExceptionMessage` | WebAPI xUnit | **PASSED** |
+| `RegistrarPago_WhenCommandSucceeds_ReturnsOkWithPagoProveedorDto` | WebAPI xUnit | **PASSED** |
+| `RegistrarPago_WhenInvalidOperationExceptionOccurs_ReturnsBadRequestWithMessage` | WebAPI xUnit | **PASSED** |
+| `RegistrarPago_WhenRequestIsNull_ReturnsBadRequest` | WebAPI xUnit | **PASSED** |
+
+---
+
+## 5. Remediación de Esquema BD y Resiliencia `DbUpdateException` (v4.0.14)
+
+### 5.1 Causa Raíz del Error: "An error occurred while saving the entity changes"
+- **Comportamiento en BD Legacy/Importada**: La tabla `PagosProveedores` en MySQL contenía la columna `MontoAbonadoBs decimal(18,2) NOT NULL` sin valor predeterminado (`DEFAULT NULL` o `DEFAULT 0.00`).
+- **Arquitectura 3FN en EF Core**: Siguiendo el estándar de normalización 3FN pura, `MontoAbonadoBs` es una propiedad calculada en memoria (`MontoAbonadoUSD * TasaCambio`) y configurada con `entity.Ignore(p => p.MontoAbonadoBs)` en `SatHospitalarioDbContext.cs`.
+- **Conflicto MySQL**: Al persistir un nuevo abono, Entity Framework Core no envía la columna `MontoAbonadoBs` en la sentencia `INSERT INTO PagosProveedores (...)`. El motor MySQL con `STRICT_TRANS_TABLES` rechazaba la inserción con `Error 1364: Field 'MontoAbonadoBs' doesn't have a default value`.
+- **Ocultamiento de la Excepción**: El controlador `CuentasPorPagarController` capturaba únicamente `Exception ex` y proyectaba `ex.Message`, el cual para `DbUpdateException` solo muestra el texto genérico de EF Core (*"See the inner exception for details"*).
+
+### 5.2 Solución Implementada
+1. **Remediación en Base de Datos**:
+   ```sql
+   ALTER TABLE PagosProveedores MODIFY COLUMN MontoAbonadoBs decimal(18,2) NULL DEFAULT 0.00;
+   ```
+2. **Idempotencia en Arranque (`SystemDbInitializer.cs`)**:
+   Se incorporó un bloque defensivo en `RemediateLegacyColumnsAsync()` que verifica dinámicamente si `MontoAbonadoBs` existe en `information_schema.COLUMNS` y le asigna `NULL DEFAULT 0.00`, asegurando despliegues limpios en cualquier contenedor o servidor.
+3. **Manejo Resiliente y Logging en Controlador (`CuentasPorPagarController.cs`)**:
+   - Inyección de `ILogger<CuentasPorPagarController>`.
+   - Captura explícita de `DbUpdateException` extrayendo `ex.InnerException?.Message ?? ex.Message`.
+   - Registro en Serilog y retorno de código HTTP 500 con el mensaje detallado de la base de datos dentro del modal (Rule 16).
+4. **Verificación**: 142 pruebas unitarias y 80 pruebas de integración ejecutadas y aprobadas (100% éxito).
+

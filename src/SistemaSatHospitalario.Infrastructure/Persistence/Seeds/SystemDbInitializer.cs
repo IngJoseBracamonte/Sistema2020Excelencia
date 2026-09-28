@@ -238,6 +238,46 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
                             MODIFY COLUMN UsuarioId varchar(100) NULL DEFAULT NULL;
                     ");
 
+                    try
+                    {
+                        await _context.Database.ExecuteSqlRawAsync(@"
+                            SET @col_monto_bs = (SELECT COUNT(*) FROM information_schema.COLUMNS 
+                                WHERE TABLE_SCHEMA = DATABASE() 
+                                AND TABLE_NAME = 'PagosProveedores' 
+                                AND COLUMN_NAME = 'MontoAbonadoBs');
+                            SET @sql = IF(@col_monto_bs > 0, 
+                                'ALTER TABLE PagosProveedores MODIFY COLUMN MontoAbonadoBs decimal(18,2) NULL DEFAULT 0.00;', 
+                                'SELECT 1;');
+                            PREPARE stmt FROM @sql;
+                            EXECUTE stmt;
+                            DEALLOCATE PREPARE stmt;
+                        ");
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogWarning(ex, "Aviso durante la remediación de MontoAbonadoBs en PagosProveedores.");
+                    }
+
+                    try
+                    {
+                        await _context.Database.ExecuteSqlRawAsync(@"
+                            SET @col_tasa_orden = (SELECT COUNT(*) FROM information_schema.COLUMNS 
+                                WHERE TABLE_SCHEMA = DATABASE() 
+                                AND TABLE_NAME = 'OrdenesCompraInventario' 
+                                AND COLUMN_NAME = 'TasaCambio');
+                            SET @sql_tasa = IF(@col_tasa_orden = 0, 
+                                'ALTER TABLE OrdenesCompraInventario ADD COLUMN TasaCambio decimal(18,4) NOT NULL DEFAULT 1.0000;', 
+                                'SELECT 1;');
+                            PREPARE stmt_tasa FROM @sql_tasa;
+                            EXECUTE stmt_tasa;
+                            DEALLOCATE PREPARE stmt_tasa;
+                        ");
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogWarning(ex, "Aviso durante la verificación de TasaCambio en OrdenesCompraInventario.");
+                    }
+
                     await _context.Database.ExecuteSqlRawAsync(@"
                         ALTER TABLE ReservasTemporales 
                             MODIFY COLUMN UsuarioId longtext NULL DEFAULT NULL;

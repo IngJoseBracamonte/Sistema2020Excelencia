@@ -26,7 +26,10 @@ export interface OrdenCompraInventario {
   montoIvaUSD?: number;
   porcentajeRetencionIva?: number; // 0, 75 o 100
   montoIvaRetenidoUSD?: number;
+  tasaCambio?: number;
+  montoTotalFacturaBs?: number;
   montoTotalBs?: number;
+  saldoPendienteBs?: number;
   totalAbonadoUSD: number;
   saldoPendienteUSD: number;
   estado: 'PorPagar' | 'Pagado' | string;

@@ -2520,9 +2520,13 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Contexts
                 entity.Property(o => o.MontoTotalFacturaUSD).IsRequired().HasPrecision(18, 2).HasDefaultValue(0m);
                 entity.Property(o => o.Estado).IsRequired().HasMaxLength(50);
                 entity.Property(o => o.Observaciones).HasMaxLength(1000);
+                entity.Property(o => o.TasaCambio).IsRequired().HasPrecision(18, 4).HasDefaultValue(1m);
 
                 entity.Ignore(o => o.TotalAbonadoUSD);
                 entity.Ignore(o => o.SaldoPendienteUSD);
+                entity.Ignore(o => o.MontoTotalFacturaBs);
+                entity.Ignore(o => o.MontoTotalBs);
+                entity.Ignore(o => o.SaldoPendienteBs);
 
                 entity.HasOne(o => o.Proveedor)
                     .WithMany()

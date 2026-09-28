@@ -116,16 +116,28 @@ Se incluyó la migración `20260925050343_AddIvaAndRetencionesToOrdenCompraInven
 - `MontoIvaRetenidoUSD`
 - `MontoTotalFacturaUSD`
 
-### 3.3 Experiencia de Usuario Reactiva (`compras.component.ts` & `cuentas-por-pagar.component.ts`)
-- Configuración de IVA por renglón mediante toggle/checkbox con badge visual (verde para Exento, azul para Gravado 16%).
-- Preselección estándar de retención SENIAT (75%) con opción a 100% o 0%.
-- Tarjeta de resumen de liquidación fiscal con desglose en tiempo real:
-  - Base Imponible ($)
-  - Monto Exento ($)
-  - IVA Estimado ($)
-  - IVA a Retener ($)
-  - Total Factura ($)
-  - Saldo CxP Proveedor ($)
+### 3.4 Ingreso Multidivisa Resiliente (USD / Bs) y Tasa de Compra Vinculada (v4.0.14)
+Para permitir que los operadores de compras ingresen montos en Bolívares (Bs.) con su respectiva tasa de compra pactada con el proveedor:
+1. **Tasa de Compra Vinculada (`TasaCambio`)**:
+   - Persistida en `OrdenesCompraInventario.TasaCambio decimal(18,4) NOT NULL DEFAULT 1.0000`.
+   - Modificable en el encabezado de compra (inicializada por defecto con la tasa oficial del día).
+2. **Propiedades Calculadas en Memoria (3FN Pura)**:
+   - Siguiendo estrictamente la Tercera Forma Normal (3FN), no se duplican columnas estáticas en base de datos para los montos en Bs.
+   - La entidad `OrdenCompraInventario` expone:
+     - `MontoTotalFacturaBs => Math.Round(MontoTotalFacturaUSD * TasaCambio, 2)`
+     - `MontoTotalBs => Math.Round(MontoTotalUSD * TasaCambio, 2)`
+     - `SaldoPendienteBs => Math.Round(SaldoPendienteUSD * TasaCambio, 2)`
+   - Estas propiedades están configuradas con `builder.Entity<OrdenCompraInventario>().Ignore(...)` en EF Core.
+3. **Frontend Reactivo con Selector de Moneda y Live Badges**:
+   - Selector interactivo `[ 💵 Dólares ($) ]` / `[ 🇻🇪 Bolívares (Bs.) ]` en `ComprasComponent`.
+   - Conversión reactiva inmediata:
+     - Ingreso en Bs: calcula costo en USD (`Monto Bs / Tasa`) con badge en tiempo real `≈ $ X.XXXX USD`.
+     - Ingreso en USD: calcula costo en Bs (`Monto USD * Tasa`) con badge en tiempo real `≈ Bs. Y.YY`.
+   - Sanitización decimal tolerante (`.` y `,`) mediante `parseNumeric`.
+   - Muestreo dual en carrito de compras (Costo Unitario y Subtotal en USD y Bs.).
+4. **Trazabilidad de Auditoría Completa**:
+   - `MovimientoInsumo.Motivo` registra el costo unitario en USD, el costo equivalente en Bs y la tasa vinculada (`Bs. X @ Tasa: Y Bs/$`).
+   - `OrdenCompraInventario.Observaciones` almacena el desglose tributario, la tasa vinculada, el total de la factura en Bs y el neto por pagar en Bs.
 
 ---
 
@@ -133,7 +145,8 @@ Se incluyó la migración `20260925050343_AddIvaAndRetencionesToOrdenCompraInven
 
 | Capa | Componente / Suite | Casos Validados | Resultado |
 | :--- | :--- | :--- | :--- |
-| **Backend (Domain)** | `OrdenCompraInventarioIvaRetencionTests` | 5 pruebas (Retención 75% caso DROCAR, Retención 100%, 0%, Facturas Exentas, Abonos parciales y totales) | **PASSED (100%)** |
+| **Backend (Domain)** | `OrdenCompraInventarioIvaRetencionTests` | 7 pruebas (Retención 75% caso DROCAR, Retención 100%, 0%, Facturas Exentas, Abonos parciales y totales, Vinculación de `TasaCambio` y cálculos automáticos en Bs, Amortización con tasa) | **PASSED (100%)** |
 | **Backend (Application)** | `RegistrarPagoProveedorCommandHandlerTests` | 6 pruebas (Abonos parciales, Abonos totales, Validación de saldo, Validación de argumentos, DTO mapping) | **PASSED (100%)** |
-| **Frontend (Testing)** | `compras.component.spec.ts` | Pruebas de cálculo de IVA, retención, modal de abono, inputs numéricos bilingües y sanitización | **PASSED (100%)** |
-| **Verificación Terna** | CLI / Pipeline | 136 Unit Tests .NET superados, `tsc --noEmit` 0 errores, `npm run build` exitoso | **PASSED (100%)** |
+| **Backend (Integration)** | `InventoryAndReplenishmentIntegrationTests` | 3 pruebas E2E en MySQL (Compra con tasa vinculada, persistencia de `TasaCambio`, `MontoTotalBs`, `SaldoPendienteBs`, auditoría en kárdex) | **PASSED (100%)** |
+| **Frontend (Testing)** | `compras.component.spec.ts` | Pruebas de cálculo de IVA, retención, ingreso en Bs con conversión a USD, alternancia de selector de moneda, modal de abono, inputs numéricos y sanitización | **PASSED (100%)** |
+| **Verificación Terna** | CLI / Pipeline | 144 Unit Tests .NET (0 fallos), 80 Integration Tests (0 fallos), `tsc --noEmit` 0 errores, `npm run build` exitoso | **PASSED (100%)** |
