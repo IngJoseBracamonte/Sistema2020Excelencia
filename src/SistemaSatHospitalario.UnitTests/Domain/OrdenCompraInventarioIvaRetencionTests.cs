@@ -176,5 +176,30 @@ public class OrdenCompraInventarioIvaRetencionTests
         Assert.Equal(150.00m, orden.SaldoPendienteUSD);
         Assert.Equal(7500.00m, orden.SaldoPendienteBs);
     }
+
+    [Fact]
+    public void Constructor_ConPorcentajeIvaPersonalizado_CalculaMontoTotalYRetencionCorrectamente()
+    {
+        // Factura con Base 200 USD, Exento 50 USD, IVA 8% (16 USD), Retención 75% (12 USD)
+        // Total Factura: 266 USD. Neto Proveedor: 254 USD. Tasa vinculada: 60 Bs/$
+        decimal tasa = 60.00m;
+        var orden = new OrdenCompraInventario(
+            "FAC-IVA-8-TEST",
+            DateTime.Now,
+            new DesgloseTributario(
+                MontoBaseImponibleUSD: 200.00m,
+                MontoExentoUSD: 50.00m,
+                MontoIvaUSD: 16.00m,
+                PorcentajeRetencionIva: 75.00m),
+            tasaCambio: tasa
+        );
+
+        Assert.Equal(266.00m, orden.MontoTotalFacturaUSD);
+        Assert.Equal(12.00m, orden.MontoIvaRetenidoUSD);
+        Assert.Equal(254.00m, orden.MontoTotalUSD);
+        Assert.Equal(254.00m, orden.SaldoPendienteUSD);
+        Assert.Equal(15960.00m, orden.MontoTotalFacturaBs);
+        Assert.Equal(15240.00m, orden.MontoTotalBs);
+    }
 }
 

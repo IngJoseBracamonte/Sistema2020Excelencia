@@ -25,6 +25,7 @@ import {
   UserPlus,
   Phone,
   MapPin,
+  Info,
   X
 } from 'lucide-angular';
 
@@ -73,6 +74,7 @@ export class ComprasComponent implements OnInit {
   public newProveedorRazonSocial = signal<string>('');
   public newProveedorDireccion = signal<string>('');
   public newProveedorTelefono = signal<string>('');
+  public newProveedorRetencionIva = signal<number>(75.00);
   public isSavingProveedor = signal<boolean>(false);
 
   // Datos de Proveedor e Insumo
@@ -139,6 +141,7 @@ export class ComprasComponent implements OnInit {
     UserPlus,
     Phone,
     MapPin,
+    Info,
     X
   };
 
@@ -243,6 +246,14 @@ export class ComprasComponent implements OnInit {
 
   public montoPagarProveedorBs = computed(() => {
     return this.redondearDosDecimales(this.montoPagarProveedorUSD() * this.tasaCompra());
+  });
+
+  public ivaNoRetenidoUSD = computed(() => {
+    return this.redondearDosDecimales(Math.max(0, this.totalIvaUSD() - this.montoIvaRetenidoUSD()));
+  });
+
+  public ivaNoRetenidoBs = computed(() => {
+    return this.redondearDosDecimales(this.ivaNoRetenidoUSD() * this.tasaCompra());
   });
 
   public cartTotal = computed(() => {
@@ -356,6 +367,12 @@ export class ComprasComponent implements OnInit {
     this.proveedorNombreInput.set(prov.razonSocial);
     this.proveedorSearchTerm.set(`${prov.razonSocial} (${prov.rif})`);
     this.showProveedorDropdown.set(false);
+
+    // Auto-configurar retención predeterminada configurada para este proveedor
+    const ret = (prov.porcentajeRetencionIva !== undefined && prov.porcentajeRetencionIva !== null)
+      ? prov.porcentajeRetencionIva
+      : 75.00;
+    this.retencionIvaPorcentaje.set(ret);
   }
 
   clearSelectedProveedor() {
@@ -370,6 +387,7 @@ export class ComprasComponent implements OnInit {
     this.newProveedorRazonSocial.set('');
     this.newProveedorDireccion.set('');
     this.newProveedorTelefono.set('');
+    this.newProveedorRetencionIva.set(75.00);
     this.showNewProveedorModal.set(true);
   }
 
@@ -395,7 +413,8 @@ export class ComprasComponent implements OnInit {
       rif,
       razonSocial,
       direccion: this.newProveedorDireccion().trim() || undefined,
-      telefono: this.newProveedorTelefono().trim() || undefined
+      telefono: this.newProveedorTelefono().trim() || undefined,
+      porcentajeRetencionIva: this.newProveedorRetencionIva()
     }).subscribe({
       next: (newProv) => {
         this.isSavingProveedor.set(false);
@@ -511,6 +530,22 @@ export class ComprasComponent implements OnInit {
 
   public onPurchaseQtyChange(val: any): void {
     this.purchaseQty.set(this.parseNumeric(val));
+  }
+
+  public onPorcentajeIvaChange(val: any): void {
+    const parsed = this.parseNumeric(val);
+    this.purchasePorcentajeIva.set(parsed >= 0 ? parsed : 0);
+    this.purchaseAplicaIva.set(parsed > 0);
+  }
+
+  public setIvaExento(): void {
+    this.purchaseAplicaIva.set(false);
+    this.purchasePorcentajeIva.set(0);
+  }
+
+  public setIvaGravado(pct: number = 16.00): void {
+    this.purchaseAplicaIva.set(true);
+    this.purchasePorcentajeIva.set(pct > 0 ? pct : 16.00);
   }
 
   selectInsumo(insumo: Insumo) {

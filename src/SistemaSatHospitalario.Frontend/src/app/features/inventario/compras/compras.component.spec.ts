@@ -33,7 +33,8 @@ describe('ComprasComponent', () => {
       'getInsumos',
       'getPrincipiosActivos',
       'getProveedores',
-      'recordPurchase'
+      'recordPurchase',
+      'createProveedor'
     ]);
     mockCuentasService = jasmine.createSpyObj('CuentasPorPagarService', [
       'getOrdenes',
@@ -128,6 +129,44 @@ describe('ComprasComponent', () => {
     expect(cart[0].totalUSD).toBe(500);
   });
 
+  it('debe permitir ingresar una alicuota de IVA abierta o personalizada (ej. 8%) y persistirla en el renglon', () => {
+    component.selectedInsumo.set(mockInsumos[0]);
+    component.purchaseQty.set(10);
+    component.costMode.set('unitario');
+    component.purchaseCost.set(10.00); // Subtotal $100.00
+
+    // Establecer alícuota abierta 8%
+    component.setIvaGravado(8);
+    expect(component.purchaseAplicaIva()).toBeTrue();
+    expect(component.purchasePorcentajeIva()).toBe(8);
+
+    component.addToCart();
+
+    const cart = component.cart();
+    expect(cart).toHaveSize(1);
+    expect(cart[0].aplicaIva).toBeTrue();
+    expect(cart[0].porcentajeIva).toBe(8);
+    expect(cart[0].totalUSD).toBe(100.00);
+
+    // Verificar cálculo en resumen fiscal con alícuota 8%: IVA = 100 * 0.08 = $8.00
+    expect(component.baseImponibleGravadaUSD()).toBe(100.00);
+    expect(component.totalIvaUSD()).toBe(8.00);
+    expect(component.totalFacturaUSD()).toBe(108.00);
+  });
+
+  it('debe actualizar la tasa de compra tolerando formatos y recalculando costos', () => {
+    component.onTasaCompraChange('865,50');
+    expect(component.tasaCompra()).toBe(865.50);
+
+    component.onPorcentajeIvaChange('12.5');
+    expect(component.purchasePorcentajeIva()).toBe(12.5);
+    expect(component.purchaseAplicaIva()).toBeTrue();
+
+    component.setIvaExento();
+    expect(component.purchaseAplicaIva()).toBeFalse();
+    expect(component.purchasePorcentajeIva()).toBe(0);
+  });
+
   it('debe calcular con precision la base imponible, IVA, retencion SENIAT 75% y total a pagar proveedor', () => {
     // Escenario idéntico a factura DROCAR:
     // Item 1: Gravado $41.03
@@ -178,6 +217,83 @@ describe('ComprasComponent', () => {
     component.retencionIvaPorcentaje.set(0);
     expect(component.montoIvaRetenidoUSD()).toBe(0.00);
     expect(component.montoPagarProveedorUSD()).toBe(57.59);
+  });
+
+  describe('Modelo Híbrido de Retención SENIAT', () => {
+    it('debe precargar la retencion predeterminada del proveedor al seleccionarlo', () => {
+      const proveedorExento = {
+        id: 'prov-exento',
+        rif: 'J-00000000-1',
+        razonSocial: 'PROVEEDOR NO RETENCION',
+        porcentajeRetencionIva: 0.00
+      };
+
+      component.selectProveedor(proveedorExento);
+
+      expect(component.selectedProveedor()).toEqual(proveedorExento);
+      expect(component.retencionIvaPorcentaje()).toBe(0.00);
+
+      const proveedorEspecial = {
+        id: 'prov-100',
+        rif: 'J-11111111-2',
+        razonSocial: 'PROVEEDOR RETENCION 100',
+        porcentajeRetencionIva: 100.00
+      };
+
+      component.selectProveedor(proveedorEspecial);
+      expect(component.retencionIvaPorcentaje()).toBe(100.00);
+    });
+
+    it('debe asumir 75% si el proveedor no tiene porcentajeRetencionIva definido', () => {
+      const proveedorSinRet = {
+        id: 'prov-std',
+        rif: 'J-22222222-3',
+        razonSocial: 'PROVEEDOR ESTANDAR'
+      };
+
+      component.selectProveedor(proveedorSinRet);
+      expect(component.retencionIvaPorcentaje()).toBe(75.00);
+    });
+
+    it('debe enviar porcentajeRetencionIva al crear un nuevo proveedor', () => {
+      mockInventoryService.createProveedor.and.returnValue(of({
+        id: 'prov-new',
+        rif: 'J-55555555-5',
+        razonSocial: 'NUEVA DROGUERIA',
+        porcentajeRetencionIva: 100.00
+      }));
+
+      component.openNewProveedorModal();
+      component.newProveedorRif.set('J-55555555-5');
+      component.newProveedorRazonSocial.set('NUEVA DROGUERIA');
+      component.newProveedorRetencionIva.set(100.00);
+
+      component.saveNewProveedor();
+
+      expect(mockInventoryService.createProveedor).toHaveBeenCalledWith(
+        jasmine.objectContaining({
+          rif: 'J-55555555-5',
+          razonSocial: 'NUEVA DROGUERIA',
+          porcentajeRetencionIva: 100.00
+        })
+      );
+      expect(component.retencionIvaPorcentaje()).toBe(100.00);
+    });
+
+    it('debe permitir al operador cambiar puntualmente la retencion en la compra sin alterar la persistencia del proveedor', () => {
+      // Proveedor viene con 75%
+      component.selectProveedor({
+        id: 'prov-std',
+        rif: 'J-33333333-3',
+        razonSocial: 'PROVEEDOR NORMAL',
+        porcentajeRetencionIva: 75.00
+      });
+      expect(component.retencionIvaPorcentaje()).toBe(75.00);
+
+      // Operador decide cambiar a 0% para esta factura específica
+      component.retencionIvaPorcentaje.set(0);
+      expect(component.retencionIvaPorcentaje()).toBe(0);
+    });
   });
 
   it('debe permitir ingresar el costo en Bs con tasa de compra y calcular el costo en dolares', () => {

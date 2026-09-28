@@ -182,7 +182,7 @@ export class InventoryService {
     return this.http.get<Proveedor[]>(`${this.apiUrl}/proveedores`, { params });
   }
 
-  createProveedor(dto: { rif: string; razonSocial: string; direccion?: string; telefono?: string }): Observable<Proveedor> {
+  createProveedor(dto: { rif: string; razonSocial: string; direccion?: string; telefono?: string; porcentajeRetencionIva?: number }): Observable<Proveedor> {
     return this.http.post<Proveedor>(`${this.apiUrl}/proveedores`, dto);
   }
 

@@ -904,6 +904,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
 
             decimal totalBaseImponibleUSD = 0m;
             decimal totalExentoUSD = 0m;
+            decimal totalMontoIvaUSD = 0m;
 
             foreach (var item in dto.Items)
             {
@@ -921,9 +922,13 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
                 }
 
                 var subtotalItem = Math.Round(item.Cantidad * item.PrecioCostoUSD, 2);
-                if (item.AplicaIva)
+                var pctIva = item.AplicaIva ? (item.PorcentajeIva >= 0 ? item.PorcentajeIva : 16.00m) : 0m;
+                var ivaItem = Math.Round(subtotalItem * (pctIva / 100m), 2);
+
+                if (pctIva > 0)
                 {
                     totalBaseImponibleUSD += subtotalItem;
+                    totalMontoIvaUSD += ivaItem;
                 }
                 else
                 {
@@ -944,7 +949,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
                 stockSede.RegistrarMovimientoStock(item.Cantidad, insumo.PermiteFraccionamiento);
 
                 var descPres = !string.IsNullOrWhiteSpace(item.PresentacionCompra) ? $" [Pres: {item.PresentacionCompra.Trim()}]" : "";
-                var descIva = item.AplicaIva ? " [IVA 16%]" : " [Exento]";
+                var descIva = pctIva > 0 ? $" [IVA {pctIva:0.##}%]" : " [Exento]";
                 var tasa = (dto.TasaCambio.HasValue && dto.TasaCambio.Value > 0) ? dto.TasaCambio.Value : 1m;
                 var costoUnitBs = Math.Round(item.PrecioCostoUSD * tasa, 2);
                 var descTasa = tasa > 1m ? $" (Bs. {costoUnitBs:N2} @ Tasa: {tasa:N4} Bs/$)" : "";
@@ -969,7 +974,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
             {
                 var numFact = !string.IsNullOrWhiteSpace(dto.NumeroFactura) ? dto.NumeroFactura.Trim() : $"FAC-{DateTime.Now:yyyyMMddHHmmss}";
                 var retencion = dto.PorcentajeRetencionIva ?? 75.00m; // Default estándar SENIAT 75%
-                var montoIvaUSD = Math.Round(totalBaseImponibleUSD * 0.16m, 2);
+                var montoIvaUSD = totalMontoIvaUSD;
                 var tasa = (dto.TasaCambio.HasValue && dto.TasaCambio.Value > 0) ? dto.TasaCambio.Value : 1m;
 
                 var desglose = new DesgloseTributario(totalBaseImponibleUSD, totalExentoUSD, montoIvaUSD, retencion);
@@ -1038,7 +1043,11 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
                     return BadRequest(new { Message = $"Ya existe un proveedor registrado con el RIF {rifClean}." });
                 }
 
-                var proveedor = new SistemaSatHospitalario.Core.Domain.Entities.Admision.Proveedor(dto.RIF, dto.RazonSocial, dto.Direccion, dto.Telefono);
+                var retencion = (dto.PorcentajeRetencionIva.HasValue && dto.PorcentajeRetencionIva.Value >= 0 && dto.PorcentajeRetencionIva.Value <= 100)
+                    ? dto.PorcentajeRetencionIva.Value
+                    : 75.00m;
+
+                var proveedor = new SistemaSatHospitalario.Core.Domain.Entities.Admision.Proveedor(dto.RIF, dto.RazonSocial, dto.Direccion, dto.Telefono, retencion);
                 _context.Proveedores.Add(proveedor);
                 await _context.SaveChangesAsync(ct);
 
@@ -1188,6 +1197,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
         public string RazonSocial { get; set; } = string.Empty;
         public string? Direccion { get; set; }
         public string? Telefono { get; set; }
+        public decimal? PorcentajeRetencionIva { get; set; } = 75.00m;
     }
 
     public class CreateInsumoDto

@@ -137,7 +137,37 @@ Para permitir que los operadores de compras ingresen montos en Bolívares (Bs.) 
    - Muestreo dual en carrito de compras (Costo Unitario y Subtotal en USD y Bs.).
 4. **Trazabilidad de Auditoría Completa**:
    - `MovimientoInsumo.Motivo` registra el costo unitario en USD, el costo equivalente en Bs y la tasa vinculada (`Bs. X @ Tasa: Y Bs/$`).
-   - `OrdenCompraInventario.Observaciones` almacena el desglose tributario, la tasa vinculada, el total de la factura en Bs y el neto por pagar en Bs.
+### 3.5 Alícuotas de IVA Abiertas y Flexibles por Renglón & Tasa de Compra Histórica (v4.0.15)
+A partir de los requerimientos operativos de facturación de compras:
+1. **Alícuota de IVA Abierta y Editable por Renglón**:
+   - Se elimina la restricción de IVA fijado únicamente al 16%. El operador puede seleccionar alícuotas comunes (`16%`, `8%`) o escribir de forma totalmente libre cualquier alícuota numérica porcentual (`%`) directamente en el formulario.
+   - En el backend (`InventoryController.RecordPurchase`), cada renglón de compra computa su IVA con `item.PorcentajeIva >= 0 ? item.PorcentajeIva : 16.00m` si `AplicaIva` es verdadero, permitiendo facturas mixtas con insumos a diferentes alícuotas y exentos en una misma orden de compra.
+   - La trazabilidad del Kárdex (`MovimientoInsumo.Motivo`) refleja la alícuota específica aplicada: `[IVA 16%]`, `[IVA 8%]` o `[Exento]`.
+2. **Reubicación Ergonómica y Desvinculación de Tasa Oficial**:
+   - La tasa de compra se traslada a una tarjeta destacada directamente en la sección operativa de carga de renglones, mejorando su visibilidad y contraste.
+   - Se remueve la etiqueta de "Tasa Oficial" para permitir el registro natural de compras de días anteriores o negociadas con tasas históricas diferentes a la tasa del día actual.
+
+### 3.6 Modelo Híbrido de Retención de IVA SENIAT por Proveedor y en Compra (v4.0.16)
+Siguiendo las mejores prácticas de sistemas ERP hospitalarios y la providencia administrativa del SENIAT:
+1. **Configuración Predeterminada en Catálogo de Proveedores**:
+   - La entidad `Proveedor` persiste `PorcentajeRetencionIva decimal(18,2) NOT NULL DEFAULT 75.00`.
+   - El modal de creación de proveedores (`openNewProveedorModal`) permite asignar su régimen habitual (`75% General`, `0% Sin Retención`, `100% Total`).
+2. **Precarga Reactiva en el Formulario de Compra**:
+   - Al seleccionar un proveedor en el autocompletado (`selectProveedor`), el sistema precarga automáticamente su régimen predeterminado en `retencionIvaPorcentaje`.
+3. **Ergonomía UI & Punto de Decisión Final**:
+   - El formulario del panel izquierdo queda completamente despejado, enfocado únicamente en la carga de ítems (Insumo -> Tasa -> Costo -> Alícuota -> Agregar a lista).
+   - El bloque completo de Retención SENIAT y explicación de liquidación fiscal se ubica en el **panel derecho, inmediatamente encima del botón `CONFIRMAR & PROCESAR INGRESO DE COMPRAS`**.
+   - El operador puede verificar el cálculo de la factura y ajustar la retención con un solo clic si esa factura específica amerita una alícuota diferente, visualizando de inmediato el desglose didáctico antes de guardar.
+
+### 3.7 Refinamiento Geométrico Rectangular, Alineación y Stacking Context (v4.0.17)
+1. **Alineación Simétrica y Formas Rectangulares**:
+   - Reemplazo de geometrías tipo cápsula/píldora por rectángulos nítidos (`rounded-lg`, `rounded-md`) y sombras interiores consistentes (`shadow-inner`).
+   - Emparejamiento milimétrico de alturas entre la columna de Kárdex y la columna de Costo (`h-11`), integrando un indicador inferior de Unidad de Medida que alinea perfectamente con el badge reactivo de conversión multidivisa (`≈ $ USD` / `≈ Bs.`).
+   - Reorganización de alícuotas y regímenes de IVA en cuadrícula simétrica de 2 columnas (`whitespace-nowrap`), garantizando legibilidad total sin quiebres de texto.
+   - Limpieza del encabezado principal eliminando leyendas redundantes y despejando la cabecera de la lista de ítems a recibir.
+2. **Jerarquía Visual de Capas (Stacking Context en CSS)**:
+   - Se corrigió la precedencia visual en `user-layout.component.ts` asignando `relative z-30` a la barra superior `<header>` y normalizando el contenedor de contenido a `z-auto` (`relative`), eliminando el problema por el cual el panel de notificaciones quedaba atrapado detrás del cuerpo de la página.
+   - En `notification-center.component.ts`, el overlay de captura de clics exteriores se ajustó a `z-[200]` y el dropdown a `z-[250]`, garantizando que flote siempre al frente en todos los módulos del sistema.
 
 ---
 
@@ -145,8 +175,10 @@ Para permitir que los operadores de compras ingresen montos en Bolívares (Bs.) 
 
 | Capa | Componente / Suite | Casos Validados | Resultado |
 | :--- | :--- | :--- | :--- |
-| **Backend (Domain)** | `OrdenCompraInventarioIvaRetencionTests` | 7 pruebas (Retención 75% caso DROCAR, Retención 100%, 0%, Facturas Exentas, Abonos parciales y totales, Vinculación de `TasaCambio` y cálculos automáticos en Bs, Amortización con tasa) | **PASSED (100%)** |
+| **Backend (Domain)** | `ProveedorRetencionTests` | 4 pruebas (Valores por defecto 75%, Valores personalizados 0% y 100%, Validación de rango 0-100%, Actualización de porcentaje) | **PASSED (100%)** |
+| **Backend (Domain)** | `OrdenCompraInventarioIvaRetencionTests` | 8 pruebas (Retención 75% caso DROCAR, Retención 100%, 0%, Facturas Exentas, Alícuota personalizada de IVA (8%), Abonos parciales y totales, Vinculación de `TasaCambio` y cálculos automáticos en Bs, Amortización con tasa) | **PASSED (100%)** |
 | **Backend (Application)** | `RegistrarPagoProveedorCommandHandlerTests` | 6 pruebas (Abonos parciales, Abonos totales, Validación de saldo, Validación de argumentos, DTO mapping) | **PASSED (100%)** |
 | **Backend (Integration)** | `InventoryAndReplenishmentIntegrationTests` | 3 pruebas E2E en MySQL (Compra con tasa vinculada, persistencia de `TasaCambio`, `MontoTotalBs`, `SaldoPendienteBs`, auditoría en kárdex) | **PASSED (100%)** |
-| **Frontend (Testing)** | `compras.component.spec.ts` | Pruebas de cálculo de IVA, retención, ingreso en Bs con conversión a USD, alternancia de selector de moneda, modal de abono, inputs numéricos y sanitización | **PASSED (100%)** |
-| **Verificación Terna** | CLI / Pipeline | 144 Unit Tests .NET (0 fallos), 80 Integration Tests (0 fallos), `tsc --noEmit` 0 errores, `npm run build` exitoso | **PASSED (100%)** |
+| **Frontend (Testing)** | `compras.component.spec.ts` | 13 pruebas (Modelo híbrido de retención por proveedor, creación con retención, anulación contextual en compra, alícuotas abiertas, cálculo de IVA general y 8%, retención SENIAT, ingreso en Bs con conversión a USD, alternancia de selector de moneda, modal de abono y sanitización) | **PASSED (100%)** |
+| **Verificación Terna** | CLI / Pipeline | 151 Unit Tests .NET (0 fallos), Pruebas de Integración (0 fallos), `tsc --noEmit` 0 errores, `npm run build` exitoso | **PASSED (100%)** |
+

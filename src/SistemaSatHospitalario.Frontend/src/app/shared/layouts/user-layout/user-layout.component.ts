@@ -45,7 +45,7 @@ import { LucideAngularModule, Menu, X } from 'lucide-angular';
       <!-- Main Content Area -->
       <main class="flex-1 flex flex-col min-w-0 overflow-hidden relative">
         <!-- Top Bar / Header -->
-        <header class="h-14 sm:h-16 flex items-center justify-between px-3 sm:px-6 md:px-8 bg-surface/50 backdrop-blur-md border-b border-white/5 z-10">
+        <header class="h-14 sm:h-16 flex items-center justify-between px-3 sm:px-6 md:px-8 bg-surface/50 backdrop-blur-md border-b border-white/5 relative z-30">
           <div class="flex items-center gap-3">
             <!-- Botón para esconder/mostrar Sidebar (Móvil, Tablet y Desktop) -->
             <button (click)="layoutService.toggle()"
@@ -72,7 +72,7 @@ import { LucideAngularModule, Menu, X } from 'lucide-angular';
         </header>
         
         <!-- Vista de contenido con scroll -->
-        <div class="flex-1 overflow-y-auto pt-2 sm:pt-4 px-2 sm:px-4 md:px-6 pb-6 relative z-20">
+        <div class="flex-1 overflow-y-auto pt-2 sm:pt-4 px-2 sm:px-4 md:px-6 pb-6 relative">
           <div class="max-w-7xl mx-auto animate-fade-in-up">
             <router-outlet></router-outlet>
           </div>

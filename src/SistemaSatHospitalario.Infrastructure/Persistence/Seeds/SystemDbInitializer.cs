@@ -278,6 +278,26 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
                         _logger.LogWarning(ex, "Aviso durante la verificación de TasaCambio en OrdenesCompraInventario.");
                     }
 
+                    try
+                    {
+                        await _context.Database.ExecuteSqlRawAsync(@"
+                            SET @col_ret_prov = (SELECT COUNT(*) FROM information_schema.COLUMNS 
+                                WHERE TABLE_SCHEMA = DATABASE() 
+                                AND TABLE_NAME = 'Proveedores' 
+                                AND COLUMN_NAME = 'PorcentajeRetencionIva');
+                            SET @sql_ret_prov = IF(@col_ret_prov = 0, 
+                                'ALTER TABLE Proveedores ADD COLUMN PorcentajeRetencionIva decimal(18,2) NOT NULL DEFAULT 75.00;', 
+                                'SELECT 1;');
+                            PREPARE stmt_ret_prov FROM @sql_ret_prov;
+                            EXECUTE stmt_ret_prov;
+                            DEALLOCATE PREPARE stmt_ret_prov;
+                        ");
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogWarning(ex, "Aviso durante la verificación de PorcentajeRetencionIva en Proveedores.");
+                    }
+
                     await _context.Database.ExecuteSqlRawAsync(@"
                         ALTER TABLE ReservasTemporales 
                             MODIFY COLUMN UsuarioId longtext NULL DEFAULT NULL;

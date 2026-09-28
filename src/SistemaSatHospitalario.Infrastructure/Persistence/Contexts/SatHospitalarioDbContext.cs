@@ -2580,6 +2580,7 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Contexts
                 entity.Property(p => p.RazonSocial).IsRequired().HasMaxLength(200);
                 entity.Property(p => p.Direccion).HasMaxLength(500);
                 entity.Property(p => p.Telefono).HasMaxLength(50);
+                entity.Property(p => p.PorcentajeRetencionIva).HasPrecision(18, 2).HasDefaultValue(75.00m);
                 entity.Property(p => p.Activo).IsRequired().HasDefaultValue(true);
                 entity.Property(p => p.FechaRegistro).IsRequired();
 
