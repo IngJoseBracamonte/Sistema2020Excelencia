@@ -369,9 +369,7 @@ export class ComprasComponent implements OnInit {
     this.showProveedorDropdown.set(false);
 
     // Auto-configurar retención predeterminada configurada para este proveedor
-    const ret = (prov.porcentajeRetencionIva !== undefined && prov.porcentajeRetencionIva !== null)
-      ? prov.porcentajeRetencionIva
-      : 75.00;
+    const ret = prov.porcentajeRetencionIva ?? 75.00;
     this.retencionIvaPorcentaje.set(ret);
   }
 
@@ -534,7 +532,7 @@ export class ComprasComponent implements OnInit {
 
   public onPorcentajeIvaChange(val: any): void {
     const parsed = this.parseNumeric(val);
-    this.purchasePorcentajeIva.set(parsed >= 0 ? parsed : 0);
+    this.purchasePorcentajeIva.set(Math.max(0, parsed));
     this.purchaseAplicaIva.set(parsed > 0);
   }
 

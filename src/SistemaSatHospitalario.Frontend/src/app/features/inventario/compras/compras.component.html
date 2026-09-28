@@ -263,10 +263,12 @@
         <!-- Columna 1: Cantidad Kárdex -->
         <div class="p-3 bg-black/40 border border-white/10 rounded-xl flex flex-col justify-between">
           <div>
-            <label class="text-[10px] font-black uppercase tracking-wider text-slate-300 block mb-1.5 h-4 truncate">
+            <label for="comprasCantidadKardexInput" class="text-[10px] font-black uppercase tracking-wider text-slate-300 block mb-1.5 h-4 truncate">
               Cant. Kárdex (Unidades)
             </label>
-            <input aria-label="Cantidad Kardex" 
+            <input 
+              id="comprasCantidadKardexInput"
+              aria-label="Cantidad Kardex" 
               type="text"
               [ngModel]="purchaseQty()"
               (ngModelChange)="onPurchaseQtyChange($event)"
@@ -286,11 +288,13 @@
         <div class="p-3 bg-black/40 border rounded-xl flex flex-col justify-between"
           [ngClass]="currencyMode() === 'BS' ? 'border-cyan-500/30' : 'border-white/10'">
           <div>
-            <label class="text-[10px] font-black uppercase tracking-wider block mb-1.5 h-4 truncate"
+            <label for="comprasCostoRenglonInput" class="text-[10px] font-black uppercase tracking-wider block mb-1.5 h-4 truncate"
               [ngClass]="currencyMode() === 'BS' ? 'text-cyan-400' : 'text-emerald-400'">
               {{ costMode() === 'total' ? 'Costo Total' : 'Costo Unitario' }} ({{ currencyMode() === 'BS' ? 'Bs.' : '$ USD' }})
             </label>
-            <input aria-label="Costo del renglón de compra" 
+            <input 
+              id="comprasCostoRenglonInput"
+              aria-label="Costo del renglón de compra" 
               type="text"
               [ngModel]="purchaseCost()"
               (ngModelChange)="onPurchaseCostChange($event)"
