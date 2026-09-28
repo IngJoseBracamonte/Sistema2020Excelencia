@@ -922,7 +922,11 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
                 }
 
                 var subtotalItem = Math.Round(item.Cantidad * item.PrecioCostoUSD, 2);
-                var pctIva = item.AplicaIva ? (item.PorcentajeIva >= 0 ? item.PorcentajeIva : 16.00m) : 0m;
+                decimal pctIva = 0m;
+                if (item.AplicaIva)
+                {
+                    pctIva = item.PorcentajeIva >= 0 ? item.PorcentajeIva : 16.00m;
+                }
                 var ivaItem = Math.Round(subtotalItem * (pctIva / 100m), 2);
 
                 if (pctIva > 0)

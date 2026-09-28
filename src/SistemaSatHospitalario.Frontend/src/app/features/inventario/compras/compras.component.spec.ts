@@ -294,6 +294,58 @@ describe('ComprasComponent', () => {
       component.retencionIvaPorcentaje.set(0);
       expect(component.retencionIvaPorcentaje()).toBe(0);
     });
+
+    it('debe colocar 0% de retencion automaticamente al pulsar la opcion de Exento para no confundir a los auxiliares', () => {
+      component.retencionIvaPorcentaje.set(75.00);
+      component.setIvaExento();
+
+      expect(component.purchaseAplicaIva()).toBeFalse();
+      expect(component.purchasePorcentajeIva()).toBe(0);
+      expect(component.retencionIvaPorcentaje()).toBe(0);
+    });
+
+    it('debe restaurar la retencion del proveedor si se cambia a Con IVA (Gravado)', () => {
+      component.selectProveedor({
+        id: 'prov-75',
+        rif: 'J-44444444-4',
+        razonSocial: 'PROVEEDOR CON IVA',
+        porcentajeRetencionIva: 75.00
+      });
+      component.setIvaExento();
+      expect(component.retencionIvaPorcentaje()).toBe(0);
+
+      component.setIvaGravado(16);
+      expect(component.purchaseAplicaIva()).toBeTrue();
+      expect(component.purchasePorcentajeIva()).toBe(16);
+      expect(component.retencionIvaPorcentaje()).toBe(75.00);
+    });
+
+    it('debe enviar 0% de retencion al backend si la factura es totalmente exenta aunque la retencion tuviese otro valor', () => {
+      component.cart.set([
+        {
+          insumoId: 'ins-exento',
+          codigo: 'MED-EX',
+          nombre: 'Solucion Fisiologica',
+          cantidad: 10,
+          precioCostoUSD: 2.00,
+          totalUSD: 20.00,
+          precioCostoBs: 1000.00,
+          totalBs: 10000.00,
+          aplicaIva: false,
+          porcentajeIva: 0
+        }
+      ]);
+      expect(component.totalIvaUSD()).toBe(0);
+
+      component.retencionIvaPorcentaje.set(75);
+      component.submitPurchase();
+
+      expect(mockInventoryService.recordPurchase).toHaveBeenCalledWith(
+        jasmine.objectContaining({
+          porcentajeRetencionIva: 0
+        })
+      );
+    });
   });
 
   it('debe permitir ingresar el costo en Bs con tasa de compra y calcular el costo en dolares', () => {
