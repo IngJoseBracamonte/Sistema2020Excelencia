@@ -420,7 +420,7 @@ export class EnfermeriaComponent implements OnInit {
 
   public isQuantityExceedingStock = computed<boolean>(() => {
     const service = this.selectedService();
-    if (!service || !service.esInventariable) return false;
+    if (!service?.esInventariable) return false;
     const stock = this.selectedServiceStockDisponible();
     return this.fastChargeQuantity() > stock;
   });

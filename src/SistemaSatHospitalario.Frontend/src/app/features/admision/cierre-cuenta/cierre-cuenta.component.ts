@@ -305,7 +305,7 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
 
   public selectedServiceStockDisponible = computed<number>(() => {
     const service = this.selectedService();
-    if (!service || !service.esInventariable) return 999999;
+    if (!service?.esInventariable) return 999999;
     const inCart = this.cartItems()
       .filter(i => String(i.servicioId) === String(service.id))
       .reduce((acc, i) => acc + i.cantidad, 0);
@@ -315,7 +315,7 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
 
   public isQuantityExceedingStock = computed<boolean>(() => {
     const service = this.selectedService();
-    if (!service || !service.esInventariable) return false;
+    if (!service?.esInventariable) return false;
     const mode = this.activeStepperMode();
     if (mode !== 'medicamento' && mode !== 'procedimiento') return false;
     const requested = Number(this.fastChargeQuantity() || 0);

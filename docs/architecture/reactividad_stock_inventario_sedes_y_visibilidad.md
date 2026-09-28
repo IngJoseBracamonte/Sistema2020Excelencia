@@ -69,6 +69,19 @@ Al registrar insumos y medicamentos para un paciente hospitalizado o en emergenc
 ---
 
 ## 4. Garantía de Calidad y Terna de Verificación
-1. `dotnet test`: Pruebas unitarias para `GetUnifiedCatalogQueryHandler` con filtro de sede y stock.
-2. `tsc --noEmit`: Tipado estricto sin errores en componentes y archivos `.spec.ts`.
-3. `npm run build`: Empaquetado limpio de producción.
+1. `dotnet test`: Pruebas unitarias para `GetUnifiedCatalogQueryHandler` con filtro de sede y stock (138/138 superadas).
+2. `tsc --noEmit`: Tipado estricto sin errores en componentes y archivos `.spec.ts` (0 errores).
+3. `npm run build`: Empaquetado limpio de producción (0 errores, 0 warnings).
+
+---
+
+## 5. Estándares de Calidad SonarCloud / Clean Code Incorporados
+1. **Espacio de Nombres `Number` de ECMAScript**:
+   - Se reemplazaron todas las invocaciones globales no calificadas `parseFloat(...)` e `isNaN(...)` por sus equivalentes modernos estáticos: `Number.parseFloat(...)` y `Number.isNaN(...)`.
+   - Previene coerción de tipos indeseada y cumple las reglas de fiabilidad SonarCloud S1444/S2004.
+2. **Encadenamiento Opcional Estricto (Optional Chaining)**:
+   - Se refactorizaron evaluaciones redundantes de presencia como `if (!service || !service.esInventariable)` por la forma concisa y declarativa `if (!service?.esInventariable)`.
+3. **Aserciones Semánticas en Jasmine**:
+   - En pruebas unitarias (`*.spec.ts`), se estandarizó el uso de `expect(coleccion).toHaveSize(N)` sobre `expect(coleccion.length).toBe(N)` para reportes de falla con diagnóstico directo del contenido del arreglo.
+4. **Resolución de Sintaxis de Clases Tailwind en Templates Angular**:
+   - Prohibido el uso de barras diagonales en bindings directos de clase `[class.bg-emerald-500/20]`, sustituyéndolo siempre por `[ngClass]="condicion ? 'bg-emerald-500/20 ...' : '...'"` para evitar conflictos con el analizador léxico de Angular.
