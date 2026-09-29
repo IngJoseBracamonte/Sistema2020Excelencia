@@ -199,9 +199,9 @@ export class CatalogItem extends BasePricedItem {
 export function isConsultationItem(item: any): boolean {
   if (!item) return false;
 
-  // 1. Si es función o getter evaluado
-  if (typeof item.isConsultation === 'function') {
-    return item.isConsultation();
+  // 1. Si el objeto plano tiene un valor booleano propio asignado (sin disparar getters del prototipo)
+  if (Object.prototype.hasOwnProperty.call(item, 'isConsultation') && typeof item.isConsultation === 'boolean') {
+    return item.isConsultation;
   }
 
   // 2. Clasificación canónica por Enum o Categoría de Dominio (3FN / DB-Driven)

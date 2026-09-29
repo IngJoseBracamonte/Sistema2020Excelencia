@@ -57,4 +57,35 @@ describe('PricedItem Model & isConsultationItem (TDD First)', () => {
     expect(isConsultationItem(null)).toBe(false);
     expect(isConsultationItem(undefined)).toBe(false);
   });
+
+  it('no debe producir recursión infinita (Maximum call stack size exceeded) al instanciar CatalogItem sin honorarioUsd', () => {
+    expect(() => {
+      const item = new CatalogItem({
+        id: '123',
+        codigo: 'MED-TEST',
+        descripcion: 'Servicio Prueba',
+        precioUsd: 15,
+        tipo: 'SERVICIO',
+        honorarioBase: 5
+      });
+      expect(item.id).toBe('123');
+      expect(item.isConsultation).toBe(false);
+    }).not.toThrow();
+  });
+
+  it('debe instanciar múltiples CatalogItems mapeados desde un catálogo unificado sin errores de stack', () => {
+    const rawItems = [
+      { id: '1', codigo: 'S1', descripcion: 'Consulta General', tipoServicioId: TipoServicioEnum.Medico, categoryId: 1, precioUsd: 25 },
+      { id: '2', codigo: 'S2', descripcion: 'Insumo Gasa', tipoServicioId: TipoServicioEnum.Insumo, requiereInventario: true, precioUsd: 2 },
+      { id: '3', codigo: 'S3', descripcion: 'Perfil 20', tipoServicioId: TipoServicioEnum.Laboratorio, categoryId: 2, precioUsd: 35 }
+    ];
+
+    expect(() => {
+      const catalog = rawItems.map(raw => new CatalogItem(raw));
+      expect(catalog).toHaveSize(3);
+      expect(catalog[0].isConsultation).toBe(true);
+      expect(catalog[1].isConsultation).toBe(false);
+      expect(catalog[2].isConsultation).toBe(false);
+    }).not.toThrow();
+  });
 });
