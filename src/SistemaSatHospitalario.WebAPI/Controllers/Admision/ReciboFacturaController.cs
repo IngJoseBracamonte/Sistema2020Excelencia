@@ -30,39 +30,25 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
         [HttpPost("RegistrarPagoMultidivisa")]
         public async Task<IActionResult> RegistrarPago([FromBody] RegistrarReciboFacturaCommand command)
         {
-            try
-            {
-                // Enriquecimiento de Auditoría (V15.0)
-                command.CajeroUserId = User.Identity?.Name ?? "Sistama";
-                
-                var idRecibo = await _mediator.Send(command);
-                return Ok(new 
-                { 
-                    Message = "El pago multidivisa ha sido asimilado, los saldos se registraron a la Orden y Caja en sesión.", 
-                    ReciboId = idRecibo 
-                });
-            }
-            catch (Exception ex)
-            {
-                return BadRequest(new { Error = ex.Message });
-            }
+            // Enriquecimiento de Auditoría (V15.0)
+            command.CajeroUserId = User.Identity?.Name ?? "Sistama";
+            
+            var idRecibo = await _mediator.Send(command);
+            return Ok(new 
+            { 
+                Message = "El pago multidivisa ha sido asimilado, los saldos se registraron a la Orden y Caja en sesión.", 
+                ReciboId = idRecibo 
+            });
         }
 
         [HttpPost("EmitirFactura")]
         [Authorize(Roles = "Admin,Administrador,Cajero")]
         public async Task<IActionResult> EmitirFactura([FromBody] EmitirFacturaFiscalCommand command)
         {
-            try
-            {
-                command.UsuarioEmision = _currentUserService.UserId;
-                var result = await _mediator.Send(command);
-                if (result) return Ok(new { Message = "Factura emitida formalmente." });
-                return BadRequest(new { Error = "No se pudo emitir la factura." });
-            }
-            catch (Exception ex)
-            {
-                return BadRequest(new { Error = ex.Message });
-            }
+            command.UsuarioEmision = _currentUserService.UserId;
+            var result = await _mediator.Send(command);
+            if (result) return Ok(new { Message = "Factura emitida formalmente." });
+            return BadRequest(new { Error = "No se pudo emitir la factura." });
         }
 
         [HttpGet("{id}/Print")]
@@ -91,15 +77,8 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
         [HttpPost("GeneratePdf")]
         public IActionResult GeneratePdf([FromBody] ReciboPdfDto data)
         {
-            try
-            {
-                var pdfBytes = _pdfService.GenerarReciboPdf(data);
-                return File(pdfBytes, "application/pdf", "Recibo_Prueba.pdf");
-            }
-            catch (Exception ex)
-            {
-                return BadRequest(new { Error = ex.Message });
-            }
+            var pdfBytes = _pdfService.GenerarReciboPdf(data);
+            return File(pdfBytes, "application/pdf", "Recibo_Prueba.pdf");
         }
 
         [HttpGet("MonitoringOrders")]

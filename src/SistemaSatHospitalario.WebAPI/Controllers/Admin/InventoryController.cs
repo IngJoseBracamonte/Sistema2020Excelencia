@@ -376,23 +376,15 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
             [FromQuery] DateTime? fechaHasta,
             CancellationToken ct)
         {
-            try
+            var query = new GetKardexQuery
             {
-                var query = new GetKardexQuery
-                {
-                    SedeId = sedeId,
-                    InsumoId = insumoId,
-                    FechaDesde = fechaDesde,
-                    FechaHasta = fechaHasta
-                };
-                var result = await _mediator.Send(query, ct);
-                return Ok(result);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error al obtener reporte de Kárdex. SedeId: {SedeId}, InsumoId: {InsumoId}, FechaDesde: {FechaDesde}, FechaHasta: {FechaHasta}", sedeId, insumoId, fechaDesde, fechaHasta);
-                return StatusCode(500, new { message = "Error al procesar la consulta de Kárdex.", error = ex.Message });
-            }
+                SedeId = sedeId,
+                InsumoId = insumoId,
+                FechaDesde = fechaDesde,
+                FechaHasta = fechaHasta
+            };
+            var result = await _mediator.Send(query, ct);
+            return Ok(result);
         }
 
         [HttpPost("insumos")]
@@ -730,16 +722,9 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
             var pa = await _context.PrincipiosActivos.FirstOrDefaultAsync(p => p.Id == dto.PrincipioActivoId, ct);
             if (pa == null) return BadRequest(new { Message = "Principio activo no encontrado." });
 
-            try
-            {
-                insumo.AgregarPrincipioActivo(pa, dto.Concentracion);
-                await _context.SaveChangesAsync(ct);
-                return Ok(new { Success = true });
-            }
-            catch (Exception ex)
-            {
-                return BadRequest(new { Message = ex.Message });
-            }
+            insumo.AgregarPrincipioActivo(pa, dto.Concentracion);
+            await _context.SaveChangesAsync(ct);
+            return Ok(new { Success = true });
         }
 
         [HttpDelete("insumos/{id}/principios-activos/{paId}")]
@@ -761,39 +746,25 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
         [HttpPost("descarte")]
         public async Task<IActionResult> RegistrarDescarte([FromBody] RegistrarDescarteRequestDto dto, CancellationToken ct)
         {
-            try
+            var command = new RegistrarDescarteCommand
             {
-                var command = new RegistrarDescarteCommand
-                {
-                    InsumoId = dto.InsumoId,
-                    SedeId = dto.SedeId,
-                    Cantidad = dto.Cantidad,
-                    Motivo = dto.Motivo,
-                    Usuario = User.Identity?.Name ?? "System"
-                };
+                InsumoId = dto.InsumoId,
+                SedeId = dto.SedeId,
+                Cantidad = dto.Cantidad,
+                Motivo = dto.Motivo,
+                Usuario = User.Identity?.Name ?? "System"
+            };
 
-                await _mediator.Send(command, ct);
-                return Ok(new { Success = true });
-            }
-            catch (Exception ex)
-            {
-                return BadRequest(new { Message = ex.Message });
-            }
+            await _mediator.Send(command, ct);
+            return Ok(new { Success = true });
         }
 
         [HttpPost("envio-subarea")]
         public async Task<IActionResult> EnviarASubArea([FromBody] EnviarASubAreaCommand command, CancellationToken ct)
         {
-            try
-            {
-                command.Usuario = User.Identity?.Name ?? command.Usuario ?? "System";
-                var result = await _mediator.Send(command, ct);
-                return Ok(result);
-            }
-            catch (Exception ex)
-            {
-                return BadRequest(new { Message = ex.Message });
-            }
+            command.Usuario = User.Identity?.Name ?? command.Usuario ?? "System";
+            var result = await _mediator.Send(command, ct);
+            return Ok(result);
         }
 
         [HttpGet("movimientos")]
@@ -1165,25 +1136,18 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
             if (!tipoMov.HasValue)
                 return BadRequest(new { Message = $"El tipo de movimiento '{dto.TipoMovimiento}' no es válido." });
 
-            try
-            {
-                await _inventoryService.RecordMovementAsync(
-                    dto.InsumoId,
-                    dto.SedeId,
-                    tipoMov.Value.ToString(),
-                    dto.CantidadOriginal,
-                    dto.UnidadMedidaOriginal,
-                    _currentUserService.UserId,
-                    dto.Motivo ?? string.Empty,
-                    ct
-                );
+            await _inventoryService.RecordMovementAsync(
+                dto.InsumoId,
+                dto.SedeId,
+                tipoMov.Value.ToString(),
+                dto.CantidadOriginal,
+                dto.UnidadMedidaOriginal,
+                _currentUserService.UserId,
+                dto.Motivo ?? string.Empty,
+                ct
+            );
 
-                return Ok(new { Success = true, Message = "Movimiento registrado exitosamente." });
-            }
-            catch (Exception ex)
-            {
-                return BadRequest(new { Message = ex.Message });
-            }
+            return Ok(new { Success = true, Message = "Movimiento registrado exitosamente." });
         }
     }
 

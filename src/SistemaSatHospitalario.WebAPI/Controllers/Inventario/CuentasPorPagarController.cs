@@ -60,35 +60,8 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Inventario
                 Observaciones = request.Observaciones
             };
 
-            try
-            {
-                var result = await _mediator.Send(command);
-                return Ok(result);
-            }
-            catch (InvalidOperationException ex)
-            {
-                return BadRequest(new { message = ex.Message });
-            }
-            catch (ArgumentOutOfRangeException ex)
-            {
-                return BadRequest(new { message = ex.Message });
-            }
-            catch (ArgumentException ex)
-            {
-                return BadRequest(new { message = ex.Message });
-            }
-            catch (DbUpdateException ex)
-            {
-                var details = ex.InnerException?.Message ?? ex.Message;
-                _logger.LogError(ex, "Error de base de datos al registrar pago a proveedor: {Details}", details);
-                return StatusCode(500, new { message = $"Error de base de datos al procesar el pago: {details}" });
-            }
-            catch (Exception ex)
-            {
-                var details = ex.InnerException?.Message ?? ex.Message;
-                _logger.LogError(ex, "Error interno inesperado al registrar pago a proveedor: {Message}", details);
-                return StatusCode(500, new { message = $"Error interno al procesar el pago: {details}" });
-            }
+            var result = await _mediator.Send(command);
+            return Ok(result);
         }
 
         [HttpGet("historial-pagos")]

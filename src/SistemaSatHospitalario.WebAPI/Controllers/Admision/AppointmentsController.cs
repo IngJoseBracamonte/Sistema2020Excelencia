@@ -59,15 +59,8 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
         [HttpPost("Agendar")]
         public async Task<IActionResult> AgendarTurno([FromBody] AgendarTurnoCommand command)
         {
-            try
-            {
-                var idTurno = await _mediator.Send(command);
-                return Ok(new { Message = "Turno agendado con éxito.", TurnoId = idTurno });
-            }
-            catch (InvalidOperationException ex)
-            {
-                return BadRequest(new { Error = ex.Message });
-            }
+            var idTurno = await _mediator.Send(command);
+            return Ok(new { Message = "Turno agendado con éxito.", TurnoId = idTurno });
         }
     }
 }

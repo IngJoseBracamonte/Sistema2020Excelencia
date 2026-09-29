@@ -57,8 +57,8 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                     .ThenInclude(d => d.TipoServicioNav)
                 .FirstOrDefaultAsync(c => c.Id == request.CuentaId, cancellationToken);
 
-            if (cuenta == null) throw new Exception("Cuenta no encontrada.");
-            if (cuenta.EstadoId != EstadoCuentaConstants.AbiertaId) throw new Exception("La cuenta ya ha sido procesada.");
+            if (cuenta == null) throw new KeyNotFoundException("Cuenta no encontrada.");
+            if (cuenta.EstadoId != EstadoCuentaConstants.AbiertaId) throw new InvalidOperationException("La cuenta ya ha sido procesada.");
 
             List<CuentaServicios> accountsToBill;
             if (request.Consolidar)
@@ -142,13 +142,11 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             }
 
             CuentaPorCobrar? ar = null;
-            try
-            {
-                var existe = await _context.CuentasServicios
-                    .AsNoTracking()
-                    .AnyAsync(c => c.Id == request.CuentaId && c.EstadoId == EstadoCuentaConstants.AbiertaId, cancellationToken);
+            var existe = await _context.CuentasServicios
+                .AsNoTracking()
+                .AnyAsync(c => c.Id == request.CuentaId && c.EstadoId == EstadoCuentaConstants.AbiertaId, cancellationToken);
 
-                if (!existe) throw new Exception("La cuenta no existe o ya fue procesada.");
+            if (!existe) throw new InvalidOperationException("La cuenta no existe o ya fue procesada.");
 
                 if (totalPagado < totalCuenta)
                 {
@@ -231,17 +229,6 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 await ProcessImagingOrders(cuenta.PacienteId, itemsImaging, cancellationToken);
 
                 _logger.LogTrace($"[CLOSE-ACCOUNT] Cuenta cerrada exitosamente: {cuenta.Id}");
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError($"[CLOSE-ACCOUNT] Error Crítico en Cuenta {request.CuentaId}", ex);
-
-                string errorMsg = ex.InnerException is InvalidOperationException
-                    ? $"Error de Infraestructura: {ex.Message}"
-                    : $"Error crítico en el cierre de cuenta (V10.9): {ex.Message}";
-
-                throw new Exception(errorMsg, ex);
-            }
 
             return new CloseAccountResult
             {

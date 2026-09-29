@@ -36,7 +36,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 .FirstOrDefaultAsync(a => a.Id == request.ArId, cancellationToken);
 
             if (ar == null) 
-                throw new Exception($"Cuenta por cobrar con ID {request.ArId} no fue encontrada.");
+                throw new KeyNotFoundException($"Cuenta por cobrar con ID {request.ArId} no fue encontrada.");
             
             if (ar.Estado == EstadoConstants.Cobrada) 
                 return true;
@@ -48,11 +48,9 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 .FirstOrDefaultAsync(cancellationToken);
 
             if (tasaActual == null || tasaActual.Monto <= 0)
-                throw new Exception("No existe una tasa de cambio activa configurada.");
+                throw new InvalidOperationException("No existe una tasa de cambio activa configurada.");
 
-            try
-            {
-                var recibo = await _context.RecibosFactura
+            var recibo = await _context.RecibosFactura
                     .FirstOrDefaultAsync(r => r.CuentaServicioId == ar.CuentaServicioId && r.EstadoFiscalNav.Nombre == EstadoConstants.Borrador, cancellationToken);
 
                 Guid reciboId;
@@ -151,12 +149,6 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 }
 
                 return true;
-
-            }
-            catch (Exception ex)
-            {
-                throw new Exception($"Fallo crítico en el motor de liquidación: {ex.Message}", ex);
-            }
         }
 
         private async Task<string> GenerarSiguienteNumeroComprobanteAsync(CancellationToken cancellationToken)
