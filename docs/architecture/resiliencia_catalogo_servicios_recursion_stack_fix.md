@@ -40,7 +40,7 @@ A pesar de que el backend .NET 9 WebAPI retornaba exitosamente el catálogo con 
 
 ### 3.1 Desacoplamiento y Prevención de Llamadas Circulares
 Se eliminó la evaluación reflexiva `typeof item.isConsultation` que disparaba el getter del prototipo. La función `isConsultationItem` ahora evalúa de manera segura:
-1. Comprueba si el objeto cuenta con una propiedad booleana **propia** (`Object.prototype.hasOwnProperty.call(item, 'isConsultation')`), evitando activar getters del prototipo.
+1. Comprueba si el objeto cuenta con una propiedad booleana **propia** (`Object.hasOwn(item, 'isConsultation')`), evitando activar getters del prototipo.
 2. Aplica directamente las reglas de clasificación DB-Driven y 3FN:
    - `tipoServicioId === TipoServicioEnum.Medico || categoryId === 1`
    - Exclusión de insumos o ítems inventariables (`requiereInventario || tipoServicioId === Insumo`)
@@ -52,7 +52,7 @@ export function isConsultationItem(item: any): boolean {
   if (!item) return false;
 
   // 1. Si el objeto plano tiene un valor booleano propio asignado (sin disparar getters del prototipo)
-  if (Object.prototype.hasOwnProperty.call(item, 'isConsultation') && typeof item.isConsultation === 'boolean') {
+  if (Object.hasOwn(item, 'isConsultation') && typeof item.isConsultation === 'boolean') {
     return item.isConsultation;
   }
 
