@@ -53,31 +53,17 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
         [HttpPost("Settle")]
         public async Task<IActionResult> SettleAR([FromBody] SettleARCommand command)
         {
-            try
-            {
-                command.UsuarioCarga = _currentUserService.UserId;
-                var success = await _mediator.Send(command);
-                return Ok(new { Message = "Cobro procesado exitosamente.", Success = success });
-            }
-            catch (Exception ex)
-            {
-                return BadRequest(new { Error = ex.Message });
-            }
+            command.UsuarioCarga = _currentUserService.UserId;
+            var success = await _mediator.Send(command);
+            return Ok(new { Message = "Cobro procesado exitosamente.", Success = success });
         }
 
         [HttpPost("Audit")]
         public async Task<IActionResult> AuditAR([FromBody] AuditARCommand command)
         {
-            try
-            {
-                command.UsuarioAuditor = User.Identity?.Name ?? "Sistama";
-                var success = await _mediator.Send(command);
-                return Ok(new { Message = "Auditoría procesada exitosamente.", Success = success });
-            }
-            catch (Exception ex)
-            {
-                return BadRequest(new { Error = ex.Message });
-            }
+            command.UsuarioAuditor = User.Identity?.Name ?? "Sistama";
+            var success = await _mediator.Send(command);
+            return Ok(new { Message = "Auditoría procesada exitosamente.", Success = success });
         }
     }
 }

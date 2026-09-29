@@ -152,5 +152,17 @@ namespace SistemaSatHospitalario.WebAPI.Extensions
             }
             return services;
         }
+
+        public static IServiceCollection AddExceptionHandlingStrategies(this IServiceCollection services)
+        {
+            services.AddSingleton<SistemaSatHospitalario.WebAPI.Infrastructure.Exceptions.IExceptionStrategy, SistemaSatHospitalario.WebAPI.Infrastructure.Exceptions.Strategies.DomainValidationExceptionStrategy>();
+            services.AddSingleton<SistemaSatHospitalario.WebAPI.Infrastructure.Exceptions.IExceptionStrategy, SistemaSatHospitalario.WebAPI.Infrastructure.Exceptions.Strategies.ArgumentValidationExceptionStrategy>();
+            services.AddSingleton<SistemaSatHospitalario.WebAPI.Infrastructure.Exceptions.IExceptionStrategy, SistemaSatHospitalario.WebAPI.Infrastructure.Exceptions.Strategies.NotFoundExceptionStrategy>();
+            services.AddSingleton<SistemaSatHospitalario.WebAPI.Infrastructure.Exceptions.IExceptionStrategy, SistemaSatHospitalario.WebAPI.Infrastructure.Exceptions.Strategies.ConcurrencyExceptionStrategy>();
+            services.AddSingleton<SistemaSatHospitalario.WebAPI.Infrastructure.Exceptions.IExceptionStrategy, SistemaSatHospitalario.WebAPI.Infrastructure.Exceptions.Strategies.DbIntegrityExceptionStrategy>();
+            services.AddSingleton<SistemaSatHospitalario.WebAPI.Infrastructure.Exceptions.IFallbackSystemErrorStrategy, SistemaSatHospitalario.WebAPI.Infrastructure.Exceptions.Strategies.FallbackSystemErrorStrategy>();
+            services.AddExceptionHandler<SistemaSatHospitalario.WebAPI.Infrastructure.GlobalExceptionHandler>();
+            return services;
+        }
     }
 }

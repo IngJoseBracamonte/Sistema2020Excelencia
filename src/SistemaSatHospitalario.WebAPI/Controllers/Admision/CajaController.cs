@@ -35,18 +35,11 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         public async Task<IActionResult> AbrirCaja([FromBody] AbrirCajaCommand command)
         {
-            try
-            {
-                command.UsuarioId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue(JwtRegisteredClaimNames.Sub) ?? string.Empty;
-                command.NombreUsuario = User.FindFirstValue(ClaimTypes.Name) ?? User.FindFirstValue(JwtRegisteredClaimNames.Email) ?? "Usuario";
+            command.UsuarioId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue(JwtRegisteredClaimNames.Sub) ?? string.Empty;
+            command.NombreUsuario = User.FindFirstValue(ClaimTypes.Name) ?? User.FindFirstValue(JwtRegisteredClaimNames.Email) ?? "Usuario";
 
-                var idCaja = await _mediator.Send(command);
-                return Ok(new { Message = "Caja abierta con éxito.", CajaId = idCaja });
-            }
-            catch (InvalidOperationException ex)
-            {
-                return BadRequest(new { Error = ex.Message });
-            }
+            var idCaja = await _mediator.Send(command);
+            return Ok(new { Message = "Caja abierta con éxito.", CajaId = idCaja });
         }
 
         /// <summary>
@@ -57,16 +50,9 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         public async Task<IActionResult> CerrarCaja([FromBody] List<MetodoDeclaradoDto> declaracion)
         {
-            try
-            {
-                var usuarioId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue(JwtRegisteredClaimNames.Sub) ?? string.Empty;
-                var result = await _mediator.Send(new CerrarCajaCommand { UsuarioId = usuarioId, Declaracion = declaracion });
-                return Ok(result);
-            }
-            catch (InvalidOperationException ex)
-            {
-                return BadRequest(new { Error = ex.Message });
-            }
+            var usuarioId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue(JwtRegisteredClaimNames.Sub) ?? string.Empty;
+            var result = await _mediator.Send(new CerrarCajaCommand { UsuarioId = usuarioId, Declaracion = declaracion });
+            return Ok(result);
         }
 
         /// <summary>
@@ -76,15 +62,8 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
         [Authorize(Roles = AuthorizationConstants.AdminRoles)]
         public async Task<IActionResult> ConsolidarCajas()
         {
-            try
-            {
-                var result = await _mediator.Send(new ConsolidarCajasCommand());
-                return Ok(result);
-            }
-            catch (InvalidOperationException ex)
-            {
-                return BadRequest(new { Error = ex.Message });
-            }
+            var result = await _mediator.Send(new ConsolidarCajasCommand());
+            return Ok(result);
         }
 
         /// <summary>
@@ -94,15 +73,8 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
         [Authorize(Roles = AuthorizationConstants.AdminRoles)]
         public async Task<IActionResult> ForzarCierre([FromBody] ForzarCierreCajaCommand command)
         {
-            try
-            {
-                var result = await _mediator.Send(command);
-                return Ok(new { Message = "Cierre de caja forzado con éxito.", CajaId = result });
-            }
-            catch (InvalidOperationException ex)
-            {
-                return BadRequest(new { Error = ex.Message });
-            }
+            var result = await _mediator.Send(command);
+            return Ok(new { Message = "Cierre de caja forzado con éxito.", CajaId = result });
         }
 
         /// <summary>

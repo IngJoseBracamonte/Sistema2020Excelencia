@@ -99,7 +99,7 @@ try
     // Background Processing
     builder.Services.AddHostedService<SystemOptimizationService>();
     builder.Services.AddHostedService<LegacyOrderStatusWorker>();
-    builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+    builder.Services.AddExceptionHandlingStrategies();
     builder.Services.AddProblemDetails();
 
     var app = builder.Build();
