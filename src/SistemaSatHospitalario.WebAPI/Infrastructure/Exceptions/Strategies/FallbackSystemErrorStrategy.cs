@@ -63,7 +63,7 @@ namespace SistemaSatHospitalario.WebAPI.Infrastructure.Exceptions.Strategies
             }, cancellationToken);
         }
 
-        private string ScrubPii(string input)
+        private static string ScrubPii(string input)
         {
             if (string.IsNullOrEmpty(input)) return input;
 
