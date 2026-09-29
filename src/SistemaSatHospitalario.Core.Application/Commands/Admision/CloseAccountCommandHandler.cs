@@ -26,6 +26,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
         private readonly ICajaAdministrativaRepository _cajaRepository;
         private readonly IBillingRepository _billingRepository;
         private readonly ILegacyErrorReportingService _logger;
+        public ILegacyErrorReportingService Logger => _logger;
         private readonly IOrdenExternaService _ordenExternaService;
         private readonly ICurrentUserService _currentUserService;
 
@@ -146,89 +147,92 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 .AsNoTracking()
                 .AnyAsync(c => c.Id == request.CuentaId && c.EstadoId == EstadoCuentaConstants.AbiertaId, cancellationToken);
 
-            if (!existe) throw new InvalidOperationException("La cuenta no existe o ya fue procesada.");
+            if (!existe)
+            {
+                throw new InvalidOperationException("La cuenta no existe o ya fue procesada.");
+            }
 
-                if (totalPagado < totalCuenta)
+            if (totalPagado < totalCuenta)
+            {
+                ar = new CuentaPorCobrar(cuenta.Id, cuenta.PacienteId, totalCuenta, totalPagado);
+                ar.ActualizarMetadataDocumentos(request.QuienAutorizo, request.DoctorProcedimiento, request.InformacionAdicional);
+                if (cuenta.ConvenioId == null)
                 {
-                    ar = new CuentaPorCobrar(cuenta.Id, cuenta.PacienteId, totalCuenta, totalPagado);
-                    ar.ActualizarMetadataDocumentos(request.QuienAutorizo, request.DoctorProcedimiento, request.InformacionAdicional);
-                    if (cuenta.ConvenioId == null)
+                    ar.MarcarComoAuditada(_currentUserService.UserId);
+                }
+                _context.CuentasPorCobrar.Add(ar);
+            }
+
+            // 3FN: filtrar por TipoServicioId (FK al catálogo) con fallback a la navegación
+            // para no depender de que TipoServicioNav esté cargada en memoria.
+            var itemsLab = accountsToBill
+                .SelectMany(c => c.Detalles)
+                .Where(d => d.TipoServicioId == TipoServicioConstants.Laboratorio
+                         || (d.TipoServicioNav != null && EstadoConstants.EsLaboratorio(d.TipoServicioNav.Nombre)))
+                .ToList();
+
+            bool debeCerrarCuenta = !request.MantenerCuentaAbierta && (totalPagado >= (totalCuenta - 0.01m) || request.CerrarConSaldoPendiente);
+
+            if (debeCerrarCuenta)
+            {
+                foreach (var acc in accountsToBill)
+                {
+                    acc.Facturar();
+                    if (acc.Id == request.CuentaId)
                     {
-                        ar.MarcarComoAuditada(_currentUserService.UserId);
+                        acc.RegistrarDestinoEgreso(request.DestinoPaciente, request.PersonalRelevo);
                     }
-                    _context.CuentasPorCobrar.Add(ar);
+                    string? dest = acc.Id == request.CuentaId ? request.DestinoPaciente : null;
+                    string? relevo = acc.Id == request.CuentaId ? request.PersonalRelevo : null;
+                    await _billingRepository.ForzarCierreCuentaAsync(acc.Id, DateTime.UtcNow, dest, relevo, cancellationToken);
                 }
+            }
+            else
+            {
+                _logger.LogTrace($"[CLOSE-ACCOUNT] Abono registrado exitosamente. La cuenta {request.CuentaId} permanece ABIERTA.");
+            }
 
-                // 3FN: filtrar por TipoServicioId (FK al catálogo) con fallback a la navegación
-                // para no depender de que TipoServicioNav esté cargada en memoria.
-                var itemsLab = accountsToBill
-                    .SelectMany(c => c.Detalles)
-                    .Where(d => d.TipoServicioId == TipoServicioConstants.Laboratorio
-                             || (d.TipoServicioNav != null && EstadoConstants.EsLaboratorio(d.TipoServicioNav.Nombre)))
-                    .ToList();
+            // ✅ CORREGIDO: Llamada al constructor con los parámetros y tipos correctos
+            bool esTrasladoClinico = request.DestinoPaciente == "Hospitalización (Piso)" ||
+                                     request.DestinoPaciente == "Quirófano" ||
+                                     request.DestinoPaciente == "UCI";
 
-                bool debeCerrarCuenta = !request.MantenerCuentaAbierta && (totalPagado >= (totalCuenta - 0.01m) || request.CerrarConSaldoPendiente);
+            if (esTrasladoClinico)
+            {
+                Guid parentCuentaId = cuenta.CuentaPrincipalId ?? cuenta.Id;
+                var nuevaCuenta = new CuentaServicios(
+                    pacienteId: cuenta.PacienteId,
+                    tipoIngreso: EstadoConstants.Hospitalizacion,
+                    convenioId: cuenta.ConvenioId,
+                    areaClinicaId: null,
+                    subAreaClinica: request.DestinoPaciente,
+                    medicoId: cuenta.MedicoId,
+                    usuarioCargaId: _currentUserService.UserId
+                );
 
-                if (debeCerrarCuenta)
+                nuevaCuenta.VincularCuentaPrincipal(parentCuentaId);
+                await _context.CuentasServicios.AddAsync(nuevaCuenta, cancellationToken);
+            }
+
+            _context.RecibosFactura.Add(recibo);
+            await _context.SaveChangesAsync(cancellationToken);
+
+            if (itemsLab.Any())
+            {
+                _logger.LogTrace($"[CLOSE-ACCOUNT] Procesando {itemsLab.Count} ítems de Laboratorio para Legado.");
+                var legacyOrderId = await ProcessLegacyOrder(cuenta, itemsLab, cancellationToken);
+                if (legacyOrderId > 0)
                 {
-                    foreach (var acc in accountsToBill)
-                    {
-                        acc.Facturar();
-                        if (acc.Id == request.CuentaId)
-                        {
-                            acc.RegistrarDestinoEgreso(request.DestinoPaciente, request.PersonalRelevo);
-                        }
-                        string? dest = acc.Id == request.CuentaId ? request.DestinoPaciente : null;
-                        string? relevo = acc.Id == request.CuentaId ? request.PersonalRelevo : null;
-                        await _billingRepository.ForzarCierreCuentaAsync(acc.Id, DateTime.UtcNow, dest, relevo, cancellationToken);
-                    }
+                    cuenta.AsignarLegacyOrder(legacyOrderId);
+                    await _billingRepository.ActualizarCuentaAsync(cuenta, cancellationToken);
+                    await _context.SaveChangesAsync(cancellationToken);
                 }
-                else
-                {
-                    _logger.LogTrace($"[CLOSE-ACCOUNT] Abono registrado exitosamente. La cuenta {request.CuentaId} permanece ABIERTA.");
-                }
+            }
 
-                // ✅ CORREGIDO: Llamada al constructor con los parámetros y tipos correctos
-                bool esTrasladoClinico = request.DestinoPaciente == "Hospitalización (Piso)" ||
-                                         request.DestinoPaciente == "Quirófano" ||
-                                         request.DestinoPaciente == "UCI";
+            var itemsImaging = accountsToBill.SelectMany(c => c.Detalles).ToList();
+            await ProcessImagingOrders(cuenta.PacienteId, itemsImaging, cancellationToken);
 
-                if (esTrasladoClinico)
-                {
-                    Guid parentCuentaId = cuenta.CuentaPrincipalId ?? cuenta.Id;
-                    var nuevaCuenta = new CuentaServicios(
-                        pacienteId: cuenta.PacienteId,
-                        tipoIngreso: EstadoConstants.Hospitalizacion,
-                        convenioId: cuenta.ConvenioId,
-                        areaClinicaId: null,
-                        subAreaClinica: request.DestinoPaciente,
-                        medicoId: cuenta.MedicoId,
-                        usuarioCargaId: _currentUserService.UserId
-                    );
-
-                    nuevaCuenta.VincularCuentaPrincipal(parentCuentaId);
-                    await _context.CuentasServicios.AddAsync(nuevaCuenta, cancellationToken);
-                }
-
-                _context.RecibosFactura.Add(recibo);
-                await _context.SaveChangesAsync(cancellationToken);
-
-                if (itemsLab.Any())
-                {
-                    _logger.LogTrace($"[CLOSE-ACCOUNT] Procesando {itemsLab.Count} ítems de Laboratorio para Legado.");
-                    var legacyOrderId = await ProcessLegacyOrder(cuenta, itemsLab, cancellationToken);
-                    if (legacyOrderId > 0)
-                    {
-                        cuenta.AsignarLegacyOrder(legacyOrderId);
-                        await _billingRepository.ActualizarCuentaAsync(cuenta, cancellationToken);
-                        await _context.SaveChangesAsync(cancellationToken);
-                    }
-                }
-
-                var itemsImaging = accountsToBill.SelectMany(c => c.Detalles).ToList();
-                await ProcessImagingOrders(cuenta.PacienteId, itemsImaging, cancellationToken);
-
-                _logger.LogTrace($"[CLOSE-ACCOUNT] Cuenta cerrada exitosamente: {cuenta.Id}");
+            _logger.LogTrace($"[CLOSE-ACCOUNT] Cuenta cerrada exitosamente: {cuenta.Id}");
 
             return new CloseAccountResult
             {
