@@ -200,7 +200,7 @@ export function isConsultationItem(item: any): boolean {
   if (!item) return false;
 
   // 1. Si el objeto plano tiene un valor booleano propio asignado (sin disparar getters del prototipo)
-  if (Object.prototype.hasOwnProperty.call(item, 'isConsultation') && typeof item.isConsultation === 'boolean') {
+  if (Object.hasOwn(item, 'isConsultation') && typeof item.isConsultation === 'boolean') {
     return item.isConsultation;
   }
 
