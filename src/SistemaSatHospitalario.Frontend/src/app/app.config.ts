@@ -18,7 +18,8 @@ import {
   Edit3, Trash2, Check, X, RefreshCcw, RefreshCw, Save, FlaskConical, Zap,
   Repeat, DoorOpen, BadgeDollarSign, Bed, CheckCircle2, AlertCircle, Clock, ArrowRight, History, Truck, ArrowLeftRight, Layers, Shield, Filter, Eye, Syringe, AlertTriangle, RotateCcw,
   CalendarDays, CalendarX, CalendarClock, CheckCheck, CheckSquare, HeartPulse, Play, Undo2, UserPlus, Crown, ClipboardCheck, Boxes, LayoutList,
-  PlusCircle, CirclePlus, Key, ShieldAlert
+  PlusCircle, CirclePlus, Key, ShieldAlert,
+  ArrowRightLeft, ListPlus, CalendarCheck, CircleX, XCircle, Loader2, LoaderCircle, Loader
 } from 'lucide-angular';
 
 registerLocaleData(localeEs);
@@ -42,7 +43,8 @@ export const appConfig: ApplicationConfig = {
       Edit3, Trash2, Check, X, RefreshCcw, RefreshCw, Save, FlaskConical, Zap,
       Repeat, DoorOpen, BadgeDollarSign, Bed, CheckCircle2, AlertCircle, Clock, ArrowRight, History, Truck, ArrowLeftRight, Layers, Shield, Filter, Eye, Syringe, AlertTriangle, RotateCcw,
       CalendarDays, CalendarX, CalendarClock, CheckCheck, CheckSquare, HeartPulse, Play, Undo2, UserPlus, Crown, ClipboardCheck, Boxes, LayoutList,
-      PlusCircle, CirclePlus, Key, ShieldAlert
+      PlusCircle, CirclePlus, Key, ShieldAlert,
+      ArrowRightLeft, ListPlus, CalendarCheck, CircleX, XCircle, Loader2, LoaderCircle, Loader
     }))
   ]
 };

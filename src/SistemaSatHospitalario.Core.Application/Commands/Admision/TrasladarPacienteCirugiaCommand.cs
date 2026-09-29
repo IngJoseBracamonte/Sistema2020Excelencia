@@ -40,6 +40,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
         public async Task<bool> Handle(TrasladarPacienteCirugiaCommand request, CancellationToken cancellationToken)
         {
             var orden = await _context.OrdenesCirugia
+                .Include(o => o.CuentaServicio)
                 .FirstOrDefaultAsync(o => o.Id == request.OrdenCirugiaId, cancellationToken);
 
             if (orden == null)
@@ -58,7 +59,8 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             var camaNombre = camaArea.Nombre;
 
             // Buscar cuenta de servicios activa si no venía cargada en la navegación
-            var cuenta = await _context.CuentasServicios
+            var cuenta = orden.CuentaServicio ?? await _context.CuentasServicios
+                .Include(c => c.AreaClinica)
                 .FirstOrDefaultAsync(c => c.Id == orden.CuentaServicioId || (c.PacienteId == orden.PacienteId && c.EstadoId == EstadoCuentaConstants.AbiertaId), cancellationToken);
 
             if (cuenta == null)
@@ -66,7 +68,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 cuenta = new CuentaServicios(
                     orden.PacienteId,
                     sede?.Nombre?.Contains("Emerg", StringComparison.OrdinalIgnoreCase) == true ? "Emergencia" : "Hospitalizacion",
-                    convenioId: 1,
+                    convenioId: null,
                     areaClinicaId: camaArea.Id,
                     subAreaClinica: $"{sedeNombre} - {camaNombre}",
                     medicoId: orden.MedicoId != Guid.Empty ? orden.MedicoId : (Guid?)null
@@ -74,8 +76,17 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 await _context.CuentasServicios.AddAsync(cuenta, cancellationToken);
             }
 
-            // Determinar si el destino es Quirófano o Sala de Cirugía
-            bool esDestinoQuirofano = cuenta.AreaClinica.ClasificacionId == AreaConstants.ClasificacionId_Quirofano;
+            var usuarioLog = !string.IsNullOrWhiteSpace(_currentUserService.UserName)
+                ? _currentUserService.UserName
+                : (!string.IsNullOrWhiteSpace(request.UsuarioId) ? request.UsuarioId : "Sistema");
+
+            var usuarioGuid = _currentUserService.UserId
+                ?? (Guid.TryParse(request.UsuarioId, out var parsedGuid) ? parsedGuid : (Guid?)null);
+
+            // Determinar si el destino es Quirófano o Sala de Cirugía según la clasificación de la cama seleccionada
+            bool esDestinoQuirofano = camaArea.ClasificacionId == AreaConstants.ClasificacionId_Quirofano 
+                || camaArea.SedeId == SeedConstants.SedeId_Cirugia;
+
             if (esDestinoQuirofano)
             {
                 // ESCENARIO 1: TRASLADO PRE-QUIRÚRGICO (Ingreso a Pabellón / Quirófano)
@@ -90,16 +101,18 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                         orden.GuardarUbicacionOrigen(camaOrigenPrevia.Id, camaOrigenPrevia.SedeId);
                         // Retener la cama en la cuenta para que no se asigne a otro paciente durante la operación
                         cuenta.AsignarCamaRetenida(camaOrigenPrevia.Id);
+                        camaOrigenPrevia.MarcarEnRetencionQuirurgica();
                     }
                 }
 
                 // Ocupar sala de quirófano
                 camaArea.MarcarComoOcupada();
 
-                orden.AsignarSalaYAnestesia(camaNombre, orden.ModalidadAnestesia, _currentUserService.UserName);
+                orden.AsignarSalaYAnestesia(camaNombre, orden.ModalidadAnestesia, usuarioLog);
+                orden.AsignarUbicacionActual(camaArea.Id, camaArea.SedeId);
                 if (orden.Estado == EstadoCirugiaConstants.Programada)
                 {
-                    orden.IniciarEspera(_currentUserService.UserId);
+                    orden.IniciarEspera(usuarioGuid);
                 }
 
                 cuenta.AsignarAreaClinica(camaArea.Id, $"{sedeNombre} - {camaNombre}");
@@ -132,9 +145,10 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 // 3. Ocupar la nueva cama destino (ej. Cama UCI o Habitación de Hospitalización)
                 camaArea.MarcarComoOcupada();
 
-                // 4. Actualizar cuenta con la nueva ubicación
+                // 4. Actualizar cuenta con la nueva ubicación y limpiar retención
                 cuenta.AsignarAreaClinica(camaArea.Id, $"{sedeNombre} - {camaNombre}");
-                cuenta.AsignarCamaRetenida(camaArea.Id);
+                cuenta.AsignarCamaRetenida(null);
+                orden.AsignarUbicacionActual(camaArea.Id, camaArea.SedeId);
 
                 // 5. Vincular cargo de tarifa de estancia si aplica
                 if (request.MontoEstanciaUsd.HasValue && request.MontoEstanciaUsd.Value > 0)
@@ -166,7 +180,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                             0,
                             1,
                             servicioCatalogo.TipoServicio ?? "Hospitalario",
-                            _currentUserService.UserId,
+                            usuarioGuid,
                             servicioCatalogo.LegacyMappingId,
                             camaArea.Id
                         );
@@ -178,8 +192,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             var obsTexto = string.IsNullOrWhiteSpace(request.Observacion) ? "" : $" | Obs: {request.Observacion.Trim()}";
             
             // Registrar auditoría inmutable a través de la raíz agregada
-            var log = orden.AgregarLog(_currentUserService.UserName, "Traslado", $"Paciente trasladado a {sedeNombre} - {camaNombre}{obsTexto}");
-            var usuarioGuid = _currentUserService.UserId;
+            var log = orden.AgregarLog(usuarioLog, "Traslado", $"Paciente trasladado a {sedeNombre} - {camaNombre}{obsTexto}");
             var hist = orden.AgregarHistorialObservacion($"Traslado a {sedeNombre} - {camaNombre}{obsTexto}", TipoObservacionCirugiaConstants.ObservacionMedica, usuarioGuid);
 
             await _context.CirugiaLogs.AddAsync(log, cancellationToken);

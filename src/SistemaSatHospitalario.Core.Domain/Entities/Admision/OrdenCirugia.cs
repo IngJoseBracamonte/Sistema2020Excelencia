@@ -137,6 +137,12 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
             SedeOrigenId = sedeId;
         }
 
+        public void AsignarUbicacionActual(Guid? areaClinicaId, Guid? sedeId)
+        {
+            AreaClinicaId = areaClinicaId;
+            SedeQuirofanoId = sedeId;
+        }
+
         public void LimpiarUbicacionOrigen()
         {
             AreaClinicaOrigenId = null;
