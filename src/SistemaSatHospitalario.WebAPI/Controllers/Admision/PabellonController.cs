@@ -435,7 +435,8 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
                     SedeDestinoId = request.SedeDestinoId,
                     AreaClinicaCamaId = request.AreaClinicaCamaId,
                     Observacion = request.Observacion,
-                    UsuarioId = CurrentUser
+                    UsuarioId = CurrentUser,
+                    MontoEstanciaUsd = request.MontoEstanciaUsd
                 };
                 var result = await _mediator.Send(command);
                 return Ok(new { success = result });
@@ -452,6 +453,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
         public Guid SedeDestinoId { get; set; }
         public Guid AreaClinicaCamaId { get; set; }
         public string? Observacion { get; set; }
+        public decimal? MontoEstanciaUsd { get; set; }
     }
 
     public class ToggleRequisitoRequest

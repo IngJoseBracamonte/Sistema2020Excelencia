@@ -666,10 +666,17 @@ import { Insumo } from '../../../core/models/inventory.model';
                 <lucide-icon name="arrow-right-left" class="w-4 h-4"></lucide-icon>
                 Traslado de Paciente Quirúrgico
               </h3>
-              <button (click)="modalTrasladoVisible.set(false)" class="text-gray-400 hover:text-white transition">
+              <button (click)="modalTrasladoVisible.set(false)" aria-label="Cerrar modal de traslado" class="text-gray-400 hover:text-white transition">
                 <lucide-icon name="x" class="w-4 h-4"></lucide-icon>
               </button>
             </div>
+
+            @if (errorTraslado()) {
+              <div class="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-xs text-rose-300 flex items-start gap-2 animate-fade-in">
+                <lucide-icon name="alert-circle" class="w-4 h-4 shrink-0 mt-0.5 text-rose-400"></lucide-icon>
+                <span>{{ errorTraslado() }}</span>
+              </div>
+            }
 
             <div class="space-y-3.5 text-xs">
               <!-- Información actual del paciente -->
@@ -680,8 +687,10 @@ import { Insumo } from '../../../core/models/inventory.model';
 
               <!-- Selector de Área / Sede Destino -->
               <div>
-                <label class="text-gray-300 font-semibold block mb-1">Área / Sede Destino *</label>
+                <label for="trasladoSedeSelect" class="text-gray-300 font-semibold block mb-1">Área / Sede Destino *</label>
                 <select
+                  id="trasladoSedeSelect"
+                  aria-label="Área o Sede Destino"
                   [ngModel]="trasladoSedeId()"
                   (ngModelChange)="onSedeTrasladoChange($event)"
                   class="w-full bg-gray-950 border border-gray-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-indigo-500 font-medium"
@@ -695,11 +704,14 @@ import { Insumo } from '../../../core/models/inventory.model';
 
               <!-- Selector de Cama / Quirófano Filtrado por Sede -->
               <div>
-                <label class="text-gray-300 font-semibold block mb-1">
+                <label for="trasladoCamaSelect" class="text-gray-300 font-semibold block mb-1">
                   {{ esSedeCirugia() ? 'Quirófano / Sala Quirúrgica *' : 'Habitación / Cama Destino *' }}
                 </label>
                 <select
-                  [(ngModel)]="trasladoCamaId"
+                  id="trasladoCamaSelect"
+                  [attr.aria-label]="esSedeCirugia() ? 'Quirófano o Sala Quirúrgica' : 'Habitación o Cama Destino'"
+                  [ngModel]="trasladoCamaId()"
+                  (ngModelChange)="trasladoCamaId.set($event)"
                   class="w-full bg-gray-950 border border-gray-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-indigo-500 font-medium"
                 >
                   <option value="" disabled>-- Seleccione {{ esSedeCirugia() ? 'Quirófano / Sala' : 'Cama' }} --</option>
@@ -714,9 +726,11 @@ import { Insumo } from '../../../core/models/inventory.model';
 
               <!-- Observación de Traslado -->
               <div>
-                <label class="text-gray-300 font-semibold block mb-1">Observación / Motivo (Opcional)</label>
+                <label for="trasladoObsInput" class="text-gray-300 font-semibold block mb-1">Observación / Motivo (Opcional)</label>
                 <input
+                  id="trasladoObsInput"
                   type="text"
+                  aria-label="Observación o motivo del traslado"
                   [(ngModel)]="trasladoObservacion"
                   placeholder="Ej: Traslado a recuperación post-operatoria..."
                   class="w-full bg-gray-950 border border-gray-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-indigo-500"
@@ -798,6 +812,7 @@ export class PanelDetalleCirugiaComponent implements OnInit {
   trasladoSedeId = signal<string>('');
   trasladoCamaId = signal<string>('');
   trasladoObservacion = '';
+  errorTraslado = signal<string | null>(null);
 
   camasFiltradasPorSede = computed(() => {
     const sedeId = this.trasladoSedeId();
@@ -885,6 +900,7 @@ export class PanelDetalleCirugiaComponent implements OnInit {
 
   abrirModalTraslado() {
     this.trasladoObservacion = '';
+    this.errorTraslado.set(null);
     const sedes = this.sedesDisponibles();
     const p = this.paciente();
     if (sedes.length > 0) {
@@ -909,6 +925,7 @@ export class PanelDetalleCirugiaComponent implements OnInit {
   }
 
   onSedeTrasladoChange(sedeId: string) {
+    this.errorTraslado.set(null);
     this.trasladoSedeId.set(sedeId);
     const camas = this.camasFiltradasPorSede();
     if (camas.length > 0) {
@@ -924,6 +941,7 @@ export class PanelDetalleCirugiaComponent implements OnInit {
     const camaId = this.trasladoCamaId();
     if (!p || !sedeId || !camaId) return;
 
+    this.errorTraslado.set(null);
     this.guardandoTraslado.set(true);
     this.pabellonService.trasladarPaciente({
       ordenCirugiaId: p.id,
@@ -939,7 +957,7 @@ export class PanelDetalleCirugiaComponent implements OnInit {
       error: (err) => {
         this.guardandoTraslado.set(false);
         console.error('[PABELLON] Error en traslado:', err);
-        alert(err?.error?.message || 'Error al ejecutar el traslado.');
+        this.errorTraslado.set(err?.error?.message || 'Error al ejecutar el traslado de paciente.');
       }
     });
   }

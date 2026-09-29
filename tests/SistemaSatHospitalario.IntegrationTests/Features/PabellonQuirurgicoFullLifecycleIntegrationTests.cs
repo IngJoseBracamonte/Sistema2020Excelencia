@@ -8,6 +8,7 @@ using SistemaSatHospitalario.Core.Application.Commands.Admision;
 using SistemaSatHospitalario.Core.Domain.Constants;
 using SistemaSatHospitalario.Core.Domain.Entities;
 using SistemaSatHospitalario.Core.Domain.Entities.Admision;
+using SistemaSatHospitalario.Core.Domain.Enums;
 using SistemaSatHospitalario.IntegrationTests.Infrastructure;
 using SistemaSatHospitalario.WebAPI.Controllers.Admision;
 using Xunit;
@@ -293,6 +294,166 @@ namespace SistemaSatHospitalario.IntegrationTests.Features
                 var orden = await db.OrdenesCirugia.FirstOrDefaultAsync(o => o.Id == ordenId);
                 Assert.NotNull(orden);
                 Assert.Equal(nuevaFecha.Date, orden.FechaHoraProgramada.Date);
+            });
+        }
+
+        [Fact]
+        public async Task TrasladarPacienteCirugia_PreQuirurgico_TrasladoA_Quirofano_DebeRetenerCamaOrigen_Y_PonerEnEspera()
+        {
+            // Arrange
+            var client = await GetAuthenticatedClientAsync(AuthorizationConstants.Administrador);
+            var patientId = Guid.NewGuid();
+            var cuentaId = Guid.NewGuid();
+            var medicoId = Guid.NewGuid();
+            var camaOrigenId = Guid.NewGuid();
+            var quirofanoId = Guid.NewGuid();
+            Guid ordenId = Guid.Empty;
+
+            await ExecuteDbContextAsync(async db =>
+            {
+                var paciente = new PacienteAdmision("V-60555666", "PACIENTE TRASLADO QUIROFANO", "04141112233", 9705, new DateTime(1992, 3, 15), "Valencia");
+                typeof(PacienteAdmision).GetProperty("Id")!.SetValue(paciente, patientId);
+                await db.PacientesAdmision.AddAsync(paciente);
+
+                var esp = await db.Especialidades.FirstOrDefaultAsync();
+                var espId = esp?.Id ?? Guid.NewGuid();
+                var medico = new Medico("DR. TRASLADO CIRUJANO", espId, 60.00m, "04142223344");
+                typeof(Medico).GetProperty("Id")!.SetValue(medico, medicoId);
+                await db.Medicos.AddAsync(medico);
+
+                var camaOrigen = new AreaClinica(SeedConstants.SedeId_Hospitalizacion, "HAB-TEST-101", "Habitación 101 Test", true, null, camaOrigenId, SeedConstants.ClasificacionId_Cama);
+                camaOrigen.MarcarComoOcupada();
+                await db.AreasClinicas.AddAsync(camaOrigen);
+
+                var quirofano = new AreaClinica(SeedConstants.SedeId_Cirugia, "QUIRO-TEST-01", "Quirófano 1 Test", true, null, quirofanoId, SeedConstants.ClasificacionId_Quirofano);
+                await db.AreasClinicas.AddAsync(quirofano);
+
+                var cuenta = new CuentaServicios(patientId, "Particular", convenioId: null, areaClinicaId: camaOrigenId, subAreaClinica: "Hospitalizacion - Habitación 101 Test");
+                typeof(CuentaServicios).GetProperty("Id")!.SetValue(cuenta, cuentaId);
+                await db.CuentasServicios.AddAsync(cuenta);
+
+                var orden = new OrdenCirugia(cuentaId, patientId, "HERNIOPLASTIA INGUINAL", 700.00m, medicoId, DateTime.UtcNow.AddHours(2), "admin");
+                typeof(OrdenCirugia).GetProperty("Id")!.SetValue(orden, Guid.NewGuid());
+                ordenId = orden.Id;
+                await db.OrdenesCirugia.AddAsync(orden);
+
+                await db.SaveChangesAsync();
+            });
+
+            var request = new TrasladarPacienteCirugiaRequest
+            {
+                SedeDestinoId = SeedConstants.SedeId_Cirugia,
+                AreaClinicaCamaId = quirofanoId,
+                Observacion = "Traslado a Pabellón Quirófano 1 para inicio de acto quirúrgico"
+            };
+
+            // Act
+            var response = await client.PostAsJsonAsync($"/api/Pabellon/Ordenes/{ordenId}/Traslado", request);
+            var content = await response.Content.ReadAsStringAsync();
+
+            // Assert
+            Assert.True(response.IsSuccessStatusCode, $"Error en TrasladarPaciente pre-quirúrgico ({response.StatusCode}): {content}");
+
+            await ExecuteDbContextAsync(async db =>
+            {
+                var orden = await db.OrdenesCirugia.FirstOrDefaultAsync(o => o.Id == ordenId);
+                Assert.NotNull(orden);
+                Assert.Equal(EstadoCirugiaConstants.EnEspera, orden.Estado);
+                Assert.Equal(quirofanoId, orden.AreaClinicaId);
+                Assert.Equal(camaOrigenId, orden.AreaClinicaOrigenId);
+
+                var camaOrig = await db.AreasClinicas.FirstOrDefaultAsync(a => a.Id == camaOrigenId);
+                Assert.NotNull(camaOrig);
+                Assert.Equal(EstadoUbicacion.RetencionQuirurgica, camaOrig.Estado);
+
+                var quiro = await db.AreasClinicas.FirstOrDefaultAsync(a => a.Id == quirofanoId);
+                Assert.NotNull(quiro);
+                Assert.Equal(EstadoUbicacion.Ocupada, quiro.Estado);
+
+                var cta = await db.CuentasServicios.FirstOrDefaultAsync(c => c.Id == cuentaId);
+                Assert.NotNull(cta);
+                Assert.Equal(quirofanoId, cta.AreaClinicaId);
+                Assert.Equal(camaOrigenId, cta.CamaRetenidaId);
+            });
+        }
+
+        [Fact]
+        public async Task TrasladarPacienteCirugia_PostQuirurgico_TrasladoA_UCI_DebeLiberarQuirofano_Y_OcuparNuevaCama()
+        {
+            // Arrange
+            var client = await GetAuthenticatedClientAsync(AuthorizationConstants.Administrador);
+            var patientId = Guid.NewGuid();
+            var cuentaId = Guid.NewGuid();
+            var medicoId = Guid.NewGuid();
+            var quirofanoId = Guid.NewGuid();
+            var uciCamaId = Guid.NewGuid();
+            Guid ordenId = Guid.Empty;
+
+            await ExecuteDbContextAsync(async db =>
+            {
+                var paciente = new PacienteAdmision("V-60777888", "PACIENTE POST-OPERATORIO UCI", "04143334455", 9706, new DateTime(1975, 11, 20), "Caracas");
+                typeof(PacienteAdmision).GetProperty("Id")!.SetValue(paciente, patientId);
+                await db.PacientesAdmision.AddAsync(paciente);
+
+                var esp = await db.Especialidades.FirstOrDefaultAsync();
+                var espId = esp?.Id ?? Guid.NewGuid();
+                var medico = new Medico("DR. CIRUJANO POSTOP", espId, 70.00m, "04145556677");
+                typeof(Medico).GetProperty("Id")!.SetValue(medico, medicoId);
+                await db.Medicos.AddAsync(medico);
+
+                var quirofano = new AreaClinica(SeedConstants.SedeId_Cirugia, "QUIRO-POST-01", "Quirófano 1 Post", true, null, quirofanoId, SeedConstants.ClasificacionId_Quirofano);
+                quirofano.MarcarComoOcupada();
+                await db.AreasClinicas.AddAsync(quirofano);
+
+                var uciCama = new AreaClinica(SeedConstants.SedeId_UCI, "UCI-TEST-01", "Cama UCI 1 Test", true, null, uciCamaId, SeedConstants.ClasificacionId_Cama);
+                await db.AreasClinicas.AddAsync(uciCama);
+
+                var cuenta = new CuentaServicios(patientId, "Particular", convenioId: null, areaClinicaId: quirofanoId, subAreaClinica: "Cirugía - Quirófano 1 Post");
+                typeof(CuentaServicios).GetProperty("Id")!.SetValue(cuenta, cuentaId);
+                await db.CuentasServicios.AddAsync(cuenta);
+
+                var orden = new OrdenCirugia(cuentaId, patientId, "BYPASS CORONARIO", 3500.00m, medicoId, DateTime.UtcNow, "admin", areaClinicaId: quirofanoId, sedeQuirofanoId: SeedConstants.SedeId_Cirugia);
+                typeof(OrdenCirugia).GetProperty("Id")!.SetValue(orden, Guid.NewGuid());
+                typeof(OrdenCirugia).GetProperty("Estado")!.SetValue(orden, EstadoCirugiaConstants.Finalizado);
+                ordenId = orden.Id;
+                await db.OrdenesCirugia.AddAsync(orden);
+
+                await db.SaveChangesAsync();
+            });
+
+            var request = new TrasladarPacienteCirugiaRequest
+            {
+                SedeDestinoId = SeedConstants.SedeId_UCI,
+                AreaClinicaCamaId = uciCamaId,
+                Observacion = "Traslado a UCI para vigilancia post-operatoria intensiva",
+                MontoEstanciaUsd = 150.00m
+            };
+
+            // Act
+            var response = await client.PostAsJsonAsync($"/api/Pabellon/Ordenes/{ordenId}/Traslado", request);
+            var content = await response.Content.ReadAsStringAsync();
+
+            // Assert
+            Assert.True(response.IsSuccessStatusCode, $"Error en TrasladarPaciente post-quirúrgico ({response.StatusCode}): {content}");
+
+            await ExecuteDbContextAsync(async db =>
+            {
+                var orden = await db.OrdenesCirugia.FirstOrDefaultAsync(o => o.Id == ordenId);
+                Assert.NotNull(orden);
+                Assert.Equal(uciCamaId, orden.AreaClinicaId);
+
+                var quiro = await db.AreasClinicas.FirstOrDefaultAsync(a => a.Id == quirofanoId);
+                Assert.NotNull(quiro);
+                Assert.Equal(EstadoUbicacion.Disponible, quiro.Estado);
+
+                var uci = await db.AreasClinicas.FirstOrDefaultAsync(a => a.Id == uciCamaId);
+                Assert.NotNull(uci);
+                Assert.Equal(EstadoUbicacion.Ocupada, uci.Estado);
+
+                var cta = await db.CuentasServicios.FirstOrDefaultAsync(c => c.Id == cuentaId);
+                Assert.NotNull(cta);
+                Assert.Equal(uciCamaId, cta.AreaClinicaId);
+                Assert.Null(cta.CamaRetenidaId);
             });
         }
     }

@@ -363,6 +363,7 @@ export class PabellonService {
     sedeDestinoId: string;
     areaClinicaCamaId: string;
     observacion?: string;
+    montoEstanciaUsd?: number;
   }): Observable<{ success: boolean }> {
     return this.http.post<{ success: boolean }>(`${this.apiUrl}/Ordenes/${payload.ordenCirugiaId}/Traslado`, payload);
   }
