@@ -25,53 +25,29 @@ namespace SistemaSatHospitalario.Infrastructure.Integration
             _context = context;
         }
 
-        public async Task EnviarOrdenRXAsync(Guid cuentaId, Guid pacienteId, string estudio, string paciente, CancellationToken cancellationToken, bool requiereInforme = false, Guid? medicoInterpreteId = null)
+        public Task EnviarOrdenRXAsync(Guid cuentaId, Guid pacienteId, string estudio, string paciente, CancellationToken cancellationToken, bool requiereInforme = false, Guid? medicoInterpreteId = null)
         {
-            _logger.LogInformation("TRIGGER RX: Registrando orden de {Estudio} para el paciente {Paciente} (RequiereInforme: {RequiereInforme}).", estudio, paciente, requiereInforme);
-            
-            var existingOrden = await _context.OrdenesImagenes
-                .FirstOrDefaultAsync(o => o.CuentaId == cuentaId && o.Estudio == estudio, cancellationToken);
-
-            OrdenImagen orden;
-            if (existingOrden != null)
-            {
-                orden = existingOrden;
-                if (requiereInforme) orden.RequiereInforme = true;
-                if (medicoInterpreteId.HasValue) orden.MedicoInterpreteId = medicoInterpreteId;
-            }
-            else
-            {
-                orden = new OrdenImagen(cuentaId, pacienteId, paciente, estudio, "RX")
-                {
-                    RequiereInforme = requiereInforme,
-                    MedicoInterpreteId = medicoInterpreteId
-                };
-                _context.OrdenesImagenes.Add(orden);
-            }
-            await _context.SaveChangesAsync(cancellationToken);
-
-            var patientCedula = (await _context.PacientesAdmision.AsNoTracking()
-                .Where(p => p.Id == pacienteId)
-                .Select(p => p.CedulaPasaporte)
-                .FirstOrDefaultAsync(cancellationToken)) ?? "N/A";
-
-            // Broadcast real vía SignalR con ID real de DB
-            await _hubContext.Clients.All.SendAsync("ReceiveTicketUpdate", new {
-                orderId = orden.Id,
-                status = orden.Estado,
-                patientName = paciente,
-                patientCedula = patientCedula,
-                servicioNombre = orden.Estudio,
-                tipoServicio = orden.TipoServicio,
-                informe = orden.Informe,
-                requiereInforme = orden.RequiereInforme
-            }, cancellationToken);
+            return RegistrarYNotificarOrdenImagenAsync(cuentaId, pacienteId, estudio, paciente, "RX", cancellationToken, requiereInforme, medicoInterpreteId);
         }
 
-        public async Task EnviarOrdenTomoAsync(Guid cuentaId, Guid pacienteId, string estudio, string paciente, CancellationToken cancellationToken, bool requiereInforme = false, Guid? medicoInterpreteId = null)
+        public Task EnviarOrdenTomoAsync(Guid cuentaId, Guid pacienteId, string estudio, string paciente, CancellationToken cancellationToken, bool requiereInforme = false, Guid? medicoInterpreteId = null)
         {
-            _logger.LogInformation("TRIGGER TOMO: Registrando orden de {Estudio} para el paciente {Paciente} (RequiereInforme: {RequiereInforme}).", estudio, paciente, requiereInforme);
-            
+            return RegistrarYNotificarOrdenImagenAsync(cuentaId, pacienteId, estudio, paciente, "TOMO", cancellationToken, requiereInforme, medicoInterpreteId);
+        }
+
+        private async Task RegistrarYNotificarOrdenImagenAsync(
+            Guid cuentaId,
+            Guid pacienteId,
+            string estudio,
+            string paciente,
+            string tipoServicio,
+            CancellationToken cancellationToken,
+            bool requiereInforme = false,
+            Guid? medicoInterpreteId = null)
+        {
+            _logger.LogInformation("TRIGGER {Tipo}: Registrando orden de {Estudio} para el paciente {Paciente} (RequiereInforme: {RequiereInforme}).",
+                tipoServicio, estudio, paciente, requiereInforme);
+
             var existingOrden = await _context.OrdenesImagenes
                 .FirstOrDefaultAsync(o => o.CuentaId == cuentaId && o.Estudio == estudio, cancellationToken);
 
@@ -84,7 +60,7 @@ namespace SistemaSatHospitalario.Infrastructure.Integration
             }
             else
             {
-                orden = new OrdenImagen(cuentaId, pacienteId, paciente, estudio, "TOMO")
+                orden = new OrdenImagen(cuentaId, pacienteId, paciente, estudio, tipoServicio)
                 {
                     RequiereInforme = requiereInforme,
                     MedicoInterpreteId = medicoInterpreteId
