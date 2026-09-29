@@ -936,7 +936,8 @@ export class FacturacionComponent {
           }));
         }
       },
-      error: () => {
+      error: (err: any) => {
+        console.error('[Facturacion] Error al cargar catálogo de servicios:', err);
         this.errorMessage.set("No se pudo cargar el catálogo de servicios.");
       }
     });
