@@ -22,6 +22,15 @@ namespace SistemaSatHospitalario.WebAPI.Infrastructure
 
         public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
         {
+            // Manejo de excepciones de dominio y validación de cliente (HTTP 400 Bad Request)
+            if (exception is InvalidOperationException || exception is ArgumentException || exception is System.Collections.Generic.KeyNotFoundException)
+            {
+                _logger.LogWarning(exception, "Domain/Validation exception captured at {RequestPath}: {Message}", httpContext.Request.Path, exception.Message);
+                httpContext.Response.StatusCode = StatusCodes.Status400BadRequest;
+                await httpContext.Response.WriteAsJsonAsync(new { message = exception.Message, error = exception.Message }, cancellationToken);
+                return true;
+            }
+
             _logger.LogError(exception, "Unhandled exception captured by GlobalExceptionHandler at {RequestPath}", httpContext.Request.Path);
 
             var scrubbedMessage = ScrubPii(exception.Message);

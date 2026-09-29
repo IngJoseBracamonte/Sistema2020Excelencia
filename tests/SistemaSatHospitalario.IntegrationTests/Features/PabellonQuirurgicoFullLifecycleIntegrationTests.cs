@@ -11,6 +11,7 @@ using SistemaSatHospitalario.Core.Domain.Entities.Admision;
 using SistemaSatHospitalario.Core.Domain.Enums;
 using SistemaSatHospitalario.IntegrationTests.Infrastructure;
 using SistemaSatHospitalario.WebAPI.Controllers.Admision;
+using SistemaSatHospitalario.WebAPI.DTOs.Pabellon;
 using Xunit;
 
 namespace SistemaSatHospitalario.IntegrationTests.Features

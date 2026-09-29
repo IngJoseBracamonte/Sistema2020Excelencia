@@ -36,16 +36,9 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Inventario
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         public async Task<IActionResult> ProcesarReposicion([FromBody] ProcesarReposicionStockCommand command)
         {
-            try
-            {
-                command.UsuarioId = User.GetUserId();
-                var result = await _mediator.Send(command);
-                return Ok(new { success = result });
-            }
-            catch (Exception ex)
-            {
-                return BadRequest(new { message = ex.Message });
-            }
+            command.UsuarioId = User.GetUserId();
+            var result = await _mediator.Send(command);
+            return Ok(new { success = result });
         }
 
         /// <summary>
