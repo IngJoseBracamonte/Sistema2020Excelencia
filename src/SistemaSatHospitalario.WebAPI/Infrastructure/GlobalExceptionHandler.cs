@@ -27,7 +27,7 @@ namespace SistemaSatHospitalario.WebAPI.Infrastructure
             {
                 _logger.LogWarning(exception, "Domain/Validation exception captured at {RequestPath}: {Message}", httpContext.Request.Path, exception.Message);
                 httpContext.Response.StatusCode = StatusCodes.Status400BadRequest;
-                await httpContext.Response.WriteAsJsonAsync(new { message = exception.Message }, cancellationToken);
+                await httpContext.Response.WriteAsJsonAsync(new { message = exception.Message, error = exception.Message }, cancellationToken);
                 return true;
             }
 
