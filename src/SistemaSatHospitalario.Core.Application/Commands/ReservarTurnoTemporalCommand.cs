@@ -77,19 +77,12 @@ namespace SistemaSatHospitalario.Core.Application.Commands
                 }
             }
 
-            try 
-            {
-                // 4. Crear nueva reserva
-                var nuevaReserva = new ReservaTemporal(request.MedicoId, targetHora, request.UsuarioId ?? EstadoConstants.DefaultCajero, request.Comentario);
-                _context.ReservasTemporales.Add(nuevaReserva);
+            // 4. Crear nueva reserva
+            var nuevaReserva = new ReservaTemporal(request.MedicoId, targetHora, request.UsuarioId ?? EstadoConstants.DefaultCajero, request.Comentario);
+            _context.ReservasTemporales.Add(nuevaReserva);
 
-                await _context.SaveChangesAsync(cancellationToken);
-                return true;
-            }
-            catch (Exception ex)
-            {
-                throw new InvalidOperationException($"Error interno de base de datos al reservar: {ex.Message}");
-            }
+            await _context.SaveChangesAsync(cancellationToken);
+            return true;
         }
     }
 }
