@@ -52,7 +52,8 @@ export class TelemetryService {
 
       console.log('OpenTelemetry initialized for Frontend');
     } catch (e) {
-      console.debug('OpenTelemetry disabled or unreachable in this environment');
+      // Ignored intentionally when OpenTelemetry endpoint is unavailable in development/closed environments
+      console.debug('OpenTelemetry disabled or unreachable in this environment', e);
     }
   }
 }

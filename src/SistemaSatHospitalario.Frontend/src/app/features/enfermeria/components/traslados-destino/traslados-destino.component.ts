@@ -185,13 +185,13 @@ export class TrasladosDestinoComponent implements OnInit {
         if (this.selectedAccount?.areaClinicaId && (c.camaId === this.selectedAccount.areaClinicaId || c.id === this.selectedAccount.areaClinicaId)) {
           return false;
         }
-        if (currId && c.sedeId && c.sedeId.toLowerCase() === currId.toLowerCase()) {
+        if (currId && c.sedeId?.toLowerCase() === currId.toLowerCase()) {
           return true;
         }
         if (normCurrent) {
-          return (c.sedeNombre && c.sedeNombre.toUpperCase().includes(normCurrent)) ||
-            (c.areaClinicaNombre && c.areaClinicaNombre.toUpperCase().includes(normCurrent)) ||
-            (c.nombre && c.nombre.toUpperCase().includes(normCurrent));
+          return (c.sedeNombre?.toUpperCase().includes(normCurrent)) ||
+            (c.areaClinicaNombre?.toUpperCase().includes(normCurrent)) ||
+            (c.nombre?.toUpperCase().includes(normCurrent));
         }
         return true;
       });
@@ -207,11 +207,11 @@ export class TrasladosDestinoComponent implements OnInit {
           return false;
         }
         // Coincidencia estricta por SedeId
-        if (c.sedeId && c.sedeId.toLowerCase() === areaId.toLowerCase()) {
+        if (c.sedeId?.toLowerCase() === areaId.toLowerCase()) {
           return true;
         }
         if (sedeSeleccionada) {
-          if (c.sedeId && c.sedeId.toLowerCase() === sedeSeleccionada.id.toLowerCase()) return true;
+          if (c.sedeId?.toLowerCase() === sedeSeleccionada.id?.toLowerCase()) return true;
           if (c.sedeNombre && sedeSeleccionada.nombre && c.sedeNombre.toUpperCase() === sedeSeleccionada.nombre.toUpperCase()) return true;
           if (c.sedeCodigo && sedeSeleccionada.codigo && c.sedeCodigo.toUpperCase() === sedeSeleccionada.codigo.toUpperCase()) return true;
         }

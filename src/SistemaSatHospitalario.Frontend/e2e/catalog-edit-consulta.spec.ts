@@ -27,7 +27,7 @@ test.describe('Catálogo - Edición de Consulta con Honorarios de Médicos y Sug
     const consultaFilterChip = page.locator('button', { hasText: 'CONSULTA' }).first();
     await expect(consultaFilterChip).toBeVisible();
     await consultaFilterChip.click();
-    await page.waitForTimeout(500);
+    await page.waitForLoadState('networkidle');
 
     // 4. Hacer clic en "Editar" en el primer elemento de la tabla o en "Nuevo Servicio"
     const editButton = page.locator('button:has-text("EDITAR")').first();
@@ -65,7 +65,7 @@ test.describe('Catálogo - Edición de Consulta con Honorarios de Médicos y Sug
     if (await medicoSearchInput.isVisible()) {
       await medicoSearchInput.focus();
       await medicoSearchInput.fill('Pérez');
-      await page.waitForTimeout(500);
+      await page.waitForLoadState('networkidle');
 
       const firstMedicoOption = modalEditor.locator('div button:has-text("Dr.")').first();
       if (await firstMedicoOption.isVisible()) {
@@ -78,7 +78,7 @@ test.describe('Catálogo - Edición de Consulta con Honorarios de Médicos y Sug
     const sugerenciasSearchInput = modalEditor.locator('aside input[placeholder*="Buscar servicio"]');
     if (await sugerenciasSearchInput.isVisible()) {
       await sugerenciasSearchInput.fill('Electrocardiograma');
-      await page.waitForTimeout(300);
+      await page.waitForLoadState('networkidle');
 
       const sugerenciaItem = modalEditor.locator('aside button').first();
       if (await sugerenciaItem.isVisible()) {

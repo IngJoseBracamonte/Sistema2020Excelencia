@@ -186,11 +186,7 @@ export abstract class BasePricedItem {
   }
 }
 
-export class CatalogItem extends BasePricedItem {
-  constructor(data: any) {
-    super(data);
-  }
-}
+export class CatalogItem extends BasePricedItem {}
 
 /**
  * Clasifica de forma canónica y declarativa si un ítem corresponde a una Consulta / Atención Médica.

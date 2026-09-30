@@ -5,8 +5,6 @@ describe('ServicioInformeResolver Tests (TDD First)', () => {
   it('debe clasificar RX (3) y TOMO (4) como estudios técnicos de imagenología', () => {
     expect(esEstudioTecnico(TipoServicioEnum.RX)).toBeTrue();
     expect(esEstudioTecnico(TipoServicioEnum.Tomo)).toBeTrue();
-    expect(esEstudioTecnico(TipoServicioEnum.RayosX)).toBeTrue();
-    expect(esEstudioTecnico(TipoServicioEnum.Tomografia)).toBeTrue();
   });
 
   it('NO debe clasificar Medico (1) (incluido ECO), Laboratorio (2) ni Insumo (5) como estudios técnicos', () => {

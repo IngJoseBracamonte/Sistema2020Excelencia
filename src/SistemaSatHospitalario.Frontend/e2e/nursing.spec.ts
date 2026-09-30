@@ -51,7 +51,7 @@ test.describe('Emergency Nursing & Egress Integrity Tests', () => {
     }
 
     await patientCards.first().click();
-    await page.waitForTimeout(1000);
+    await page.waitForLoadState('networkidle');
     console.log('Selected active patient.');
 
     // Open and validate the current triage view.
@@ -66,7 +66,7 @@ test.describe('Emergency Nursing & Egress Integrity Tests', () => {
     // Search for a service that requires doctor association (Consultation / Rx / Tomography)
     const searchInput = page.locator('input[placeholder*="Escriba código o nombre"]');
     await searchInput.fill('CONSULTA GINECOLOGICA');
-    await page.waitForTimeout(1000);
+    await page.waitForLoadState('networkidle');
 
     // Select the autocomplete result
     const firstResult = page.locator('app-step-catalog-search div.hover\\:bg-white\\/5').first();
@@ -115,7 +115,7 @@ test.describe('Emergency Nursing & Egress Integrity Tests', () => {
 
     // Submit all cart items to backend
     await page.click('button:has-text("Registrar todo a la cuenta")');
-    await page.waitForTimeout(2000);
+    await page.waitForLoadState('networkidle');
   });
 
   test('Cierre Cuenta: Read-only check and Egress/Transfer panel for clinical users', async ({ page }) => {
@@ -178,11 +178,11 @@ test.describe('Emergency Nursing & Egress Integrity Tests', () => {
 
     // --- 1. Consulta Category (requiere médico) ---
     await searchInput.fill('Consulta Medica General');
-    await page.waitForTimeout(1000); // esperar debounce del autocomplete
+    await page.waitForLoadState('networkidle'); // esperar debounce del autocomplete
     const firstRes1 = page.locator('app-step-catalog-search div.hover\\:bg-white\\/5').first();
     await expect(firstRes1).toBeVisible({ timeout: 10000 });
     await firstRes1.click();
-    await page.waitForTimeout(500);
+    await page.waitForLoadState('networkidle');
 
     // El selector de médico aparece en el paso 2 (al que se avanza automáticamente)
     await page.waitForSelector('#selectMedicoFastCharge', { timeout: 8000 });
@@ -199,17 +199,17 @@ test.describe('Emergency Nursing & Egress Integrity Tests', () => {
     const step3Btn1 = page.locator('#btnStep3Confirm');
     await expect(step3Btn1).toBeVisible();
     await step3Btn1.click();
-    await page.waitForTimeout(2000); // esperar respuesta del API y reinicio a Paso 1
+    await page.waitForLoadState('networkidle'); // esperar respuesta del API y reinicio a Paso 1
 
     // --- 2. RX Category (no requiere médico, tipo examen) ---
     const searchInput2 = page.locator('input[placeholder*="Escriba código o nombre"]');
     await expect(searchInput2).toBeVisible({ timeout: 10000 });
     await searchInput2.fill('Radiografía Tórax');
-    await page.waitForTimeout(1000);
+    await page.waitForLoadState('networkidle');
     const firstRes2 = page.locator('app-step-catalog-search div.hover\\:bg-white\\/5').first();
     await expect(firstRes2).toBeVisible({ timeout: 10000 });
     await firstRes2.click();
-    await page.waitForTimeout(500);
+    await page.waitForLoadState('networkidle');
     
     // Seleccionar área clínica
     await page.locator('#selectAreaClinicaFastCharge').selectOption({ index: 1 });
@@ -222,17 +222,17 @@ test.describe('Emergency Nursing & Egress Integrity Tests', () => {
     const step3Btn2 = page.locator('#btnStep3Confirm');
     await expect(step3Btn2).toBeVisible();
     await step3Btn2.click();
-    await page.waitForTimeout(2000);
+    await page.waitForLoadState('networkidle');
 
     // --- 3. Medicamento / Insumo Category ---
     const searchInput3 = page.locator('input[placeholder*="Escriba código o nombre"]');
     await expect(searchInput3).toBeVisible({ timeout: 10000 });
     await searchInput3.fill('Ibuprofeno');
-    await page.waitForTimeout(1000);
+    await page.waitForLoadState('networkidle');
     const firstRes3 = page.locator('app-step-catalog-search div.hover\\:bg-white\\/5').first();
     await expect(firstRes3).toBeVisible({ timeout: 10000 });
     await firstRes3.click();
-    await page.waitForTimeout(500);
+    await page.waitForLoadState('networkidle');
     
     // Seleccionar área clínica
     await page.locator('#selectAreaClinicaFastCharge').selectOption({ index: 1 });
@@ -245,14 +245,14 @@ test.describe('Emergency Nursing & Egress Integrity Tests', () => {
     const step3Btn3 = page.locator('#btnStep3Confirm');
     await expect(step3Btn3).toBeVisible();
     await step3Btn3.click();
-    await page.waitForTimeout(1000);
+    await page.waitForLoadState('networkidle');
 
     // Verify all items are accumulated in the cart
     await expect(page.locator('app-nursing-cart')).toBeVisible();
 
     // Now click the "Registrar todo a la cuenta" button in the cart
     await page.click('button:has-text("Registrar todo a la cuenta")');
-    await page.waitForTimeout(3000);
+    await page.waitForLoadState('networkidle');
 
     console.log('All three separate catalog categories successfully charged to patient.');
   });

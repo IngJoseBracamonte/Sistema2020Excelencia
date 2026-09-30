@@ -79,7 +79,7 @@ export class RxOrdersComponent implements OnInit {
   public showDirectModal = signal<boolean>(false);
   public patientSearchTerm = signal<string>('');
   public patientsFound = signal<any[]>([]);
-  public selectedPatient = signal<any | null>(null);
+  public selectedPatient = signal<any>(null);
   public newStudyText = signal<string>('');
   public studiesList = signal<string[]>([]);
   public isSavingDirect = signal<boolean>(false);
@@ -138,7 +138,7 @@ export class RxOrdersComponent implements OnInit {
     if (term) {
       filtered = filtered.filter(t => 
         t.patientName.toLowerCase().includes(term) || 
-        (t.patientCedula && t.patientCedula.toLowerCase().includes(term)) ||
+        (t.patientCedula?.toLowerCase().includes(term)) ||
         t.servicioNombre.toLowerCase().includes(term) || 
         t.orderId.toString().includes(term)
       );
@@ -256,7 +256,7 @@ export class RxOrdersComponent implements OnInit {
   }
 
   public onProcesarClick(order: any): void {
-    if (!order.informe || !order.informe.trim()) {
+    if (!order.informe?.trim()) {
       this.procesarOrdenDirectamente(order.orderId);
     } else {
       this.openProcessModal(order.orderId);

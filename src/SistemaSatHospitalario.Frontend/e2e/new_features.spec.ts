@@ -77,7 +77,7 @@ test.describe('New Features Integrity Tests', () => {
     console.log('Checked "Con Compromiso" checkbox.');
 
     // Wait for table to refresh
-    await page.waitForTimeout(2000);
+    await page.waitForLoadState('networkidle');
 
     // If there are records in the list, verify reprint buttons are present
     const reprintCompromisoBtn = page.locator('button[title="Reimprimir Compromiso de Pago"]');
@@ -100,7 +100,7 @@ test.describe('New Features Integrity Tests', () => {
     // Uncheck "Con Compromiso" checkbox
     await soloCompromisoCheckbox.uncheck();
     console.log('Unchecked "Con Compromiso" checkbox.');
-    await page.waitForTimeout(1000);
+    await page.waitForLoadState('networkidle');
   });
 
   test('Cuentas por Cobrar: Filter by "Con Compromiso" and reprint action buttons', async ({ page }) => {
@@ -129,7 +129,7 @@ test.describe('New Features Integrity Tests', () => {
     console.log('Checked "Con Compromiso" checkbox on CxC.');
 
     // Wait for table to refresh
-    await page.waitForTimeout(2000);
+    await page.waitForLoadState('networkidle');
 
     // If there are records in the list, verify reprint buttons are present
     const reprintCompromisoBtn = page.locator('button[title="Reimprimir Compromiso de Pago"]');
@@ -152,6 +152,6 @@ test.describe('New Features Integrity Tests', () => {
     // Uncheck "Con Compromiso" checkbox
     await soloCompromisoCheckbox.uncheck();
     console.log('Unchecked "Con Compromiso" checkbox on CxC.');
-    await page.waitForTimeout(1000);
+    await page.waitForLoadState('networkidle');
   });
 });

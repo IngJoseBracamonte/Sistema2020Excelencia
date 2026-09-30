@@ -2,7 +2,7 @@ import { environment } from '../../../../environments/environment';
 
 
 import { CurrencyBsPipe } from '../../../shared/pipes/currency-bs.pipe';
-import { Component, inject, signal, computed, effect } from '@angular/core';
+import { Component, inject, signal, computed, effect, ViewChild } from '@angular/core';
 import { PermissionService } from '../../../core/services/permission.service';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -35,7 +35,6 @@ import { getDayFromDate, getDayName, formatHoraRango } from '../../../core/utils
 import { resolveItemPriceBs, resolveItemPriceUsd } from '../../../core/utils/currency.util';
 import { SupervisorAuthDialogComponent } from '../../../shared/components/supervisor-auth-dialog/supervisor-auth-dialog.component';
 import { FilterByDayPipe } from '../../../shared/pipes/filter-by-day.pipe';
-import { ViewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   LucideAngularModule,
@@ -567,7 +566,7 @@ export class FacturacionComponent {
       this.newPatientData.fechaNacimiento = '';
       return;
     }
-    const cleaned = val.replace(/\//g, '-').trim();
+    const cleaned = val.replaceAll('/', '-').trim();
     const parts = cleaned.split('-');
     if (parts.length === 3) {
       if (parts[0].length === 2 && parts[2].length === 4) {
@@ -665,29 +664,28 @@ export class FacturacionComponent {
 
   // Navegación del Wizard
   nextStep() {
-    if (this.currentStep() < this.maxSteps()) {
-      // Validaciones para flujo de 3 pasos (Seguros)
-      if (this.maxSteps() === 3) {
-        if (this.currentStep() === 1 && this.tipoIngreso() === 'Seguro' && !this.convenioId()) {
-          this.errorMessage.set("Debe seleccionar un convenio para continuar.");
-          return;
-        }
-        if (this.currentStep() === 2 && this.serviciosCargados().length === 0) {
-          this.errorMessage.set("Debe añadir al menos un servicio para continuar.");
-          return;
-        }
-      } 
-      // Validaciones para flujo de 2 pasos (Particular)
-      else if (this.maxSteps() === 2) {
-        if (this.currentStep() === 1 && this.serviciosCargados().length === 0) {
-          this.errorMessage.set("Debe añadir al menos un servicio para continuar.");
-          return;
-        }
-      }
+    if (this.currentStep() >= this.maxSteps()) return;
+    if (!this.canProceedToNextStep()) return;
 
-      this.errorMessage.set(null);
-      this.currentStep.update(s => s + 1);
+    this.errorMessage.set(null);
+    this.currentStep.update(s => s + 1);
+  }
+
+  private canProceedToNextStep(): boolean {
+    if (this.maxSteps() === 3) {
+      if (this.currentStep() === 1 && this.tipoIngreso() === 'Seguro' && !this.convenioId()) {
+        this.errorMessage.set("Debe seleccionar un convenio para continuar.");
+        return false;
+      }
+      if (this.currentStep() === 2 && this.serviciosCargados().length === 0) {
+        this.errorMessage.set("Debe añadir al menos un servicio para continuar.");
+        return false;
+      }
+    } else if (this.maxSteps() === 2 && this.currentStep() === 1 && this.serviciosCargados().length === 0) {
+      this.errorMessage.set("Debe añadir al menos un servicio para continuar.");
+      return false;
     }
+    return true;
   }
 
   prevStep() {
@@ -724,7 +722,7 @@ export class FacturacionComponent {
     });
   }
 
-  seleccionarPaciente(p: PatientRecord | any) {
+  seleccionarPaciente(p: any) {
     const pId = p.id || p.Id;
     if (pId) {
       this.pacienteId.set(pId);
@@ -1087,9 +1085,6 @@ export class FacturacionComponent {
   seleccionarTipoConsulta(s: CatalogItem) {
     if (!s.isConsultation) return;
 
-    const serviceKey = this.getSearchKey(s.descripcion);
-    const tipoKey = this.getSearchKey(s.tipo);
-
     // Detección Dinámica de Especialidad (Pachón Pro V5.0)
     const match = this.especialidades().find(esp => {
       const espKey = this.getSearchKey(esp);
@@ -1123,6 +1118,79 @@ export class FacturacionComponent {
     this.cargarServicioAsync(servId).catch(() => {});
   }
 
+  private validateConsultaRequirements(s: CatalogItem): void {
+    if (!this.selectedMedicoId()) {
+      this.seleccionarTipoConsulta(s);
+      this.errorMessage.set(`Indique el médico para procesar la ${s.descripcion}.`);
+      throw new Error("Médico requerido");
+    }
+
+    if (!this.selectedSlot() || !this.horaCita()) {
+      this.isPendingConsultation.set(true);
+      this.abrirModalHorarios();
+      this.errorMessage.set(`Por favor, seleccione un horario disponible para el Dr. ${this.nombreMedicoSeleccionado()}.`);
+      throw new Error("Horario requerido");
+    }
+  }
+
+  private calculateServicePricing(s: CatalogItem, esConsulta: boolean) {
+    let finalDescripcion = s.descripcion;
+    if (s.id === 'S001' && this.selectedEspecialidad()) {
+      const esp = this.selectedEspecialidad()!;
+      finalDescripcion = `${finalDescripcion} (${esp})`;
+    }
+
+    const selectedDoctor = (esConsulta || (s.honorarioBase ?? 0) > 0) ? this.medicosFiltrados().find(m => (m.id || (m as any).Id) === this.selectedMedicoId()) : null;
+    const doctorHonorary = selectedDoctor ? (selectedDoctor.honorarioBase ?? (selectedDoctor as any).HonorarioBase ?? 0) : 0;
+    const defaultHonorary = s.honorarioUsd ?? s.honorarioBase ?? 0;
+    const precioBase = s.precioUsd ?? 0;
+    const finalHonorary = (esConsulta || selectedDoctor) ? doctorHonorary : defaultHonorary;
+    const finalPrecio = precioBase + finalHonorary;
+
+    return { finalDescripcion, finalHonorary, finalPrecio, doctorHonorary };
+  }
+
+  private addServiceToLocalCart(
+    s: CatalogItem, 
+    finalDescripcion: string, 
+    finalPrecio: number, 
+    finalHonorary: number, 
+    doctorHonorary: number, 
+    esConsulta: boolean, 
+    reqInforme: boolean | undefined, 
+    interprete: string | undefined, 
+    skipSuggestions: boolean
+  ): void {
+    const esAcumulativo = esTipoIngresoAcumulativo(this.tipoIngreso());
+    const sePuedeRepetir = esAcumulativo || permiteRepeticionEnCarrito(s);
+    const yaEnCarrito = !sePuedeRepetir && this.carritoLocal().some(x => x.id === s.id);
+    if (!yaEnCarrito) {
+      this.carritoLocal.update(prev => [...prev, new CatalogItem({
+        ...s,
+        precioUsd: finalPrecio,
+        precio: finalPrecio,
+        precioBs: finalPrecio * this.tasaCambioDia(),
+        honorarioUsd: finalHonorary,
+        honorarioBase: esConsulta ? doctorHonorary : s.honorarioBase,
+        descripcion: finalDescripcion,
+        medicoId: (esConsulta || (s.honorarioBase ?? 0) > 0) ? this.selectedMedicoId() : undefined,
+        medicoNombre: (esConsulta || (s.honorarioBase ?? 0) > 0) ? this.nombreMedicoSeleccionado() : undefined,
+        horaCita: esConsulta ? this.horaCita() : undefined,
+        comentario: this.comentarioCita(),
+        requiereInforme: reqInforme,
+        medicoInterpreteId: interprete
+      })]);
+      this.resetCitaSelection();
+      this.actionMessage.set(`Servicio "${finalDescripcion}" añadido al carrito temporal.`);
+      
+      if (!skipSuggestions) {
+        this.triggerSuggestion(s);
+      }
+    } else {
+      this.errorMessage.set("Este servicio ya está en el carrito.");
+    }
+  }
+
   async cargarServicioAsync(servId: string, skipSuggestions = false): Promise<void> {
     console.log("DEBUG-CARGAR: cargarServicioAsync called with ID:", servId, "skipSuggestions:", skipSuggestions);
     const s = this.billingFacade.servicesCatalog().find((x: CatalogItem) => x.id === servId);
@@ -1132,79 +1200,17 @@ export class FacturacionComponent {
     }
     console.log("DEBUG-CARGAR: Found service in catalog:", s.codigo, s.descripcion);
 
-    // Abstracción Senior: Identificación por Categoría de Dominio (V5.2)
     const esConsulta = s.isConsultation;
-
-    // Validación estricta V3.0 (Micro-Ciclo 38): Consulta requiere Médico Y Turno Agendado
     if (esConsulta) {
-      if (!this.selectedMedicoId()) {
-        this.seleccionarTipoConsulta(s);
-        this.errorMessage.set(`Indique el médico para procesar la ${s.descripcion}.`);
-        throw new Error("Médico requerido");
-      }
-
-      if (!this.selectedSlot() || !this.horaCita()) {
-        this.isPendingConsultation.set(true); // Activar por si acaso el usuario vuelve a darle
-        this.abrirModalHorarios();
-        this.errorMessage.set(`Por favor, seleccione un horario disponible para el Dr. ${this.nombreMedicoSeleccionado()}.`);
-        throw new Error("Horario requerido");
-      }
+      this.validateConsultaRequirements(s);
     }
 
-    let finalDescripcion = s.descripcion;
-    // Ya no necesitamos el sufijo manual si el ítem ya es específico, 
-    // pero lo mantenemos por compatibilidad con el ítem S001 general
-    if (s.id === 'S001' && this.selectedEspecialidad()) {
-      const esp = this.selectedEspecialidad()!;
-      finalDescripcion = `${finalDescripcion} (${esp})`;
-    }
-
-    const selectedDoctor = (esConsulta || (s.honorarioBase ?? 0) > 0) ? this.medicosFiltrados().find(m => (m.id || (m as any).Id) === this.selectedMedicoId()) : null;
-    const doctorHonorary = selectedDoctor ? (selectedDoctor.honorarioBase ?? (selectedDoctor as any).HonorarioBase ?? 0) : 0;
-    
-    const isConsult = esConsulta || (s.categoryId === 1);
-    const defaultHonorary = s.honorarioUsd ?? s.honorarioBase ?? 0;
-    const precioBase = s.precioUsd ?? 0;
-    
-    const finalHonorary = (esConsulta || selectedDoctor) ? doctorHonorary : defaultHonorary;
-    const finalPrecio = precioBase + finalHonorary; // Siempre base + honorario (Regla Unificada)
-
+    const { finalDescripcion, finalHonorary, finalPrecio, doctorHonorary } = this.calculateServicePricing(s, esConsulta);
+    const { reqInforme, interprete } = resolverDetallesInformeServicio(s, this.selectedMedicoId());
 
     const pId = this.pacienteId();
-
-    const { isImaging, reqInforme, interprete } = resolverDetallesInformeServicio(s, this.selectedMedicoId());
-
-    // Si no hay paciente, agregar al carrito local (No bloqueante)
     if (pId === null) {
-      const esAcumulativo = esTipoIngresoAcumulativo(this.tipoIngreso());
-      const sePuedeRepetir = esAcumulativo || permiteRepeticionEnCarrito(s);
-      const yaEnCarrito = !sePuedeRepetir && this.carritoLocal().some(x => x.id === s.id);
-      if (!yaEnCarrito) {
-        this.carritoLocal.update(prev => [...prev, new CatalogItem({
-          ...s,
-          precioUsd: finalPrecio,
-          precio: finalPrecio,
-          precioBs: finalPrecio * this.tasaCambioDia(),
-          honorarioUsd: finalHonorary,
-          honorarioBase: esConsulta ? doctorHonorary : s.honorarioBase,
-          descripcion: finalDescripcion,
-          medicoId: (esConsulta || (s.honorarioBase ?? 0) > 0) ? this.selectedMedicoId() : undefined,
-          medicoNombre: (esConsulta || (s.honorarioBase ?? 0) > 0) ? this.nombreMedicoSeleccionado() : undefined,
-          horaCita: esConsulta ? this.horaCita() : undefined,
-          comentario: this.comentarioCita(),
-          requiereInforme: reqInforme,
-          medicoInterpreteId: interprete
-        })]);
-        this.resetCitaSelection();
-        this.actionMessage.set(`Servicio "${finalDescripcion}" añadido al carrito temporal.`);
-        
-        // Activar sugerencias también en el carrito local (V11.17)
-        if (!skipSuggestions) {
-          this.triggerSuggestion(s);
-        }
-      } else {
-        this.errorMessage.set("Este servicio ya está en el carrito.");
-      }
+      this.addServiceToLocalCart(s, finalDescripcion, finalPrecio, finalHonorary, doctorHonorary, esConsulta, reqInforme, interprete, skipSuggestions);
       return;
     }
 
@@ -1339,13 +1345,13 @@ export class FacturacionComponent {
 
     if (selectedIds.length > 0) {
       this.isLoading.set(true);
-      for (const id of selectedIds) {
+      await Promise.all(selectedIds.map(async (id) => {
         try {
           await this.cargarServicioAsync(id, true);
         } catch (e) {
           console.error("Error al cargar sugerencia:", id, e);
         }
-      }
+      }));
       this.isLoading.set(false);
       this.activeSuggestions.set([]);
       this.selectedSuggestions.set({});
@@ -1692,6 +1698,26 @@ export class FacturacionComponent {
     return age;
   }
 
+  private extractPatientDataForDoc(p: any, res: any) {
+    const nombre = p ? (p.nombre || p.Nombre || '') : '';
+    const apellidos = p ? (p.apellidos || p.Apellidos || '') : '';
+    const cedula = p ? (p.cedula || p.Cedula || '') : (res?.pacienteCedula || '');
+    const direccion = p ? (p.direccion || p.Direccion || '') : 'No especificada';
+    const celular = p ? (p.celular || p.Celular || '') : '';
+    const telefono = p ? (p.telefono || p.Telefono || '') : '';
+    const fechaNacimiento = p ? (p.fechaNacimiento || p.FechaNacimiento || '') : '';
+    return { nombre, apellidos, cedula, direccion, celular, telefono, fechaNacimiento };
+  }
+
+  private extractResponsableDataForDoc(pInfo: { nombre: string; apellidos: string; cedula: string; direccion: string; celular: string; telefono: string }, meta: any, isParticularResp: boolean) {
+    const nombreResp = isParticularResp && meta.nombreResponsable ? meta.nombreResponsable.trim() : `${pInfo.nombre} ${pInfo.apellidos}`.trim();
+    const cedulaResp = isParticularResp && meta.cedulaResponsable ? meta.cedulaResponsable.trim() : pInfo.cedula;
+    const relacionResp = isParticularResp ? meta.relacionResponsable : 'Titular';
+    const direccionResp = isParticularResp && meta.direccionResponsable ? meta.direccionResponsable.trim() : (pInfo.direccion || 'No especificada');
+    const telefonoResp = isParticularResp && meta.telefonoResponsable ? meta.telefonoResponsable.trim() : (pInfo.celular || pInfo.telefono || 'No especificado');
+    return { nombreResp, cedulaResp, relacionResp, direccionResp, telefonoResp };
+  }
+
   imprimirCompromiso() {
     if (this.isInsuranceFlow() || this.tipoIngreso() === TIPO_INGRESO.SEGURO || this.isPdvsaConvenio()) {
       this.imprimirConformidad();
@@ -1705,13 +1731,7 @@ export class FacturacionComponent {
       return;
     }
 
-    const nombre = p ? (p.nombre || p.Nombre || '') : '';
-    const apellidos = p ? (p.apellidos || p.Apellidos || '') : '';
-    const cedula = p ? (p.cedula || p.Cedula || '') : (res?.pacienteCedula || '');
-    const direccion = p ? (p.direccion || p.Direccion || '') : 'No especificada';
-    const celular = p ? (p.celular || p.Celular || '') : '';
-    const telefono = p ? (p.telefono || p.Telefono || '') : '';
-    const fechaNacimiento = p ? (p.fechaNacimiento || p.FechaNacimiento || '') : '';
+    const pInfo = this.extractPatientDataForDoc(p, res);
 
     const validItems = (this.tipoIngreso() === TIPO_INGRESO.PARTICULAR ? this.garantiasItems() : [])
       .filter(i => i.descripcion && i.descripcion.trim() !== '');
@@ -1721,29 +1741,24 @@ export class FacturacionComponent {
     this.isGeneratingPdf.set(true);
     const meta = this.docMetadata();
     const isParticularResp = this.tipoIngreso() === TIPO_INGRESO.PARTICULAR && meta.esResponsableParticular;
-
-    const nombreResp = isParticularResp && meta.nombreResponsable ? meta.nombreResponsable.trim() : `${nombre} ${apellidos}`.trim();
-    const cedulaResp = isParticularResp && meta.cedulaResponsable ? meta.cedulaResponsable.trim() : cedula;
-    const relacionResp = isParticularResp ? meta.relacionResponsable : 'Titular';
-    const direccionResp = isParticularResp && meta.direccionResponsable ? meta.direccionResponsable.trim() : (direccion || 'No especificada');
-    const telefonoResp = isParticularResp && meta.telefonoResponsable ? meta.telefonoResponsable.trim() : (celular || telefono || 'No especificado');
+    const respInfo = this.extractResponsableDataForDoc(pInfo, meta, isParticularResp);
 
     const dias = meta.diasLiquidar > 0 ? meta.diasLiquidar : 21;
     const cuotas = meta.cuotas > 0 ? meta.cuotas : 1;
 
     const dto = {
       cuentaPorCobrarId: res?.cuentaPorCobrarId || null,
-      nombreResponsable: nombreResp || 'Paciente Titular',
-      relacionResponsable: relacionResp || 'Titular',
-      cedulaResponsable: cedulaResp || 'N/A',
-      direccionResponsable: direccionResp || 'No especificada',
-      telefonoResponsable: telefonoResp || 'No especificado',
+      nombreResponsable: respInfo.nombreResp || 'Paciente Titular',
+      relacionResponsable: respInfo.relacionResp || 'Titular',
+      cedulaResponsable: respInfo.cedulaResp || 'N/A',
+      direccionResponsable: respInfo.direccionResp || 'No especificada',
+      telefonoResponsable: respInfo.telefonoResp || 'No especificado',
       conceptos: this.serviciosCargados().map(s => s.descripcion || s.Descripcion).join(', ') || 'Servicios Clínicos y Hospitalarios',
-      nombrePaciente: `${nombre} ${apellidos}`.trim() || 'Paciente',
-      edadPaciente: this.calcularEdad(fechaNacimiento || ''),
-      cedulaPaciente: cedula || 'N/A',
-      direccionPaciente: direccion || 'No especificada',
-      telefonoPaciente: celular || telefono || 'No especificado',
+      nombrePaciente: `${pInfo.nombre} ${pInfo.apellidos}`.trim() || 'Paciente',
+      edadPaciente: this.calcularEdad(pInfo.fechaNacimiento || ''),
+      cedulaPaciente: pInfo.cedula || 'N/A',
+      direccionPaciente: pInfo.direccion || 'No especificada',
+      telefonoPaciente: pInfo.celular || pInfo.telefono || 'No especificado',
       montoTotal: this.totalCargadoUSD() > 0 ? this.totalCargadoUSD() : (res?.montoTotal || 0),
       diasLiquidar: dias,
       cuotas: cuotas,
@@ -1902,9 +1917,9 @@ export class FacturacionComponent {
   finalizarFlujoFacturacion() {
     const res = this.lastBillResult();
     const meta = this.docMetadata();
-    if (res && res.cuentaPorCobrarId) {
+    if (res?.cuentaPorCobrarId) {
       const validItems = (this.tipoIngreso() === 'Particular' && this.anexarGarantia() ? this.garantiasItems() : [])
-        .filter(i => i.descripcion && i.descripcion.trim() !== '');
+        .filter(i => i.descripcion?.trim() !== '');
       this.facturacionService.updateARMetadata({
         cuentaPorCobrarId: res.cuentaPorCobrarId,
         quienAutorizo: meta.quienAutorizo || null,

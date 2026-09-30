@@ -40,7 +40,7 @@ export class DescarteComponent implements OnInit {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
       const target = event.target as HTMLElement;
       // No interrumpir si el usuario está escribiendo en un textarea o input de formulario que no sea el buscador
-      if (target && target.tagName === 'TEXTAREA') return;
+      if (target?.tagName === 'TEXTAREA') return;
 
       event.preventDefault();
       this.focusSearchInput();
@@ -121,7 +121,7 @@ export class DescarteComponent implements OnInit {
         this.insumos().filter(i => 
           i.nombre.toLowerCase().includes(term) || 
           i.codigo.toLowerCase().includes(term) ||
-          (i.principiosActivos && i.principiosActivos.some(pa => (pa.nombre || '').toLowerCase().includes(term)))
+          (i.principiosActivos?.some(pa => (pa.nombre || '').toLowerCase().includes(term)))
         )
       );
     } else {

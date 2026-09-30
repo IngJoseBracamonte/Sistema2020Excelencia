@@ -160,7 +160,7 @@ export class EnviosRecepcionesComponent implements OnInit {
           (s.nombre || '').toLowerCase().includes('hospitaliz')
         );
 
-        if (sedeHosp && sedeHosp.activo && !destinos.some(d => d.id === sedeHosp.id)) {
+        if (sedeHosp?.activo && !destinos.some(d => d.id === sedeHosp.id)) {
           destinos.push({
             id: sedeHosp.id,
             codigo: sedeHosp.codigo,
@@ -374,7 +374,10 @@ export class EnviosRecepcionesComponent implements OnInit {
     }
 
     const areaObj = this.subAreasDisponibles().find(a => a.id === form.areaClinicaId);
-    const nombreResolved = areaObj ? (areaObj.codigo ? `[${areaObj.codigo}] ${areaObj.nombre}` : areaObj.nombre) : '';
+    let nombreResolved = '';
+    if (areaObj) {
+      nombreResolved = areaObj.codigo ? `[${areaObj.codigo}] ${areaObj.nombre}` : areaObj.nombre;
+    }
 
     this.isSubmitting.set(true);
     this.inventoryService.enviarASubArea({

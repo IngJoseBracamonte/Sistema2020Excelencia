@@ -106,7 +106,10 @@ export class SanityCheckComponent {
         await this.testPdfLegal();
         await this.testLaboratory();
         await this.testSuggestions();
-    } catch (e) {} finally {
+    } catch (err) {
+        // Individual tests already update their own status; log any unhandled runner error
+        console.warn('[SanityCheck] Runner interrupted:', err);
+    } finally {
         this.isRunning.set(false);
     }
   }
@@ -116,8 +119,8 @@ export class SanityCheckComponent {
     try {
         await firstValueFrom(this.settingsService.getConfig());
         this.updateTest('backend', { status: 'success', message: 'Conectado' });
-    } catch (e) {
-        this.updateTest('backend', { status: 'error', message: 'Error' });
+    } catch (err: any) {
+        this.updateTest('backend', { status: 'error', message: err?.message || 'Error' });
     }
   }
 
@@ -126,8 +129,8 @@ export class SanityCheckComponent {
     try {
         const catalog = await firstValueFrom(this.catalogService.getUnifiedCatalog());
         this.updateTest('catalog', { status: 'success', message: `${catalog.length} items` });
-    } catch (e) {
-        this.updateTest('catalog', { status: 'error' });
+    } catch (err: any) {
+        this.updateTest('catalog', { status: 'error', message: err?.message || 'Error' });
     }
   }
 
@@ -136,8 +139,8 @@ export class SanityCheckComponent {
     try {
         const settings = await firstValueFrom(this.settingsService.getConfig());
         this.updateTest('settings', { status: 'success', message: settings.nombreEmpresa });
-    } catch (e) {
-        this.updateTest('settings', { status: 'error' });
+    } catch (err: any) {
+        this.updateTest('settings', { status: 'error', message: err?.message || 'Error' });
     }
   }
 
@@ -147,8 +150,8 @@ export class SanityCheckComponent {
         const dummyData: any = { numeroRecibo: 'T-01', pacienteNombre: 'T', pacienteCedula: '0', detalles: [], totalUSD: 0, totalBS: 0, tasaBcv: 0, fechaEmision: new Date(), pagos: [] };
         const blob = await firstValueFrom(this.pdfService.generateRecibo(dummyData)) as Blob;
         this.updateTest('pdf-receipt', { status: 'success', message: `${blob.size} bytes` });
-    } catch (e) {
-        this.updateTest('pdf-receipt', { status: 'error' });
+    } catch (err: any) {
+        this.updateTest('pdf-receipt', { status: 'error', message: err?.message || 'Error' });
     }
   }
 
@@ -158,8 +161,8 @@ export class SanityCheckComponent {
         const dummyData: any = { nombreResponsable: 'T', cedulaResponsable: '0', nombrePaciente: 'T', montoTotal: 0, fechaCompromiso: new Date(), fechaVencimiento: new Date() };
         const blob = await firstValueFrom(this.pdfService.generateCompromiso(dummyData)) as Blob;
         this.updateTest('pdf-guarantee', { status: 'success', message: `${blob.size} bytes` });
-    } catch (e) {
-        this.updateTest('pdf-guarantee', { status: 'error' });
+    } catch (err: any) {
+        this.updateTest('pdf-guarantee', { status: 'error', message: err?.message || 'Error' });
     }
   }
 
@@ -169,8 +172,8 @@ export class SanityCheckComponent {
         const catalog = await firstValueFrom(this.catalogService.getUnifiedCatalog());
         const has = (catalog as any[]).some((i: any) => i.sugerenciasIds && i.sugerenciasIds.length > 0);
         this.updateTest('suggestions', { status: has ? 'success' : 'warn' });
-    } catch (e) {
-        this.updateTest('suggestions', { status: 'error' });
+    } catch (err: any) {
+        this.updateTest('suggestions', { status: 'error', message: err?.message || 'Error' });
     }
   }
 
@@ -179,8 +182,8 @@ export class SanityCheckComponent {
     try {
         const data = await firstValueFrom(this.http.get<any[]>(`${environment.apiUrl}/api/ReciboFactura/MonitoringOrders`)) as any[];
         this.updateTest('laboratory', { status: 'success', message: `${data.length} órdenes` });
-    } catch (e) {
-        this.updateTest('laboratory', { status: 'error', message: 'API Off' });
+    } catch (err: any) {
+        this.updateTest('laboratory', { status: 'error', message: err?.message || 'API Off' });
     }
   }
 }

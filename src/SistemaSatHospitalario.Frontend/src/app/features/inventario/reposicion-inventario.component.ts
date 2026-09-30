@@ -411,7 +411,7 @@ export class ReposicionInventarioComponent implements OnInit {
     return catalogo
       .filter(i =>
         i.nombre.toLowerCase().includes(term) ||
-        (i.codigo && i.codigo.toLowerCase().includes(term))
+        (i.codigo?.toLowerCase().includes(term))
       )
       .slice(0, 50);
   });
@@ -428,7 +428,7 @@ export class ReposicionInventarioComponent implements OnInit {
     // Lector de código de barras: coincidencia exacta por código → selección automática
     const term = valor.trim().toLowerCase();
     if (term.length >= 4) {
-      const exacto = this.catalogoInsumos().find(i => i.codigo && i.codigo.toLowerCase() === term);
+      const exacto = this.catalogoInsumos().find(i => i.codigo?.toLowerCase() === term);
       if (exacto) {
         this.seleccionarInsumo(exacto);
       }
@@ -501,7 +501,7 @@ export class ReposicionInventarioComponent implements OnInit {
       if (sedes && sedes.length >= 2) {
         this.sedeOrigenId = sedes[0].id;
         this.sedeDestinoId = sedes[1].id;
-      } else if (sedes && sedes.length === 1) {
+      } else if (sedes?.length === 1) {
         this.sedeOrigenId = sedes[0].id;
         this.sedeDestinoId = sedes[0].id;
       }

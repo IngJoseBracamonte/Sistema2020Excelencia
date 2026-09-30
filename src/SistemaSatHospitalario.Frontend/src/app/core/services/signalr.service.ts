@@ -23,7 +23,7 @@ export class SignalrService {
   // Array Signal Reactivo
   public incomingTickets = signal<TicketUpdate[]>([]);
   public incomingNotifications = signal<any[]>([]);
-  public incomingCamaUpdates = signal<any | null>(null);
+  public incomingCamaUpdates = signal<any>(null);
   public connectionStatus = signal<string>('Desconectado');
 
   constructor() { }

@@ -112,7 +112,7 @@ export class HospitalizacionComponent implements OnInit, OnDestroy {
 
   // Modal de Historial Triage
   public showHistoryModal = signal<boolean>(false);
-  public selectedCamaForHistory = signal<any | null>(null);
+  public selectedCamaForHistory = signal<any>(null);
 
   // Formulario de Nueva Cama
   public showCreateForm = signal<boolean>(false);

@@ -37,10 +37,18 @@ export class EditServicioComponent extends BaseCatalogEditComponent implements O
   });
 
   public readonly mappedTipo = computed(() => {
-    return this.tipoServicioId() === 6 ? CATALOG_EDITOR_TYPES.INFORME : 
-           (this.tipoServicioId() === 3 ? CATALOG_EDITOR_TYPES.RX : 
-            (this.tipoServicioId() === 4 ? CATALOG_EDITOR_TYPES.TOMOGRAFIA : 
-             (this.tipoServicioId() === 2 ? CATALOG_EDITOR_TYPES.LABORATORIO : CATALOG_EDITOR_TYPES.SERVICIO)));
+    switch (this.tipoServicioId()) {
+      case 6:
+        return CATALOG_EDITOR_TYPES.INFORME;
+      case 3:
+        return CATALOG_EDITOR_TYPES.RX;
+      case 4:
+        return CATALOG_EDITOR_TYPES.TOMOGRAFIA;
+      case 2:
+        return CATALOG_EDITOR_TYPES.LABORATORIO;
+      default:
+        return CATALOG_EDITOR_TYPES.SERVICIO;
+    }
   });
 
   ngOnInit(): void {
@@ -53,7 +61,7 @@ export class EditServicioComponent extends BaseCatalogEditComponent implements O
   private loadInformesCatalog(): void {
     this.catalogService.getUnifiedCatalog().subscribe({
       next: (items) => {
-        const informes = items.filter(i => i.esServicioInforme || i.tipoServicioId === 6 || (i.tipo && i.tipo.toUpperCase() === 'INFORME'));
+        const informes = items.filter(i => i.esServicioInforme || i.tipoServicioId === 6 || (i.tipo?.toUpperCase() === 'INFORME'));
         this.availableInformes.set(informes);
       },
       error: (err) => console.error('Error loading informes catalog:', err)

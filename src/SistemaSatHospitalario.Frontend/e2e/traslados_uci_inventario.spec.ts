@@ -85,12 +85,12 @@ test.describe('E2E: Traslados, UCI e Inventario Permisivo (V1.3.0)', () => {
     console.log('Clicked register and submitted triage.');
 
     // 8. Esperar a que se complete y refresque la lista de activos
-    await page.waitForTimeout(3000);
+    await page.waitForLoadState('networkidle');
     
     // Buscar al paciente recién creado en la lista de activos mediante el buscador
     const searchPatientInput = page.locator('input[placeholder="Buscar por cédula o nombre..."]');
     await searchPatientInput.fill(testCedula);
-    await page.waitForTimeout(500);
+    await page.waitForLoadState('networkidle');
 
     const newlyCreatedPatient = page.locator(`.space-y-3.max-h-\\[600px\\] >> text=${testCedula}`).first();
     await expect(newlyCreatedPatient).toBeVisible({ timeout: 15000 });
@@ -138,11 +138,11 @@ test.describe('E2E: Traslados, UCI e Inventario Permisivo (V1.3.0)', () => {
     console.log('Clicked Confirmar Traslado to Hospitalización.');
 
     // Esperar toast de éxito
-    await page.waitForTimeout(2500);
+    await page.waitForLoadState('networkidle');
 
     // Filtrar por Hospitalización en la cabecera
     await page.click('button:has-text("Hospitalización")');
-    await page.waitForTimeout(1000);
+    await page.waitForLoadState('networkidle');
 
     // El paciente debe aparecer bajo la sección de Hospitalización
     const patientInHos = page.locator(`.space-y-3.max-h-\\[600px\\] >> text=${testCedula}`).first();
@@ -184,11 +184,11 @@ test.describe('E2E: Traslados, UCI e Inventario Permisivo (V1.3.0)', () => {
     await confirmTransferBtn2.click();
     console.log('Clicked Confirmar Traslado to UCI.');
 
-    await page.waitForTimeout(2500);
+    await page.waitForLoadState('networkidle');
 
     // Filtrar por UCI en la cabecera
     await page.click('button:has-text("UCI")');
-    await page.waitForTimeout(1000);
+    await page.waitForLoadState('networkidle');
 
     // El paciente debe aparecer bajo la sección de UCI
     const patientInUci = page.locator(`.space-y-3.max-h-\\[600px\\] >> text=${testCedula}`).first();
@@ -205,7 +205,7 @@ test.describe('E2E: Traslados, UCI e Inventario Permisivo (V1.3.0)', () => {
     // Buscar Consulta Ginecologica
     const searchInput = page.locator('input[placeholder*="Escriba código o nombre"]');
     await searchInput.fill('Consulta Ginecologica');
-    await page.waitForTimeout(1000);
+    await page.waitForLoadState('networkidle');
 
     // Seleccionar el resultado
     const catalogResult = page.locator('app-step-catalog-search div.hover\\:bg-white\\/5').first();
@@ -240,11 +240,11 @@ test.describe('E2E: Traslados, UCI e Inventario Permisivo (V1.3.0)', () => {
 
     // Avanzar a Paso 3 (Confirmación)
     await page.click('#btnStep2Next');
-    await page.waitForTimeout(500);
+    await page.waitForLoadState('networkidle');
 
     // Confirmar y agregar al carro
     await page.click('#btnStep3Confirm');
-    await page.waitForTimeout(1500);
+    await page.waitForLoadState('networkidle');
 
     // Verificar en el carro que el precio base y honorario se muestran correctamente
     const cartItemRow = page.locator('app-nursing-cart').locator('text=Consulta Ginecologica');
@@ -262,7 +262,7 @@ test.describe('E2E: Traslados, UCI e Inventario Permisivo (V1.3.0)', () => {
     
     // Buscar Ibuprofeno 600mg (Medicamento)
     await searchInput.fill('Ibuprofeno');
-    await page.waitForTimeout(1000);
+    await page.waitForLoadState('networkidle');
 
     // Seleccionar del catálogo
     const catalogResultMed = page.locator('app-step-catalog-search div.hover\\:bg-white\\/5').first();
@@ -280,18 +280,18 @@ test.describe('E2E: Traslados, UCI e Inventario Permisivo (V1.3.0)', () => {
 
     // Avanzar a Paso 3
     await page.click('#btnStep2Next');
-    await page.waitForTimeout(500);
+    await page.waitForLoadState('networkidle');
 
     // Confirmar y agregar al carro
     await page.click('#btnStep3Confirm');
-    await page.waitForTimeout(1500);
+    await page.waitForLoadState('networkidle');
 
     // Registrar todo a la cuenta para enviar al backend
     await page.click('button:has-text("Registrar todo a la cuenta")');
     console.log('Submitted all cart items to backend.');
 
     // Esperar confirmación de guardado exitoso
-    await page.waitForTimeout(3000);
+    await page.waitForLoadState('networkidle');
 
     // El carro debe estar vacío
     await expect(page.locator('text=El carro está vacío.')).toBeVisible();

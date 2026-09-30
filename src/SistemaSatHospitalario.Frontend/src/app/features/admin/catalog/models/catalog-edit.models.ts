@@ -18,7 +18,7 @@ export interface CatalogItemPayload {
   codigo: string;
   precioUsd: number;
   honorarioBase: number;
-  tipo: CatalogEditorType | string;
+  tipo: CatalogEditorType;
   activo: boolean;
   honorariosMedicos: { medicoId: string; honorario: number }[];
   sugerenciasIds: string[];
@@ -47,7 +47,7 @@ export function formatAndSanitizeCatalogItem(raw: {
     codigo: (raw.codigo || '').trim().toUpperCase(),
     precioUsd: Math.max(0, Number(raw.precioUsd ?? raw.precioBaseUsd ?? 0) || 0),
     honorarioBase: Math.max(0, Number(raw.honorarioBase ?? 0) || 0),
-    tipo: raw.tipo || defaultTipo,
+    tipo: (raw.tipo as CatalogEditorType) || defaultTipo,
     activo: raw.activo ?? true,
     honorariosMedicos: (raw.honorariosMedicos || []).map((h: any) => ({
       medicoId: h.medicoId,

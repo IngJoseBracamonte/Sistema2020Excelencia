@@ -47,11 +47,15 @@ export function resolverDetallesInformeServicio(
   const isImaging = esEstudioTecnico(s.tipoServicioId, s.servicioInformeId);
   const esInforme = s.tipoServicioId === TipoServicioEnum.Informe || !!s.esServicioInforme;
 
-  const reqInforme = s.requiereInforme !== undefined && s.requiereInforme !== null
-    ? s.requiereInforme
-    : ((isImaging || s.servicioInformeId || esInforme) ? true : undefined);
+  let reqInforme = s.requiereInforme;
+  if (reqInforme === undefined && (isImaging || s.servicioInformeId || esInforme)) {
+    reqInforme = true;
+  }
 
-  const interprete = s.medicoInterpreteId || (esInforme ? (medicoSeleccionadoId || undefined) : undefined);
+  let interprete = s.medicoInterpreteId;
+  if (!interprete && esInforme && medicoSeleccionadoId) {
+    interprete = medicoSeleccionadoId;
+  }
 
   return { isImaging, reqInforme, interprete };
 }

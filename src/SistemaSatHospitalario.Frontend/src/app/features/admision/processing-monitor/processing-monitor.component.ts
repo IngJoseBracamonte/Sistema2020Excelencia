@@ -308,49 +308,47 @@ export class ProcessingMonitorComponent implements OnInit {
     const listData = this.selectedWorklist();
     if (!listData) return;
 
-    // Construcción del documento de impresión con formato exacto de Hoja de Trabajo
     const printWindow = window.open('', '', 'height=600,width=800');
     if (printWindow) {
-      printWindow.document.write('<html><head><title>Hoja de Trabajo - Control</title>');
-      printWindow.document.write('<style>');
-      printWindow.document.write('body { font-family: "Courier New", Courier, monospace; padding: 40px; background: white; color: black; line-height: 1.4; }');
-      printWindow.document.write('.text-center { text-align: center; }');
-      printWindow.document.write('.font-bold { font-weight: bold; }');
-      printWindow.document.write('.item-row { display: flex; justify-content: space-between; margin-bottom: 6px; font-size: 14px; }');
-      printWindow.document.write('.line-through { text-decoration: line-through; color: #555; }');
-      printWindow.document.write('.footer-note { border-top: 1px dashed black; margin-top: 20px; padding-top: 10px; font-size: 13px; font-weight: bold; }');
-      printWindow.document.write('</style></head><body>');
-      
-      printWindow.document.write('<pre class="font-bold">');
-      printWindow.document.write('+-------------------------------------------------------+\n');
-      printWindow.document.write('|               HOJA DE TRABAJO - CONTROL               |\n');
-      printWindow.document.write(`| Paciente: ${listData.pacienteNombre.padEnd(44)}|\n`);
-      printWindow.document.write(`| Cuenta: #${listData.legacyOrderId.toString().padEnd(44)}|\n`);
-      printWindow.document.write('+-------------------------------------------------------+\n');
-      printWindow.document.write('</pre>');
-
-      printWindow.document.write('<div style="margin-top: 15px; margin-bottom: 15px;">');
-      listData.items.forEach((item: any, index: number) => {
+      const itemsHtml = listData.items.map((item: any, index: number) => {
         const itemNum = (index + 1).toString().padStart(3, '0');
         const checkMark = item.tieneResultados ? '✓' : ' ';
         const isAnuladoStyle = item.esAnulado ? 'class="line-through"' : '';
-        printWindow.document.write(`
+        return `
           <div class="item-row">
             <span ${isAnuladoStyle}>[${checkMark}] [ ]  ${itemNum} - ${item.nombre}</span>
             <span>(${item.estado})</span>
-          </div>
-        `);
-      });
-      printWindow.document.write('</div>');
+          </div>`;
+      }).join('');
 
-      if (listData.tieneAnulados) {
-        printWindow.document.write('<div class="footer-note">');
-        printWindow.document.write('*Nota: Los exámenes tachados fueron anulados en la cuenta por Administración.<br>');
-        printWindow.document.write('NO ingresar estos códigos en el sistema de Laboratorio Legacy.');
-        printWindow.document.write('</div>');
-      }
+      const footerHtml = listData.tieneAnulados
+        ? `<div class="footer-note">
+            *Nota: Los exámenes tachados fueron anulados en la cuenta por Administración.<br>
+            NO ingresar estos códigos en el sistema de Laboratorio Legacy.
+          </div>`
+        : '';
 
-      printWindow.document.write('</body></html>');
+      printWindow.document.documentElement.innerHTML = `
+        <head><title>Hoja de Trabajo - Control</title>
+        <style>
+          body { font-family: "Courier New", Courier, monospace; padding: 40px; background: white; color: black; line-height: 1.4; }
+          .text-center { text-align: center; }
+          .font-bold { font-weight: bold; }
+          .item-row { display: flex; justify-content: space-between; margin-bottom: 6px; font-size: 14px; }
+          .line-through { text-decoration: line-through; color: #555; }
+          .footer-note { border-top: 1px dashed black; margin-top: 20px; padding-top: 10px; font-size: 13px; font-weight: bold; }
+        </style></head>
+        <body>
+          <pre class="font-bold">
++-------------------------------------------------------+
+|               HOJA DE TRABAJO - CONTROL               |
+| Paciente: ${listData.pacienteNombre.padEnd(44)}|
+| Cuenta: #${listData.legacyOrderId.toString().padEnd(44)}|
++-------------------------------------------------------+
+          </pre>
+          <div style="margin-top: 15px; margin-bottom: 15px;">${itemsHtml}</div>
+          ${footerHtml}
+        </body>`;
       printWindow.document.close();
       printWindow.focus();
       printWindow.print();

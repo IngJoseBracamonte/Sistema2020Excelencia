@@ -72,7 +72,7 @@ export class PatientHistoryComponent implements OnInit {
       this.newPatientData.fechaNacimiento = '';
       return;
     }
-    const cleaned = val.replace(/\//g, '-').trim();
+    const cleaned = val.replaceAll('/', '-').trim();
     const parts = cleaned.split('-');
     if (parts.length === 3) {
       if (parts[0].length === 2 && parts[2].length === 4) {

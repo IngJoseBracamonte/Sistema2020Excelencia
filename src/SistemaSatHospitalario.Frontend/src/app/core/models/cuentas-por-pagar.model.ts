@@ -32,7 +32,7 @@ export interface OrdenCompraInventario {
   saldoPendienteBs?: number;
   totalAbonadoUSD: number;
   saldoPendienteUSD: number;
-  estado: 'PorPagar' | 'Pagado' | string;
+  estado: 'PorPagar' | 'Pagado';
   observaciones?: string;
   pagos: PagoProveedor[];
 }

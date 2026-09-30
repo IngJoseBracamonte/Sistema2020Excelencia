@@ -497,7 +497,7 @@ export class ComprasComponent implements OnInit {
         this.insumos().filter(i => 
           i.nombre.toLowerCase().includes(term) || 
           i.codigo.toLowerCase().includes(term) ||
-          (i.principiosActivos && i.principiosActivos.some(pa => (pa.nombre || '').toLowerCase().includes(term)))
+          (i.principiosActivos?.some(pa => (pa.nombre || '').toLowerCase().includes(term)))
         )
       );
     } else {

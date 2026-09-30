@@ -22,38 +22,40 @@ export class PrintService {
     const printWindow = window.open('', '_blank');
     if (!printWindow) return;
 
-    printWindow.document.write(`
-      <html>
-        <head>
-          <title>${title}</title>
-          <style>
-            @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap');
-            body { font-family: 'Inter', sans-serif; padding: 40px; color: #1e293b; max-width: 800px; margin: 0 auto; background: white; }
-            .header { border-bottom: 2px solid #e2e8f0; padding-bottom: 20px; margin-bottom: 30px; display: flex; justify-content: space-between; align-items: flex-end; }
-            .logo { font-size: 24px; font-weight: 900; letter-spacing: -1px; text-transform: uppercase; color: #2563eb; }
-            .receipt-info { text-align: right; }
-            .receipt-info p { margin: 0; font-size: 12px; color: #64748b; font-weight: 700; text-transform: uppercase; }
-            .receipt-info h1 { margin: 4px 0 0; font-size: 20px; font-weight: 900; }
-            .patient-box { background: #f8fafc; padding: 20px; border-radius: 12px; margin-bottom: 30px; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-            .field label { display: block; font-size: 9px; font-weight: 900; color: #94a3b8; text-transform: uppercase; letter-spacing: 1px; }
-            .field span { font-weight: 700; font-size: 13px; }
-            table { width: 100%; border-collapse: collapse; margin-bottom: 40px; }
-            th { text-align: left; font-size: 10px; font-weight: 900; text-transform: uppercase; color: #64748b; padding-bottom: 12px; border-bottom: 1px solid #e2e8f0; }
-            td { padding: 12px 0; border-bottom: 1px dashed #f1f5f9; font-size: 12px; font-weight: 500; }
-            .text-right { text-align: right; }
-            .totals { margin-left: auto; width: 300px; }
-            .totals-row { display: flex; justify-content: space-between; padding: 8px 0; }
-            .grand-total { border-top: 2px solid #1e293b; margin-top: 15px; padding-top: 15px; font-weight: 900; font-size: 18px; }
-            .footer { margin-top: 100px; text-align: center; border-top: 1px solid #e2e8f0; padding-top: 20px; color: #94a3b8; font-size: 10px; font-weight: 500; }
-            @media print { body { padding: 20px; } .no-print { display: none; } }
-          </style>
-        </head>
-        <body onload="window.print(); window.close();">
-          ${content}
-        </body>
-      </html>
-    `);
+    printWindow.document.open();
+    printWindow.document.documentElement.innerHTML = `
+      <head>
+        <title>${title}</title>
+        <style>
+          @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap');
+          body { font-family: 'Inter', sans-serif; padding: 40px; color: #1e293b; max-width: 800px; margin: 0 auto; background: white; }
+          .header { border-bottom: 2px solid #e2e8f0; padding-bottom: 20px; margin-bottom: 30px; display: flex; justify-content: space-between; align-items: flex-end; }
+          .logo { font-size: 24px; font-weight: 900; letter-spacing: -1px; text-transform: uppercase; color: #2563eb; }
+          .receipt-info { text-align: right; }
+          .receipt-info p { margin: 0; font-size: 12px; color: #64748b; font-weight: 700; text-transform: uppercase; }
+          .receipt-info h1 { margin: 4px 0 0; font-size: 20px; font-weight: 900; }
+          .patient-box { background: #f8fafc; padding: 20px; border-radius: 12px; margin-bottom: 30px; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+          .field label { display: block; font-size: 9px; font-weight: 900; color: #94a3b8; text-transform: uppercase; letter-spacing: 1px; }
+          .field span { font-weight: 700; font-size: 13px; }
+          table { width: 100%; border-collapse: collapse; margin-bottom: 40px; }
+          th { text-align: left; font-size: 10px; font-weight: 900; text-transform: uppercase; color: #64748b; padding-bottom: 12px; border-bottom: 1px solid #e2e8f0; }
+          td { padding: 12px 0; border-bottom: 1px dashed #f1f5f9; font-size: 12px; font-weight: 500; }
+          .text-right { text-align: right; }
+          .totals { margin-left: auto; width: 300px; }
+          .totals-row { display: flex; justify-content: space-between; padding: 8px 0; }
+          .grand-total { border-top: 2px solid #1e293b; margin-top: 15px; padding-top: 15px; font-weight: 900; font-size: 18px; }
+          .footer { margin-top: 100px; text-align: center; border-top: 1px solid #e2e8f0; padding-top: 20px; color: #94a3b8; font-size: 10px; font-weight: 500; }
+          @media print { body { padding: 20px; } .no-print { display: none; } }
+        </style>
+      </head>
+      <body>
+        ${content}
+      </body>
+    `;
     printWindow.document.close();
+    printWindow.focus();
+    printWindow.print();
+    printWindow.close();
   }
 
   generateReceiptHtml(d: ReceiptPrintData): string {
@@ -246,65 +248,7 @@ export class PrintService {
                   No se registran procedimientos ni valoraciones de triage para esta cuenta.
                 </td>
               </tr>
-            ` : timeline.map(event => {
-              if (event.type === 'triage') {
-                const t = event.data;
-                const vitals = [];
-                if (t.tensionArterial || t.TensionArterial) vitals.push(`TA: ${t.tensionArterial || t.TensionArterial}`);
-                if (t.frecuenciaCardiaca || t.FrecuenciaCardiaca) vitals.push(`FC: ${t.frecuenciaCardiaca || t.FrecuenciaCardiaca} lpm`);
-                if (t.frecuenciaRespiratoria || t.FrecuenciaRespiratoria) vitals.push(`FR: ${t.frecuenciaRespiratoria || t.FrecuenciaRespiratoria} rpm`);
-                if (t.temperatura || t.Temperatura) vitals.push(`T°: ${t.temperatura || t.Temperatura} °C`);
-                if (t.saturacionO2 || t.SaturacionO2) vitals.push(`Sat: ${t.saturacionO2 || t.SaturacionO2} %`);
-                if (t.glicemiaCapilar || t.GlicemiaCapilar) vitals.push(`Glic: ${t.glicemiaCapilar || t.GlicemiaCapilar} mg/dL`);
-                
-                const notes = [];
-                if (t.motivoConsulta || t.MotivoConsulta) notes.push(`<strong>Motivo de Consulta:</strong> ${t.motivoConsulta || t.MotivoConsulta}`);
-                
-                const physical = [];
-                if (t.estadoConciencia || t.EstadoConciencia) physical.push(`Conciencia: ${t.estadoConciencia || t.EstadoConciencia}`);
-                if (t.viaAerea || t.ViaAerea) physical.push(`Vía Aérea: ${t.viaAerea || t.ViaAerea}`);
-                if (t.ventilacion || t.Ventilacion) physical.push(`Ventilación: ${t.ventilacion || t.Ventilacion}`);
-                if (t.pulso || t.Pulso) physical.push(`Pulso: ${t.pulso || t.Pulso}`);
-                if (t.pielMucosas || t.PielMucosas) physical.push(`Piel: ${t.pielMucosas || t.PielMucosas}`);
-                if (t.llenadoCapilar || t.LlenadoCapilar) physical.push(`Llenado Capilar: ${t.llenadoCapilar || t.LlenadoCapilar}`);
-                if (t.pupilas || t.Pupilas) physical.push(`Pupilas: ${t.pupilas || t.Pupilas}`);
-                
-                if (physical.length > 0) {
-                  notes.push(`<strong>Valoración Física:</strong> ${physical.join(', ')}`);
-                }
-                
-                if (t.alergias || t.Alergias) notes.push(`<strong>Alergias:</strong> ${t.alergias || t.Alergias}`);
-                if (t.antecedentesMedicos || t.AntecedentesMedicos) notes.push(`<strong>Antecedentes Médicos:</strong> ${t.antecedentesMedicos || t.AntecedentesMedicos}`);
-
-                return `
-                  <tr style="border-bottom: 1px solid #cbd5e1;">
-                    <td style="padding: 8px 6px; font-weight: 700; border: 1px solid #cbd5e1; text-align: center; vertical-align: top;">${formatTime(event.time)}</td>
-                    <td style="padding: 8px 6px; font-family: monospace; line-height: 1.4; border: 1px solid #cbd5e1; vertical-align: top; font-size: 9px;">
-                      ${vitals.join('<br>')}
-                    </td>
-                    <td style="padding: 8px 6px; border: 1px solid #cbd5e1; line-height: 1.5; vertical-align: top; font-size: 10px;">
-                      <div style="font-weight: 900; color: #2563eb; font-size: 8px; text-transform: uppercase; margin-bottom: 4px; letter-spacing: 0.5px;">[VALORACIÓN CLÍNICA Y TRIAGE]</div>
-                      ${notes.join('<br>')}
-                    </td>
-                    <td style="border: 1px solid #cbd5e1; vertical-align: bottom; text-align: center; font-size: 8px; color: #94a3b8; padding-bottom: 4px;">Firma de Guardia</td>
-                  </tr>
-                `;
-              } else {
-                const s = event.data;
-                return `
-                  <tr style="border-bottom: 1px solid #cbd5e1;">
-                    <td style="padding: 8px 6px; font-weight: 700; border: 1px solid #cbd5e1; text-align: center; vertical-align: top;">${formatTime(event.time)}</td>
-                    <td style="padding: 8px 6px; text-align: center; color: #94a3b8; font-style: italic; border: 1px solid #cbd5e1; vertical-align: top; font-size: 9px;">--</td>
-                    <td style="padding: 8px 6px; border: 1px solid #cbd5e1; line-height: 1.5; vertical-align: top; font-size: 10px;">
-                      <div style="font-weight: 900; color: #e11d48; font-size: 8px; text-transform: uppercase; margin-bottom: 4px; letter-spacing: 0.5px;">[PROCEDIMIENTO / TRATAMIENTO APLICADO]</div>
-                      <strong style="font-size: 11px;">${s.descripcion}</strong><br>
-                      Cantidad: ${s.cantidad} unidades | Registrado por: ${s.usuarioCarga || 'Clínico'}
-                    </td>
-                    <td style="border: 1px solid #cbd5e1; vertical-align: bottom; text-align: center; font-size: 8px; color: #94a3b8; padding-bottom: 4px;">Firma de Guardia</td>
-                  </tr>
-                `;
-              }
-            }).join('')}
+            ` : timeline.map(event => this.renderTimelineRow(event, formatTime)).join('')}
           </tbody>
         </table>
 
@@ -336,6 +280,75 @@ export class PrintService {
           </div>
         </div>
       </div>
+    `;
+  }
+
+  private buildTriageVitals(t: any): string[] {
+    const vitals: string[] = [];
+    if (t.tensionArterial || t.TensionArterial) vitals.push(`TA: ${t.tensionArterial || t.TensionArterial}`);
+    if (t.frecuenciaCardiaca || t.FrecuenciaCardiaca) vitals.push(`FC: ${t.frecuenciaCardiaca || t.FrecuenciaCardiaca} lpm`);
+    if (t.frecuenciaRespiratoria || t.FrecuenciaRespiratoria) vitals.push(`FR: ${t.frecuenciaRespiratoria || t.FrecuenciaRespiratoria} rpm`);
+    if (t.temperatura || t.Temperatura) vitals.push(`T°: ${t.temperatura || t.Temperatura} °C`);
+    if (t.saturacionO2 || t.SaturacionO2) vitals.push(`Sat: ${t.saturacionO2 || t.SaturacionO2} %`);
+    if (t.glicemiaCapilar || t.GlicemiaCapilar) vitals.push(`Glic: ${t.glicemiaCapilar || t.GlicemiaCapilar} mg/dL`);
+    return vitals;
+  }
+
+  private buildTriagePhysical(t: any): string[] {
+    const physical: string[] = [];
+    if (t.estadoConciencia || t.EstadoConciencia) physical.push(`Conciencia: ${t.estadoConciencia || t.EstadoConciencia}`);
+    if (t.viaAerea || t.ViaAerea) physical.push(`Vía Aérea: ${t.viaAerea || t.ViaAerea}`);
+    if (t.ventilacion || t.Ventilacion) physical.push(`Ventilación: ${t.ventilacion || t.Ventilacion}`);
+    if (t.pulso || t.Pulso) physical.push(`Pulso: ${t.pulso || t.Pulso}`);
+    if (t.pielMucosas || t.PielMucosas) physical.push(`Piel: ${t.pielMucosas || t.PielMucosas}`);
+    if (t.llenadoCapilar || t.LlenadoCapilar) physical.push(`Llenado Capilar: ${t.llenadoCapilar || t.LlenadoCapilar}`);
+    if (t.pupilas || t.Pupilas) physical.push(`Pupilas: ${t.pupilas || t.Pupilas}`);
+    return physical;
+  }
+
+  private buildTriageNotes(t: any): string[] {
+    const notes: string[] = [];
+    if (t.motivoConsulta || t.MotivoConsulta) notes.push(`<strong>Motivo de Consulta:</strong> ${t.motivoConsulta || t.MotivoConsulta}`);
+    const physical = this.buildTriagePhysical(t);
+    if (physical.length > 0) {
+      notes.push(`<strong>Valoración Física:</strong> ${physical.join(', ')}`);
+    }
+    if (t.alergias || t.Alergias) notes.push(`<strong>Alergias:</strong> ${t.alergias || t.Alergias}`);
+    if (t.antecedentesMedicos || t.AntecedentesMedicos) notes.push(`<strong>Antecedentes Médicos:</strong> ${t.antecedentesMedicos || t.AntecedentesMedicos}`);
+    return notes;
+  }
+
+  private renderTimelineRow(event: any, formatTime: (d: any) => string): string {
+    if (event.type === 'triage') {
+      const t = event.data;
+      const vitals = this.buildTriageVitals(t);
+      const notes = this.buildTriageNotes(t);
+      return `
+        <tr style="border-bottom: 1px solid #cbd5e1;">
+          <td style="padding: 8px 6px; font-weight: 700; border: 1px solid #cbd5e1; text-align: center; vertical-align: top;">${formatTime(event.time)}</td>
+          <td style="padding: 8px 6px; font-family: monospace; line-height: 1.4; border: 1px solid #cbd5e1; vertical-align: top; font-size: 9px;">
+            ${vitals.join('<br>')}
+          </td>
+          <td style="padding: 8px 6px; border: 1px solid #cbd5e1; line-height: 1.5; vertical-align: top; font-size: 10px;">
+            <div style="font-weight: 900; color: #2563eb; font-size: 8px; text-transform: uppercase; margin-bottom: 4px; letter-spacing: 0.5px;">[VALORACIÓN CLÍNICA Y TRIAGE]</div>
+            ${notes.join('<br>')}
+          </td>
+          <td style="border: 1px solid #cbd5e1; vertical-align: bottom; text-align: center; font-size: 8px; color: #94a3b8; padding-bottom: 4px;">Firma de Guardia</td>
+        </tr>
+      `;
+    }
+    const s = event.data;
+    return `
+      <tr style="border-bottom: 1px solid #cbd5e1;">
+        <td style="padding: 8px 6px; font-weight: 700; border: 1px solid #cbd5e1; text-align: center; vertical-align: top;">${formatTime(event.time)}</td>
+        <td style="padding: 8px 6px; text-align: center; color: #94a3b8; font-style: italic; border: 1px solid #cbd5e1; vertical-align: top; font-size: 9px;">--</td>
+        <td style="padding: 8px 6px; border: 1px solid #cbd5e1; line-height: 1.5; vertical-align: top; font-size: 10px;">
+          <div style="font-weight: 900; color: #e11d48; font-size: 8px; text-transform: uppercase; margin-bottom: 4px; letter-spacing: 0.5px;">[PROCEDIMIENTO / TRATAMIENTO APLICADO]</div>
+          <strong style="font-size: 11px;">${s.descripcion}</strong><br>
+          Cantidad: ${s.cantidad} unidades | Registrado por: ${s.usuarioCarga || 'Clínico'}
+        </td>
+        <td style="border: 1px solid #cbd5e1; vertical-align: bottom; text-align: center; font-size: 8px; color: #94a3b8; padding-bottom: 4px;">Firma de Guardia</td>
+      </tr>
     `;
   }
 }

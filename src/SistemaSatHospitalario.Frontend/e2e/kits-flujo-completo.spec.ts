@@ -78,7 +78,7 @@ test.describe('E2E: Registro de Medicamentos, Armado de Kits y Descuento MultimÃ
       if (await searchInput.isVisible()) {
         await searchInput.fill(item.codigo);
         await searchInput.dispatchEvent('input');
-        await page.waitForTimeout(200);
+        await page.waitForLoadState('networkidle');
 
         const existingItem = page.locator(`span:has-text("${item.codigo}")`).first();
         if (await existingItem.isVisible({ timeout: 1000 }).catch(() => false)) {
@@ -90,7 +90,7 @@ test.describe('E2E: Registro de Medicamentos, Armado de Kits y Descuento MultimÃ
       const newBtn = page.locator('#btnNuevoInsumo');
       await expect(newBtn).toBeVisible({ timeout: 10_000 });
       await newBtn.click();
-      await page.waitForTimeout(100);
+      await page.waitForLoadState('networkidle');
 
       // Diligenciar formulario inline disparando eventos de Angular
       const codInput = page.locator('input[name="codigo"], input[placeholder*="MED-PAR-500"]').first();
@@ -121,7 +121,7 @@ test.describe('E2E: Registro de Medicamentos, Armado de Kits y Descuento MultimÃ
       const saveBtn = page.locator('#btnGuardarInsumo');
       await saveBtn.click();
       await expect(page.locator('.toast-success, div:has-text("creado")').first()).toBeVisible({ timeout: 10_000 });
-      await page.waitForTimeout(300);
+      await page.waitForLoadState('networkidle');
     }
   });
 
@@ -164,7 +164,7 @@ test.describe('E2E: Registro de Medicamentos, Armado de Kits y Descuento MultimÃ
         await insumoSearchInput.focus();
         await insumoSearchInput.fill(item.nombre);
         await insumoSearchInput.dispatchEvent('input');
-        await page.waitForTimeout(100);
+        await page.waitForLoadState('networkidle');
 
         const insumoOption = modal.locator('div button').filter({ hasText: item.nombre }).first();
         if (await insumoOption.isVisible({ timeout: 1000 }).catch(() => false)) {
@@ -214,7 +214,7 @@ test.describe('E2E: Registro de Medicamentos, Armado de Kits y Descuento MultimÃ
       await insumoSearchInput.focus();
       await insumoSearchInput.fill('ATROPINA');
       await insumoSearchInput.dispatchEvent('input');
-      await page.waitForTimeout(100);
+      await page.waitForLoadState('networkidle');
 
       const atropinaOption = modal.locator('div button').filter({ hasText: 'ATROPINA' }).first();
       if (await atropinaOption.isVisible({ timeout: 1000 }).catch(() => false)) {

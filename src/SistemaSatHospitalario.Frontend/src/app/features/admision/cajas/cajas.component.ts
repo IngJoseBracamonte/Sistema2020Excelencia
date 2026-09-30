@@ -82,7 +82,7 @@ export class CajasComponent implements OnInit, OnDestroy {
   public selectedCajaId = signal<string | null>(null);
 
   // Cierre de caja en progreso (modal/auditoría)
-  public selectedCajaParaAuditar = signal<any | null>(null);
+  public selectedCajaParaAuditar = signal<any>(null);
 
   // Cómputo de la tabla de cierre (En caliente)
   public tableRows = computed(() => {
@@ -145,8 +145,10 @@ export class CajasComponent implements OnInit, OnDestroy {
     const rows = this.tableRows();
     const tasa = this.tasaCambio();
     return rows.reduce((acc, row) => {
-      const val = row.isUSD ? row.totalDeclarado : (tasa > 0 ? row.totalDeclarado / tasa : 0);
-      return acc + val;
+      if (row.isUSD) {
+        return acc + row.totalDeclarado;
+      }
+      return acc + (tasa > 0 ? row.totalDeclarado / tasa : 0);
     }, 0);
   });
 
@@ -154,8 +156,10 @@ export class CajasComponent implements OnInit, OnDestroy {
     const rows = this.tableRows();
     const tasa = this.tasaCambio();
     return rows.reduce((acc, row) => {
-      const val = row.isUSD ? row.totalEsperado : (tasa > 0 ? row.totalEsperado / tasa : 0);
-      return acc + val;
+      if (row.isUSD) {
+        return acc + row.totalEsperado;
+      }
+      return acc + (tasa > 0 ? row.totalEsperado / tasa : 0);
     }, 0);
   });
 
