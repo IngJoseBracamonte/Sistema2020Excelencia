@@ -444,19 +444,13 @@ export class PedidosInterSedeComponent implements OnInit {
   }
 
   getCantidadAprobada(pedidoId: string, detalleId: string, defaultVal: number): number {
-    if (!this.cantidadesAprobadasMap[pedidoId]) {
-      this.cantidadesAprobadasMap[pedidoId] = {};
-    }
-    if (this.cantidadesAprobadasMap[pedidoId][detalleId] === undefined) {
-      this.cantidadesAprobadasMap[pedidoId][detalleId] = defaultVal;
-    }
+    this.cantidadesAprobadasMap[pedidoId] ??= {};
+    this.cantidadesAprobadasMap[pedidoId][detalleId] ??= defaultVal;
     return this.cantidadesAprobadasMap[pedidoId][detalleId];
   }
 
   setCantidadAprobada(pedidoId: string, detalleId: string, val: number) {
-    if (!this.cantidadesAprobadasMap[pedidoId]) {
-      this.cantidadesAprobadasMap[pedidoId] = {};
-    }
+    this.cantidadesAprobadasMap[pedidoId] ??= {};
     this.cantidadesAprobadasMap[pedidoId][detalleId] = Math.max(0, val);
   }
 

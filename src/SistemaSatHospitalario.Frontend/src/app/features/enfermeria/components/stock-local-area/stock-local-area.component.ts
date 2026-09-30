@@ -83,8 +83,8 @@ export class StockLocalAreaComponent implements OnInit {
     const items = this.stockItems();
     if (!term) return items;
     return items.filter(i => 
-      (i.nombre && i.nombre.toLowerCase().includes(term)) ||
-      (i.codigo && i.codigo.toLowerCase().includes(term))
+      (i.nombre?.toLowerCase().includes(term)) ||
+      (i.codigo?.toLowerCase().includes(term))
     );
   });
 
@@ -223,7 +223,8 @@ export class StockLocalAreaComponent implements OnInit {
 
     const printWin = window.open('', '_blank');
     if (printWin) {
-      printWin.document.write(htmlContent);
+      printWin.document.open();
+      printWin.document.documentElement.innerHTML = htmlContent;
       printWin.document.close();
       printWin.focus();
       setTimeout(() => {

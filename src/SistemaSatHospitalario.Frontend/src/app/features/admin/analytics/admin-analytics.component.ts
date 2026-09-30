@@ -1,7 +1,6 @@
 import { Component, inject, signal, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { DashboardService, BusinessInsights } from '../../../core/services/dashboard.service';
-import { NgApexchartsModule } from 'ng-apexcharts';
 import { 
   LucideAngularModule, 
   TrendingUp, 
@@ -13,8 +12,8 @@ import {
   RefreshCcw,
   Calendar
 } from 'lucide-angular';
-
-import {
+import { 
+  NgApexchartsModule,
   ApexAxisChartSeries,
   ApexChart,
   ApexXAxis,
@@ -94,14 +93,6 @@ export class AdminAnalyticsComponent implements OnInit {
   }
 
   private initCharts(data: BusinessInsights) {
-    const commonTheme = {
-      mode: 'dark',
-      palette: 'palette1',
-      monochrome: {
-        enabled: false
-      }
-    };
-
     // 1. Gráfico de Tendencia de Ingresos (Líneas)
     const trendData = data.tendenciaIngresos || [];
     this.trendChartOptions = {

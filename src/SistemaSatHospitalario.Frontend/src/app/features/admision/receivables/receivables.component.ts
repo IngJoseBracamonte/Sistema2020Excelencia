@@ -158,7 +158,7 @@ export class ReceivablesComponent implements OnInit {
 
   public remainingBalanceUSD = computed(() => {
     const remaining = this.initialDebtUSD() - this.totalPaidUSD();
-    return remaining > 0 ? remaining : 0;
+    return Math.max(0, remaining);
   });
 
   public remainingBalanceBs = computed(() => {
@@ -233,7 +233,7 @@ export class ReceivablesComponent implements OnInit {
     const isUSD = this.catalogMethods().find(m => m.value === this.pmSelected())?.isUSD ?? false;
     const initialAmount = isUSD ? amountUSD : amountUSD * this.tasaCambio();
     
-    this.amSelected.set(initialAmount > 0 ? initialAmount : 0);
+    this.amSelected.set(Math.max(0, initialAmount));
     this.rfSelected.set('');
   }
 
@@ -392,11 +392,14 @@ export class ReceivablesComponent implements OnInit {
 
     const isInsurance = this.compromisoData.tipoIngreso === 'Seguro' || (this.compromisoData.seguroNombre && this.compromisoData.seguroNombre !== 'Particular');
 
-    const request = isInsurance ?
-      this.facturacionService.generarConformidadPdf(this.compromisoData) :
-      (this.isGarantia() ? 
-        this.facturacionService.generarGarantiaPdf(this.compromisoData) : 
-        this.facturacionService.generarCompromisoPdf(this.compromisoData));
+    let request;
+    if (isInsurance) {
+      request = this.facturacionService.generarConformidadPdf(this.compromisoData);
+    } else if (this.isGarantia()) {
+      request = this.facturacionService.generarGarantiaPdf(this.compromisoData);
+    } else {
+      request = this.facturacionService.generarCompromisoPdf(this.compromisoData);
+    }
 
     request.subscribe({
       next: (blob) => {
@@ -404,7 +407,13 @@ export class ReceivablesComponent implements OnInit {
         window.open(url, '_blank');
         this.isGenerating.set(false);
         this.showInsuranceModal.set(false);
-        this.actionMessage.set(isInsurance ? 'Conformidad de servicios generada con éxito' : (this.isGarantia() ? 'Garantía generada con éxito' : 'Compromiso de pago generado con éxito'));
+        let msg = 'Compromiso de pago generado con éxito';
+        if (isInsurance) {
+          msg = 'Conformidad de servicios generada con éxito';
+        } else if (this.isGarantia()) {
+          msg = 'Garantía generada con éxito';
+        }
+        this.actionMessage.set(msg);
         this.refresh();
       },
       error: () => {

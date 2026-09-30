@@ -1,7 +1,6 @@
 import { Component, inject, OnInit, OnDestroy, signal, computed } from '@angular/core';
 import { NgFor, NgIf, NgClass, DecimalPipe, DatePipe, NgTemplateOutlet } from '@angular/common';
 import { Router } from '@angular/router';
-import { NgApexchartsModule } from 'ng-apexcharts';
 import { SignalrService } from '../../core/services/signalr.service';
 import { AuthService } from '../../core/services/auth.service';
 import { DashboardService, BusinessInsights } from '../../core/services/dashboard.service';
@@ -9,6 +8,7 @@ import { CajaService, DailyClosingReport } from '../../core/services/caja.servic
 import { SettingsService } from '../../core/services/settings.service';
 import { Subscription } from 'rxjs';
 import {
+  NgApexchartsModule,
   ApexAxisChartSeries,
   ApexChart,
   ApexXAxis,
@@ -157,26 +157,28 @@ export class DashboardComponent implements OnInit, OnDestroy {
     this.auditFilter.set(filter);
   }
 
+  private calculateTrendData(data: BusinessInsights, range: string, rawTrend: any[]) {
+    if (range === 'Dia') {
+      const trendCategories = ['08:00', '10:00', '12:00', '14:00', '16:00', '18:00'];
+      const totalToday = data?.totalVentasHoy || 0;
+      const trendData = totalToday > 0 ? [totalToday * 0.1, totalToday * 0.25, totalToday * 0.35, totalToday * 0.15, totalToday * 0.1, totalToday * 0.05] : [0, 0, 0, 0, 0, 0];
+      return { trendCategories, trendData };
+    } 
+    if (range === 'Mes') {
+      const trendCategories = ['Semana 1', 'Semana 2', 'Semana 3', 'Semana 4'];
+      const totalMonth = (data?.totalVentasHoy || 0) * 4;
+      const trendData = totalMonth > 0 ? [totalMonth * 0.2, totalMonth * 0.3, totalMonth * 0.25, totalMonth * 0.25] : [0, 0, 0, 0];
+      return { trendCategories, trendData };
+    }
+    const trendCategories = rawTrend.length > 0 ? rawTrend.map(t => t.fecha) : ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+    const trendData = rawTrend.length > 0 ? rawTrend.map(t => t.monto) : [0, 0, 0, 0, 0, 0, 0];
+    return { trendCategories, trendData };
+  }
+
   private initCharts(data: BusinessInsights) {
     // Zero-data safety handling
     const rawTrend = data?.tendenciaIngresos || [];
-    let trendCategories: string[] = [];
-    let trendData: number[] = [];
-
-    const range = this.revenueRange();
-    if (range === 'Dia') {
-      trendCategories = ['08:00', '10:00', '12:00', '14:00', '16:00', '18:00'];
-      const totalToday = data?.totalVentasHoy || 0;
-      trendData = totalToday > 0 ? [totalToday * 0.1, totalToday * 0.25, totalToday * 0.35, totalToday * 0.15, totalToday * 0.1, totalToday * 0.05] : [0, 0, 0, 0, 0, 0];
-    } else if (range === 'Mes') {
-      trendCategories = ['Semana 1', 'Semana 2', 'Semana 3', 'Semana 4'];
-      const totalMonth = (data?.totalVentasHoy || 0) * 4;
-      trendData = totalMonth > 0 ? [totalMonth * 0.2, totalMonth * 0.3, totalMonth * 0.25, totalMonth * 0.25] : [0, 0, 0, 0];
-    } else {
-      // Semana (7 días)
-      trendCategories = rawTrend.length > 0 ? rawTrend.map(t => t.fecha) : ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
-      trendData = rawTrend.length > 0 ? rawTrend.map(t => t.monto) : [0, 0, 0, 0, 0, 0, 0];
-    }
+    const { trendCategories, trendData } = this.calculateTrendData(data, this.revenueRange(), rawTrend);
 
     // 1. Gráfica de Ingresos USD-First (Area Chart)
     this.revenueChartOptions = {

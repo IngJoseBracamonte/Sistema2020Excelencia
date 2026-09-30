@@ -144,12 +144,10 @@ export class ControlCitasComponent implements OnInit {
 
     const dateStr = this.dateFilter();
     let formattedDate = dateStr;
-    try {
-      const parts = dateStr.split('-');
-      if (parts.length === 3) {
-        formattedDate = `${parts[2]}/${parts[1]}/${parts[0]}`;
-      }
-    } catch (e) {}
+    const parts = dateStr ? dateStr.split('-') : [];
+    if (parts.length === 3) {
+      formattedDate = `${parts[2]}/${parts[1]}/${parts[0]}`;
+    }
 
     let mensaje = `Saludos Cordiales. Constancia de pacientes para el Dr(a). ${doc.name} el día ${formattedDate}:\n\n`;
     

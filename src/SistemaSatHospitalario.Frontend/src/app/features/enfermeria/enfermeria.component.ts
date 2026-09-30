@@ -1439,9 +1439,9 @@ export class EnfermeriaComponent implements OnInit {
         next: (res) => {
           this.patientsEncontrados.set(res || []);
           this.isSearchingPatient.set(false);
-          if (res && res.length === 1) {
+          if (res?.length === 1) {
             this.seleccionarPacienteIngreso(res[0]);
-          } else if (res && res.length === 0) {
+          } else if (res?.length === 0) {
             this.errorMessage.set("No se encontró ningún paciente con la cédula o nombre ingresado.");
           }
         },
@@ -1463,6 +1463,57 @@ export class EnfermeriaComponent implements OnInit {
     this.selectedPatientForIngreso.set(null);
   }
 
+  private procesarIngresoNuevoPaciente(): void {
+    if (!this.newPatientData.cedula ||
+      !this.newPatientData.nombre ||
+      !this.newPatientData.apellidos ||
+      !this.newPatientData.fechaNacimiento ||
+      !this.newPatientData.celular) {
+      this.errorMessage.set("Todos los campos marcados con (*) son obligatorios: Cédula, Nombres, Apellidos, Fecha de Nacimiento y Celular.");
+      return;
+    }
+
+    this.isLoading.set(true);
+    this.patientService.createPatient(this.newPatientData).subscribe({
+      next: (p: PatientRecord) => {
+        if (this.type() === TIPO_INGRESO.EMERGENCIA) {
+          this.isLoading.set(false);
+          this.triageSelectedPatientId.set(p.id);
+          this.ingresoStep.set(2);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        } else {
+          this.abrirCuentaParaPaciente(p.id);
+        }
+      },
+      error: (err: any) => {
+        this.isLoading.set(false);
+        this.errorMessage.set(err.error?.message || err.error?.error || "Error al registrar nuevo paciente.");
+      }
+    });
+  }
+
+  private procesarIngresoPacienteExistente(): void {
+    let patient = this.selectedPatientForIngreso();
+    if (!patient && this.patientsEncontrados().length > 0) {
+      patient = this.patientsEncontrados()[0];
+      this.seleccionarPacienteIngreso(patient);
+    }
+
+    if (!patient) {
+      this.errorMessage.set("Por favor busque y seleccione un paciente o complete el formulario de nuevo registro.");
+      return;
+    }
+
+    if (this.type() === TIPO_INGRESO.EMERGENCIA) {
+      this.triageSelectedPatientId.set(patient.id);
+      this.ingresoStep.set(2);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } else {
+      this.isLoading.set(true);
+      this.abrirCuentaParaPaciente(patient.id);
+    }
+  }
+
   public procesarIngreso() {
     this.errorMessage.set(null);
 
@@ -1471,7 +1522,7 @@ export class EnfermeriaComponent implements OnInit {
       return;
     }
 
-    if (this.fechaNacimientoFormatted && this.fechaNacimientoFormatted.length === 10) {
+    if (this.fechaNacimientoFormatted?.length === 10) {
       const parts = this.fechaNacimientoFormatted.split('-');
       if (parts.length === 3) {
         this.newPatientData.fechaNacimiento = `${parts[2]}-${parts[1]}-${parts[0]}`;
@@ -1479,52 +1530,9 @@ export class EnfermeriaComponent implements OnInit {
     }
 
     if (this.showNewPatientForm()) {
-      if (!this.newPatientData.cedula ||
-        !this.newPatientData.nombre ||
-        !this.newPatientData.apellidos ||
-        !this.newPatientData.fechaNacimiento ||
-        !this.newPatientData.celular) {
-        this.errorMessage.set("Todos los campos marcados con (*) son obligatorios: Cédula, Nombres, Apellidos, Fecha de Nacimiento y Celular.");
-        return;
-      }
-
-      this.isLoading.set(true);
-      this.patientService.createPatient(this.newPatientData).subscribe({
-        next: (p: PatientRecord) => {
-          if (this.type() === TIPO_INGRESO.EMERGENCIA) {
-            this.isLoading.set(false);
-            this.triageSelectedPatientId.set(p.id);
-            this.ingresoStep.set(2);
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-          } else {
-            this.abrirCuentaParaPaciente(p.id);
-          }
-        },
-        error: (err: any) => {
-          this.isLoading.set(false);
-          this.errorMessage.set(err.error?.message || err.error?.error || "Error al registrar nuevo paciente.");
-        }
-      });
+      this.procesarIngresoNuevoPaciente();
     } else {
-      let patient = this.selectedPatientForIngreso();
-      if (!patient && this.patientsEncontrados().length > 0) {
-        patient = this.patientsEncontrados()[0];
-        this.seleccionarPacienteIngreso(patient);
-      }
-
-      if (!patient) {
-        this.errorMessage.set("Por favor busque y seleccione un paciente o complete el formulario de nuevo registro.");
-        return;
-      }
-
-      if (this.type() === TIPO_INGRESO.EMERGENCIA) {
-        this.triageSelectedPatientId.set(patient.id);
-        this.ingresoStep.set(2);
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      } else {
-        this.isLoading.set(true);
-        this.abrirCuentaParaPaciente(patient.id);
-      }
+      this.procesarIngresoPacienteExistente();
     }
   }
 

@@ -232,7 +232,6 @@ export class AccountModificationComponent implements OnInit {
     const hasTypeChange = (tipoIngresoNuevo !== tipoIngresoOriginal) || hasConvenioChange;
 
     const nuevoTipoIngreso = (tipoIngresoNuevo !== tipoIngresoOriginal) ? tipoIngresoNuevo : undefined;
-    const nuevoConvenioId = hasConvenioChange ? convenioIdNuevo : undefined;
     
     // Check if anything actually changed
     const hasPatientChange = this.selectedTargetPatient() !== null;

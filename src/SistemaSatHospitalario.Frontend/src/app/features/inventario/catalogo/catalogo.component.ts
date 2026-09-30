@@ -128,8 +128,8 @@ export class CatalogoComponent implements OnInit {
       if (!query) return true;
       return i.nombre.toLowerCase().includes(query) ||
         i.codigo.toLowerCase().includes(query) ||
-        (i.categoria && i.categoria.toLowerCase().includes(query)) ||
-        (i.principiosActivos && i.principiosActivos.some(pa => (pa.nombre || '').toLowerCase().includes(query)));
+        (i.categoria?.toLowerCase().includes(query)) ||
+        (i.principiosActivos?.some(pa => (pa.nombre || '').toLowerCase().includes(query)));
     });
   });
 

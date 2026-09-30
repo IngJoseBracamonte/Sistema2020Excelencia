@@ -231,7 +231,7 @@ export class PedidosAprobacionComponent implements OnInit {
 
   getCantidadAEnviar(pedidoId: string, detalleId: string, defaultVal: number): number {
     const pMap = this.cantidadesAEnviarMap()[pedidoId];
-    if (pMap && pMap[detalleId] !== undefined) {
+    if (pMap?.[detalleId] !== undefined) {
       return pMap[detalleId];
     }
     return defaultVal;
@@ -242,7 +242,7 @@ export class PedidosAprobacionComponent implements OnInit {
     this.cantidadesAEnviarMap.update(prev => ({
       ...prev,
       [pedidoId]: {
-        ...(prev[pedidoId] || {}),
+        ...prev[pedidoId],
         [detalleId]: safeVal
       }
     }));
@@ -250,14 +250,14 @@ export class PedidosAprobacionComponent implements OnInit {
 
   getObservacionItem(pedidoId: string, detalleId: string): string {
     const pMap = this.observacionesMap()[pedidoId];
-    return (pMap && pMap[detalleId]) ? pMap[detalleId] : '';
+    return pMap?.[detalleId] ?? '';
   }
 
   setObservacionItem(pedidoId: string, detalleId: string, obs: string) {
     this.observacionesMap.update(prev => ({
       ...prev,
       [pedidoId]: {
-        ...(prev[pedidoId] || {}),
+        ...prev[pedidoId],
         [detalleId]: obs
       }
     }));

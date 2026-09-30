@@ -55,7 +55,7 @@ export interface MovimientoInsumo {
   insumoNombre?: string;
   insumoCodigo?: string;
   sedeId: string;
-  tipoMovimiento: TipoMovimientoInsumo | string;
+  tipoMovimiento: TipoMovimientoInsumo;
   cantidadBase: number;
   unidadMedidaOriginal: string;
   cantidadOriginal: number;

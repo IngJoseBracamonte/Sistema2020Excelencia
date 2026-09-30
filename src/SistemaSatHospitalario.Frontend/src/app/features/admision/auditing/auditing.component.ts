@@ -113,22 +113,22 @@ export class AuditingComponent implements OnInit {
 
   // Modal de Validación
   public showValidationModal = signal<boolean>(false);
-  public selectedDirectOrder = signal<any | null>(null);
+  public selectedDirectOrder = signal<any>(null);
   public clinicalServices = signal<any[]>([]);
-  public selectedService = signal<any | null>(null);
+  public selectedService = signal<any>(null);
   public overridePrecio = signal<number | null>(null);
   public overrideHonorario = signal<number | null>(null);
   public tipoIngresoVal = signal<TipoIngresoType>(TIPO_INGRESO.PARTICULAR);
   public modalidadIngresoVal = signal<'Particular' | 'Convenio'>('Particular');
   public convenioIdVal = signal<number | null>(null);
   public convenios = signal<any[]>([]);
-  public activeOpenAccount = signal<any | null>(null);
+  public activeOpenAccount = signal<any>(null);
   public cargarACuentaAbierta = signal<boolean>(false);
 
   // Señales de médico para validación administrativa
   public doctors = signal<any[]>([]);
   public doctorSearchTerm = signal<string>('');
-  public selectedDoctor = signal<any | null>(null);
+  public selectedDoctor = signal<any>(null);
   public doctorsFound = computed(() => {
     const term = this.doctorSearchTerm().toLowerCase().trim();
     if (!term) return [];

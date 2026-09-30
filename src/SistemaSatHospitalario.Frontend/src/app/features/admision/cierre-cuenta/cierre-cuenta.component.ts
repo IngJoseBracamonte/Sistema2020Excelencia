@@ -207,7 +207,7 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
       this.newPatientData.fechaNacimiento = '';
       return;
     }
-    const cleaned = val.replace(/\//g, '-').trim();
+    const cleaned = val.replaceAll('/', '-').trim();
     const parts = cleaned.split('-');
     if (parts.length === 3) {
       if (parts[0].length === 2 && parts[2].length === 4) {
@@ -517,7 +517,6 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
         const date = new Date(rawDate);
         const user = tr.usuarioRegistro || tr.UsuarioRegistro || 'sistema';
 
-        // Registro de Triage Genuino
         activities.push({
           timestamp: date,
           time: this.formatTime(date),
@@ -527,61 +526,7 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
           badgeClass: 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
         });
 
-        // Alerta de Frecuencia Cardiaca
-        const fc = tr.frecuenciaCardiaca !== undefined ? tr.frecuenciaCardiaca : tr.FrecuenciaCardiaca;
-        if (fc !== undefined && fc > 0) {
-          if (fc > 100 || fc < 60) {
-            activities.push({
-              timestamp: new Date(date.getTime() + 1000), // Desfasado para ordenación
-              time: this.formatTime(date),
-              source: 'SISTEMA',
-              message: `ALERTA: Frecuencia cardíaca fuera de rango (${fc} lpm) para paciente ${name} (ID: ${cedula}).`,
-              badge: 'Alerta',
-              badgeClass: 'bg-rose-500/10 text-rose-500 border border-rose-500/20'
-            });
-          }
-        }
-
-        // Alerta de Temperatura
-        const temp = tr.temperatura !== undefined ? tr.temperatura : tr.Temperatura;
-        if (temp !== undefined && temp > 0) {
-          if (temp > 37.8 || temp < 35.5) {
-            activities.push({
-              timestamp: new Date(date.getTime() + 2000),
-              time: this.formatTime(date),
-              source: 'SISTEMA',
-              message: `ALERTA: Temperatura corporal fuera de rango (${temp} °C) para paciente ${name} (ID: ${cedula}).`,
-              badge: 'Alerta',
-              badgeClass: 'bg-rose-500/10 text-rose-500 border border-rose-500/20'
-            });
-          }
-        }
-
-        // Alerta de Saturación de Oxígeno
-        const sat = tr.saturacionO2 !== undefined ? tr.saturacionO2 : tr.SaturacionO2;
-        if (sat !== undefined && sat > 0 && sat < 95) {
-          activities.push({
-            timestamp: new Date(date.getTime() + 3000),
-            time: this.formatTime(date),
-            source: 'SISTEMA',
-            message: `ALERTA: Saturación de O2 baja (${sat}%) para paciente ${name} (ID: ${cedula}).`,
-            badge: 'Alerta',
-            badgeClass: 'bg-rose-500/10 text-rose-500 border border-rose-500/20'
-          });
-        }
-
-        // Alerta de Escala de Glasgow
-        const glasgow = tr.glasgowTotal !== undefined ? tr.glasgowTotal : tr.GlasgowTotal;
-        if (glasgow !== undefined && glasgow > 0 && glasgow < 15) {
-          activities.push({
-            timestamp: new Date(date.getTime() + 4000),
-            time: this.formatTime(date),
-            source: 'SISTEMA',
-            message: `ALERTA: Compromiso neurológico detectado (Glasgow: ${glasgow}/15) para paciente ${name} (ID: ${cedula}).`,
-            badge: 'Alerta',
-            badgeClass: 'bg-rose-500/10 text-rose-500 border border-rose-500/20'
-          });
-        }
+        this.processTriageAlerts(tr, date, name, cedula, activities);
       });
     });
 
@@ -602,6 +547,56 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
 
     return activities;
   });
+
+  private processTriageAlerts(tr: any, date: Date, name: string, cedula: string, activities: any[]): void {
+    const fc = tr.frecuenciaCardiaca ?? tr.FrecuenciaCardiaca;
+    if (fc !== undefined && fc > 0 && (fc > 100 || fc < 60)) {
+      activities.push({
+        timestamp: new Date(date.getTime() + 1000),
+        time: this.formatTime(date),
+        source: 'SISTEMA',
+        message: `ALERTA: Frecuencia cardíaca fuera de rango (${fc} lpm) para paciente ${name} (ID: ${cedula}).`,
+        badge: 'Alerta',
+        badgeClass: 'bg-rose-500/10 text-rose-500 border border-rose-500/20'
+      });
+    }
+
+    const temp = tr.temperatura ?? tr.Temperatura;
+    if (temp !== undefined && temp > 0 && (temp > 37.8 || temp < 35.5)) {
+      activities.push({
+        timestamp: new Date(date.getTime() + 2000),
+        time: this.formatTime(date),
+        source: 'SISTEMA',
+        message: `ALERTA: Temperatura corporal fuera de rango (${temp} °C) para paciente ${name} (ID: ${cedula}).`,
+        badge: 'Alerta',
+        badgeClass: 'bg-rose-500/10 text-rose-500 border border-rose-500/20'
+      });
+    }
+
+    const sat = tr.saturacionO2 ?? tr.SaturacionO2;
+    if (sat !== undefined && sat > 0 && sat < 95) {
+      activities.push({
+        timestamp: new Date(date.getTime() + 3000),
+        time: this.formatTime(date),
+        source: 'SISTEMA',
+        message: `ALERTA: Saturación de O2 baja (${sat}%) para paciente ${name} (ID: ${cedula}).`,
+        badge: 'Alerta',
+        badgeClass: 'bg-rose-500/10 text-rose-500 border border-rose-500/20'
+      });
+    }
+
+    const glasgow = tr.glasgowTotal ?? tr.GlasgowTotal;
+    if (glasgow !== undefined && glasgow > 0 && glasgow < 15) {
+      activities.push({
+        timestamp: new Date(date.getTime() + 4000),
+        time: this.formatTime(date),
+        source: 'SISTEMA',
+        message: `ALERTA: Compromiso neurológico detectado (Glasgow: ${glasgow}/15) para paciente ${name} (ID: ${cedula}).`,
+        badge: 'Alerta',
+        badgeClass: 'bg-rose-500/10 text-rose-500 border border-rose-500/20'
+      });
+    }
+  }
 
   private formatTime(date: Date): string {
     return date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -1298,9 +1293,9 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
         next: (res) => {
           this.patientsEncontrados.set(res || []);
           this.isSearchingPatient.set(false);
-          if (res && res.length === 1) {
+          if (res?.length === 1) {
             this.seleccionarPacienteIngreso(res[0]);
-          } else if (res && res.length === 0) {
+          } else if (res?.length === 0) {
             this.errorMessage.set("No se encontró ningún paciente con la cédula o nombre ingresado.");
           }
         },

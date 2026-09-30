@@ -53,7 +53,7 @@ export class StockMultisedeComponent implements OnInit {
   public kardexInsumoId = signal<string>('TODOS');
   public kardexFechaDesde = signal<string>(new Date().toISOString().split('T')[0]);
   public kardexFechaHasta = signal<string>(new Date().toISOString().split('T')[0]);
-  public kardexResult = signal<any | null>(null);
+  public kardexResult = signal<any>(null);
   public isKardexLoading = signal<boolean>(false);
 
   readonly icons = {
@@ -80,8 +80,8 @@ export class StockMultisedeComponent implements OnInit {
     const items = this.stockItems();
     if (!term) return items;
     return items.filter(i => 
-      (i.nombre && i.nombre.toLowerCase().includes(term)) ||
-      (i.codigo && i.codigo.toLowerCase().includes(term))
+      (i.nombre?.toLowerCase().includes(term)) ||
+      (i.codigo?.toLowerCase().includes(term))
     );
   });
 

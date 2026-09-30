@@ -438,7 +438,7 @@ describe('ComprasComponent', () => {
       montoTotalUSD: 10.00,
       totalAbonadoUSD: 0,
       saldoPendienteUSD: 10.00,
-      estado: 'PorPagar',
+      estado: 'PorPagar' as const,
       observaciones: 'Test orden',
       pagos: []
     };
