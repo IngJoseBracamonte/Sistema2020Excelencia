@@ -31,7 +31,7 @@ export class StockLocalAreaComponent implements OnInit {
     let resolvedId = '';
     if (norm.includes('EMERGENCIA')) {
       resolvedId = '10000000-0000-0000-0000-000000000002';
-    } else if (norm.includes('HOSPITALIZACION') || norm.includes('HOSPITALARIA')) {
+    } else if (norm.includes('HOSPITALIZACION')) {
       resolvedId = '10000000-0000-0000-0000-000000000003';
     } else if (norm.includes('UCI')) {
       resolvedId = '10000000-0000-0000-0000-000000000004';
@@ -82,7 +82,7 @@ export class StockLocalAreaComponent implements OnInit {
     const term = this.searchTerm().trim().toLowerCase();
     const items = this.stockItems();
     if (!term) return items;
-    return items.filter(i => 
+    return items.filter(i =>
       (i.nombre?.toLowerCase().includes(term)) ||
       (i.codigo?.toLowerCase().includes(term))
     );
@@ -120,13 +120,13 @@ export class StockLocalAreaComponent implements OnInit {
 
   public abrirModalActa(): void {
     const now = new Date();
-    const fechaFormateada = now.toLocaleString('es-VE', { 
-      day: '2-digit', 
-      month: 'long', 
-      year: 'numeric', 
-      hour: '2-digit', 
+    const fechaFormateada = now.toLocaleString('es-VE', {
+      day: '2-digit',
+      month: 'long',
+      year: 'numeric',
+      hour: '2-digit',
       minute: '2-digit',
-      hour12: true 
+      hour12: true
     });
     this.fechaHoraActa.set(fechaFormateada);
     this.showActaModal.set(true);

@@ -14,6 +14,8 @@ namespace SistemaSatHospitalario.Infrastructure.Services
         private readonly string _logsDirectory;
         private static readonly ConcurrentDictionary<string, SemaphoreSlim> _userSemaphores = new();
 
+        public string LogsDirectory => _logsDirectory;
+
         public UserAuditLogger(ILogger<UserAuditLogger>? logger = null)
         {
             _logger = logger;
@@ -50,13 +52,13 @@ namespace SistemaSatHospitalario.Infrastructure.Services
             }
             _logger?.LogWarning("[UserAuditLogger] Sin permisos de escritura en {PreferredPath}. Probando alternativas...", preferredPath);
 
-            // 2. Intentar carpeta en perfil de usuario
+            // 2. Intentar carpeta en perfil local de usuario (LocalApplicationData)
             try
             {
-                var userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-                if (!string.IsNullOrWhiteSpace(userProfile))
+                var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                if (!string.IsNullOrWhiteSpace(localAppData))
                 {
-                    var userPath = Path.Combine(userProfile, ".systemsat", "Logs", "UserAudits");
+                    var userPath = Path.Combine(localAppData, "SistemaSatHospitalario", "Logs", "UserAudits");
                     if (IsDirectoryWritable(userPath))
                     {
                         return userPath;
@@ -65,26 +67,38 @@ namespace SistemaSatHospitalario.Infrastructure.Services
             }
             catch (Exception ex)
             {
-                _logger?.LogWarning(ex, "[UserAuditLogger] No se pudo verificar el perfil de usuario.");
+                _logger?.LogWarning(ex, "[UserAuditLogger] No se pudo verificar el perfil local de usuario.");
             }
 
-            // 3. Fallback universal garantizado para entornos Docker/Linux: TempPath (/tmp)
-            var tempPath = Path.Combine(Path.GetTempPath(), "SistemaSatHospitalario", "Logs", "UserAudits");
+            // 3. Fallback a subdirectorio dedicado y aislado en directorio temporal (prevención csharpsquid:S5443)
+            var dedicatedTempPath = Path.Combine(Path.GetTempPath(), "SistemaSatHospitalario", "Logs", "UserAudits");
             try
             {
-                if (!Directory.Exists(tempPath))
+                if (!Directory.Exists(dedicatedTempPath))
                 {
-                    Directory.CreateDirectory(tempPath);
+                    Directory.CreateDirectory(dedicatedTempPath);
                 }
             }
-            catch
+            catch (Exception ex)
             {
-                // Si falla la subcarpeta, usar la raíz temporal del sistema
-                tempPath = Path.GetTempPath();
+                _logger?.LogWarning(ex, "[UserAuditLogger] No se pudo crear el subdirectorio dedicado primario en Temp. Intentando subdirectorio con ámbito de usuario.");
+                var userScopedTemp = Path.Combine(Path.GetTempPath(), $"sat_{Environment.UserName}", "Logs", "UserAudits");
+                try
+                {
+                    if (!Directory.Exists(userScopedTemp))
+                    {
+                        Directory.CreateDirectory(userScopedTemp);
+                    }
+                    dedicatedTempPath = userScopedTemp;
+                }
+                catch
+                {
+                    // Mantener la ruta del subdirectorio dedicado sin exponer la raíz pública
+                }
             }
 
-            _logger?.LogInformation("[UserAuditLogger] Directorio de auditoría activo: {ActivePath}", tempPath);
-            return tempPath;
+            _logger?.LogInformation("[UserAuditLogger] Directorio de auditoría activo: {ActivePath}", dedicatedTempPath);
+            return dedicatedTempPath;
         }
 
         public async Task LogActionAsync(string usuario, string accion, Guid cuentaId, string descripcion)
@@ -119,13 +133,18 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                     }
                     catch (Exception writeEx) when (writeEx is UnauthorizedAccessException or IOException)
                     {
-                        // Fallback dinámico en tiempo de ejecución: si el directorio se volvió no escribible (ej. montaje de volumen Docker en caliente), reintentar en /tmp
-                        var fallbackTempPath = Path.Combine(Path.GetTempPath(), "SistemaSatHospitalario", "Logs", "UserAudits");
-                        if (!Directory.Exists(fallbackTempPath))
+                        // Fallback dinámico en tiempo de ejecución: si el directorio principal falló, usar subdirectorio dedicado aislado
+                        var fallbackPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SistemaSatHospitalario", "Logs", "UserAudits");
+                        if (string.IsNullOrWhiteSpace(fallbackPath) || !IsDirectoryWritable(fallbackPath))
                         {
-                            Directory.CreateDirectory(fallbackTempPath);
+                            fallbackPath = Path.Combine(Path.GetTempPath(), "SistemaSatHospitalario", "Logs", "UserAudits");
                         }
-                        var fallbackFile = Path.Combine(fallbackTempPath, fileName);
+
+                        if (!Directory.Exists(fallbackPath))
+                        {
+                            Directory.CreateDirectory(fallbackPath);
+                        }
+                        var fallbackFile = Path.Combine(fallbackPath, fileName);
                         await File.AppendAllTextAsync(fallbackFile, logEntry);
                     }
                 }

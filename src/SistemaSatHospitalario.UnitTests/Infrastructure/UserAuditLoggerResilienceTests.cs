@@ -26,6 +26,24 @@ namespace SistemaSatHospitalario.UnitTests.Infrastructure
         }
 
         [Fact]
+        public void UserAuditLogger_Should_Not_Use_Publicly_Writable_Root_Temp_Directory()
+        {
+            // Arrange
+            var logger = new UserAuditLogger(NullLogger<UserAuditLogger>.Instance);
+
+            // Act
+            var activeDir = logger.LogsDirectory;
+
+            // Assert: SonarQube csharpsquid:S5443 compliance
+            var tempRoot = Path.GetTempPath().TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            var currentDir = activeDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+
+            Assert.False(string.Equals(currentDir, tempRoot, StringComparison.OrdinalIgnoreCase),
+                "El directorio de auditoría no debe ser la raíz temporal compartida del sistema (csharpsquid:S5443).");
+            Assert.True(Directory.Exists(activeDir), "El directorio de auditoría debe existir.");
+        }
+
+        [Fact]
         public async Task UserAuditLogger_Should_Handle_Null_Or_Special_Character_Usernames_Safely()
         {
             // Arrange
