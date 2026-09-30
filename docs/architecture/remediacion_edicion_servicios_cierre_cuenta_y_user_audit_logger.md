@@ -26,7 +26,7 @@ sequenceDiagram
     MediatR->>DB: Insertar registro en HistorialModificacionCuentas
     MediatR->>Logger: LogActionAsync(usuario, accion, cuentaId, descripcion)
     alt Directorio /app no escribible (Docker no-root)
-        Logger->>Logger: Fallback a Path.GetTempPath()
+        Logger->>Logger: Fallback a LocalApplicationData / UserProfile privado
         Logger->>Logger: Captura segura (try/catch + ILogger Warning)
     end
     MediatR-->>API: Task completada con éxito
@@ -65,7 +65,11 @@ public class UserAuditLogger : IUserAuditLogger
         }
         catch (Exception ex)
         {
-            string fallbackPath = Path.Combine(Path.GetTempPath(), "SistemaSatHospitalario", "Logs", "UserAudits");
+            var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            string fallbackPath = !string.IsNullOrWhiteSpace(localAppData)
+                ? Path.Combine(localAppData, "SistemaSatHospitalario", "Logs", "UserAudits")
+                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".sistemasathospitalario", "logs", "useraudits");
+
             try
             {
                 if (!Directory.Exists(fallbackPath))
@@ -76,9 +80,9 @@ public class UserAuditLogger : IUserAuditLogger
             }
             catch
             {
-                _logDirectory = Path.GetTempPath();
+                _logDirectory = string.Empty;
             }
-            _logger.LogWarning(ex, "No se pudo acceder a la ruta primaria de auditoría de usuarios. Usando fallback: {FallbackPath}", _logDirectory);
+            _logger.LogWarning(ex, "No se pudo acceder a la ruta primaria de auditoría de usuarios. Usando fallback seguro de usuario: {FallbackPath}", _logDirectory);
         }
     }
 
