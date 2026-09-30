@@ -10,6 +10,10 @@ namespace SistemaSatHospitalario.Infrastructure.Services
 {
     public class UserAuditLogger : IUserAuditLogger
     {
+        private const string AppFolderName = "SistemaSatHospitalario";
+        private const string LogsFolderName = "Logs";
+        private const string UserAuditsFolderName = "UserAudits";
+
         private readonly ILogger<UserAuditLogger>? _logger;
         private readonly string _logsDirectory;
         private static readonly ConcurrentDictionary<string, SemaphoreSlim> _userSemaphores = new();
@@ -44,21 +48,21 @@ namespace SistemaSatHospitalario.Infrastructure.Services
 
         private string ResolveWritableLogsDirectory()
         {
-            // 1. Intentar carpeta estándar de la aplicación
-            var preferredPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Logs", "UserAudits");
+            // 1. Intentar carpeta estándar de la aplicación (BaseDirectory/Logs/UserAudits)
+            var preferredPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, LogsFolderName, UserAuditsFolderName);
             if (IsDirectoryWritable(preferredPath))
             {
                 return preferredPath;
             }
-            _logger?.LogWarning("[UserAuditLogger] Sin permisos de escritura en {PreferredPath}. Probando alternativas...", preferredPath);
+            _logger?.LogWarning("[UserAuditLogger] Sin permisos de escritura en {PreferredPath}. Probando alternativas seguras no públicas...", preferredPath);
 
-            // 2. Intentar carpeta en perfil local de usuario (LocalApplicationData)
+            // 2. Intentar carpeta en perfil local de usuario (LocalApplicationData: ~/.local/share o %LOCALAPPDATA%)
             try
             {
                 var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
                 if (!string.IsNullOrWhiteSpace(localAppData))
                 {
-                    var userPath = Path.Combine(localAppData, "SistemaSatHospitalario", "Logs", "UserAudits");
+                    var userPath = Path.Combine(localAppData, AppFolderName, LogsFolderName, UserAuditsFolderName);
                     if (IsDirectoryWritable(userPath))
                     {
                         return userPath;
@@ -67,44 +71,113 @@ namespace SistemaSatHospitalario.Infrastructure.Services
             }
             catch (Exception ex)
             {
-                _logger?.LogWarning(ex, "[UserAuditLogger] No se pudo verificar el perfil local de usuario.");
+                _logger?.LogWarning(ex, "[UserAuditLogger] No se pudo verificar LocalApplicationData.");
             }
 
-            // 3. Fallback a subdirectorio dedicado y aislado en directorio temporal (prevención csharpsquid:S5443)
-            var dedicatedTempPath = Path.Combine(Path.GetTempPath(), "SistemaSatHospitalario", "Logs", "UserAudits");
+            // 3. Intentar carpeta en datos de aplicación de usuario (ApplicationData: ~/.config o %APPDATA%)
             try
             {
-                if (!Directory.Exists(dedicatedTempPath))
+                var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+                if (!string.IsNullOrWhiteSpace(appData))
                 {
-                    Directory.CreateDirectory(dedicatedTempPath);
+                    var appDataPath = Path.Combine(appData, AppFolderName, LogsFolderName, UserAuditsFolderName);
+                    if (IsDirectoryWritable(appDataPath))
+                    {
+                        return appDataPath;
+                    }
                 }
             }
             catch (Exception ex)
             {
-                _logger?.LogWarning(ex, "[UserAuditLogger] No se pudo crear el subdirectorio dedicado primario en Temp. Intentando subdirectorio con ámbito de usuario.");
-                var userScopedTemp = Path.Combine(Path.GetTempPath(), $"sat_{Environment.UserName}", "Logs", "UserAudits");
-                try
-                {
-                    if (!Directory.Exists(userScopedTemp))
-                    {
-                        Directory.CreateDirectory(userScopedTemp);
-                    }
-                    dedicatedTempPath = userScopedTemp;
-                }
-                catch
-                {
-                    // Mantener la ruta del subdirectorio dedicado sin exponer la raíz pública
-                }
+                _logger?.LogWarning(ex, "[UserAuditLogger] No se pudo verificar ApplicationData.");
             }
 
-            _logger?.LogInformation("[UserAuditLogger] Directorio de auditoría activo: {ActivePath}", dedicatedTempPath);
-            return dedicatedTempPath;
+            // 4. Intentar carpeta privada en el directorio de usuario (UserProfile: /home/app o %USERPROFILE%)
+            try
+            {
+                var userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+                if (!string.IsNullOrWhiteSpace(userProfile))
+                {
+                    var userProfilePath = Path.Combine(userProfile, $".{AppFolderName.ToLowerInvariant()}", LogsFolderName.ToLowerInvariant(), UserAuditsFolderName.ToLowerInvariant());
+                    if (IsDirectoryWritable(userProfilePath))
+                    {
+                        return userProfilePath;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogWarning(ex, "[UserAuditLogger] No se pudo verificar UserProfile.");
+            }
+
+            // 5. Fallback a directorio de trabajo actual del proceso
+            try
+            {
+                var workingDirPath = Path.Combine(Directory.GetCurrentDirectory(), LogsFolderName, UserAuditsFolderName);
+                if (IsDirectoryWritable(workingDirPath))
+                {
+                    return workingDirPath;
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogWarning(ex, "[UserAuditLogger] No se pudo verificar el directorio de trabajo actual.");
+            }
+
+            _logger?.LogError("[UserAuditLogger] No se encontró ningún directorio privado seguro con permisos de escritura. La auditoría en archivo plano se desactivará de forma no bloqueante.");
+            return string.Empty;
+        }
+
+        private string? ResolveFallbackWritableDirectory()
+        {
+            // Intentar LocalApplicationData
+            try
+            {
+                var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                if (!string.IsNullOrWhiteSpace(localAppData))
+                {
+                    var userPath = Path.Combine(localAppData, AppFolderName, LogsFolderName, UserAuditsFolderName);
+                    if (IsDirectoryWritable(userPath))
+                    {
+                        return userPath;
+                    }
+                }
+            }
+            catch
+            {
+                // Fallback continuo
+            }
+
+            // Intentar UserProfile
+            try
+            {
+                var userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+                if (!string.IsNullOrWhiteSpace(userProfile))
+                {
+                    var userProfilePath = Path.Combine(userProfile, $".{AppFolderName.ToLowerInvariant()}", LogsFolderName.ToLowerInvariant(), UserAuditsFolderName.ToLowerInvariant());
+                    if (IsDirectoryWritable(userProfilePath))
+                    {
+                        return userProfilePath;
+                    }
+                }
+            }
+            catch
+            {
+                // Fallback continuo
+            }
+
+            return null;
         }
 
         public async Task LogActionAsync(string usuario, string accion, Guid cuentaId, string descripcion)
         {
             try
             {
+                if (string.IsNullOrWhiteSpace(_logsDirectory))
+                {
+                    return;
+                }
+
                 if (string.IsNullOrWhiteSpace(usuario))
                 {
                     usuario = "sistema";
@@ -133,19 +206,17 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                     }
                     catch (Exception writeEx) when (writeEx is UnauthorizedAccessException or IOException)
                     {
-                        // Fallback dinámico en tiempo de ejecución: si el directorio principal falló, usar subdirectorio dedicado aislado
-                        var fallbackPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SistemaSatHospitalario", "Logs", "UserAudits");
-                        if (string.IsNullOrWhiteSpace(fallbackPath) || !IsDirectoryWritable(fallbackPath))
+                        // Fallback dinámico en tiempo de ejecución: si el directorio principal falló, usar perfil privado de usuario
+                        var fallbackPath = ResolveFallbackWritableDirectory();
+                        if (!string.IsNullOrWhiteSpace(fallbackPath))
                         {
-                            fallbackPath = Path.Combine(Path.GetTempPath(), "SistemaSatHospitalario", "Logs", "UserAudits");
+                            if (!Directory.Exists(fallbackPath))
+                            {
+                                Directory.CreateDirectory(fallbackPath);
+                            }
+                            var fallbackFile = Path.Combine(fallbackPath, fileName);
+                            await File.AppendAllTextAsync(fallbackFile, logEntry);
                         }
-
-                        if (!Directory.Exists(fallbackPath))
-                        {
-                            Directory.CreateDirectory(fallbackPath);
-                        }
-                        var fallbackFile = Path.Combine(fallbackPath, fileName);
-                        await File.AppendAllTextAsync(fallbackFile, logEntry);
                     }
                 }
                 finally

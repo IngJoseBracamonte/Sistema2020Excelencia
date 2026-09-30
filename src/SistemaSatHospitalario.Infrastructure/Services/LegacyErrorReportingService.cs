@@ -17,7 +17,16 @@ namespace SistemaSatHospitalario.Infrastructure.Services
             }
             else
             {
-                _logPath = Path.Combine(Path.GetTempPath(), "legacy_sync_log.txt");
+                var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                var userDir = !string.IsNullOrWhiteSpace(localAppData) ? Path.Combine(localAppData, "SistemaSatHospitalario", "Logs") : null;
+                if (!string.IsNullOrWhiteSpace(userDir) && IsDirectoryWritable(userDir))
+                {
+                    _logPath = Path.Combine(userDir, "legacy_sync_log.txt");
+                }
+                else
+                {
+                    _logPath = Path.Combine(AppContext.BaseDirectory, "legacy_sync_log.txt");
+                }
             }
         }
 
