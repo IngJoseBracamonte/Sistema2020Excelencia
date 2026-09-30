@@ -12,10 +12,42 @@ namespace SistemaSatHospitalario.Infrastructure.Services
 {
     public class PdfGenerationService : IPdfService
     {
+        private const string ClinicaNombre = "CENTRO DIAGNÓSTICO CLÍNICO LA EXCELENCIA, C.A.";
+        private const string ClinicaRif = "RIF: J-41168255-1";
+        private const string ClinicaDireccion = "Urb. José Antonio Páez, Casas 74 y 76, al lado de la Comandancia de la Policía, Barinas";
+
         public PdfGenerationService()
         {
             // QuestPDF License Requirement
             QuestPDF.Settings.License = LicenseType.Community;
+        }
+
+        private static byte[]? TryGetLogoBytes(string? logoBase64)
+        {
+            if (string.IsNullOrEmpty(logoBase64)) return null;
+            try
+            {
+                var parts = logoBase64.Split(',');
+                return Convert.FromBase64String(parts[^1]);
+            }
+            catch (Exception)
+            {
+                // Ignored: Invalid logo format should not prevent document generation
+                return null;
+            }
+        }
+
+        private static string ObtenerRolGarante(string? nombreFiador, bool esMismoPaciente, string? relacionResponsable)
+        {
+            if (!string.IsNullOrWhiteSpace(nombreFiador))
+            {
+                return " (Fiador)";
+            }
+            if (esMismoPaciente)
+            {
+                return " (Titular)";
+            }
+            return $" ({relacionResponsable})";
         }
 
         public byte[] GenerarReciboPdf(ReciboPdfDto data)
@@ -151,22 +183,18 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                     {
                         row.RelativeItem().Column(col =>
                         {
-                            if (!string.IsNullOrEmpty(logoBase64))
+                            var imageBytes = TryGetLogoBytes(logoBase64);
+                            if (imageBytes != null)
                             {
-                                try
-                                {
-                                    var imageBytes = Convert.FromBase64String(logoBase64.Split(',').Last());
-                                    col.Item().Height(50).Image(imageBytes);
-                                }
-                                catch { }
+                                col.Item().Height(50).Image(imageBytes);
                             }
                         });
 
                         row.RelativeItem().AlignRight().Column(col =>
                         {
-                            col.Item().Text("CENTRO DIAGNÓSTICO CLÍNICO LA EXCELENCIA, C.A.").FontSize(10).Bold().FontColor(Colors.Blue.Darken4);
-                            col.Item().Text("RIF: J-41168255-1").FontSize(8).Bold();
-                            col.Item().Text("Urb. José Antonio Páez, Casas 74 y 76, al lado de la Comandancia de la Policía, Barinas").FontSize(7).FontColor(Colors.Grey.Medium);
+                            col.Item().Text(ClinicaNombre).FontSize(10).Bold().FontColor(Colors.Blue.Darken4);
+                            col.Item().Text(ClinicaRif).FontSize(8).Bold();
+                            col.Item().Text(ClinicaDireccion).FontSize(7).FontColor(Colors.Grey.Medium);
                         });
                     });
 
@@ -512,22 +540,18 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                         {
                             row.RelativeItem().Column(col =>
                             {
-                                if (!string.IsNullOrEmpty(logoBase64))
+                                var imageBytes = TryGetLogoBytes(logoBase64);
+                                if (imageBytes != null)
                                 {
-                                    try
-                                    {
-                                        var imageBytes = Convert.FromBase64String(logoBase64.Split(',').Last());
-                                        col.Item().Height(50).Image(imageBytes);
-                                    }
-                                    catch { }
+                                    col.Item().Height(50).Image(imageBytes);
                                 }
                             });
 
                             row.RelativeItem().AlignRight().Column(col =>
                             {
-                                col.Item().Text("CENTRO DIAGNÓSTICO CLÍNICO LA EXCELENCIA, C.A.").FontSize(10).Bold().FontColor(Colors.Blue.Darken4);
-                                col.Item().Text("RIF: J-41168255-1").FontSize(8).Bold();
-                                col.Item().Text("Urb. José Antonio Páez, Casas 74 y 76, al lado de la Comandancia de la Policía, Barinas").FontSize(7).FontColor(Colors.Grey.Medium);
+                                col.Item().Text(ClinicaNombre).FontSize(10).Bold().FontColor(Colors.Blue.Darken4);
+                                col.Item().Text(ClinicaRif).FontSize(8).Bold();
+                                col.Item().Text(ClinicaDireccion).FontSize(7).FontColor(Colors.Grey.Medium);
                             });
                         });
 
@@ -590,7 +614,7 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                                 text.Justify();
                                 text.Span("En la ciudad de Barinas, Yo ");
                                 text.Span($"{(!string.IsNullOrWhiteSpace(data.NombreFiador) ? data.NombreFiador : data.NombreResponsable)}").Bold();
-                                text.Span(!string.IsNullOrWhiteSpace(data.NombreFiador) ? " (Fiador)" : (esMismoPaciente ? " (Titular)" : $" ({data.RelacionResponsable})"));
+                                text.Span(ObtenerRolGarante(data.NombreFiador, esMismoPaciente, data.RelacionResponsable));
                                 text.Span(", titular de la cédula de identidad ");
                                 text.Span($"{(!string.IsNullOrWhiteSpace(data.CedulaFiador) ? data.CedulaFiador : data.CedulaResponsable)}").Bold();
                                 text.Span(", en mi condición de Garante, declaro mediante el presente documento que garantizo la totalidad de los gastos médicos y servicios hospitalarios realizados a ");
@@ -739,22 +763,18 @@ text.Span($"${data.MontoTotal:N2}").Bold();
                     {
                         row.RelativeItem().Column(col =>
                         {
-                            if (!string.IsNullOrEmpty(logoBase64))
+                            var imageBytes = TryGetLogoBytes(logoBase64);
+                            if (imageBytes != null)
                             {
-                                try
-                                {
-                                    var imageBytes = Convert.FromBase64String(logoBase64.Split(',').Last());
-                                    col.Item().Height(50).Image(imageBytes);
-                                }
-                                catch { }
+                                col.Item().Height(50).Image(imageBytes);
                             }
                         });
 
                         row.RelativeItem().AlignRight().Column(col =>
                         {
-                            col.Item().Text("CENTRO DIAGNÓSTICO CLÍNICO LA EXCELENCIA, C.A.").FontSize(10).Bold().FontColor(Colors.Blue.Darken4);
-                            col.Item().Text("RIF: J-41168255-1").FontSize(8).Bold();
-                            col.Item().Text("Urb. José Antonio Páez, Casas 74 y 76, al lado de la Comandancia de la Policía, Barinas").FontSize(7).FontColor(Colors.Grey.Medium);
+                            col.Item().Text(ClinicaNombre).FontSize(10).Bold().FontColor(Colors.Blue.Darken4);
+                            col.Item().Text(ClinicaRif).FontSize(8).Bold();
+                            col.Item().Text(ClinicaDireccion).FontSize(7).FontColor(Colors.Grey.Medium);
                         });
                     });
 
@@ -817,7 +837,7 @@ text.Span($"${data.MontoTotal:N2}").Bold();
                             text.Justify();
                             text.Span("En la ciudad de Barinas, Yo ");
                             text.Span($"{(!string.IsNullOrWhiteSpace(data.NombreFiador) ? data.NombreFiador : data.NombreResponsable)}").Bold();
-                            text.Span(!string.IsNullOrWhiteSpace(data.NombreFiador) ? " (Fiador)" : (esMismoPaciente ? " (Titular)" : $" ({data.RelacionResponsable})"));
+                            text.Span(ObtenerRolGarante(data.NombreFiador, esMismoPaciente, data.RelacionResponsable));
                             text.Span(", titular de la cédula de identidad ");
                             text.Span($"{(!string.IsNullOrWhiteSpace(data.CedulaFiador) ? data.CedulaFiador : data.CedulaResponsable)}").Bold();
                             text.Span(", en mi condición de Garante, declaro mediante el presente documento que garantizo la totalidad de los gastos médicos y servicios hospitalarios realizados a ");
@@ -966,22 +986,18 @@ text.Span($"${data.MontoTotal:N2}").Bold();
                     {
                         row.RelativeItem().Column(col =>
                         {
-                            if (!string.IsNullOrEmpty(logoBase64))
+                            var imageBytes = TryGetLogoBytes(logoBase64);
+                            if (imageBytes != null)
                             {
-                                try
-                                {
-                                    var imageBytes = Convert.FromBase64String(logoBase64.Split(',').Last());
-                                    col.Item().Height(55).Image(imageBytes);
-                                }
-                                catch { }
+                                col.Item().Height(55).Image(imageBytes);
                             }
                         });
 
                         row.RelativeItem().AlignRight().Column(col =>
                         {
-                            col.Item().Text("CENTRO DIAGNÓSTICO CLÍNICO LA EXCELENCIA, C.A.").FontSize(10).Bold().FontColor(Colors.Blue.Darken4);
-                            col.Item().Text("RIF: J-41168255-1").FontSize(8).Bold();
-                            col.Item().Text("Urb. José Antonio Páez, Casas 74 y 76, al lado de la Comandancia de la Policía, Barinas").FontSize(7).FontColor(Colors.Grey.Medium);
+                            col.Item().Text(ClinicaNombre).FontSize(10).Bold().FontColor(Colors.Blue.Darken4);
+                            col.Item().Text(ClinicaRif).FontSize(8).Bold();
+                            col.Item().Text(ClinicaDireccion).FontSize(7).FontColor(Colors.Grey.Medium);
                         });
                     });
 

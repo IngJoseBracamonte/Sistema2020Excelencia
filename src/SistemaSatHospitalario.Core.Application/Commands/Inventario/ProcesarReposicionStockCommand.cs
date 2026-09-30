@@ -168,8 +168,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Inventario
                 stockOrigen.RegistrarSalida(item.Cantidad);
                 stockDestino.RegistrarEntrada(item.Cantidad);
 
-                var registro = new TransferenciaReposicionStock(
-                    item.InsumoId,
+                var transferParams = new TransferenciaStockParams(
                     request.SedeOrigenId,
                     request.SedeDestinoId,
                     item.Cantidad,
@@ -177,6 +176,8 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Inventario
                     request.UsuarioId,
                     item.Observaciones,
                     grupoOperacionId);
+
+                var registro = new TransferenciaReposicionStock(item.InsumoId, transferParams);
 
                 _context.TransferenciasReposicionStock.Add(registro);
             }

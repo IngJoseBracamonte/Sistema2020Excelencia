@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -39,7 +40,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands
                     var fullName = $"{legacyResult.Nombre} {legacyResult.Apellidos}".Trim();
                     var mainPhone = !string.IsNullOrEmpty(legacyResult.Celular) ? legacyResult.Celular : legacyResult.Telefono;
                     DateTime? dob = null;
-                    if (DateTime.TryParse(legacyResult.Fecha, out var parsedDob)) dob = parsedDob;
+                    if (DateTime.TryParse(legacyResult.Fecha, CultureInfo.InvariantCulture, out var parsedDob)) dob = parsedDob;
 
                     paciente = new PacienteAdmision(legacyResult.Cedula, fullName, mainPhone ?? "", legacyResult.IdPersona, dob, legacyResult.Direccion);
                     _context.PacientesAdmision.Add(paciente);

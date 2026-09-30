@@ -26,6 +26,8 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
         private readonly INotificationService _notificationService;
         private readonly ICurrentUserService _currentUserService;
         private readonly IAreaClinicaValidationService _areaClinicaValidationService;
+        private const string EventReceiveTicketUpdate = "ReceiveTicketUpdate";
+        private const string MsgOrdenNoEncontrada = "Orden no encontrada.";
 
         public ImagingController(
             IApplicationDbContext context, 
@@ -203,7 +205,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
         public async Task<IActionResult> CompleteOrder(int id, [FromBody] CompleteImagingOrderDto? dto = null, [FromQuery] Guid? medicoId = null)
         {
             var order = await _context.OrdenesImagenes.FindAsync(id);
-            if (order == null) return NotFound(new { Message = "Orden no encontrada." });
+            if (order == null) return NotFound(new { Message = MsgOrdenNoEncontrada });
 
             var usuario = User.Identity?.Name ?? "Sistema";
             order.MarcarComoProcesado(usuario);
@@ -246,7 +248,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
                         var medicoNombre = (await _context.Medicos.FindAsync(selectedMedicoId.Value))?.Nombre;
                         _context.LogsAsignacionHonorario.Add(new LogAsignacionHonorario(
                             detalle.Id, detalle.Descripcion, HonorarioConstants.AccionAsignacionManual,
-                            null, null, selectedMedicoId.Value, medicoNombre,
+                            new MedicoCambioAuditInfo(null, null, selectedMedicoId.Value, medicoNombre),
                             _currentUserService.UserId, "Asignado manualmente al procesar orden de imagen"));
                     }
                     // 3. Fallback: Si no tiene médico asignado y tiene honorario, auto-asignar desde HonorarioConfig
@@ -261,7 +263,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
                             var medicoNombre = (await _context.Medicos.FindAsync(config.MedicoDefaultId.Value))?.Nombre;
                             _context.LogsAsignacionHonorario.Add(new LogAsignacionHonorario(
                                 detalle.Id, detalle.Descripcion, HonorarioConstants.AccionAsignacionDefault,
-                                null, null, config.MedicoDefaultId.Value, medicoNombre,
+                                new MedicoCambioAuditInfo(null, null, config.MedicoDefaultId.Value, medicoNombre),
                                 _currentUserService.UserId, "Auto-asignado al procesar orden de imagen"));
                         }
                     }
@@ -276,7 +278,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
                 .Select(p => new { p.CedulaPasaporte, NombreCompleto = p.NombreCorto })
                 .FirstOrDefaultAsync();
 
-            await _hubContext.Clients.All.SendAsync("ReceiveTicketUpdate", new
+            await _hubContext.Clients.All.SendAsync(EventReceiveTicketUpdate, new
             {
                 orderId = order.Id,
                 status = order.Estado,
@@ -294,7 +296,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
         public async Task<IActionResult> CancelOrder(int id)
         {
             var order = await _context.OrdenesImagenes.FindAsync(id);
-            if (order == null) return NotFound(new { Message = "Orden no encontrada." });
+            if (order == null) return NotFound(new { Message = MsgOrdenNoEncontrada });
 
             var usuario = User.Identity?.Name ?? "Sistema";
             order.Estado = EstadoOrdenImagen.Anulado;
@@ -309,7 +311,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
                 .Select(p => new { p.CedulaPasaporte, NombreCompleto = p.NombreCorto })
                 .FirstOrDefaultAsync();
 
-            await _hubContext.Clients.All.SendAsync("ReceiveTicketUpdate", new {
+            await _hubContext.Clients.All.SendAsync(EventReceiveTicketUpdate, new {
                 orderId = order.Id,
                 status = order.Estado.ToString(),
                 patientName = patientData?.NombreCompleto ?? "N/A",
@@ -333,7 +335,6 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
 
             var category = await _mapperService.MapToCategoryAsync(request.TipoServicio);
             Guid? defaultMedicoId = null;
-            string? defaultMedicoNombre = null;
 
             if (category != HonorarioConstants.CategoriaOtros)
             {
@@ -342,8 +343,6 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
                 if (config?.MedicoDefaultId != null)
                 {
                     defaultMedicoId = config.MedicoDefaultId;
-                    var defaultMedico = await _context.Medicos.FindAsync(defaultMedicoId.Value);
-                    defaultMedicoNombre = defaultMedico?.Nombre;
                 }
             }
 
@@ -410,7 +409,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
                 );
 
                 // Broadcast SignalR update para actualizar la Estación de RX
-                await _hubContext.Clients.All.SendAsync("ReceiveTicketUpdate", new {
+                await _hubContext.Clients.All.SendAsync(EventReceiveTicketUpdate, new {
                     orderId = order.Id,
                     status = order.Estado,
                     patientName = request.PacienteNombre,
@@ -499,7 +498,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
             if (request == null) return BadRequest(new { Message = "Datos de validación inválidos." });
 
             var order = await _context.OrdenesImagenes.FindAsync(id);
-            if (order == null) return NotFound(new { Message = "Orden no encontrada." });
+            if (order == null) return NotFound(new { Message = MsgOrdenNoEncontrada });
             if (!order.EsDirecta || !order.RequiereValidacion) return BadRequest(new { Message = "La orden especificada no es una orden directa que requiera validación." });
             if (order.Validada) return BadRequest(new { Message = "Esta orden directa ya fue validada anteriormente." });
 
@@ -554,13 +553,13 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
             var detalle = cuenta.AgregarServicio(
                 servicio.Id,
                 servicio.Descripcion,
-                precio,
-                honorario,
-                1,
-                order.TipoServicio,
-                usuarioCargaGuid,
-                servicio.LegacyMappingId,
-                request.AreaClinicaId // Usar el AreaClinicaId del request
+                new ServicioItemPrecios(precio, honorario, 1),
+                new DetalleServicioConfig(
+                    UsuarioCargaId: usuarioCargaGuid,
+                    LegacyMappingId: servicio.LegacyMappingId,
+                    AreaClinicaId: request.AreaClinicaId, // Usar el AreaClinicaId del request
+                    TipoServicioTexto: order.TipoServicio
+                )
             );
 
             // Sincronizar el nombre del estudio de la orden con la descripción del catálogo oficial
@@ -586,12 +585,9 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
                     detalle.Id,
                     servicio.Descripcion,
                     HonorarioConstants.AccionAsignacionManual,
-                    null, null,
-                    medicoId.Value,
-                    medicoNombre,
+                    new MedicoCambioAuditInfo(null, null, medicoId.Value, medicoNombre),
                     _currentUserService.UserId,
                     "Asignado en validación de orden directa por el administrador"
-          
                 ));
             }
 
@@ -616,7 +612,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
             if (request == null) return BadRequest(new { Message = "Datos inválidos." });
 
             var order = await _context.OrdenesImagenes.FindAsync(id);
-            if (order == null) return NotFound(new { Message = "Orden no encontrada." });
+            if (order == null) return NotFound(new { Message = MsgOrdenNoEncontrada });
 
             order.Informe = request.Informe;
 
@@ -628,7 +624,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
                 .Select(p => new { p.CedulaPasaporte, NombreCompleto = p.NombreCorto })
                 .FirstOrDefaultAsync();
 
-            await _hubContext.Clients.All.SendAsync("ReceiveTicketUpdate", new {
+            await _hubContext.Clients.All.SendAsync(EventReceiveTicketUpdate, new {
                 orderId = order.Id,
                 status = order.Estado.ToString(),
                 patientName = patientData?.NombreCompleto ?? "N/A",

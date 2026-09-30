@@ -80,11 +80,18 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admin
             ).ToListAsync(cancellationToken);
 
             // ═══ Paso 3: Consolidación en memoria ═══
+            static decimal ResolveHonorario(decimal honorario, decimal baseHonorario, decimal precio)
+            {
+                if (honorario > 0) return honorario;
+                if (baseHonorario > 0) return baseHonorario;
+                return precio;
+            }
+
             var allItems = fromCitas.Select(x => new
                 {
                     x.MedicoId,
                     // Cadena de fallback: Honorario explícito en detalle -> Honorario base del médico -> Precio del servicio
-                    Honorario = x.Honorario > 0 ? x.Honorario : (x.MedicoHonorarioBase > 0 ? x.MedicoHonorarioBase : x.Precio),
+                    Honorario = ResolveHonorario(x.Honorario, x.MedicoHonorarioBase, x.Precio),
                     x.Cantidad,
                     Categoria = HonorarioConstants.CategoriaConsulta
                 })

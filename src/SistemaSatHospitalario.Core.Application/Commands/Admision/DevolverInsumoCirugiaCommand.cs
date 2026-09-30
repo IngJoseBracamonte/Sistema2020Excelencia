@@ -85,9 +85,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 request.InsumoId,
                 targetSedeId,
                 TipoMovimientoInsumo.Devolucion,
-                request.CantidadRestar,
-                (UnidadMedidaEnum)kitAsignacion.Insumo.UnidadMedidaId,
-                request.CantidadRestar,
+                new MovimientoCantidades(request.CantidadRestar, (UnidadMedidaEnum)kitAsignacion.Insumo.UnidadMedidaId),
                 $"Retorno/Devolución de Quirófano a stock (Cuenta ID: {request.CuentaId})",
                  _currentUserService.UserId
             );

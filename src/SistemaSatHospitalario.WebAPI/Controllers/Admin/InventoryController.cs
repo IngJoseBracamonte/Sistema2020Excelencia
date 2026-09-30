@@ -282,13 +282,12 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
 
                             stockSede.RegistrarMovimientoStock(cant, det.Insumo.PermiteFraccionamiento);
 
+                            var cantEnum = (UnidadMedidaEnum)(det.Insumo.UnidadMedidaNav != null ? det.Insumo.UnidadMedidaNav.Id : det.Insumo.UnidadMedidaId);
                             var movEntrada = new MovimientoInsumo(
                                 det.InsumoId,
                                 sedeId,
                                 TipoMovimientoInsumo.TransferenciaEntrada,
-                                cant,
-                                (UnidadMedidaEnum)(det.Insumo.UnidadMedidaNav != null ? det.Insumo.UnidadMedidaNav.Id : det.Insumo.UnidadMedidaId),
-                                cant,
+                                new MovimientoCantidades(cant, cantEnum),
                                 $"Recepción por despacho de pedido inter-sede {ped.Correlativo}",
                                 _currentUserService.UserId
                             );
@@ -325,13 +324,12 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
 
                         stockPrincipal.RegistrarMovimientoStock(dev.CantidadDevuelta, dev.Insumo?.PermiteFraccionamiento ?? true);
 
+                        var devEnum = (UnidadMedidaEnum)(dev.Insumo.UnidadMedidaNav != null ? dev.Insumo.UnidadMedidaNav.Id : dev.Insumo.UnidadMedidaId);
                         var movDev = new MovimientoInsumo(
                             dev.InsumoId,
                             SeedConstants.SedeId_Principal,
                             TipoMovimientoInsumo.Ingreso,
-                            dev.CantidadDevuelta,
-                            (UnidadMedidaEnum)(dev.Insumo.UnidadMedidaNav != null ? dev.Insumo.UnidadMedidaNav.Id : dev.Insumo.UnidadMedidaId),
-                            dev.CantidadDevuelta,
+                            new MovimientoCantidades(dev.CantidadDevuelta, devEnum),
                             $"Devolución de sobrante de cirugía reconciliada (Cuenta: {dev.CuentaServicioId})",
                             _currentUserService.UserId  
                         );
@@ -437,9 +435,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
                     insumo.Id,
                     targetSedeId,
                     TipoMovimientoInsumo.Ingreso,
-                    dto.StockInicial,
-                    dto.UnidadMedidaBase,
-                    dto.StockInicial,
+                    new MovimientoCantidades(dto.StockInicial, dto.UnidadMedidaBase),
                      "Stock inicial de creación de insumo",
                     _currentUserService.UserId
                 );
@@ -928,13 +924,12 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
                 var tasa = (dto.TasaCambio.HasValue && dto.TasaCambio.Value > 0) ? dto.TasaCambio.Value : 1m;
                 var costoUnitBs = Math.Round(item.PrecioCostoUSD * tasa, 2);
                 var descTasa = tasa > 1m ? $" (Bs. {costoUnitBs:N2} @ Tasa: {tasa:N4} Bs/$)" : "";
+                var itemMedidaEnum = (UnidadMedidaEnum)(insumo.UnidadMedidaNav != null ? insumo.UnidadMedidaNav.Id : insumo.UnidadMedidaId);
                 var mov = new MovimientoInsumo(
                     item.InsumoId,
                     principalSedeId,
                     TipoMovimientoInsumo.Ingreso,
-                    item.Cantidad,
-                    (UnidadMedidaEnum)(insumo.UnidadMedidaNav != null ? insumo.UnidadMedidaNav.Id : insumo.UnidadMedidaId),
-                    item.Cantidad,
+                    new MovimientoCantidades(item.Cantidad, itemMedidaEnum),
                     $"Compra de insumos registrada a costo unitario ${item.PrecioCostoUSD} USD{descTasa}.{descPres}{descIva} Prov: {dto.ProveedorNombre ?? "General"}",
                     _currentUserService.UserId
                 );
@@ -1136,16 +1131,17 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
             if (!tipoMov.HasValue)
                 return BadRequest(new { Message = $"El tipo de movimiento '{dto.TipoMovimiento}' no es válido." });
 
-            await _inventoryService.RecordMovementAsync(
+            var movementParams = new RecordMovementParams(
                 dto.InsumoId,
                 dto.SedeId,
                 tipoMov.Value.ToString(),
                 dto.CantidadOriginal,
                 dto.UnidadMedidaOriginal,
                 _currentUserService.UserId,
-                dto.Motivo ?? string.Empty,
-                ct
+                dto.Motivo ?? string.Empty
             );
+
+            await _inventoryService.RecordMovementAsync(movementParams, ct);
 
             return Ok(new { Success = true, Message = "Movimiento registrado exitosamente." });
         }

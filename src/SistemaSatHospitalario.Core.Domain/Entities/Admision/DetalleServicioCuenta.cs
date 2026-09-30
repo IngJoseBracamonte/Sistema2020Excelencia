@@ -2,6 +2,17 @@ using System;
 
 namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
 {
+    public readonly record struct ServicioItemPrecios(decimal Precio, decimal Honorario = 0m, decimal Cantidad = 1m);
+
+    public readonly record struct DetalleServicioConfig(
+        int? TipoServicioId = null,
+        Guid? AreaClinicaId = null,
+        Guid? DetallePadreId = null,
+        Guid? UsuarioCargaId = null,
+        string? LegacyMappingId = null,
+        string? TipoServicioTexto = null
+    );
+
     public class DetalleServicioCuenta
     {
         public Guid Id { get; private set; }
@@ -62,22 +73,27 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
 
         protected DetalleServicioCuenta() { }
 
-        public DetalleServicioCuenta(Guid cuentaServicioId, Guid servicioId, string descripcion, decimal precio, decimal honorario, decimal cantidad, string tipoServicio, string? legacyMappingId = null, Guid? areaClinicaId = null, Guid? detallePadreId = null, int? tipoServicioId = null, Guid? usuarioCargaId = null)
+        public DetalleServicioCuenta(
+            Guid cuentaServicioId,
+            Guid servicioId,
+            string descripcion,
+            ServicioItemPrecios precios,
+            DetalleServicioConfig config = default)
         {
             Id = Guid.NewGuid();
             CuentaServicioId = cuentaServicioId;
             ServicioId = servicioId;
             Descripcion = descripcion ?? throw new ArgumentNullException(nameof(descripcion));
-            Precio = precio;
-            Honorario = honorario;
-            Cantidad = cantidad;
-            TipoServicioId = tipoServicioId ?? Constants.TipoServicioConstants.Insumo;
-            UsuarioCargaId = usuarioCargaId;
-            LegacyMappingId = legacyMappingId;
+            Precio = precios.Precio;
+            Honorario = precios.Honorario;
+            Cantidad = precios.Cantidad;
+            TipoServicioId = config.TipoServicioId ?? Constants.TipoServicioConstants.Insumo;
+            UsuarioCargaId = config.UsuarioCargaId;
+            LegacyMappingId = config.LegacyMappingId;
             FechaCarga = DateTime.UtcNow;
             Realizado = false;
-            AreaClinicaId = areaClinicaId;
-            DetallePadreId = detallePadreId;
+            AreaClinicaId = config.AreaClinicaId;
+            DetallePadreId = config.DetallePadreId;
         }
 
         public void AsignarDetallePadre(Guid detallePadreId)

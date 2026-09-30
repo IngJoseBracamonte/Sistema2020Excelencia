@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
 using MediatR;
@@ -134,7 +135,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                         var mainPhone = !string.IsNullOrEmpty(legacyPatient.Celular) ? legacyPatient.Celular : legacyPatient.Telefono;
                         
                         DateTime? dob = null;
-                        if (DateTime.TryParse(legacyPatient.Fecha, out var parsedDob)) dob = parsedDob;
+                        if (DateTime.TryParse(legacyPatient.Fecha, CultureInfo.InvariantCulture, out var parsedDob)) dob = parsedDob;
 
                         paciente = new PacienteAdmision(legacyPatient.Cedula, fullName, mainPhone ?? "", legacyPatient.IdPersona, dob, legacyPatient.Direccion);
                         try 
@@ -145,7 +146,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                         }
                         catch (Exception ex)
                         {
-                            _logger.LogWarning("[SYNC/ONBOARD] Colisión detectada durante creación de paciente. Re-consultando identidad... Detalle: {Msg}", ex.Message);
+                            _logger.LogWarning(ex, "[SYNC/ONBOARD] Colisión detectada durante creación de paciente. Re-consultando identidad... Detalle: {Msg}", ex.Message);
                             // Limpiar el estado de seguimiento para evitar conflictos de tracking
                             _context.ChangeTracker.Clear();
                             paciente = await _context.PacientesAdmision.FirstOrDefaultAsync(p => p.CedulaPasaporte == legacyPatient.Cedula, ct);
@@ -225,7 +226,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                                     }
                                 }
 
-                                decimal expectedPrecio = basePrice;
+                                decimal expectedPrecio;
                                 decimal doctorHonorary = 0;
                                 if (itemEsConsulta)
                                 {
@@ -425,12 +426,12 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                     var detalle = cuenta.AgregarServicio(
                         serviceGuid, 
                         item.Descripcion, 
-                        finalPrecio, 
-                        finalHonorario,
-                        item.Cantidad, 
-                        item.TipoServicio, 
-                        _currentUserService.UserId,
-                        legacyId);
+                        new ServicioItemPrecios(finalPrecio, finalHonorario, item.Cantidad), 
+                        new DetalleServicioConfig(
+                            UsuarioCargaId: _currentUserService.UserId,
+                            LegacyMappingId: legacyId,
+                            TipoServicioTexto: item.TipoServicio
+                        ));
 
                     if (_context.DetallesServicioCuenta != null)
                     {
@@ -465,17 +466,17 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                     }
 
                     // Deduct stock for inventory items associated with this synced service
-                    await _inventoryService.DeductInventoryForServiceDetailAsync(
+                    var deductContext = new DeductServiceContext(
                         detalle.Id,
                         detalle.ServicioId,
                         baseService?.Codigo ?? string.Empty,
                         detalle.Descripcion,
                         detalle.Cantidad,
-                        _currentUserService.UserId,
                         cuenta.Id,
                         null,
-                        ct
+                        _currentUserService.UserId
                     );
+                    await _inventoryService.DeductInventoryForServiceDetailAsync(deductContext, ct);
 
                     // Auto-asignación de Médico Responsable desde HonorarioConfig (V18.5)
                     if (detalle.Honorario > 0 && !esConsulta)
@@ -508,7 +509,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                             var medicoNombre = (await _context.Medicos.FindAsync(new object[] { finalMedicoId.Value }, ct))?.Nombre;
                             _context.LogsAsignacionHonorario.Add(new LogAsignacionHonorario(
                                 detalle.Id, item.Descripcion, sourceAccion,
-                                null, null, finalMedicoId.Value, medicoNombre,
+                                new MedicoCambioAuditInfo(null, null, finalMedicoId.Value, medicoNombre),
                                 _currentUserService.UserId, sourceAccion == HonorarioConstants.AccionAsignacionDefault ? "Auto-asignado por configuración" : "Asignado durante sincronización"));
                         }
                     }
@@ -524,10 +525,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                             var auditLog = new LogAuditoriaPrecio(
                                 detalle.Id,
                                 item.Descripcion,
-                                expectedDefaultPrecio,
-                                finalPrecio,
-                                expectedDefaultHonorario,
-                                finalHonorario,
+                                new AuditoriaPreciosValores(expectedDefaultPrecio, finalPrecio, expectedDefaultHonorario, finalHonorario),
                                 _currentUserService.UserId
                             );
                             await _context.AuditLogsPrecios.AddAsync(auditLog, ct);
@@ -549,7 +547,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             {
                 _logger.LogError(ex, "[SYNC] ERROR CRÍTICO sincronizando carrito para Paciente {PacienteId}. Tipo: {ExceptionType}", request.PacienteId, ex.GetType().Name);
                 activity?.SetStatus(ActivityStatusCode.Error, ex.Message);
-                throw;
+                throw new InvalidOperationException($"Error crítico sincronizando carrito para paciente {request.PacienteId}: {ex.Message}", ex);
             }
         }
 

@@ -4,6 +4,15 @@ using SistemaSatHospitalario.Core.Domain.Enums;
 
 namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
 {
+    public readonly record struct MovimientoCantidades(
+        decimal CantidadBase,
+        decimal CantidadOriginal,
+        UnidadMedidaEnum UnidadMedidaOriginal)
+    {
+        public MovimientoCantidades(decimal cantidad, UnidadMedidaEnum unidadMedida)
+            : this(cantidad, cantidad, unidadMedida) { }
+    }
+
     public class MovimientoInsumo
     {
         public Guid Id { get; private set; }
@@ -33,9 +42,7 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
             Guid insumoId, 
             Guid sedeId, 
             TipoMovimientoInsumo tipoMovimiento, 
-            decimal cantidadBase, 
-            UnidadMedidaEnum unidadMedidaOriginal, 
-            decimal cantidadOriginal, 
+            MovimientoCantidades cantidades, 
             string motivo, 
             Guid? usuarioIdentityId = null,
             string? usuarioId = null)
@@ -47,9 +54,9 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
             InsumoId = insumoId;
             SedeId = sedeId;
             TipoMovimiento = tipoMovimiento;
-            CantidadBase = cantidadBase;
-            UnidadMedidaOriginalId = UnidadMedidaConstants.FromEnum(unidadMedidaOriginal);
-            CantidadOriginal = cantidadOriginal;
+            CantidadBase = cantidades.CantidadBase;
+            UnidadMedidaOriginalId = UnidadMedidaConstants.FromEnum(cantidades.UnidadMedidaOriginal);
+            CantidadOriginal = cantidades.CantidadOriginal;
             
             // 3FN: Asignar ID directo o intentar parsear string si vino el alias
             UsuarioIdentityId = usuarioIdentityId ?? (Guid.TryParse(usuarioId, out var parsed) ? parsed : (Guid?)null);
@@ -63,13 +70,11 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
             Guid insumoId, 
             Guid sedeId, 
             string tipoMovimiento, 
-            decimal cantidadBase, 
-            UnidadMedidaEnum unidadMedidaOriginal, 
-            decimal cantidadOriginal, 
+            MovimientoCantidades cantidades, 
             string motivo, 
             Guid? usuarioIdentityId = null,
             string? usuarioId = null)
-            : this(insumoId, sedeId, ParseTipoMovimiento(tipoMovimiento), cantidadBase, unidadMedidaOriginal, cantidadOriginal, motivo, usuarioIdentityId, usuarioId)
+            : this(insumoId, sedeId, ParseTipoMovimiento(tipoMovimiento), cantidades, motivo, usuarioIdentityId, usuarioId)
         {
         }
 

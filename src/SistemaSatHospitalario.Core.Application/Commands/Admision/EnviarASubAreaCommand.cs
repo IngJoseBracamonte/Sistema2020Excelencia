@@ -87,12 +87,9 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 request.InsumoId,
                 sedePrincipalId,
                 TipoMovimientoInsumo.EnvioInterno,
-                request.Cantidad,
-                (UnidadMedidaEnum)insumo.UnidadMedidaId,
-                request.Cantidad,
+                new MovimientoCantidades(request.Cantidad, (UnidadMedidaEnum)insumo.UnidadMedidaId),
                 motivoDetallado,
                 _currentUserService.UserId
-
             );
 
             _context.MovimientosInsumo.Add(movimiento);

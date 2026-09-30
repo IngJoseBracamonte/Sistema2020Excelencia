@@ -76,9 +76,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 request.InsumoId,
                 targetSedeId,
                 TipoMovimientoInsumo.Ingreso,
-                request.CantidadDevuelta,
-                (UnidadMedidaEnum)insumo?.UnidadMedidaId,
-                request.CantidadDevuelta,
+                new MovimientoCantidades(request.CantidadDevuelta, (UnidadMedidaEnum)insumo?.UnidadMedidaId),
                 $"Devolución de sobrante de cirugía (Cuenta: {request.CuentaServicioId})",
                 _currentUserService.UserId
             );

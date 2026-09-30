@@ -13,6 +13,7 @@ namespace SistemaSatHospitalario.Infrastructure.Identity.Seeds
 {
     public class IdentityDbInitializer : IDatabaseInitializer
     {
+        private const string DefaultHospitalPassword = "Hospital2026*!";
         private readonly UserManager<UsuarioHospital> _userManager;
         private readonly RoleManager<IdentityRole<Guid>> _roleManager;
         private readonly ILogger<IdentityDbInitializer> _logger;
@@ -40,7 +41,7 @@ namespace SistemaSatHospitalario.Infrastructure.Identity.Seeds
         {
             try
             {
-                _logger.LogInformation("Ignorando aplicación de migraciones para Identity Database (inicialización manual de DB).");
+                _logger.LogDebug("Ignorando aplicación de migraciones para Identity Database (inicialización manual de DB).");
 
                 _logger.LogInformation("Poblando Identity Roles, Usuarios y Permisos Defaults (Arquitectura V15.0)...");
 
@@ -123,15 +124,15 @@ namespace SistemaSatHospitalario.Infrastructure.Identity.Seeds
                 // --- 3. SEED TEST USERS (USER-CENTRIC PERMISSIONS) ---
                 var testUsers = new[] {
                     new { User = "admin", Role = "Admin", Email = "admin@hospital.local", Pwd = "Admin123*!" },
-                    new { User = "user_cajero", Role = "Cajero", Email = "cajero@test.local", Pwd = "Hospital2026*!" },
-                    new { User = "user_supervisor", Role = "Supervisor", Email = "supervisor@test.local", Pwd = "Hospital2026*!" },
-                    new { User = "user_seguros", Role = "Asistente de Seguros", Email = "seguros@test.local", Pwd = "Hospital2026*!" },
-                    new { User = "user_medico", Role = "Médico", Email = "medico@test.local", Pwd = "Hospital2026*!" },
-                    new { User = "user_particular", Role = "Asistente Particular", Email = "particular@test.local", Pwd = "Hospital2026*!" },
-                    new { User = "user_rx", Role = "Asistente RX", Email = "rx@test.local", Pwd = "Hospital2026*!" },
-                    new { User = "user_tomografia", Role = "Asistente de Tomografía", Email = "tomografia@test.local", Pwd = "Hospital2026*!" },
-                    new { User = "user_hospitalario", Role = "Asistente Hospitalario", Email = "hospital@test.local", Pwd = "Hospital2026*!" },
-                    new { User = "user_emergencia", Role = "Asistente de Emergencia", Email = "emergencia@test.local", Pwd = "Hospital2026*!" }
+                    new { User = "user_cajero", Role = "Cajero", Email = "cajero@test.local", Pwd = DefaultHospitalPassword },
+                    new { User = "user_supervisor", Role = "Supervisor", Email = "supervisor@test.local", Pwd = DefaultHospitalPassword },
+                    new { User = "user_seguros", Role = "Asistente de Seguros", Email = "seguros@test.local", Pwd = DefaultHospitalPassword },
+                    new { User = "user_medico", Role = "Médico", Email = "medico@test.local", Pwd = DefaultHospitalPassword },
+                    new { User = "user_particular", Role = "Asistente Particular", Email = "particular@test.local", Pwd = DefaultHospitalPassword },
+                    new { User = "user_rx", Role = "Asistente RX", Email = "rx@test.local", Pwd = DefaultHospitalPassword },
+                    new { User = "user_tomografia", Role = "Asistente de Tomografía", Email = "tomografia@test.local", Pwd = DefaultHospitalPassword },
+                    new { User = "user_hospitalario", Role = "Asistente Hospitalario", Email = "hospital@test.local", Pwd = DefaultHospitalPassword },
+                    new { User = "user_emergencia", Role = "Asistente de Emergencia", Email = "emergencia@test.local", Pwd = DefaultHospitalPassword }
                 };
 
                 foreach (var userData in testUsers)
@@ -211,8 +212,7 @@ namespace SistemaSatHospitalario.Infrastructure.Identity.Seeds
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Ocurrió un error inicializando Identity Database.");
-                throw;
+                throw new InvalidOperationException("Ocurrió un error inicializando Identity Database.", ex);
             }
         }
     }

@@ -54,10 +54,7 @@ namespace SistemaSatHospitalario.Core.Application.Common.Behaviors
                             var auditLog = new LogAuditoriaPrecio(
                                 detalleIdValue.Value,
                                 request.Descripcion,
-                                catalogo.PrecioBase,
-                                request.Precio,
-                                catalogo.HonorarioBase,
-                                request.Honorario,
+                                new AuditoriaPreciosValores(catalogo.PrecioBase, request.Precio, catalogo.HonorarioBase, request.Honorario),
                                 request.UsuarioOperadorId
                             );
 

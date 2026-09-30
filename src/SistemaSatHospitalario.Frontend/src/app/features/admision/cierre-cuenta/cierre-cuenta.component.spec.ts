@@ -59,8 +59,9 @@ describe('CierreCuentaComponent', () => {
 
     mockRouter = jasmine.createSpyObj('Router', ['navigate']);
 
-    mockAdminBillingService = jasmine.createSpyObj('AdminBillingService', ['getCuentasAdministrativas']);
+    mockAdminBillingService = jasmine.createSpyObj('AdminBillingService', ['getCuentasAdministrativas', 'updateCuentaAdministrativa']);
     mockAdminBillingService.getCuentasAdministrativas.and.returnValue(of(mockAccounts));
+    mockAdminBillingService.updateCuentaAdministrativa.and.returnValue(of({ success: true }));
 
     mockFacturacionService = jasmine.createSpyObj('FacturacionService', ['closeAccount']);
     mockFacturacionService.closeAccount.and.returnValue(of({ reciboId: 'recibo-1', id: 'recibo-1' }));
@@ -250,5 +251,83 @@ describe('CierreCuentaComponent', () => {
     const resultado = component.filteredAccounts();
     expect(resultado[0].cuentaId).toBe('acc-2');
     expect(resultado[1].cuentaId).toBe('acc-1');
+  });
+
+  describe('Edición de Detalles de Servicios Acumulados', () => {
+    it('debe inicializar la edición de un detalle con los valores correctos', () => {
+      const detalle = mockAccounts[0].detalles[0];
+      component.iniciarEdicionDetalle(detalle);
+
+      expect(component.selectedDetailToEdit()).toEqual(detalle);
+      expect(component.editPrecio).toBe(500);
+      expect(component.editHonorario).toBe(0);
+      expect(component.editCantidad).toBe(2);
+      expect(component.modalErrorMessage()).toBeNull();
+    });
+
+    it('debe cancelar la edición de un detalle y cerrar el modal', () => {
+      const detalle = mockAccounts[0].detalles[0];
+      component.iniciarEdicionDetalle(detalle);
+      expect(component.selectedDetailToEdit()).not.toBeNull();
+
+      component.cancelarEdicionDetalle();
+
+      expect(component.selectedDetailToEdit()).toBeNull();
+      expect(component.modalErrorMessage()).toBeNull();
+    });
+
+    it('debe rechazar guardar edición si la cantidad es menor o igual a 0', () => {
+      component.selectAccount(mockAccounts[0]);
+      const detalle = mockAccounts[0].detalles[0];
+      component.iniciarEdicionDetalle(detalle);
+      component.editCantidad = 0;
+
+      component.guardarEdicionDetalle();
+
+      expect(component.modalErrorMessage()).toBe('La cantidad debe ser mayor a 0.');
+      expect(mockAdminBillingService.updateCuentaAdministrativa).not.toHaveBeenCalled();
+    });
+
+    it('debe guardar la edición sanitizando valores con coma y actualizando la cuenta reactivamente', () => {
+      component.selectAccount(mockAccounts[0]);
+      const detalle = mockAccounts[0].detalles[0];
+      component.iniciarEdicionDetalle(detalle);
+      component.editPrecio = '650,50' as any;
+      component.editCantidad = 3;
+
+      component.guardarEdicionDetalle();
+
+      expect(mockAdminBillingService.updateCuentaAdministrativa).toHaveBeenCalledWith({
+        cuentaId: 'account-1',
+        correccionesPrecios: [
+          {
+            detalleId: 'detail-1',
+            nuevoPrecio: 650.5,
+            nuevoHonorario: 0,
+            nuevaCantidad: 3
+          }
+        ]
+      });
+
+      expect(component.selectedDetailToEdit()).toBeNull();
+      const updatedDetalle = component.selectedAccount()?.detalles?.find(d => d.id === 'detail-1');
+      expect(updatedDetalle?.precio).toBe(650.5);
+      expect(updatedDetalle?.cantidad).toBe(3);
+    });
+
+    it('debe manejar error al guardar edición mostrando el mensaje contextual en el modal', () => {
+      mockAdminBillingService.updateCuentaAdministrativa.and.returnValue(
+        throwError(() => ({ error: { Error: 'Acceso denegado al registrar auditoría' } }))
+      );
+
+      component.selectAccount(mockAccounts[0]);
+      const detalle = mockAccounts[0].detalles[0];
+      component.iniciarEdicionDetalle(detalle);
+
+      component.guardarEdicionDetalle();
+
+      expect(component.modalErrorMessage()).toBe('Acceso denegado al registrar auditoría');
+      expect(component.selectedDetailToEdit()).not.toBeNull();
+    });
   });
 });

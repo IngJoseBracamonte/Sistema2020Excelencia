@@ -81,11 +81,7 @@ namespace SistemaSatHospitalario.Core.Domain.Constants
             // Si es medicina, medicamento o insumo, no se clasifica como consulta médica
             if (t.Contains("MEDICINA") || t.Contains("MEDICAMENTO") || t.Contains("INSUMO")) return false;
             
-            foreach (var prefix in ConsultaPrefixes)
-            {
-                if (t.Contains(prefix)) return true;
-            }
-            return false;
+            return ConsultaPrefixes.Any(t.Contains);
         }
 
         // Estados de Citas Médicas

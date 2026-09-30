@@ -320,10 +320,23 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                         .Select(a =>
                         {
                             var actType = a.ActionType ?? string.Empty;
-                            string mod = actType.Contains("Factur", StringComparison.OrdinalIgnoreCase) ? "Facturación"
-                                : actType.Contains("Lab", StringComparison.OrdinalIgnoreCase) ? "Orden Lab"
-                                : actType.Contains("Inven", StringComparison.OrdinalIgnoreCase) ? "Inventario"
-                                : "Sistema";
+                            string mod;
+                            if (actType.Contains("Factur", StringComparison.OrdinalIgnoreCase))
+                            {
+                                mod = "Facturación";
+                            }
+                            else if (actType.Contains("Lab", StringComparison.OrdinalIgnoreCase))
+                            {
+                                mod = "Orden Lab";
+                            }
+                            else if (actType.Contains("Inven", StringComparison.OrdinalIgnoreCase))
+                            {
+                                mod = "Inventario";
+                            }
+                            else
+                            {
+                                mod = "Sistema";
+                            }
 
                             var usuario = a.UsuarioIdentityId.HasValue && userMap.TryGetValue(a.UsuarioIdentityId.Value, out var nombre)
                                 ? nombre
@@ -422,14 +435,12 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 else
                 {
                     // Detectar si AreaDestino tiene el nombre de una cama en lugar del nombre de la Sede
-                    foreach (var c in camasMap.Values)
+                    var matchingCama = camasMap.Values
+                        .FirstOrDefault(c => !string.IsNullOrWhiteSpace(c.Nombre) && text.Contains($"AreaDestino: {c.Nombre}"));
+                    if (matchingCama != null)
                     {
-                        if (!string.IsNullOrWhiteSpace(c.Nombre) && text.Contains($"AreaDestino: {c.Nombre}"))
-                        {
-                            var sedeNom = c.Sede?.Nombre ?? "Sede General";
-                            text = text.Replace($"AreaDestino: {c.Nombre}", $"AreaDestino: {sedeNom}");
-                            break;
-                        }
+                        var sedeNom = matchingCama.Sede?.Nombre ?? "Sede General";
+                        text = text.Replace($"AreaDestino: {matchingCama.Nombre}", $"AreaDestino: {sedeNom}");
                     }
                 }
                 return $"{actType}: {text}";

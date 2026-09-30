@@ -2,6 +2,12 @@ using System;
 
 namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
 {
+    public readonly record struct MedicoCambioAuditInfo(
+        Guid? MedicoAnteriorId,
+        string? MedicoAnteriorNombre,
+        Guid? MedicoNuevoId,
+        string? MedicoNuevoNombre);
+
     public class LogAsignacionHonorario
     {
         public Guid Id { get; private set; }
@@ -23,19 +29,21 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
         protected LogAsignacionHonorario() { }
 
         public LogAsignacionHonorario(
-            Guid detalleServicioId, string nombreServicio, string tipoAccion,
-            Guid? medicoAnteriorId, string? medicoAnteriorNombre,
-            Guid? medicoNuevoId, string? medicoNuevoNombre,
-            Guid? usuarioOperadorId, string? observaciones = null)
+            Guid detalleServicioId, 
+            string nombreServicio, 
+            string tipoAccion,
+            MedicoCambioAuditInfo cambioMedico,
+            Guid? usuarioOperadorId, 
+            string? observaciones = null)
         {
             Id = Guid.NewGuid();
             DetalleServicioId = detalleServicioId;
             NombreServicio = nombreServicio;
             TipoAccion = tipoAccion;
-            MedicoAnteriorId = medicoAnteriorId;
-            MedicoAnteriorNombre = medicoAnteriorNombre;
-            MedicoNuevoId = medicoNuevoId;
-            MedicoNuevoNombre = medicoNuevoNombre;
+            MedicoAnteriorId = cambioMedico.MedicoAnteriorId;
+            MedicoAnteriorNombre = cambioMedico.MedicoAnteriorNombre;
+            MedicoNuevoId = cambioMedico.MedicoNuevoId;
+            MedicoNuevoNombre = cambioMedico.MedicoNuevoNombre;
             // 3FN: poblar la FK si el texto es un GUID válido
             UsuarioOperadorId = usuarioOperadorId;
             FechaAccion = DateTime.UtcNow;

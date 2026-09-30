@@ -251,11 +251,9 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
             [FromQuery] string? estado)
         {
             var query = _context.CuentasPorCobrar
-                .Include(c => c.Cuenta)
-                .ThenInclude(c => c.Paciente)
-                .Include(c => c.Cuenta)
-                .ThenInclude(c => c.Detalles)
-                .Where(c => c.GarantiaGenerada == true);
+                .Include(c => c.Cuenta.Paciente)
+                .Include(c => c.Cuenta.Detalles)
+                .Where(c => c.GarantiaGenerada);
 
             if (desde.HasValue)
             {

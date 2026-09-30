@@ -25,16 +25,18 @@ namespace SistemaSatHospitalario.Core.Application.Common.Services
         }
 
         public async Task DeductInventoryForServiceDetailAsync(
-            Guid detalleId,
-            Guid serviceId,
-            string serviceCodigo,
-            string serviceDescripcion,
-            decimal cantidadServicio,
-            Guid? usuarioCargaId,   // V14.3 - Usar Guid (ID) en lugar de string (nombre) por 3FN normalization
-            Guid cuentaId,
-            Guid? sedeId,
+            DeductServiceContext context,
             CancellationToken cancellationToken)
         {
+            var detalleId = context.DetalleId;
+            var serviceId = context.ServiceId;
+            var serviceCodigo = context.ServiceCodigo;
+            var serviceDescripcion = context.ServiceDescripcion;
+            var cantidadServicio = context.CantidadServicio;
+            var usuarioCargaId = context.UsuarioCargaId;
+            var cuentaId = context.CuentaId;
+            var sedeId = context.SedeId;
+
             if (cantidadServicio <= 0) return;
 
             // Check if the service requires inventory deduction
@@ -154,9 +156,7 @@ namespace SistemaSatHospitalario.Core.Application.Common.Services
                             recipe.InsumoId,
                             targetSedeId.Value,
                             TipoMovimientoInsumo.Consumo,
-                            -qtyBaseNeeded,
-                            (UnidadMedidaEnum)recipe.UnidadMedidaConsumoId,
-                            recipe.Cantidad * cantidadServicio,
+                            new MovimientoCantidades(-qtyBaseNeeded, recipe.Cantidad * cantidadServicio, (UnidadMedidaEnum)recipe.UnidadMedidaConsumoId),
                             $"Consumo automático por facturación de servicio {serviceDescripcion} (Cuenta ID: {cuentaId})"
                         );
                         _context.MovimientosInsumo.Add(movimiento);
@@ -184,15 +184,17 @@ namespace SistemaSatHospitalario.Core.Application.Common.Services
         }
 
         public async Task RecordMovementAsync(
-            Guid insumoId,
-            Guid sedeId,
-            string tipoMovimiento,
-            decimal cantidadOriginal,
-            UnidadMedidaEnum unidadMedidaOriginal,
-            Guid? usuarioId,        // V14.3 - Usar Guid (ID) en lugar de string (nombre) por 3FN normalization
-            string motivo,
+            RecordMovementParams movementParams,
             CancellationToken cancellationToken)
         {
+            var insumoId = movementParams.InsumoId;
+            var sedeId = movementParams.SedeId;
+            var tipoMovimiento = movementParams.TipoMovimiento;
+            var cantidadOriginal = movementParams.CantidadOriginal;
+            var unidadMedidaOriginal = movementParams.UnidadMedidaOriginal;
+            var usuarioId = movementParams.UsuarioId;
+            var motivo = movementParams.Motivo;
+
             var insumo = await _context.Insumos.FirstOrDefaultAsync(i => i.Id == insumoId, cancellationToken);
             if (insumo == null)
             {
@@ -227,12 +229,9 @@ namespace SistemaSatHospitalario.Core.Application.Common.Services
                 insumoId,
                 sedeId,
                 tipoMovimiento,
-                qtyBase,
-                unidadMedidaOriginal,
-                cantidadOriginal,
+                new MovimientoCantidades(qtyBase, cantidadOriginal, unidadMedidaOriginal),
                 motivo,
-                usuarioId,
-                null
+                usuarioId
             );
 
             _context.MovimientosInsumo.Add(movimiento);
@@ -283,12 +282,9 @@ namespace SistemaSatHospitalario.Core.Application.Common.Services
                     insumo.Id,
                     sedeId,
                    TipoMovimientoInsumo.AjusteCierre,
-                    variance,
-                    (UnidadMedidaEnum)insumo.UnidadMedidaId,
-                    variance,
+                    new MovimientoCantidades(variance, (UnidadMedidaEnum)insumo.UnidadMedidaId),
                     observaciones,
-                    usuarioId,
-                    null
+                    usuarioId
                 );
                 _context.MovimientosInsumo.Add(adjustmentMov);
             }
@@ -385,19 +381,25 @@ namespace SistemaSatHospitalario.Core.Application.Common.Services
                             detalle.SetRecibido(cantidadADespachar);
 
                             // Registrar movimiento de salida en Sede Proveedora
-                            var motivoSalidaTxt = esGastoInterno 
-                                ? $"Nota de Entrega por Consumo Interno de Laboratorio/Mantenimiento ({pedido.Correlativo})"
-                                : (esCirugiaAdHoc 
-                                    ? $"Despacho de urgencia hacia Quirófano ({pedido.Correlativo}): {detalle.Insumo.Nombre}" 
-                                    : $"Despacho de pedido inter-sede {pedido.Correlativo} hacia sede solicitante (Cant. Aprobada: {cantidadADespachar})");
+                            string motivoSalidaTxt;
+                            if (esGastoInterno)
+                            {
+                                motivoSalidaTxt = $"Nota de Entrega por Consumo Interno de Laboratorio/Mantenimiento ({pedido.Correlativo})";
+                            }
+                            else if (esCirugiaAdHoc)
+                            {
+                                motivoSalidaTxt = $"Despacho de urgencia hacia Quirófano ({pedido.Correlativo}): {detalle.Insumo.Nombre}";
+                            }
+                            else
+                            {
+                                motivoSalidaTxt = $"Despacho de pedido inter-sede {pedido.Correlativo} hacia sede solicitante (Cant. Aprobada: {cantidadADespachar})";
+                            }
 
                             var movimientoSalida = new MovimientoInsumo(
                                 detalle.InsumoId,
                                 pedido.SedeProveedoraId,
                                 TipoMovimientoInsumo.TransferenciaSalida,
-                                -cantidadADespachar,
-                                (UnidadMedidaEnum)detalle.Insumo.UnidadMedidaId,
-                                cantidadADespachar,
+                                new MovimientoCantidades(-cantidadADespachar, cantidadADespachar, (UnidadMedidaEnum)detalle.Insumo.UnidadMedidaId),
                                 motivoSalidaTxt,
                                 usuarioId
                             );
@@ -422,12 +424,9 @@ namespace SistemaSatHospitalario.Core.Application.Common.Services
                                     detalle.InsumoId,
                                     pedido.SedeSolicitanteId,
                                     TipoMovimientoInsumo.TransferenciaEntrada,
-                                    cantidadADespachar,
-                                    (UnidadMedidaEnum)detalle.Insumo.UnidadMedidaId,
-                                    cantidadADespachar,
+                                    new MovimientoCantidades(cantidadADespachar, (UnidadMedidaEnum)detalle.Insumo.UnidadMedidaId),
                                     $"Recepción por despacho de pedido inter-sede {pedido.Correlativo}",
                                     usuarioId
-
                                 );
                                 _context.MovimientosInsumo.Add(movimientoEntrada);
                             }
@@ -579,9 +578,7 @@ namespace SistemaSatHospitalario.Core.Application.Common.Services
                     detalle.InsumoId,
                     pedido.SedeSolicitanteId,
                     TipoMovimientoInsumo.TransferenciaEntrada,
-                    cantidadRecibida,
-                    (UnidadMedidaEnum)detalle.Insumo.UnidadMedidaId,
-                    cantidadRecibida,
+                    new MovimientoCantidades(cantidadRecibida, (UnidadMedidaEnum)detalle.Insumo.UnidadMedidaId),
                     $"Recepción de pedido inter-sede {pedido.Correlativo}",
                      usuarioId
                 );
@@ -664,12 +661,9 @@ namespace SistemaSatHospitalario.Core.Application.Common.Services
                 insumoId,
                 targetSedeId,
                 TipoMovimientoInsumo.Descarte,
-                -cantidad,
-                (UnidadMedidaEnum)insumo.UnidadMedidaId,
-                cantidad,
+                new MovimientoCantidades(-cantidad, cantidad, (UnidadMedidaEnum)insumo.UnidadMedidaId),
                 motivo.Trim(),
-                usuarioId,
-                null
+                usuarioId
             );
 
             _context.MovimientosInsumo.Add(movimiento);

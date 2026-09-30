@@ -87,13 +87,12 @@ namespace SistemaSatHospitalario.Core.Application.Common.Strategies
                     var reportDetail = cuenta.AgregarServicio(
                         reportService.Id, 
                         reportService.Descripcion, 
-                        reportService.PrecioBase, 
-                        reportService.HonorarioBase, 
-                        1, 
-                        TipoServicioConstants.InformeString,
-                        _currentUserService.UserId,
-                        null, 
-                        request.AreaClinicaId);
+                        new ServicioItemPrecios(reportService.PrecioBase, reportService.HonorarioBase, 1),
+                        new DetalleServicioConfig(
+                            UsuarioCargaId: _currentUserService.UserId,
+                            AreaClinicaId: request.AreaClinicaId,
+                            TipoServicioTexto: TipoServicioConstants.InformeString
+                        ));
 
                     reportDetail.AsignarDetallePadre(detalle.Id);
 
@@ -110,53 +109,48 @@ namespace SistemaSatHospitalario.Core.Application.Common.Strategies
                 }
             }
 
-            bool isClinical = true; // Toda orden de imagenologia genera orden externa RX o TOMO
-
             bool esRx = request.TipoServicio == TipoServicioConstants.RayosXString || 
                         (baseService != null && baseService.TipoServicioId == TipoServicioConstants.RayosX);
 
-            if (isClinical)
+            string nombrePaciente = paciente.NombreCompleto ?? paciente.NombreCorto ?? "Paciente Desconocido";
+
+            var medicoInterpreteId = request.MedicoInterpreteId ?? request.MedicoId;
+            if (esRx)
             {
-                string nombrePaciente = paciente.NombreCompleto ?? paciente.NombreCorto ?? "Paciente Desconocido";
+                await _externaService.EnviarOrdenRXAsync(cuenta.Id, paciente.Id, request.Descripcion, nombrePaciente, cancellationToken, requiereInforme, medicoInterpreteId);
+            }
+            else
+            {
+                await _externaService.EnviarOrdenTomoAsync(cuenta.Id, paciente.Id, request.Descripcion, nombrePaciente, cancellationToken, requiereInforme, medicoInterpreteId);
+            }
 
-                var medicoInterpreteId = request.MedicoInterpreteId ?? request.MedicoId;
-                if (esRx)
-                {
-                    await _externaService.EnviarOrdenRXAsync(cuenta.Id, paciente.Id, request.Descripcion, nombrePaciente, cancellationToken, requiereInforme, medicoInterpreteId);
-                }
-                else
-                {
-                    await _externaService.EnviarOrdenTomoAsync(cuenta.Id, paciente.Id, request.Descripcion, nombrePaciente, cancellationToken, requiereInforme, medicoInterpreteId);
-                }
+            var orden = await _context.OrdenesImagenes
+                .Where(o => o.CuentaId == cuenta.Id 
+                         && o.PacienteId == paciente.Id 
+                         && o.Estudio == request.Descripcion)
+                .OrderByDescending(o => o.FechaCreacion)
+                .FirstOrDefaultAsync(cancellationToken);
 
-                var orden = await _context.OrdenesImagenes
-                    .Where(o => o.CuentaId == cuenta.Id 
-                             && o.PacienteId == paciente.Id 
-                             && o.Estudio == request.Descripcion)
-                    .OrderByDescending(o => o.FechaCreacion)
-                    .FirstOrDefaultAsync(cancellationToken);
+            if (orden != null)
+            {
+                orden.RequiereInforme = requiereInforme;
+                orden.MedicoInterpreteId = medicoInterpreteId;
+                await _context.SaveChangesAsync(cancellationToken);
+            }
 
-                if (orden != null)
-                {
-                    orden.RequiereInforme = requiereInforme;
-                    orden.MedicoInterpreteId = medicoInterpreteId;
-                    await _context.SaveChangesAsync(cancellationToken);
-                }
+            // Verificar si ya se ingresó un informe previo para marcarlo como completado de inmediato.
+            var ordenConInforme = await _context.OrdenesImagenes
+                .Where(o => o.PacienteId == paciente.Id 
+                         && o.Estudio == request.Descripcion 
+                         && !string.IsNullOrEmpty(o.Informe))
+                .OrderByDescending(o => o.FechaCreacion)
+                .FirstOrDefaultAsync(cancellationToken);
 
-                // Verificar si ya se ingresó un informe previo para marcarlo como completado de inmediato.
-                var ordenConInforme = await _context.OrdenesImagenes
-                    .Where(o => o.PacienteId == paciente.Id 
-                             && o.Estudio == request.Descripcion 
-                             && !string.IsNullOrEmpty(o.Informe))
-                    .OrderByDescending(o => o.FechaCreacion)
-                    .FirstOrDefaultAsync(cancellationToken);
-
-                if (ordenConInforme != null && orden != null)
-                {
-                    orden.MarcarComoProcesado("Sistema");
-                    orden.Informe = ordenConInforme.Informe;
-                    await _context.SaveChangesAsync(cancellationToken);
-                }
+            if (ordenConInforme != null && orden != null)
+            {
+                orden.MarcarComoProcesado("Sistema");
+                orden.Informe = ordenConInforme.Informe;
+                await _context.SaveChangesAsync(cancellationToken);
             }
 
             // Emitir evento desacoplado vía MediatR para SignalR bandejas
@@ -165,7 +159,7 @@ namespace SistemaSatHospitalario.Core.Application.Common.Strategies
             string areaOrigen = request.OrigenCarga
                 ?? cuenta.TipoIngresoNav?.Nombre
                 ?? SistemaSatHospitalario.Core.Domain.Constants.TipoIngresoConstants.ToLegacyString(cuenta.TipoIngresoId);
-            var notification = new ServicioCargadoNotification(
+            var notification = new ServicioCargadoNotification(new ServicioCargadoParams(
                 esRx ? TipoServicioConstants.RayosXString : TipoServicioConstants.TomografiaString,
                 request.OrigenCarga ?? request.TipoIngreso,
                 paciente.Id,
@@ -174,7 +168,7 @@ namespace SistemaSatHospitalario.Core.Application.Common.Strategies
                 request.Descripcion,
                 request.MedicoId,
                 request.HoraCita
-            );
+            ));
 
             await _mediator.Publish(notification, cancellationToken);
         }

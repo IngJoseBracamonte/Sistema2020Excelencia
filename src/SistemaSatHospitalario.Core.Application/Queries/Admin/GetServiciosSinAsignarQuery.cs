@@ -39,7 +39,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admin
         {
             var excluirLista = new List<string> { "Laboratorio", "LAB", "INSUMO", "Insumo", "Consulta", "CONSULTA" };
             var query = _context.DetallesServicioCuenta
-                .Include(d => d.CuentaServicio).ThenInclude(c => c.Paciente)
+                .Include(d => d.CuentaServicio.Paciente)
                 .Where(d => !excluirLista.Contains(d.TipoServicioNav.Nombre) && d.Honorario > 0)
                 .AsQueryable();
 

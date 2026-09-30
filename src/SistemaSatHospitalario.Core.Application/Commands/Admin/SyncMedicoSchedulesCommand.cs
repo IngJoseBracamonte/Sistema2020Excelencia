@@ -4,6 +4,7 @@ using SistemaSatHospitalario.Core.Application.Common.Interfaces;
 using SistemaSatHospitalario.Core.Domain.Entities.Admision;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -51,7 +52,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admin
             // Add new blocks
             foreach (var b in request.Horarios)
             {
-                if (TimeSpan.TryParse(b.Inicio, out var inicio) && TimeSpan.TryParse(b.Fin, out var fin))
+                if (TimeSpan.TryParse(b.Inicio, CultureInfo.InvariantCulture, out var inicio) && TimeSpan.TryParse(b.Fin, CultureInfo.InvariantCulture, out var fin))
                 {
                     var entity = new HorarioAtencionMedico(request.MedicoId, b.DiaSemana, inicio, fin);
                     _context.HorariosAtencionMedicos.Add(entity);

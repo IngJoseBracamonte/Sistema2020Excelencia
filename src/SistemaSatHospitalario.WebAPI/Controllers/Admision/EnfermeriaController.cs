@@ -19,6 +19,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
     [Route("api/[controller]")]
     public class EnfermeriaController : ControllerBase
     {
+        private const string EventReceiveCamaUpdate = "ReceiveCamaUpdate";
         private readonly IMediator _mediator;
         private readonly IHubContext<DashboardHub> _hubContext;
         private readonly ICurrentUserService _currentUserService;
@@ -69,7 +70,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
             var result = await _mediator.Send(command);
 
             // Difundir la actualización de camas con la nueva versión del estado
-            await _hubContext.Clients.All.SendAsync("ReceiveCamaUpdate", new
+            await _hubContext.Clients.All.SendAsync(EventReceiveCamaUpdate, new
             {
                 VersionEstado = GlobalStateVersion.Increment()
             });
@@ -85,7 +86,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
             command.UsuarioCarga = _currentUserService.UserId;
             var result = await _mediator.Send(command);
 
-            await _hubContext.Clients.All.SendAsync("ReceiveCamaUpdate", new
+            await _hubContext.Clients.All.SendAsync(EventReceiveCamaUpdate, new
             {
                 VersionEstado = GlobalStateVersion.Increment()
             });
@@ -101,7 +102,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
             command.UsuarioTraslado = User.GetUserName();
             var result = await _mediator.Send(command);
 
-            await _hubContext.Clients.All.SendAsync("ReceiveCamaUpdate", new
+            await _hubContext.Clients.All.SendAsync(EventReceiveCamaUpdate, new
             {
                 VersionEstado = GlobalStateVersion.Increment()
             });
@@ -118,7 +119,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
             command.IpAddress = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "127.0.0.1";
             var result = await _mediator.Send(command);
 
-            await _hubContext.Clients.All.SendAsync("ReceiveCamaUpdate", new
+            await _hubContext.Clients.All.SendAsync(EventReceiveCamaUpdate, new
             {
                 VersionEstado = GlobalStateVersion.Increment()
             });

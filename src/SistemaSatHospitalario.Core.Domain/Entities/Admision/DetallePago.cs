@@ -21,7 +21,7 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
 
         protected DetallePago() { }
 
-        public DetallePago(Guid reciboFacturaId, string metodoPago, string referenciaBancaria, decimal montoAbonadoMoneda, decimal equivalenteAbonadoBase, decimal tasaCambioAplicada, Guid? usuarioCargaId, Guid? metodoPagoId = null)
+        public DetallePago(Guid reciboFacturaId, Guid? metodoPagoId, string referenciaBancaria, decimal montoAbonadoMoneda, decimal equivalenteAbonadoBase, decimal tasaCambioAplicada, Guid? usuarioCargaId)
         {
             if (montoAbonadoMoneda == 0) throw new ArgumentException("El monto no puede ser 0.");
             Id = Guid.NewGuid();

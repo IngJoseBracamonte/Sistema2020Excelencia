@@ -3,6 +3,16 @@ using MediatR;
 
 namespace SistemaSatHospitalario.Core.Application.Common.Notifications
 {
+    public readonly record struct ServicioCargadoParams(
+        string TipoServicio,
+        string OrigenCarga,
+        Guid PacienteId,
+        string NombrePaciente,
+        string AreaOrigen,
+        string ServicioDescripcion,
+        Guid? MedicoId = null,
+        DateTime? HoraCita = null);
+
     public class ServicioCargadoNotification : INotification
     {
         public string TipoServicio { get; }
@@ -15,24 +25,16 @@ namespace SistemaSatHospitalario.Core.Application.Common.Notifications
         public DateTime? HoraCita { get; }
         public DateTime FechaCarga { get; }
 
-        public ServicioCargadoNotification(
-            string tipoServicio,
-            string origenCarga,
-            Guid pacienteId,
-            string nombrePaciente,
-            string areaOrigen,
-            string servicioDescripcion,
-            Guid? medicoId = null,
-            DateTime? horaCita = null)
+        public ServicioCargadoNotification(ServicioCargadoParams p)
         {
-            TipoServicio = tipoServicio ?? string.Empty;
-            OrigenCarga = origenCarga ?? string.Empty;
-            PacienteId = pacienteId;
-            NombrePaciente = nombrePaciente ?? string.Empty;
-            AreaOrigen = areaOrigen ?? string.Empty;
-            ServicioDescripcion = servicioDescripcion ?? string.Empty;
-            MedicoId = medicoId;
-            HoraCita = horaCita;
+            TipoServicio = p.TipoServicio ?? string.Empty;
+            OrigenCarga = p.OrigenCarga ?? string.Empty;
+            PacienteId = p.PacienteId;
+            NombrePaciente = p.NombrePaciente ?? string.Empty;
+            AreaOrigen = p.AreaOrigen ?? string.Empty;
+            ServicioDescripcion = p.ServicioDescripcion ?? string.Empty;
+            MedicoId = p.MedicoId;
+            HoraCita = p.HoraCita;
             FechaCarga = DateTime.UtcNow;
         }
     }

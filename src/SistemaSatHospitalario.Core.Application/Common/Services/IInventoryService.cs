@@ -6,27 +6,33 @@ using SistemaSatHospitalario.Core.Domain.Enums;
 
 namespace SistemaSatHospitalario.Core.Application.Common.Services
 {
+    public readonly record struct DeductServiceContext(
+        Guid DetalleId,
+        Guid ServiceId,
+        string ServiceCodigo,
+        string ServiceDescripcion,
+        decimal CantidadServicio,
+        Guid CuentaId,
+        Guid? SedeId = null,
+        Guid? UsuarioCargaId = null);
+
+    public readonly record struct RecordMovementParams(
+        Guid InsumoId,
+        Guid SedeId,
+        string TipoMovimiento,
+        decimal CantidadOriginal,
+        UnidadMedidaEnum UnidadMedidaOriginal,
+        Guid? UsuarioId,
+        string Motivo);
+
     public interface IInventoryService
     {
         Task DeductInventoryForServiceDetailAsync(
-            Guid detalleId,
-            Guid serviceId,
-            string serviceCodigo,
-            string serviceDescripcion,
-            decimal cantidadServicio,
-            Guid? usuarioCargaId,   // V14.3 - Usar Guid (ID) en lugar de string (nombre) por 3FN normalization
-            Guid cuentaId,
-            Guid? sedeId,
+            DeductServiceContext context,
             CancellationToken cancellationToken);
 
         Task RecordMovementAsync(
-            Guid insumoId,
-            Guid sedeId,
-            string tipoMovimiento, // Ingreso, Descarte
-            decimal cantidadOriginal,
-            UnidadMedidaEnum unidadMedidaOriginal,
-            Guid? usuarioId,        // V14.3 - Usar Guid (ID) en lugar de string (nombre) por 3FN normalization
-            string motivo,
+            RecordMovementParams movementParams,
             CancellationToken cancellationToken);
 
         Task RecordDiscardAsync(

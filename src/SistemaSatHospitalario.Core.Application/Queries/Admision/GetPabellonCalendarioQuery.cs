@@ -59,12 +59,9 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 .AsNoTracking()
                 .Include(o => o.Paciente)
                 .Include(o => o.Medico)
-                .Include(o => o.CuentaServicio)
-                    .ThenInclude(c => c.AreaClinica)
-                .Include(o => o.CuentaServicio)
-                    .ThenInclude(c => c.CamaRetenida)
-                .Include(o => o.CuentaServicio)
-                    .ThenInclude(c => c.Convenio)
+                .Include(o => o.CuentaServicio.AreaClinica)
+                .Include(o => o.CuentaServicio.CamaRetenida)
+                .Include(o => o.CuentaServicio.Convenio)
                 .Include(o => o.Requisitos)
                 .AsQueryable();
 

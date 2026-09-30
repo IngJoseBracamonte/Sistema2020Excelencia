@@ -41,11 +41,8 @@ namespace SistemaSatHospitalario.UnitTests.Application
             var detalle = cuenta.AgregarServicio(
                 servicioId: Guid.NewGuid(),
                 descripcion: "Consulta General",
-                precio: 20m,
-                honorario: 10m,
-                cantidad: 1m,
-                tipoServicio: "Consulta",
-                usuarioAuditoriaId: Guid.NewGuid()
+                precios: new ServicioItemPrecios(20m, 10m, 1m),
+                config: new DetalleServicioConfig(TipoServicioTexto: "Consulta", UsuarioCargaId: Guid.NewGuid())
             );
             typeof(DetalleServicioCuenta).GetProperty("CuentaServicioId")!.SetValue(detalle, cuentaId);
             typeof(DetalleServicioCuenta).GetProperty("FechaCarga")!.SetValue(detalle, DateTime.UtcNow);

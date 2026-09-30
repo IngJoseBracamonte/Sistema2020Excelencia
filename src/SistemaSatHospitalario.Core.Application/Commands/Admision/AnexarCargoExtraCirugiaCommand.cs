@@ -57,11 +57,11 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             cuenta.AgregarServicio(
                 request.ServicioId,
                 request.Descripcion,
-                request.Precio,
-                request.Honorario,
-                request.Cantidad,
-                request.TipoServicio,
-                _currentUser.UserId);
+                new ServicioItemPrecios(request.Precio, request.Honorario, request.Cantidad),
+                new DetalleServicioConfig(
+                    UsuarioCargaId: _currentUser.UserId,
+                    TipoServicioTexto: request.TipoServicio
+                ));
 
             // 2. Si el cargo corresponde a un insumo/medicamento físico, realizar descuento de stock y trazabilidad
             var insumo = await _context.Insumos
@@ -90,9 +90,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                         insumoId,
                         SeedConstants.SedeId_Principal,
                         TipoMovimientoInsumo.TransferenciaSalida,
-                        request.Cantidad,
-                        (UnidadMedidaEnum)insumo.UnidadMedidaId,
-                        -request.Cantidad,
+                        new MovimientoCantidades(request.Cantidad, -request.Cantidad, (UnidadMedidaEnum)insumo.UnidadMedidaId),
                         $"Consumo extra en Quirófano (Orden: {request.OrdenCirugiaId})",
                         _currentUser.UserId);
                     _context.MovimientosInsumo.Add(movimiento);

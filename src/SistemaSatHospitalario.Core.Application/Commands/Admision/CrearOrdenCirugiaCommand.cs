@@ -114,20 +114,26 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 return nuevaCuenta.Id;
             }
 
-            private static OrdenCirugia CrearOrden(CrearOrdenCirugiaCommand request, Guid cuentaId) => new(
-                cuentaId,
-                request.PacienteId,
-                request.DescripcionCirugia,
-                request.PrecioBaseUsd,
-                request.MedicoId,
-                request.FechaHoraProgramada,
-                ObtenerUsuarioCreacion(request),
-                request.AreaClinicaId,
-                string.IsNullOrWhiteSpace(request.SalaQuirofano) ? "Quirófano 1" : request.SalaQuirofano,
-                string.IsNullOrWhiteSpace(request.ModalidadAnestesia) ? "General" : request.ModalidadAnestesia,
-                request.EsAlquilado,
-                request.PrecioDerechoSalaUsd,
-                request.SedeQuirofanoId);
+            private static OrdenCirugia CrearOrden(CrearOrdenCirugiaCommand request, Guid cuentaId)
+            {
+                var config = new CirugiaConfigParams(
+                    request.FechaHoraProgramada,
+                    ObtenerUsuarioCreacion(request),
+                    request.AreaClinicaId,
+                    string.IsNullOrWhiteSpace(request.SalaQuirofano) ? "Quirófano 1" : request.SalaQuirofano,
+                    string.IsNullOrWhiteSpace(request.ModalidadAnestesia) ? "General" : request.ModalidadAnestesia,
+                    request.EsAlquilado,
+                    request.PrecioDerechoSalaUsd,
+                    request.SedeQuirofanoId);
+
+                return new OrdenCirugia(
+                    cuentaId,
+                    request.PacienteId,
+                    request.DescripcionCirugia,
+                    request.PrecioBaseUsd,
+                    request.MedicoId,
+                    config);
+            }
 
             private async Task AsignarCirujanoPrincipalAsync(OrdenCirugia orden, CrearOrdenCirugiaCommand request, CancellationToken cancellationToken)
             {

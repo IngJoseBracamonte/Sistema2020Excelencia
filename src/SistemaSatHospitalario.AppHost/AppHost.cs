@@ -33,14 +33,16 @@ builder.AddParameter("jwt-secret", secret: true);
 builder.AddParameter("smtp-user", secret: true);
 builder.AddParameter("smtp-pass", secret: true);
 
+const string EndpointApi = "endpoint-api";
+
 if (useDocker)
 {
     var apiDocker = builder.AddDockerfile("api", "..", "SistemaSatHospitalario.WebAPI/Dockerfile")
-        .WithHttpEndpoint(port: 8080, targetPort: 8080, name: "endpoint-api");
+        .WithHttpEndpoint(port: 8080, targetPort: 8080, name: EndpointApi);
     
     var frontendDocker = builder.AddDockerfile("frontend", "../SistemaSatHospitalario.Frontend")
         .WithHttpEndpoint(port: 4200, targetPort: 80, name: "http")
-        .WithReference(apiDocker.GetEndpoint("endpoint-api"))
+        .WithReference(apiDocker.GetEndpoint(EndpointApi))
         .WithExternalHttpEndpoints()
         .WithEnvironment("OTEL_EXPORTER_OTLP_ENDPOINT", "http://localhost:18889");
 
@@ -49,13 +51,13 @@ if (useDocker)
 else
 {
     var apiProject = builder.AddProject<Projects.SistemaSatHospitalario_WebAPI>("api")
-        .WithHttpEndpoint(port: 8080, name: "endpoint-api")
+        .WithHttpEndpoint(port: 8080, name: EndpointApi)
         .WithExternalHttpEndpoints();
 
     var frontendNpm = builder.AddNpmApp("frontend", "../SistemaSatHospitalario.Frontend", "start:aspire")
         .WithHttpEndpoint(port: 4200, env: "PORT", name: "http")
         .WithExternalHttpEndpoints()
-        .WithReference(apiProject.GetEndpoint("endpoint-api"))
+        .WithReference(apiProject.GetEndpoint(EndpointApi))
         .WithEnvironment("OTEL_EXPORTER_OTLP_ENDPOINT", "http://localhost:18889");
 
     AppHostConfiguration.ConfigureApiEnvironment(apiProject, frontendNpm, builder.Configuration, dbProviderName, useDocker);

@@ -9,7 +9,7 @@ namespace SistemaSatHospitalario.UnitTests.Common
     public class TestDetallePago : DetallePago
     {
         public TestDetallePago(Guid reciboId, CatalogoMetodoPago metodoNav, decimal monto, decimal equivBase)
-            : base(reciboId, metodoNav.Nombre, "REF-123", monto, equivBase, 1m, Guid.NewGuid(), metodoNav.Id)
+            : base(reciboId, metodoNav.Id, "REF-123", monto, equivBase, 1m, Guid.NewGuid())
         {
             MetodoPagoNav = metodoNav;
         }

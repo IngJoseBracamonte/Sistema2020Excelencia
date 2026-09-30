@@ -49,8 +49,7 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Ocurrió un error inicializando la base de datos.");
-                throw;
+                throw new InvalidOperationException("Ocurrió un error inicializando la base de datos.", ex);
             }
         }
 
@@ -392,15 +391,12 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
                         }
                         else
                         {
-                            foreach (var c in camas)
+                            var matchingCama = camas.FirstOrDefault(c => !string.IsNullOrWhiteSpace(c.Nombre) && text.Contains($"AreaDestino: {c.Nombre}"));
+                            if (matchingCama != null)
                             {
-                                if (!string.IsNullOrWhiteSpace(c.Nombre) && text.Contains($"AreaDestino: {c.Nombre}"))
-                                {
-                                    var sedeNom = c.Sede?.Nombre ?? "Sede General";
-                                    text = text.Replace($"AreaDestino: {c.Nombre}", $"AreaDestino: {sedeNom}");
-                                    log.NewValue = text;
-                                    break;
-                                }
+                                var sedeNom = matchingCama.Sede?.Nombre ?? "Sede General";
+                                text = text.Replace($"AreaDestino: {matchingCama.Nombre}", $"AreaDestino: {sedeNom}");
+                                log.NewValue = text;
                             }
                         }
                     }

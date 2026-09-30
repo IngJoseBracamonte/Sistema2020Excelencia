@@ -35,7 +35,6 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
             var today = DateTime.Today;
             return await _context.CuentasServicios
                 .AsNoTracking()
-                .Include(c => c.Paciente)
                 .Where(c => c.LegacyOrderId.HasValue && c.FechaCarga >= today)
                 .OrderByDescending(c => c.FechaCarga)
                 .Select(c => new MonitoringOrderDto

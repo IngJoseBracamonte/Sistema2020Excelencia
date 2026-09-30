@@ -103,7 +103,7 @@ namespace SistemaSatHospitalario.Core.Application.Common.Strategies
             // Notificación MediatR desacoplada
             string nombrePaciente = paciente.NombreCompleto ?? paciente.NombreCorto ?? "Paciente Desconocido";
             string areaOrigen = request.OrigenCarga ?? cuenta.TipoIngresoNav?.Nombre ?? request.TipoIngreso ?? "General";
-            var notification = new ServicioCargadoNotification(
+            var notification = new ServicioCargadoNotification(new ServicioCargadoParams(
                 "CONSULTA",
                 request.OrigenCarga ?? request.TipoIngreso,
                 paciente.Id,
@@ -112,7 +112,7 @@ namespace SistemaSatHospitalario.Core.Application.Common.Strategies
                 request.Descripcion,
                 request.MedicoId,
                 request.HoraCita
-            );
+            ));
 
             await _mediator.Publish(notification, cancellationToken);
         }

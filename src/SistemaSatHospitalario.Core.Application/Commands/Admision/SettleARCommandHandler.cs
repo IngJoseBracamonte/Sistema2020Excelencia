@@ -57,7 +57,8 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 if (recibo == null)
                 {
                     var numeroComprobante = await GenerarSiguienteNumeroComprobanteAsync(cancellationToken);
-                    var nuevoRecibo = new ReciboFactura(ar.CuentaServicioId, ar.PacienteId, null, tasaActual.Monto, ar.MontoTotalBase, 0, EstadoConstants.Borrador, numeroComprobante);
+                    var montosRecibo = new ReciboFacturaMontos(tasaActual.Monto, ar.MontoTotalBase, 0);
+                    var nuevoRecibo = new ReciboFactura(ar.CuentaServicioId, ar.PacienteId, null, montosRecibo, EstadoConstants.Borrador, numeroComprobante);
                     _context.RecibosFactura.Add(nuevoRecibo);
                     reciboId = nuevoRecibo.Id;
                 }
@@ -109,7 +110,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                     amountUSD = Math.Round(amountUSD, 2);
                     totalAbonadoUSD += amountUSD;
 
-                    var detalle = new DetallePago(reciboId, payment.Method, payment.Reference, payment.AmountMoneda, amountUSD, tasaAplicada, _currentUserService.UserId);
+                    var detalle = new DetallePago(reciboId, null, payment.Reference, payment.AmountMoneda, amountUSD, tasaAplicada, _currentUserService.UserId);
                     _context.DetallesPago.Add(detalle);
                 }
 

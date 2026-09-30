@@ -3,6 +3,25 @@ using System.Collections.Generic;
 
 namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
 {
+    public readonly record struct HistorialModificacionContexto(
+        Guid? PacienteAnteriorId,
+        Guid? PacienteNuevoId,
+        string? TipoIngresoAnterior,
+        string? TipoIngresoNuevo,
+        int? ConvenioAnteriorId,
+        int? ConvenioNuevoId);
+
+    public readonly record struct HistorialModificacionTotales(
+        decimal TotalAnteriorUSD,
+        decimal TotalNuevoUSD,
+        decimal ReciboTotalAnteriorUSD,
+        decimal ReciboTotalNuevoUSD,
+        decimal ReciboVueltoAnteriorUSD,
+        decimal ReciboVueltoNuevoUSD,
+        decimal ReciboPagadoUSD,
+        decimal CxCSaldoAnteriorUSD,
+        decimal CxCSaldoNuevoUSD);
+
     public class HistorialModificacionCuenta
     {
         public Guid Id { get; private set; }
@@ -45,21 +64,8 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
         public HistorialModificacionCuenta(
             Guid cuentaServicioId,
             string usuario,
-            Guid? pacienteAnteriorId,
-            Guid? pacienteNuevoId,
-            string? tipoIngresoAnterior,
-            string? tipoIngresoNuevo,
-            int? convenioAnteriorId,
-            int? convenioNuevoId,
-            decimal totalAnteriorUSD,
-            decimal totalNuevoUSD,
-            decimal reciboTotalAnteriorUSD,
-            decimal reciboTotalNuevoUSD,
-            decimal reciboVueltoAnteriorUSD,
-            decimal reciboVueltoNuevoUSD,
-            decimal reciboPagadoUSD,
-            decimal cxcSaldoAnteriorUSD,
-            decimal cxcSaldoNuevoUSD,
+            HistorialModificacionContexto contexto,
+            HistorialModificacionTotales totales,
             Guid? usuarioId = null)
         {
             Id = Guid.NewGuid();
@@ -67,25 +73,25 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
             FechaModificacion = DateTime.UtcNow;
             UsuarioId = usuarioId ?? (Guid.TryParse(usuario, out var parsed) ? parsed : (Guid?)null);
             
-            PacienteAnteriorId = pacienteAnteriorId;
-            PacienteNuevoId = pacienteNuevoId;
+            PacienteAnteriorId = contexto.PacienteAnteriorId;
+            PacienteNuevoId = contexto.PacienteNuevoId;
 
-            TipoIngresoAnterior = tipoIngresoAnterior;
-            TipoIngresoNuevo = tipoIngresoNuevo;
-            ConvenioAnteriorId = convenioAnteriorId;
-            ConvenioNuevoId = convenioNuevoId;
+            TipoIngresoAnterior = contexto.TipoIngresoAnterior;
+            TipoIngresoNuevo = contexto.TipoIngresoNuevo;
+            ConvenioAnteriorId = contexto.ConvenioAnteriorId;
+            ConvenioNuevoId = contexto.ConvenioNuevoId;
 
-            TotalAnteriorUSD = totalAnteriorUSD;
-            TotalNuevoUSD = totalNuevoUSD;
+            TotalAnteriorUSD = totales.TotalAnteriorUSD;
+            TotalNuevoUSD = totales.TotalNuevoUSD;
 
-            ReciboTotalAnteriorUSD = reciboTotalAnteriorUSD;
-            ReciboTotalNuevoUSD = reciboTotalNuevoUSD;
-            ReciboVueltoAnteriorUSD = reciboVueltoAnteriorUSD;
-            ReciboVueltoNuevoUSD = reciboVueltoNuevoUSD;
-            ReciboPagadoUSD = reciboPagadoUSD;
+            ReciboTotalAnteriorUSD = totales.ReciboTotalAnteriorUSD;
+            ReciboTotalNuevoUSD = totales.ReciboTotalNuevoUSD;
+            ReciboVueltoAnteriorUSD = totales.ReciboVueltoAnteriorUSD;
+            ReciboVueltoNuevoUSD = totales.ReciboVueltoNuevoUSD;
+            ReciboPagadoUSD = totales.ReciboPagadoUSD;
 
-            CxCSaldoAnteriorUSD = cxcSaldoAnteriorUSD;
-            CxCSaldoNuevoUSD = cxcSaldoNuevoUSD;
+            CxCSaldoAnteriorUSD = totales.CxCSaldoAnteriorUSD;
+            CxCSaldoNuevoUSD = totales.CxCSaldoNuevoUSD;
         }
     }
 }

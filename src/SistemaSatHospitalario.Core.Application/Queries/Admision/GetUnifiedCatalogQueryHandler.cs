@@ -16,6 +16,8 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
 {
     public class GetUnifiedCatalogQueryHandler : IRequestHandler<GetUnifiedCatalogQuery, List<CatalogItemDto>>
     {
+        private const string TipoLaboratorioConst = "LABORATORIO";
+        private const string TipoServicioConst = "SERVICIO";
         private readonly IApplicationDbContext _context;
         private readonly ILegacyLabRepository _legacyRepository;
         private readonly ILogger<GetUnifiedCatalogQueryHandler> _logger;
@@ -271,9 +273,9 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     Id = p.IdPerfil.ToString(),
                     Codigo = EstadoConstants.PrefixLab + p.IdPerfil,
                     Descripcion = string.IsNullOrWhiteSpace(p.Descripcion) ? $"Perfil #{p.IdPerfil}" : p.Descripcion.Trim(),
-                    Tipo = "LABORATORIO",
+                    Tipo = TipoLaboratorioConst,
                     TipoServicioId = TipoServicioConstants.Laboratorio,
-                    EditorType = "LABORATORIO",
+                    EditorType = TipoLaboratorioConst,
                     CategoryId = (int)ServiceCategoryConstants.Laboratory,
                     EsLegacy = true,
                     Activo = p.Estado != 0,
@@ -296,14 +298,14 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
 
         private static string ResolveEditorType(string? rawTipo, bool esLegacy)
         {
-            if (esLegacy) return "LABORATORIO";
-            if (string.IsNullOrWhiteSpace(rawTipo)) return "SERVICIO";
+            if (esLegacy) return TipoLaboratorioConst;
+            if (string.IsNullOrWhiteSpace(rawTipo)) return TipoServicioConst;
 
             var key = rawTipo.Trim().ToUpper();
             switch (key)
             {
-                case "SERVICIO":
-                    return "SERVICIO";
+                case TipoServicioConst:
+                    return TipoServicioConst;
 
                 case "INFORME":
                 case "INFORME MEDICO":
@@ -322,7 +324,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 case "EXAMENES":
                 case "PERFIL":
                 case "ANALISIS":
-                    return "LABORATORIO";
+                    return TipoLaboratorioConst;
 
                 case "TOMOGRAFIA":
                 case "TOMO":

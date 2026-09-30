@@ -240,7 +240,6 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
 
             var insumosAsignados = await _context.InsumosCirugiasPacientes
                 .AsNoTracking()
-                .Include(i => i.Insumo)
                 .Where(i => i.CuentaServicioId == orden.CuentaServicioId)
                 .Select(i => new InsumoCirugiaConsumoDto
                 {

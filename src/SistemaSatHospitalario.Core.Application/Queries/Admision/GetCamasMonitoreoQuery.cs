@@ -53,10 +53,9 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
             {
                 // Buscar si la cama está ocupada o retenida por una cuenta abierta
                 var cuentaAsociada = cuentasAbiertas.FirstOrDefault(c => c.AreaClinicaId == cama.Id || c.CamaRetenidaId == cama.Id);
-                var estaOcupada = cuentaAsociada != null;
 
                 string estadoCama = "Disponible";
-                if (estaOcupada && cuentaAsociada != null)
+                if (cuentaAsociada != null)
                 {
                     estadoCama = cuentaAsociada.CamaRetenidaId == cama.Id ? "RetencionQuirurgica" : "Ocupada";
                 }
@@ -74,7 +73,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     VersionEstado = currentVersion
                 };
 
-                if (estaOcupada && cuentaAsociada != null)
+                if (cuentaAsociada != null)
                 {
                     dto.PacienteId = cuentaAsociada.PacienteId;
                     dto.PacienteNombre = cuentaAsociada.Paciente != null 

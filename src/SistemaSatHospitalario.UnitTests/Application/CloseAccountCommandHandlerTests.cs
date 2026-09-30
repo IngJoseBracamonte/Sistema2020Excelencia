@@ -35,7 +35,7 @@ namespace SistemaSatHospitalario.UnitTests.Application
             // 1. Cuenta con servicio
             var pacienteId = Guid.NewGuid();
             var cuenta = new CuentaServicios(pacienteId, "Particular");
-            cuenta.AgregarServicio(Guid.NewGuid(), "Consulta General", 165.0m, 0m, 1m, "CONSULTA", Guid.NewGuid());
+            cuenta.AgregarServicio(Guid.NewGuid(), "Consulta General", new ServicioItemPrecios(165.0m, 0m, 1m), new DetalleServicioConfig(TipoServicioTexto: "CONSULTA", UsuarioCargaId: Guid.NewGuid()));
             var cuentasList = new List<CuentaServicios> { cuenta };
             var cuentasDbSet = cuentasList.BuildMockDbSet();
             mockContext.Setup(c => c.CuentasServicios).Returns(cuentasDbSet.Object);
@@ -131,12 +131,12 @@ namespace SistemaSatHospitalario.UnitTests.Application
 
             // 1. Detalle de RX (sin médico asignado directamente al estudio)
             var rxServiceId = Guid.NewGuid();
-            var rxDetail = cuenta.AgregarServicio(rxServiceId, "RX TORAX AP", 30.0m, 0m, 1m, EstadoConstants.RX, Guid.NewGuid());
+            var rxDetail = cuenta.AgregarServicio(rxServiceId, "RX TORAX AP", new ServicioItemPrecios(30.0m, 0m, 1m), new DetalleServicioConfig(TipoServicioTexto: EstadoConstants.RX, UsuarioCargaId: Guid.NewGuid()));
             rxDetail.LimpiarMedicoResponsable();
 
             // 2. Detalle de Informe Médico Especializado (con médico responsable)
             var reportServiceId = Guid.NewGuid();
-            var reportDetail = cuenta.AgregarServicio(reportServiceId, "Informe Medico Especializado", 25.0m, 15.0m, 1m, TipoServicioConstants.InformeString, Guid.NewGuid());
+            var reportDetail = cuenta.AgregarServicio(reportServiceId, "Informe Medico Especializado", new ServicioItemPrecios(25.0m, 15.0m, 1m), new DetalleServicioConfig(TipoServicioTexto: TipoServicioConstants.InformeString, UsuarioCargaId: Guid.NewGuid()));
             reportDetail.AsignarMedicoResponsable(doctorId, 15.0m);
             reportDetail.AsignarDetallePadre(rxDetail.Id);
 

@@ -135,7 +135,8 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
 
             decimal montoVueltoUSD = Math.Max(0, totalPagado - totalCuenta);
             var numeroComprobante = await GenerarSiguienteNumeroComprobanteAsync(cancellationToken);
-            var recibo = new ReciboFactura(cuenta.Id, cuenta.PacienteId, caja.Id, request.TasaCambio, totalCuenta, montoVueltoUSD, EstadoConstants.Borrador, numeroComprobante);
+            var montosRecibo = new ReciboFacturaMontos(request.TasaCambio, totalCuenta, montoVueltoUSD);
+            var recibo = new ReciboFactura(cuenta.Id, cuenta.PacienteId, caja.Id, montosRecibo, EstadoConstants.Borrador, numeroComprobante);
 
             foreach (var item in listaPagosValidados)
             {

@@ -53,15 +53,18 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             string? descripcionDetallada = request.RegistrarEstadoActual ? request.DescripcionDetallada : (lastTriage?.DescripcionDetallada ?? request.DescripcionDetallada);
 
             // Registrar Triage
-            var triage = new TriageEnfermeria(
-                request.CuentaServicioId,
-                motivoConsulta,
+            var signosVitales = new SignosVitales(
                 tensionArterial,
                 frecuenciaCardiaca,
                 frecuenciaRespiratoria,
                 temperatura,
                 saturacionO2,
-                glicemiaCapilar,
+                glicemiaCapilar);
+
+            var triage = new TriageEnfermeria(
+                request.CuentaServicioId,
+                motivoConsulta,
+                signosVitales,
                 request.UsuarioRegistro,
                 descripcionRapida,
                 descripcionDetallada
@@ -86,24 +89,17 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             string antecedentesMedicos = request.RegistrarAntecedentes ? request.AntecedentesMedicos : (lastValoracion?.AntecedentesMedicos ?? request.AntecedentesMedicos ?? "Ninguno");
 
             // Registrar Valoración Física
+            var glasgow = new EscalaGlasgow(estadoConciencia, glasgowOcular, glasgowVerbal, glasgowMotor);
+            var evaluacion = new EvaluacionFisicaPrimaria(viaAerea, ventilacion, pulso, pielMucosas, llenadoCapilar, pupilas);
+            var infoClinica = new InformacionClinicaAdicional(alergias, accesosVenosos, pertenencias, antecedentesMedicos);
+
             var valoracion = new ValoracionFisica(
-            request.CuentaServicioId,
-            estadoConciencia,
-            glasgowOcular,
-            glasgowVerbal,
-            glasgowMotor,
-            viaAerea,            
-            ventilacion,
-            pulso,
-            pielMucosas,
-            llenadoCapilar,
-            pupilas,
-            alergias,
-            accesosVenosos,
-            pertenencias,
-            antecedentesMedicos,
-            usuarioRegistroId: null, // O pasa el Guid si lo tienes
-            usuarioRegistro: request.UsuarioRegistro);
+                request.CuentaServicioId,
+                glasgow,
+                evaluacion,
+                infoClinica,
+                usuarioRegistroId: null,
+                usuarioRegistro: request.UsuarioRegistro);
             await _context.TriagesEnfermeria.AddAsync(triage, cancellationToken);
             await _context.ValoracionesFisicas.AddAsync(valoracion, cancellationToken);
             await _context.SaveChangesAsync(cancellationToken);

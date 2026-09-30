@@ -26,7 +26,6 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
         public async Task<IActionResult> GetAll()
         {
             var configs = await _context.HonorariosConfig
-                .Include(h => h.MedicoDefault)
                 .Select(h => new {
                     h.Id,
                     h.CategoriaServicio,

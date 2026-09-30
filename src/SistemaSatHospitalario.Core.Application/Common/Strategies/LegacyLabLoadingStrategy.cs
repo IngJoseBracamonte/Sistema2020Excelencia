@@ -60,9 +60,19 @@ namespace SistemaSatHospitalario.Core.Application.Common.Strategies
                               or EstadoConstants.UCI;
 
             // Extracción robusta de LegacyMappingId con fallbacks
-            string? mappingString = !string.IsNullOrEmpty(detalle.LegacyMappingId)
-                ? detalle.LegacyMappingId
-                : (!string.IsNullOrEmpty(request.ServicioId) ? request.ServicioId : baseService?.LegacyMappingId);
+            string? mappingString = null;
+            if (!string.IsNullOrEmpty(detalle.LegacyMappingId))
+            {
+                mappingString = detalle.LegacyMappingId;
+            }
+            else if (!string.IsNullOrEmpty(request.ServicioId))
+            {
+                mappingString = request.ServicioId;
+            }
+            else
+            {
+                mappingString = baseService?.LegacyMappingId;
+            }
 
             if (isClinical && int.TryParse(mappingString, out int idPerfil))
             {
@@ -133,7 +143,7 @@ namespace SistemaSatHospitalario.Core.Application.Common.Strategies
             string areaOrigen = request.OrigenCarga
                 ?? cuenta.TipoIngresoNav?.Nombre
                 ?? SistemaSatHospitalario.Core.Domain.Constants.TipoIngresoConstants.ToLegacyString(cuenta.TipoIngresoId);
-            var notification = new ServicioCargadoNotification(
+            var notification = new ServicioCargadoNotification(new ServicioCargadoParams(
                 "LAB",
                 request.OrigenCarga ?? request.TipoIngreso,
                 paciente.Id,
@@ -142,7 +152,7 @@ namespace SistemaSatHospitalario.Core.Application.Common.Strategies
                 request.Descripcion,
                 request.MedicoId,
                 request.HoraCita
-            );
+            ));
 
             await _mediator.Publish(notification, cancellationToken);
         }

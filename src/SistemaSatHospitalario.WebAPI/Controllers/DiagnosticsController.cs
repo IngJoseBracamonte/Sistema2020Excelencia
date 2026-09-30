@@ -64,7 +64,9 @@ namespace SistemaSatHospitalario.WebAPI.Controllers
             try {
                 await _context.Database.ExecuteSqlRawAsync("SELECT 1");
                 isDbHealthy = true;
-            } catch { }
+            } catch (Exception ex) {
+                _logger.LogWarning(ex, "Database health check ping failed");
+            }
             stopwatch.Stop();
 
             var currentProcess = Process.GetCurrentProcess();
@@ -187,7 +189,11 @@ namespace SistemaSatHospitalario.WebAPI.Controllers
                 var result = await cmd.ExecuteScalarAsync();
                 return Convert.ToInt32(result);
             }
-            catch { return -1; }
+            catch (Exception)
+            {
+                // Fallback indicator when table is unreachable
+                return -1;
+            }
         }
 
         private enum LegacyTable

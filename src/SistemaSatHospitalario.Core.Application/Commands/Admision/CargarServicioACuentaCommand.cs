@@ -271,7 +271,18 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 else
                 {
                     var areaDeSede = await _context.AreasClinicas.AsNoTracking().FirstOrDefaultAsync(a => a.SedeId == request.AreaClinicaId.Value, cancellationToken);
-                    effectiveAreaClinicaId = areaDeSede?.Id ?? (cuenta.AreaClinicaId.HasValue && await _context.AreasClinicas.AsNoTracking().AnyAsync(a => a.Id == cuenta.AreaClinicaId.Value, cancellationToken) ? cuenta.AreaClinicaId : null);
+                    if (areaDeSede != null)
+                    {
+                        effectiveAreaClinicaId = areaDeSede.Id;
+                    }
+                    else if (cuenta.AreaClinicaId.HasValue && await _context.AreasClinicas.AsNoTracking().AnyAsync(a => a.Id == cuenta.AreaClinicaId.Value, cancellationToken))
+                    {
+                        effectiveAreaClinicaId = cuenta.AreaClinicaId;
+                    }
+                    else
+                    {
+                        effectiveAreaClinicaId = null;
+                    }
                 }
             }
             else if (cuenta.AreaClinicaId.HasValue && await _context.AreasClinicas.AsNoTracking().AnyAsync(a => a.Id == cuenta.AreaClinicaId.Value, cancellationToken))
@@ -279,17 +290,23 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 effectiveAreaClinicaId = cuenta.AreaClinicaId;
             }
 
+            Guid servicioGuid = Guid.Empty;
+            if (!esLab && Guid.TryParse(request.ServicioId, out var parsedServicioGuid))
+            {
+                servicioGuid = parsedServicioGuid;
+            }
+
             var detalle = cuenta.AgregarServicio(
-                esLab ? Guid.Empty : (Guid.TryParse(request.ServicioId, out var g) ? g : Guid.Empty), 
+                servicioGuid, 
                 request.Descripcion, 
-                finalPrecio, 
-                finalHonorario,
-                finalCantidad, 
-                tipoServicioEfectivo,
-                _currentUserService.UserId,
-                legacyId,
-                effectiveAreaClinicaId,
-                baseService?.TipoServicioId > 0 ? baseService.TipoServicioId : null);
+                new ServicioItemPrecios(finalPrecio, finalHonorario, finalCantidad),
+                new DetalleServicioConfig(
+                    TipoServicioId: baseService?.TipoServicioId > 0 ? baseService.TipoServicioId : null,
+                    AreaClinicaId: effectiveAreaClinicaId,
+                    UsuarioCargaId: _currentUserService.UserId,
+                    LegacyMappingId: legacyId,
+                    TipoServicioTexto: tipoServicioEfectivo
+                ));
 
             if (_context.DetallesServicioCuenta != null)
             {
@@ -340,17 +357,18 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                     : SeedConstants.ResolveSedeInventario(cuenta.TipoIngresoNav?.Nombre ?? request.TipoIngreso, cuenta.SubAreaClinica);
             }
 
-            await _inventoryService.DeductInventoryForServiceDetailAsync(
+            var deductContext = new DeductServiceContext(
                 detalle.Id,
                 detalle.ServicioId,
                 baseService?.Codigo ?? string.Empty,
                 detalle.Descripcion,
                 detalle.Cantidad,
-                _currentUserService.UserId,
                 cuenta.Id,
                 targetSedeId,
-                cancellationToken
+                _currentUserService.UserId
             );
+
+            await _inventoryService.DeductInventoryForServiceDetailAsync(deductContext, cancellationToken);
 
             await _repository.GuardarCambiosAsync(cancellationToken);
 
@@ -414,7 +432,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 }
             }
 
-            decimal expectedPrecio = basePrice;
+            decimal expectedPrecio;
             decimal doctorHonorary = 0;
             if (esConsulta)
             {
@@ -474,7 +492,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                     var medicoNombre = (await _context.Medicos.FindAsync(new object[] { mr.MedicoId }, cancellationToken))?.Nombre;
                     _context.LogsAsignacionHonorario.Add(new LogAsignacionHonorario(
                         detalle.Id, request.Descripcion, HonorarioConstants.AccionAsignacionManual,
-                        null, null, mr.MedicoId, medicoNombre,
+                        new MedicoCambioAuditInfo(null, null, mr.MedicoId, medicoNombre),
                         _currentUserService.UserId, $"Asignado rol {mr.Rol} en cirugía compleja"));
                 }
                 
@@ -516,7 +534,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                     var medicoNombre = (await _context.Medicos.FindAsync(new object[] { finalMedicoId.Value }, cancellationToken))?.Nombre;
                     _context.LogsAsignacionHonorario.Add(new LogAsignacionHonorario(
                         detalle.Id, request.Descripcion, sourceAccion,
-                        null, null, finalMedicoId.Value, medicoNombre,
+                        new MedicoCambioAuditInfo(null, null, finalMedicoId.Value, medicoNombre),
                         request.UsuarioOperadorId, sourceAccion == HonorarioConstants.AccionAsignacionDefault ? "Auto-asignado por configuración" : "Asignado durante carga directa"));
                     
                     _logger.LogInformation("Asignado médico responsable {MedicoId} ({Accion}) para detalle {DetalleId}. Honorario: {Honorario}",

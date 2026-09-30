@@ -16,14 +16,12 @@ namespace SistemaSatHospitalario.UnitTests.Controllers
     public class CuentasPorPagarControllerTests
     {
         private readonly Mock<IMediator> _mockMediator;
-        private readonly Mock<ILogger<CuentasPorPagarController>> _mockLogger;
         private readonly CuentasPorPagarController _controller;
 
         public CuentasPorPagarControllerTests()
         {
             _mockMediator = new Mock<IMediator>();
-            _mockLogger = new Mock<ILogger<CuentasPorPagarController>>();
-            _controller = new CuentasPorPagarController(_mockMediator.Object, _mockLogger.Object);
+            _controller = new CuentasPorPagarController(_mockMediator.Object);
         }
 
         [Fact]

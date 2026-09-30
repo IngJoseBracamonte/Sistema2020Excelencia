@@ -134,13 +134,13 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 nuevaCuenta.AgregarServicio(
                     servicioId,
                     descripcionCargo,
-                    precioIngreso,
-                    0m, // Honorario
-                    1m, // Cantidad
-                    "Servicio",
-                    _currentUserService.UserId,
-                    legacyMappingId,
-                    cama?.Id
+                    new ServicioItemPrecios(precioIngreso, 0m, 1m),
+                    new DetalleServicioConfig(
+                        UsuarioCargaId: _currentUserService.UserId,
+                        LegacyMappingId: legacyMappingId,
+                        AreaClinicaId: cama?.Id,
+                        TipoServicioTexto: "Servicio"
+                    )
                 );
             }
 

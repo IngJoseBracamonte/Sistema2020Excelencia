@@ -977,16 +977,27 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
   public editPrecio = 0;
   public editHonorario = 0;
   public editCantidad = 1;
+  public modalErrorMessage = signal<string | null>(null);
 
   public iniciarEdicionDetalle(item: CuentaAdministrativaDetailDto) {
     this.selectedDetailToEdit.set(item);
     this.editPrecio = item.precio;
     this.editHonorario = item.honorario;
     this.editCantidad = item.cantidad;
+    this.modalErrorMessage.set(null);
   }
 
   public cancelarEdicionDetalle() {
     this.selectedDetailToEdit.set(null);
+    this.modalErrorMessage.set(null);
+  }
+
+  public parseNumeric(value: any, defaultValue: number = 0): number {
+    if (value === null || value === undefined) return defaultValue;
+    if (typeof value === 'number') return Number.isNaN(value) ? defaultValue : value;
+    const str = String(value).trim().replace(',', '.');
+    const parsed = Number.parseFloat(str);
+    return Number.isNaN(parsed) ? defaultValue : parsed;
   }
 
   public guardarEdicionDetalle() {
@@ -994,7 +1005,17 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
     const account = this.selectedAccount();
     if (!detail || !account) return;
 
+    const precioSanitizado = this.parseNumeric(this.editPrecio, 0);
+    const honorarioSanitizado = this.parseNumeric(this.editHonorario, 0);
+    const cantidadSanitizada = this.parseNumeric(this.editCantidad, 1);
+
+    if (cantidadSanitizada <= 0) {
+      this.modalErrorMessage.set('La cantidad debe ser mayor a 0.');
+      return;
+    }
+
     this.isLoading.set(true);
+    this.modalErrorMessage.set(null);
     this.errorMessage.set(null);
 
     const command = {
@@ -1002,24 +1023,47 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
       correccionesPrecios: [
         {
           detalleId: detail.id,
-          nuevoPrecio: this.editPrecio,
-          nuevoHonorario: this.editHonorario,
-          nuevaCantidad: this.editCantidad
+          nuevoPrecio: precioSanitizado,
+          nuevoHonorario: honorarioSanitizado,
+          nuevaCantidad: cantidadSanitizada
         }
       ]
     };
 
     this.adminBillingService.updateCuentaAdministrativa(command as any).subscribe({
       next: () => {
+        // Actualizar localmente el detalle en selectedAccount para reactividad inmediata
+        const currentAccount = this.selectedAccount();
+        if (currentAccount && currentAccount.detalles) {
+          const updatedDetalles = currentAccount.detalles.map(d => {
+            if (d.id === detail.id) {
+              return {
+                ...d,
+                precio: precioSanitizado,
+                honorario: honorarioSanitizado,
+                cantidad: cantidadSanitizada
+              };
+            }
+            return d;
+          });
+          this.selectedAccount.set({
+            ...currentAccount,
+            detalles: updatedDetalles
+          });
+        }
+
         this.actionMessage.set('Detalle de servicio actualizado con éxito.');
         this.isLoading.set(false);
         this.selectedDetailToEdit.set(null);
+        this.modalErrorMessage.set(null);
         this.loadOpenAccounts();
         setTimeout(() => this.actionMessage.set(null), 3000);
       },
       error: (err: any) => {
         console.error('[CIERRE-CUENTA] Error al editar detalle:', err);
-        this.errorMessage.set(err.error?.Error || err.error?.error || 'Error al actualizar detalle.');
+        const errMsg = err.error?.Error || err.error?.error || err.error?.message || 'Error al actualizar detalle.';
+        this.modalErrorMessage.set(errMsg);
+        this.errorMessage.set(errMsg);
         this.isLoading.set(false);
       }
     });

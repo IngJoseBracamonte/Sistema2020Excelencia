@@ -2,6 +2,14 @@ using System;
 
 namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
 {
+    public readonly record struct ModificacionDetalleMontos(
+        decimal PrecioAnterior,
+        decimal PrecioNuevo,
+        decimal HonorarioAnterior,
+        decimal HonorarioNuevo,
+        decimal CantidadAnterior,
+        decimal CantidadNueva);
+
     public class HistorialModificacionCuentaDetalle
     {
         public Guid Id { get; private set; }
@@ -19,7 +27,10 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
 
         private HistorialModificacionCuentaDetalle() { }
 
-        public HistorialModificacionCuentaDetalle(Guid historialModificacionCuentaId, Guid detalleServicioId, decimal precioAnterior, decimal precioNuevo, decimal honorarioAnterior, decimal honorarioNuevo, decimal cantidadAnterior, decimal cantidadNueva)
+        public HistorialModificacionCuentaDetalle(
+            Guid historialModificacionCuentaId, 
+            Guid detalleServicioId, 
+            ModificacionDetalleMontos montos)
         {
             if (historialModificacionCuentaId == Guid.Empty) throw new ArgumentException("El historial es requerido.", nameof(historialModificacionCuentaId));
             if (detalleServicioId == Guid.Empty) throw new ArgumentException("El detalle de servicio es requerido.", nameof(detalleServicioId));
@@ -27,12 +38,12 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
             Id = Guid.NewGuid();
             HistorialModificacionCuentaId = historialModificacionCuentaId;
             DetalleServicioId = detalleServicioId;
-            PrecioAnterior = precioAnterior;
-            PrecioNuevo = precioNuevo;
-            HonorarioAnterior = honorarioAnterior;
-            HonorarioNuevo = honorarioNuevo;
-            CantidadAnterior = cantidadAnterior;
-            CantidadNueva = cantidadNueva;
+            PrecioAnterior = montos.PrecioAnterior;
+            PrecioNuevo = montos.PrecioNuevo;
+            HonorarioAnterior = montos.HonorarioAnterior;
+            HonorarioNuevo = montos.HonorarioNuevo;
+            CantidadAnterior = montos.CantidadAnterior;
+            CantidadNueva = montos.CantidadNueva;
         }
     }
 }

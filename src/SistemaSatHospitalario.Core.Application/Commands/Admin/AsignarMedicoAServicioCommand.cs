@@ -56,8 +56,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admin
 
             var log = new LogAsignacionHonorario(
                 request.DetalleServicioId, detalle.Descripcion, tipoAccion,
-                medicoAnteriorId, medicoAnteriorNombre,
-                request.MedicoId, medico.Nombre,
+                new MedicoCambioAuditInfo(medicoAnteriorId, medicoAnteriorNombre, request.MedicoId, medico.Nombre),
                 _currentUser.UserId, request.Observaciones);
             _context.LogsAsignacionHonorario.Add(log);
 

@@ -38,7 +38,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
 
             var cajaAbierta = await _context.CajasDiarias
                 .FirstOrDefaultAsync(c => c.EstadoId == EstadoCajaConstants.AbiertaId &&
-                    (filterUserId.HasValue ? c.UsuarioIdentityId == filterUserId.Value : false), cancellationToken);
+                    (filterUserId.HasValue && c.UsuarioIdentityId == filterUserId.Value), cancellationToken);
 
             var query = _context.RecibosFactura
                 .Include(r => r.DetallesPago)

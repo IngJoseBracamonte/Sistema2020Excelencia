@@ -10,10 +10,34 @@ namespace SistemaSatHospitalario.Infrastructure.Services
 
         public LegacyErrorReportingService()
         {
-            // Ubicación en la raíz del proyecto para fácil acceso del usuario (V12.3)
-            _logPath = OperatingSystem.IsWindows()
-                ? @"c:\Src\src\Sistema2020Excelencia\legacy_sync_log.txt"
-                : Path.Combine(AppContext.BaseDirectory, "legacy_sync_log.txt");
+            var preferredDir = Environment.GetEnvironmentVariable("LEGACY_SYNC_LOG_DIR") ?? AppContext.BaseDirectory;
+            if (IsDirectoryWritable(preferredDir))
+            {
+                _logPath = Path.Combine(preferredDir, "legacy_sync_log.txt");
+            }
+            else
+            {
+                _logPath = Path.Combine(Path.GetTempPath(), "legacy_sync_log.txt");
+            }
+        }
+
+        private static bool IsDirectoryWritable(string directoryPath)
+        {
+            try
+            {
+                if (!Directory.Exists(directoryPath))
+                {
+                    Directory.CreateDirectory(directoryPath);
+                }
+                var testFile = Path.Combine(directoryPath, $".probe_{Guid.NewGuid():N}.tmp");
+                File.WriteAllText(testFile, "probe");
+                File.Delete(testFile);
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
         }
 
         public void LogTrace(string message)
@@ -23,7 +47,10 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                 var logEntry = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] [TRACE] {message}{Environment.NewLine}";
                 File.AppendAllText(_logPath, logEntry);
             }
-            catch { /* Evitamos que el log bloquee el flujo principal */ }
+            catch (Exception)
+            {
+                // Non-blocking fallback: logging failure must not interrupt business flow
+            }
         }
 
         public void LogError(string message, Exception? ex = null)
@@ -38,7 +65,10 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                 logEntry += Environment.NewLine;
                 File.AppendAllText(_logPath, logEntry);
             }
-            catch { /* Evitamos que el log bloquee el flujo principal */ }
+            catch (Exception)
+            {
+                // Non-blocking fallback: logging failure must not interrupt business flow
+            }
         }
     }
 }

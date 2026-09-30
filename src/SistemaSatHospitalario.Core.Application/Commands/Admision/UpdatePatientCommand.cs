@@ -61,9 +61,19 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
 
             // 3. Actualizar localmente
             var fullName = $"{request.Nombre} {request.Apellidos}".Trim();
-            var mainPhone = !string.IsNullOrEmpty(request.Celular) 
-                ? (request.CodigoCelular + request.Celular) 
-                : (!string.IsNullOrEmpty(request.Telefono) ? (request.CodigoTelefono + request.Telefono) : "");
+            string mainPhone;
+            if (!string.IsNullOrEmpty(request.Celular))
+            {
+                mainPhone = request.CodigoCelular + request.Celular;
+            }
+            else if (!string.IsNullOrEmpty(request.Telefono))
+            {
+                mainPhone = request.CodigoTelefono + request.Telefono;
+            }
+            else
+            {
+                mainPhone = string.Empty;
+            }
 
             patient.ActualizarDatos(fullName, mainPhone, request.FechaNacimiento ?? patient.FechaNacimiento, request.Cedula, request.Direccion);
             
