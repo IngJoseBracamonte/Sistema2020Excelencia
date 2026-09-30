@@ -66,38 +66,20 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             decimal totalDeclaradoVueltosBaseUSD = 0;
             decimal totalDeclaradoIngresosBS = 0;
 
-            // Agrupar los métodos del catálogo que no son vueltos
-            var metodosPrincipales = catalogoMetodos.Where(m => !m.EsVuelto).OrderBy(m => m.Orden).ToList();
+            var calculados = SistemaSatHospitalario.Core.Application.Common.Helpers.CajaCalculationHelper.CalcularMetodosEsperados(catalogoMetodos, allPayments);
 
-            foreach (var metodo in metodosPrincipales)
+            foreach (var calc in calculados)
             {
+                var metodo = calc.Metodo;
                 var declaracionMetodo = request.Declaracion.FirstOrDefault(d => d.MetodoPago == metodo.Valor) 
                                         ?? new MetodoDeclaradoDto { MetodoPago = metodo.Valor };
 
-                // Encontrar el método de vuelto asociado
-                string vueltoMetodoValor = string.Empty;
-                if (metodo.Valor == "Dolar Efectivo") vueltoMetodoValor = "Vuelto Efectivo USD";
-                else if (metodo.Valor == "Efectivo BS") vueltoMetodoValor = "Vuelto Efectivo BS";
-                else if (metodo.Valor == "Pago Movil") vueltoMetodoValor = "Vuelto Pago Movil";
-
-                // Calcular esperados del sistema
-                // Ingreso esperado (pagos positivos)
-                var pagosMetodo = allPayments.Where(p => p.MetodoPagoNav.Nombre == metodo.Valor && p.MontoAbonadoMoneda > 0).ToList();
-                decimal esperadoIngresoOriginal = pagosMetodo.Sum(p => p.MontoAbonadoMoneda);
-                decimal esperadoIngresoBase = pagosMetodo.Sum(p => p.EquivalenteAbonadoBase);
-
-                // Vueltos esperados (pagos negativos del método de vuelto asociado)
-                decimal esperadoVueltosOriginal = 0;
-                decimal esperadoVueltosBase = 0;
-                if (!string.IsNullOrEmpty(vueltoMetodoValor))
-                {
-                    var vueltosMetodo = allPayments.Where(p => p.MetodoPagoNav.Nombre == vueltoMetodoValor).ToList();
-                    esperadoVueltosOriginal = Math.Abs(vueltosMetodo.Sum(p => p.MontoAbonadoMoneda));
-                    esperadoVueltosBase = Math.Abs(vueltosMetodo.Sum(p => p.EquivalenteAbonadoBase));
-                }
-
-                decimal esperadoNetoOriginal = esperadoIngresoOriginal - esperadoVueltosOriginal;
-                decimal esperadoNetoBase = esperadoIngresoBase - esperadoVueltosBase;
+                decimal esperadoIngresoOriginal = calc.EsperadoIngresoOriginal;
+                decimal esperadoIngresoBase = calc.EsperadoIngresoBase;
+                decimal esperadoVueltosOriginal = calc.EsperadoVueltosOriginal;
+                decimal esperadoVueltosBase = calc.EsperadoVueltosBase;
+                decimal esperadoNetoOriginal = calc.EsperadoNetoOriginal;
+                decimal esperadoNetoBase = calc.EsperadoNetoBase;
 
                 // Declarado por el usuario
                 decimal declaradoIngresoOriginal = declaracionMetodo.MontoIngreso;

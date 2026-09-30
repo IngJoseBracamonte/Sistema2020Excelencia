@@ -26,26 +26,8 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             // Regla de Negocio 1: Flujo Unidireccional - La Sede Proveedora SIEMPRE es la Sede Principal
             var sedeProveedoraId = SeedConstants.SedeId_Principal;
 
-            // Regla Técnica 2: Correlativo Atómico (PED-YYYY-XXXX) mediante OrderByDescending
-            var year = DateTime.UtcNow.Year.ToString();
-            var latestCorrelativo = await _context.PedidosInterSede
-                .Where(p => p.Correlativo.StartsWith($"PED-{year}-"))
-                .OrderByDescending(p => p.Correlativo.Length)
-                .ThenByDescending(p => p.Correlativo)
-                .Select(p => p.Correlativo)
-                .FirstOrDefaultAsync(cancellationToken);
-
-            int nextSeq = 1;
-            if (!string.IsNullOrEmpty(latestCorrelativo) && latestCorrelativo.Length >= 13)
-            {
-                var numPart = latestCorrelativo.Substring(latestCorrelativo.LastIndexOf('-') + 1);
-                if (int.TryParse(numPart, out int lastSeq))
-                {
-                    nextSeq = lastSeq + 1;
-                }
-            }
-
-            var correlativo = $"PED-{year}-{nextSeq.ToString().PadLeft(4, '0')}";
+            // Regla Técnica 2: Correlativo Atómico (PED-YYYY-XXXX) centralizado
+            var correlativo = await SistemaSatHospitalario.Core.Application.Common.Helpers.PedidoInterSedeHelper.GenerarSiguienteCorrelativoAsync(_context, cancellationToken);
 
             var pedido = new PedidoInterSede(
                 correlativo,

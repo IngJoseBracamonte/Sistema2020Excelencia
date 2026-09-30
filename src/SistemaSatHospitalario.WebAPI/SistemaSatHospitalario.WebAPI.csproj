@@ -4,6 +4,7 @@
     <TargetFramework>net9.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <StaticWebAssetsEnabled>false</StaticWebAssetsEnabled>
     <UserSecretsId>ea7da112-c706-42fa-a41a-53dc3c2c49fd</UserSecretsId>
   </PropertyGroup>
 

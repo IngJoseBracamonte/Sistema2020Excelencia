@@ -16,7 +16,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
     [Route("api/admision/settings")]
     public class AdmisionSettingsController : ControllerBase
     {
-        private readonly IMediator _mediator;
+        protected readonly IMediator _mediator;
 
         public AdmisionSettingsController(IMediator mediator)
         {
@@ -33,6 +33,14 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
         public async Task<IActionResult> UpdateConfig([FromBody] UpdateConfiguracionCommand command)
         {
             return Ok(await _mediator.Send(command));
+        }
+
+        [AllowAnonymous]
+        [HttpGet("tasa")]
+        public async Task<IActionResult> GetTasa()
+        {
+            var tasa = await _mediator.Send(new GetTasaCambioQuery());
+            return Ok(new { monto = tasa });
         }
 
         [HttpPost("tasa")]

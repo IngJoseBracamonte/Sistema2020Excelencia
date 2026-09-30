@@ -491,20 +491,20 @@ export class FacturacionComponent {
     await this.ejecutarOmitirComprobante(true);
   }
 
-  public confirmarCheckoutAction() {
+  public async confirmarCheckoutAction(): Promise<void> {
     const action = this.pendingCheckoutAction();
     this.showARWarningModal.set(false);
     this.pendingCheckoutAction.set(null);
     
     switch (action) {
       case ACCIONES_CIERRE.COMPROBANTE:
-        this.ejecutarProcesarCobro();
+        await this.ejecutarProcesarCobro();
         break;
       case ACCIONES_CIERRE.COMPROMISO:
-        this.ejecutarOmitirComprobante(true);
+        await this.ejecutarOmitirComprobante(true);
         break;
       case ACCIONES_CIERRE.OMITIR:
-        this.ejecutarOmitirComprobante(false);
+        await this.ejecutarOmitirComprobante(false);
         break;
     }
   }

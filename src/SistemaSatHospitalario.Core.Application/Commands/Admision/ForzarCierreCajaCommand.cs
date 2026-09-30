@@ -55,46 +55,22 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
 
             var allPayments = recibos.SelectMany(r => r.DetallesPago).ToList();
 
+            var calculados = SistemaSatHospitalario.Core.Application.Common.Helpers.CajaCalculationHelper.CalcularMetodosEsperados(catalogoMetodos, allPayments);
             var declaracionesPorMetodo = new List<CajaDeclaracionMetodo>();
             decimal totalCobradoBaseUSD = 0;
 
-            // Agrupar los métodos del catálogo que no son vueltos
-            var metodosPrincipales = catalogoMetodos.Where(m => !m.EsVuelto).OrderBy(m => m.Orden).ToList();
-
-            foreach (var metodo in metodosPrincipales)
+            foreach (var calc in calculados)
             {
-                // Encontrar el método de vuelto asociado
-                string vueltoMetodoValor = string.Empty;
-                if (metodo.Valor == "Dolar Efectivo") vueltoMetodoValor = "Vuelto Efectivo USD";
-                else if (metodo.Valor == "Efectivo BS") vueltoMetodoValor = "Vuelto Efectivo BS";
-                else if (metodo.Valor == "Pago Movil") vueltoMetodoValor = "Vuelto Pago Movil";
-
-                // Calcular esperados del sistema
-                var pagosMetodo = allPayments.Where(p => p.MetodoPagoNav.Nombre == metodo.Valor && p.MontoAbonadoMoneda > 0).ToList();
-                decimal esperadoIngresoOriginal = pagosMetodo.Sum(p => p.MontoAbonadoMoneda);
-                decimal esperadoIngresoBase = pagosMetodo.Sum(p => p.EquivalenteAbonadoBase);
-
-                decimal esperadoVueltosOriginal = 0;
-                decimal esperadoVueltosBase = 0;
-                if (!string.IsNullOrEmpty(vueltoMetodoValor))
-                {
-                    var vueltosMetodo = allPayments.Where(p => p.MetodoPagoNav.Nombre == vueltoMetodoValor).ToList();
-                    esperadoVueltosOriginal = Math.Abs(vueltosMetodo.Sum(p => p.MontoAbonadoMoneda));
-                    esperadoVueltosBase = Math.Abs(vueltosMetodo.Sum(p => p.EquivalenteAbonadoBase));
-                }
-
-                decimal esperadoNetoBase = esperadoIngresoBase - esperadoVueltosBase;
-
-                totalCobradoBaseUSD += esperadoNetoBase;
+                totalCobradoBaseUSD += calc.EsperadoNetoBase;
 
                 // Forzar cierre: el monto ingresado físico declarado coincide exactamente con lo esperado del sistema
                 declaracionesPorMetodo.Add(new CajaDeclaracionMetodo(
                     caja.Id,
-                    metodo.Id,
-                    esperadoIngresoOriginal,
-                    esperadoVueltosOriginal,
-                    esperadoIngresoOriginal,
-                    esperadoVueltosOriginal,
+                    calc.Metodo.Id,
+                    calc.EsperadoIngresoOriginal,
+                    calc.EsperadoVueltosOriginal,
+                    calc.EsperadoIngresoOriginal,
+                    calc.EsperadoVueltosOriginal,
                     0m,
                     0m));
             }

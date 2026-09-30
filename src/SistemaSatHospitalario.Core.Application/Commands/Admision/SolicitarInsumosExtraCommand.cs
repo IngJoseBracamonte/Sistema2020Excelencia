@@ -63,25 +63,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             _context.SolicitudesInsumosCirugia.Add(solicitud);
 
             // 2. Generar Correlativo Atómico e Integrar Requisición en PedidosInterSede para el Supervisor Central
-            var year = DateTime.UtcNow.Year.ToString();
-            var latestCorrelativo = await _context.PedidosInterSede
-                .Where(p => p.Correlativo.StartsWith($"PED-{year}-"))
-                .OrderByDescending(p => p.Correlativo.Length)
-                .ThenByDescending(p => p.Correlativo)
-                .Select(p => p.Correlativo)
-                .FirstOrDefaultAsync(cancellationToken);
-
-            int nextSeq = 1;
-            if (!string.IsNullOrEmpty(latestCorrelativo) && latestCorrelativo.Length >= 13)
-            {
-                var numPart = latestCorrelativo.Substring(latestCorrelativo.LastIndexOf('-') + 1);
-                if (int.TryParse(numPart, out int lastSeq))
-                {
-                    nextSeq = lastSeq + 1;
-                }
-            }
-
-            var correlativo = $"PED-{year}-{nextSeq.ToString().PadLeft(4, '0')}";
+            var correlativo = await SistemaSatHospitalario.Core.Application.Common.Helpers.PedidoInterSedeHelper.GenerarSiguienteCorrelativoAsync(_context, cancellationToken);
             var pacienteNombre = orden.Paciente != null ? orden.Paciente.NombreCorto : "Paciente Quirúrgico";
             var obsPedido = $"[CIRUGIA_ADHOC:{solicitud.Id}:{orden.Id}] Paciente: {pacienteNombre} | Cirugía: {orden.DescripcionCirugia} | Urgencia: {request.Observaciones?.Trim()}";
 

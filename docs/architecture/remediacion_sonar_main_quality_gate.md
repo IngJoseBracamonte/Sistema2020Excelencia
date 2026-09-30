@@ -34,10 +34,11 @@ La intervención arquitectónica implementó un plan estricto en Clean Architect
   ```
 
 ### C. Optimización de Consultas EF Core (`csharpsquid:S9023` y `csharpsquid:S9022`)
-- **Problema:** En `InventoryController.cs`:
-  - L352: `Include(i => i.StocksPorSede)` era redundante y provocaba advertencias/bugs severos de EF Core porque la consulta posteriormente proyectaba explícitamente mediante `.Select(i => new { ... })`.
-  - L203 y L226: `Include(s => s.Insumo)` innecesarios en consultas con proyecciones y agrupaciones.
-- **Solución:** Se retiraron las cláusulas `.Include(...)` redundantes, delegando la selección de columnas estrictamente a la proyección LINQ SQL optimizada.
+- **Problema:** En `InventoryController.cs` y `SegurosController.cs`:
+  - `InventoryController.cs` L352: `Include(i => i.StocksPorSede)` era redundante y provocaba advertencias/bugs severos de EF Core porque la consulta posteriormente proyectaba explícitamente mediante `.Select(i => new { ... })`.
+  - `InventoryController.cs` L203 y L226: `Include(s => s.Insumo)` innecesarios en consultas con proyecciones y agrupaciones.
+  - `SegurosController.cs` L339: `Include(c => c.Cuenta).ThenInclude(c => c.Convenio)` antes de `.GroupBy(...)` y `.Select(...)` en `GetConsolidadoGerencia()`, disparando `csharpsquid:S9023` al perderse los includes tras la remodelación (reshape) en EF Core.
+- **Solución:** Se retiraron las cláusulas `.Include(...)` redundantes, delegando la resolución de relaciones estrictamente a la proyección LINQ SQL optimizada y validando con pruebas unitarias TDD dedicadas en `SegurosControllerTests.cs`.
 
 ### D. Accesibilidad y Estándares WCAG en Frontend Angular
 - **Problema:** Formularios y modales en Enfermería, Admisión e Inventario carecían de identificadores o equivalentes de teclado:
@@ -66,10 +67,23 @@ La intervención arquitectónica implementó un plan estricto en Clean Architect
 - **Problema:** Faltaban enlaces de `<label for>` e `id` en `hospitalizacion.component.html`, `catalogo.component.html`, `historiales.component.html` y `enfermeria.component.html`.
 - **Solución:** Se completó la vinculación semántica WCAG y se agregaron listeners de teclado `(keydown)` en tarjetas y backdrops de dismiss.
 
+### I. Eliminación de Duplicación en Componentes de Catálogo (`edit-servicio.component.ts` y Familia de Editores)
+- **Problema:** SonarQube CPD reportaba entre 54.2% y 86.0% de líneas duplicadas distribuidas en múltiples bloques idénticos en `edit-servicio.component.ts`, `edit-laboratorio.component.ts`, `edit-medicamento.component.ts`, `edit-hospitalario.component.ts`, `edit-cirugia.component.ts`, `edit-procedimiento.component.ts`, `edit-tomografia.component.ts` y `edit-consulta.component.ts`. Todo el bloque de señales reactivas (BOM, honorarios médicos, sugerencias de catálogo), métodos de sincronización y orquestación de recetas se replicaba verbatim.
+- **Solución:** Se consolidó la lógica transversal en la clase base directiva `BaseCatalogEditComponent`. Cada componente especializado hereda los manejadores comunes, reduciendo `edit-servicio.component.ts` de ~295 a 126 líneas cohesivas y dedicadas exclusivamente a sus invariantes de dominio (informes médicos, precios mínimos de honorarios y tipos dinámicos de servicio), eliminando por completo los 7 bloques duplicados.
+
+### J. Centralización de Correlativos Atómicos y Mapeo DTO (`CreatePedidoInterSedeCommandHandler.cs`)
+- **Problema:** SonarQube / SonarLint reportaba `26.8% duplicated lines (1 duplicated blocks)` en `CreatePedidoInterSedeCommandHandler.cs`, anclando la advertencia en la línea 1 (`using System`, `using MediatR`). La duplicación real correspondía al bloque de 19 líneas de cálculo y parseo secuencial del correlativo atómico `PED-YYYY-XXXX`, el cual estaba copiado idénticamente en `SolicitarInsumosExtraCommand.cs` y `GetPedidosInterSedePendientesQueryHandler.cs`, sumado a la duplicación de proyecciones DTO con `GetPedidosInterSedeHistorialQueryHandler.cs`.
+- **Solución:** Se diseñó `PedidoInterSedeHelper` con métodos puros y asíncronos `CalcularSiguienteCorrelativo`, `GenerarSiguienteCorrelativoAsync` y `MapToDto`. Se reemplazó la lógica duplicada en los 4 manejadores, llevando la duplicación a 0% y respaldando la generación secuencial y mapeo con pruebas unitarias TDD en `PedidoInterSedeHelperTests.cs`.
+
+### K. Resolución de Promesas Flotantes en Facturación (`facturacion.component.ts` L501, L504, L507)
+- **Problema:** SonarQube reportaba issue MAJOR en `facturacion.component.ts`: *"Promises must be awaited, end with a call to .catch, end with a call to .then with a rejection handler or be explicitly marked as ignored with the void operator"*. El método síncrono `confirmarCheckoutAction()` ejecutaba `this.ejecutarProcesarCobro()` y `this.ejecutarOmitirComprobante(...)` sin `await` ni manejo de error, dejando promesas flotantes no controladas en el ciclo de vida de checkout.
+- **Solución:** Se transformó `confirmarCheckoutAction` a método asíncrono tipado `public async confirmarCheckoutAction(): Promise<void>` y se aplicó `await` estricto a las llamadas asíncronas de cobro y omisión de comprobante, respaldando la ejecución secuencial asíncrona mediante pruebas unitarias en `billing-action.constants.spec.ts`.
+
 ---
 
 ## 3. Cobertura y Validación TDD
 
-- **Pruebas Unitarias .NET 9:** 62 pasadas / 0 fallidas / 0 omitidas.
+- **Pruebas Unitarias .NET 9:** 166 pasadas / 0 fallidas / 0 omitidas.
 - **Compilación .NET 9 WebAPI (Release):** 0 Errores, 0 Advertencias.
-- **Compilación Angular Production Build (`npm run build`):** Exitosa en 22.96 segundos, 0 errores.
+- **Verificación Completa TypeScript (`tsc --noEmit` y `tsconfig.spec.json`):** 0 Errores.
+- **Compilación Angular Production Build (`npm run build`):** Exitosa en 29.9 segundos, 0 errores.

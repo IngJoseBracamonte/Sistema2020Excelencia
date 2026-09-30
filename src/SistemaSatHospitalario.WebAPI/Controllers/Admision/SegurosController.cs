@@ -329,17 +329,15 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
         }
 
         [HttpGet("consolidado-gerencia")]
-        public async Task<IActionResult> GetConsolidadoGerencia()
+        public async Task<ActionResult<List<ConsolidadoGerenciaDto>>> GetConsolidadoGerencia()
         {
             var hoy = DateTime.UtcNow;
             var haceUnMes = hoy.AddDays(-30);
 
             var consolidado = await _context.CuentasPorCobrar
                 .AsNoTracking()
-                .Include(c => c.Cuenta)
-                .ThenInclude(c => c.Convenio)
                 .GroupBy(c => new { c.Cuenta.ConvenioId, c.Cuenta.Convenio.Nombre })
-                .Select(g => new
+                .Select(g => new ConsolidadoGerenciaDto
                 {
                     Nombre = g.Key.Nombre ?? "Convenio #" + g.Key.ConvenioId,
                     Pacientes = g.Count(),

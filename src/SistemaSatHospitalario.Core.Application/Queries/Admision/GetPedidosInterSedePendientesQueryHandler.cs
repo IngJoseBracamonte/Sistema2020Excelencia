@@ -42,24 +42,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
 
                 if (!yaExiste)
                 {
-                    var year = DateTime.UtcNow.Year.ToString();
-                    var latestCorrelativo = await _context.PedidosInterSede
-                        .Where(p => p.Correlativo.StartsWith($"PED-{year}-"))
-                        .OrderByDescending(p => p.Correlativo.Length)
-                        .ThenByDescending(p => p.Correlativo)
-                        .Select(p => p.Correlativo)
-                        .FirstOrDefaultAsync(cancellationToken);
-
-                    int nextSeq = 1;
-                    if (!string.IsNullOrEmpty(latestCorrelativo) && latestCorrelativo.Length >= 13)
-                    {
-                        var numPart = latestCorrelativo.Substring(latestCorrelativo.LastIndexOf('-') + 1);
-                        if (int.TryParse(numPart, out int lastSeq))
-                        {
-                            nextSeq = lastSeq + 1;
-                        }
-                    }
-                    var correlativo = $"PED-{year}-{nextSeq.ToString().PadLeft(4, '0')}";
+                    var correlativo = await SistemaSatHospitalario.Core.Application.Common.Helpers.PedidoInterSedeHelper.GenerarSiguienteCorrelativoAsync(_context, cancellationToken);
                     var pacNombre = sol.OrdenCirugia?.Paciente != null
                         ? sol.OrdenCirugia.Paciente.NombreCorto
                         : "Paciente Quirúrgico";
@@ -93,30 +76,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
 
             var items = await query.ToListAsync(cancellationToken);
 
-            return items.Select(p => new PedidoInterSedeDto
-            {
-                Id = p.Id,
-                Correlativo = p.Correlativo,
-                SedeSolicitanteId = p.SedeSolicitanteId,
-                SedeSolicitanteNombre = p.SedeSolicitante != null ? p.SedeSolicitante.Nombre : "Sede Desconocida",
-                SedeProveedoraId = p.SedeProveedoraId,
-                SedeProveedoraNombre = p.SedeProveedora != null ? p.SedeProveedora.Nombre : "Almacén Principal",
-                Estado = p.Estado.ToString(),
-                FechaCreacion = p.FechaCreacion,
-                FechaDespacho = p.FechaDespacho,
-                FechaRecepcion = p.FechaRecepcion,
-                Observaciones = p.Observaciones,
-                Detalles = p.Detalles.Select(d => new PedidoInterSedeDetalleDto
-                {
-                    Id = d.Id,
-                    InsumoId = d.InsumoId,
-                    InsumoNombre = d.Insumo != null ? d.Insumo.Nombre : "Insumo Desactivado",
-                    InsumoCodigo = d.Insumo != null ? d.Insumo.Codigo : "N/A",
-                    CantidadSolicitada = d.CantidadSolicitada,
-                    CantidadDespachada = d.CantidadDespachada,
-                    CantidadRecibida = d.CantidadRecibida
-                }).ToList()
-            }).ToList();
+            return items.Select(SistemaSatHospitalario.Core.Application.Common.Helpers.PedidoInterSedeHelper.MapToDto).ToList();
         }
     }
 }
