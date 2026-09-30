@@ -261,6 +261,7 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Legacy
                 var connection = _context.Database.GetDbConnection();
                 if (connection.State != System.Data.ConnectionState.Open) await connection.OpenAsync(cancellationToken);
 
+                const string TableNamePerfilCapitalized = "Perfil";
                 var columns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 string tableName = "perfil";
 
@@ -285,7 +286,7 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Legacy
                             using var cmd = connection.CreateCommand();
                             cmd.CommandText = "SHOW COLUMNS FROM `Perfil`";
                             using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
-                            tableName = "Perfil";
+                            tableName = TableNamePerfilCapitalized;
                             while (await reader.ReadAsync(cancellationToken))
                             {
                                 columns.Add(reader.GetString(0));
@@ -324,10 +325,10 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Legacy
                 const string sqlPerfilDescLower = "SELECT IdPerfil, Descripcion, Precio, PrecioDolar, Activo AS Estado FROM `perfil`";
                 const string sqlPerfilDescUpper = "SELECT IdPerfil, Descripcion, Precio, PrecioDolar, Activo AS Estado FROM `Perfil`";
 
-                string safeTable = string.Equals(tableName, "Perfil", StringComparison.OrdinalIgnoreCase) ? "Perfil" : "perfil";
+                string safeTable = string.Equals(tableName, TableNamePerfilCapitalized, StringComparison.OrdinalIgnoreCase) ? TableNamePerfilCapitalized : "perfil";
                 bool useDesc = columns.Contains("Descripcion");
                 string sql;
-                if (string.Equals(safeTable, "Perfil", StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(safeTable, TableNamePerfilCapitalized, StringComparison.OrdinalIgnoreCase))
                 {
                     sql = useDesc ? sqlPerfilDescUpper : sqlPerfilStandardUpper;
                 }

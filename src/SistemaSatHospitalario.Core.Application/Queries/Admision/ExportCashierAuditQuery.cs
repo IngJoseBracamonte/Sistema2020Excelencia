@@ -82,8 +82,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 .ToDictionary(g => g.Key, g => g.ToList());
             var recibos = await _context.RecibosFactura.AsNoTracking()
                 .Include(r => r.DetallesPago)
-                .Include(r => r.CuentaServicio)
-                    .ThenInclude(cs => cs.Paciente)
+                .Include(r => r.CuentaServicio.Paciente)
                 .Where(r => r.CajaDiariaId.HasValue && cajaIds.Contains(r.CajaDiariaId.Value) && r.EstadoFiscalNav.Nombre != EstadoConstants.Anulada)
                 .ToListAsync(cancellationToken);
 
@@ -118,11 +117,30 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     out decimal totalCajaCobrado,
                     out decimal totalCajaIngresado);
 
+                string cajeroUsername = "Sistema";
+                if (caja.UsuarioIdentityId.HasValue && usernameMap.TryGetValue(caja.UsuarioIdentityId.Value.ToString(), out var uname))
+                {
+                    cajeroUsername = uname;
+                }
+
+                string cajeroFullName = cajeroUsername;
+                if (caja.UsuarioIdentityId.HasValue && userMap.TryGetValue(caja.UsuarioIdentityId.Value.ToString(), out var name))
+                {
+                    cajeroFullName = name;
+                }
+
+                string estadoCajaDesc = caja.EstadoId switch
+                {
+                    EstadoCajaConstants.AbiertaId => "ABIERTA",
+                    EstadoCajaConstants.CerradaPorAsistenteId => "CERRADA (PENDIENTE)",
+                    _ => "CONSOLIDADA"
+                };
+
                 cajerosReport.Add(new CajeroReportDto
                 {
-                    Username = caja.UsuarioIdentityId.HasValue && usernameMap.TryGetValue(caja.UsuarioIdentityId.Value.ToString(), out var uname) ? uname : "Sistema",
-                    FullName = caja.UsuarioIdentityId.HasValue && userMap.TryGetValue(caja.UsuarioIdentityId.Value.ToString(), out var name) ? name : (caja.UsuarioIdentityId.HasValue && usernameMap.TryGetValue(caja.UsuarioIdentityId.Value.ToString(), out var uname2) ? uname2 : "Sistema"),
-                    EstadoCaja = caja.EstadoId == EstadoCajaConstants.AbiertaId ? "ABIERTA" : (caja.EstadoId == EstadoCajaConstants.CerradaPorAsistenteId ? "CERRADA (PENDIENTE)" : "CONSOLIDADA"),
+                    Username = cajeroUsername,
+                    FullName = cajeroFullName,
+                    EstadoCaja = estadoCajaDesc,
                     TotalCobrado = totalCajaCobrado,
                     TotalIngresado = totalCajaIngresado,
                     Diferencia = totalCajaIngresado - totalCajaCobrado,
@@ -247,7 +265,15 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 totalCajaCobrado += esperadoNetoBase;
 
                 decimal tasaCambioCaja = userRecibos.FirstOrDefault(r => r.TasaCambioDia > 0)?.TasaCambioDia ?? 1;
-                decimal declaradoNetoBase = metodo.EsUSD ? declaradoNetoOriginal : (tasaCambioCaja > 0 ? declaradoNetoOriginal / tasaCambioCaja : 0);
+                decimal declaradoNetoBase;
+                if (metodo.EsUSD)
+                {
+                    declaradoNetoBase = declaradoNetoOriginal;
+                }
+                else
+                {
+                    declaradoNetoBase = tasaCambioCaja > 0 ? declaradoNetoOriginal / tasaCambioCaja : 0;
+                }
                 totalCajaIngresado += declaradoNetoBase;
 
                 desgloseMetodos.Add(new DesgloseMetodoDto

@@ -72,7 +72,7 @@ namespace SistemaSatHospitalario.WebAPI.Extensions
                         try
                         {
                             var builderCon = new MySqlConnector.MySqlConnectionStringBuilder(context.Database.GetConnectionString() ?? string.Empty);
-                            logger.LogInformation("Intento {Attempt}/{Total}: Probando conexión a {Server} (DB: {Database})...", i, retries, builderCon.Server, builderCon.Database);
+                            logger.LogDebug("Intento {Attempt}/{Total}: Probando conexión a {Server} (DB: {Database})...", i, retries, builderCon.Server, builderCon.Database);
 
                             await context.Database.OpenConnectionAsync();
                             await context.Database.CloseConnectionAsync();
@@ -82,7 +82,7 @@ namespace SistemaSatHospitalario.WebAPI.Extensions
                         }
                         catch (Exception ex)
                         {
-                            logger.LogWarning("❌ Intento {Attempt}/{Total} FALLIDO. Motivo: {ErrorMessage}", i, retries, ex.Message);
+                            logger.LogWarning(ex, "❌ Intento {Attempt}/{Total} FALLIDO. Motivo: {ErrorMessage}", i, retries, ex.Message);
                             
                             // Si el error es "Access denied" o similar y estamos en modo diseño, podríamos continuar
                             if ((ex.Message.Contains("Access denied") || ex.Message.Contains("Unknown database") || ex.Message.Contains("Connect failure")) && i == retries)

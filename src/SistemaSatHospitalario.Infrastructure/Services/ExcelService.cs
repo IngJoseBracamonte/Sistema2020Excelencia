@@ -10,6 +10,9 @@ namespace SistemaSatHospitalario.Infrastructure.Services
 {
     public class ExcelService : IExcelService
     {
+        private const string CurrencyFormatUsd = "$ #,##0.00";
+        private const string CurrencyFormatBs = "Bs. #,##0.00";
+
         public byte[] GenerateExcel(DataTable data, string sheetName = "Reporte")
         {
             using (var workbook = new XLWorkbook())
@@ -89,8 +92,8 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                     }
 
                     // Formato de moneda
-                    worksheet.Cell(currentRow, 4).Style.NumberFormat.Format = "$ #,##0.00";
-                    worksheet.Cell(currentRow, 5).Style.NumberFormat.Format = "$ #,##0.00";
+                    worksheet.Cell(currentRow, 4).Style.NumberFormat.Format = CurrencyFormatUsd;
+                    worksheet.Cell(currentRow, 5).Style.NumberFormat.Format = CurrencyFormatUsd;
 
                     currentRow++;
 
@@ -107,7 +110,7 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                         {
                             worksheet.Cell(currentRow, 2).Value = $"   • {pago.Metodo} - Ref: {pago.Referencia}";
                             worksheet.Cell(currentRow, 4).Value = pago.MontoBase;
-                            worksheet.Cell(currentRow, 4).Style.NumberFormat.Format = "$ #,##0.00";
+                            worksheet.Cell(currentRow, 4).Style.NumberFormat.Format = CurrencyFormatUsd;
                             worksheet.Cell(currentRow, 4).Style.Font.FontColor = XLColor.Gray;
                             worksheet.Cell(currentRow, 4).Style.Font.FontSize = 9;
                             
@@ -183,24 +186,24 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                             
                             // Formato de Monto Original
                             worksheet.Cell(currentRow, 6).Value = pago.MontoMonedaOriginal;
-                            worksheet.Cell(currentRow, 6).Style.NumberFormat.Format = pago.Moneda == "$" ? "$ #,##0.00" : "Bs. #,##0.00";
+                            worksheet.Cell(currentRow, 6).Style.NumberFormat.Format = pago.Moneda == "$" ? CurrencyFormatUsd : CurrencyFormatBs;
                             
                             // Formato de Equivalente USD
                             worksheet.Cell(currentRow, 7).Value = pago.EquivalenteUSD;
-                            worksheet.Cell(currentRow, 7).Style.NumberFormat.Format = "$ #,##0.00";
+                            worksheet.Cell(currentRow, 7).Style.NumberFormat.Format = CurrencyFormatUsd;
 
                             // Nuevos campos detallados
                             worksheet.Cell(currentRow, 8).Value = pago.IngresadoPor;
                             worksheet.Cell(currentRow, 9).Value = pago.VueltoDadoPor;
 
                             worksheet.Cell(currentRow, 10).Value = pago.VueltoUSD;
-                            worksheet.Cell(currentRow, 10).Style.NumberFormat.Format = "$ #,##0.00";
+                            worksheet.Cell(currentRow, 10).Style.NumberFormat.Format = CurrencyFormatUsd;
 
                             worksheet.Cell(currentRow, 11).Value = pago.TotalCuentaUSD;
-                            worksheet.Cell(currentRow, 11).Style.NumberFormat.Format = "$ #,##0.00";
+                            worksheet.Cell(currentRow, 11).Style.NumberFormat.Format = CurrencyFormatUsd;
 
                             worksheet.Cell(currentRow, 12).Value = pago.PendienteCuentaUSD;
-                            worksheet.Cell(currentRow, 12).Style.NumberFormat.Format = "$ #,##0.00";
+                            worksheet.Cell(currentRow, 12).Style.NumberFormat.Format = CurrencyFormatUsd;
 
                             // Alineaciones
                             worksheet.Cell(currentRow, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
@@ -250,13 +253,13 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                             worksheet.Cell(currentRow, 2).Value = d.Nombre;
                             
                             worksheet.Cell(currentRow, 3).Value = d.Esperado;
-                            worksheet.Cell(currentRow, 3).Style.NumberFormat.Format = d.EsUSD ? "$ #,##0.00" : "Bs. #,##0.00";
+                            worksheet.Cell(currentRow, 3).Style.NumberFormat.Format = d.EsUSD ? CurrencyFormatUsd : CurrencyFormatBs;
                             
                             worksheet.Cell(currentRow, 4).Value = d.Declarado;
-                            worksheet.Cell(currentRow, 4).Style.NumberFormat.Format = d.EsUSD ? "$ #,##0.00" : "Bs. #,##0.00";
+                            worksheet.Cell(currentRow, 4).Style.NumberFormat.Format = d.EsUSD ? CurrencyFormatUsd : CurrencyFormatBs;
                             
                             worksheet.Cell(currentRow, 5).Value = d.Diferencia;
-                            worksheet.Cell(currentRow, 5).Style.NumberFormat.Format = d.EsUSD ? "$ #,##0.00" : "Bs. #,##0.00";
+                            worksheet.Cell(currentRow, 5).Style.NumberFormat.Format = d.EsUSD ? CurrencyFormatUsd : CurrencyFormatBs;
                             if (d.Diferencia < 0) worksheet.Cell(currentRow, 5).Style.Font.FontColor = XLColor.Red;
                             else if (d.Diferencia > 0) worksheet.Cell(currentRow, 5).Style.Font.FontColor = XLColor.Green;
 
@@ -279,20 +282,20 @@ namespace SistemaSatHospitalario.Infrastructure.Services
 
                 worksheet.Cell(currentRow, 1).Value = "TOTAL ESPERADO GLOBAL:";
                 worksheet.Cell(currentRow, 2).Value = grandTotalEsperado;
-                worksheet.Cell(currentRow, 2).Style.NumberFormat.Format = "$ #,##0.00";
+                worksheet.Cell(currentRow, 2).Style.NumberFormat.Format = CurrencyFormatUsd;
                 worksheet.Cell(currentRow, 2).Style.Font.Bold = true;
                 currentRow++;
 
                 worksheet.Cell(currentRow, 1).Value = "TOTAL RECAUDADO GLOBAL:";
                 worksheet.Cell(currentRow, 2).Value = grandTotalRecaudado;
-                worksheet.Cell(currentRow, 2).Style.NumberFormat.Format = "$ #,##0.00";
+                worksheet.Cell(currentRow, 2).Style.NumberFormat.Format = CurrencyFormatUsd;
                 worksheet.Cell(currentRow, 2).Style.Font.Bold = true;
                 currentRow++;
 
                 decimal diffGlobal = grandTotalRecaudado - grandTotalEsperado;
                 worksheet.Cell(currentRow, 1).Value = "DIFERENCIA NETA GLOBAL:";
                 worksheet.Cell(currentRow, 2).Value = diffGlobal;
-                worksheet.Cell(currentRow, 2).Style.NumberFormat.Format = "$ #,##0.00";
+                worksheet.Cell(currentRow, 2).Style.NumberFormat.Format = CurrencyFormatUsd;
                 worksheet.Cell(currentRow, 2).Style.Font.Bold = true;
                 if (diffGlobal < 0) worksheet.Cell(currentRow, 2).Style.Font.FontColor = XLColor.Red;
                 else if (diffGlobal > 0) worksheet.Cell(currentRow, 2).Style.Font.FontColor = XLColor.Green;

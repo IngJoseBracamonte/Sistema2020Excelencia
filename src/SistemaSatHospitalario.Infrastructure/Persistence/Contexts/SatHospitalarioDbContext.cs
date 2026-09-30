@@ -137,12 +137,10 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Contexts
 
         private void EnforceMovimientoInsumoImmutability()
         {
-            foreach (var entry in ChangeTracker.Entries<MovimientoInsumo>())
+            if (ChangeTracker.Entries<MovimientoInsumo>()
+                .Any(entry => entry.State is EntityState.Modified or EntityState.Deleted))
             {
-                if (entry.State == EntityState.Modified || entry.State == EntityState.Deleted)
-                {
-                    throw new InvalidOperationException("Los movimientos de insumos de inventario son inmutables y no se pueden modificar ni eliminar.");
-                }
+                throw new InvalidOperationException("Los movimientos de insumos de inventario son inmutables y no se pueden modificar ni eliminar.");
             }
         }
 

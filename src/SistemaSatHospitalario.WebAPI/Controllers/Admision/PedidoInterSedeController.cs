@@ -15,6 +15,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
     [Route("api/[controller]")]
     public class PedidoInterSedeController : ControllerBase
     {
+        private const string UsuarioSistema = "Sistema";
         private readonly IMediator _mediator;
 
         public PedidoInterSedeController(IMediator mediator)
@@ -25,7 +26,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
         [HttpPost]
         public async Task<IActionResult> Create([FromBody] CreatePedidoInterSedeDto dto)
         {
-            var usuario = User.FindFirstValue(ClaimTypes.Name) ?? User.Identity?.Name ?? "Sistema";
+            var usuario = User.FindFirstValue(ClaimTypes.Name) ?? User.Identity?.Name ?? UsuarioSistema;
             var command = new CreatePedidoInterSedeCommand
             {
                 Dto = dto,
@@ -52,7 +53,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
         [HttpPut("{id}/despachar")]
         public async Task<IActionResult> Dispatch(Guid id, [FromBody] DespacharPedidoDto? dto = null)
         {
-            var usuario = User.FindFirstValue(ClaimTypes.Name) ?? User.Identity?.Name ?? "Sistema";
+            var usuario = User.FindFirstValue(ClaimTypes.Name) ?? User.Identity?.Name ?? UsuarioSistema;
             await _mediator.Send(new DispatchPedidoInterSedeCommand
             {
                 PedidoId = id,
@@ -66,7 +67,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
         [HttpPut("{id}/rechazar")]
         public async Task<IActionResult> Reject(Guid id, [FromBody] RechazarPedidoDto dto)
         {
-            var usuario = User.FindFirstValue(ClaimTypes.Name) ?? User.Identity?.Name ?? "Sistema";
+            var usuario = User.FindFirstValue(ClaimTypes.Name) ?? User.Identity?.Name ?? UsuarioSistema;
             await _mediator.Send(new RechazarPedidoInterSedeCommand
             {
                 PedidoId = id,
@@ -79,7 +80,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
         [HttpPut("{id}/recibir")]
         public async Task<IActionResult> Receive(Guid id, [FromBody] global::System.Collections.Generic.Dictionary<Guid, decimal> discrepancias)
         {
-            var usuario = User.FindFirstValue(ClaimTypes.Name) ?? User.Identity?.Name ?? "Sistema";
+            var usuario = User.FindFirstValue(ClaimTypes.Name) ?? User.Identity?.Name ?? UsuarioSistema;
             await _mediator.Send(new ReceivePedidoInterSedeCommand
             {
                 PedidoId = id,

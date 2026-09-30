@@ -26,7 +26,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
 
         public async Task<Guid> Handle(CreateMedicoCommand request, CancellationToken cancellationToken)
         {
-            if (request.EspecialidadId == Guid.Empty) throw new Exception("La especialidad es obligatoria");
+            if (request.EspecialidadId == Guid.Empty) throw new ArgumentException("La especialidad es obligatoria", nameof(request));
             var entity = new Medico(request.Nombre, request.EspecialidadId, request.HonorarioBase);
             _context.Medicos.Add(entity);
             await _context.SaveChangesAsync(cancellationToken);
@@ -58,7 +58,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             var entity = await _context.Medicos.FindAsync(new object[] { request.Id }, cancellationToken);
             if (entity == null) return false;
             
-            if (request.EspecialidadId == Guid.Empty) throw new Exception("La especialidad es obligatoria para médicos activos");
+            if (request.EspecialidadId == Guid.Empty) throw new ArgumentException("La especialidad es obligatoria para médicos activos", nameof(request));
             entity.Update(request.Nombre, request.EspecialidadId, request.HonorarioBase);
             entity.SetEstado(request.Activo);
 

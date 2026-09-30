@@ -67,12 +67,13 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 declaracionesPorMetodo.Add(new CajaDeclaracionMetodo(
                     caja.Id,
                     calc.Metodo.Id,
-                    calc.EsperadoIngresoOriginal,
-                    calc.EsperadoVueltosOriginal,
-                    calc.EsperadoIngresoOriginal,
-                    calc.EsperadoVueltosOriginal,
-                    0m,
-                    0m));
+                    new CajaDeclaracionMontos(
+                        calc.EsperadoIngresoOriginal,
+                        calc.EsperadoVueltosOriginal,
+                        calc.EsperadoIngresoOriginal,
+                        calc.EsperadoVueltosOriginal,
+                        0m,
+                        0m)));
             }
 
             // Transición a CerradaPorAsistente de forma automatizada por el Administrador (Diferencia = 0)

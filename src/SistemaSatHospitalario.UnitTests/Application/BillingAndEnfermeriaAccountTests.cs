@@ -31,11 +31,8 @@ namespace SistemaSatHospitalario.UnitTests.Application
             var detalle = cuenta.AgregarServicio(
                 servicioId: servicioId,
                 descripcion: "Atención Inicial",
-                precio: 15.0m,
-                honorario: 0m,
-                cantidad: 1m,
-                tipoServicio: "Servicio",
-                usuarioAuditoriaId: Guid.NewGuid()
+                precios: new ServicioItemPrecios(15.0m, 0m, 1m),
+                config: new DetalleServicioConfig(TipoServicioTexto: "Servicio", UsuarioCargaId: Guid.NewGuid())
             );
 
             // Assert
@@ -170,6 +167,68 @@ namespace SistemaSatHospitalario.UnitTests.Application
             Assert.Equal(2, result.Count);
             Assert.Equal(cuentaReciente.Id, result[0].CuentaId);
             Assert.Equal(cuentaAntigua.Id, result[1].CuentaId);
+        }
+
+        [Fact]
+        public async Task UpdateCuentaAdministrativaCommandHandler_Should_Update_Service_Price_Quantity_And_Recalculate_Total()
+        {
+            // Arrange
+            var mockContext = new Mock<IApplicationDbContext>();
+            var mockAudit = new Mock<IUserAuditLogger>();
+            var mockCurrentUser = new Mock<ICurrentUserService>();
+
+            var pacienteId = Guid.NewGuid();
+            var cuenta = new CuentaServicios(pacienteId, "Emergencia");
+            var detalle = cuenta.AgregarServicio(
+                servicioId: Guid.NewGuid(),
+                descripcion: "COMPRESA PARA LAPARATOMIA SUMEDIB",
+                precios: new ServicioItemPrecios(0.0m, 0m, 1m),
+                config: new DetalleServicioConfig(TipoServicioTexto: "Insumo", UsuarioCargaId: Guid.NewGuid())
+            );
+
+            var cuentasList = new List<CuentaServicios> { cuenta }.BuildMockDbSet();
+            var recibosList = new List<ReciboFactura>().BuildMockDbSet();
+            var cxcList = new List<CuentaPorCobrar>().BuildMockDbSet();
+            var auditList = new List<HistorialModificacionCuenta>().BuildMockDbSet();
+            var pacientesList = new List<PacienteAdmision>().BuildMockDbSet();
+            var conveniosList = new List<SeguroConvenio>().BuildMockDbSet();
+
+            mockContext.Setup(c => c.CuentasServicios).Returns(cuentasList.Object);
+            mockContext.Setup(c => c.RecibosFactura).Returns(recibosList.Object);
+            mockContext.Setup(c => c.CuentasPorCobrar).Returns(cxcList.Object);
+            mockContext.Setup(c => c.HistorialModificacionCuentas).Returns(auditList.Object);
+            mockContext.Setup(c => c.PacientesAdmision).Returns(pacientesList.Object);
+            mockContext.Setup(c => c.SegurosConvenios).Returns(conveniosList.Object);
+
+            mockCurrentUser.Setup(u => u.UserId).Returns(Guid.NewGuid());
+
+            var handler = new UpdateCuentaAdministrativaCommandHandler(mockContext.Object, mockAudit.Object, mockCurrentUser.Object);
+
+            var command = new UpdateCuentaAdministrativaCommand
+            {
+                CuentaId = cuenta.Id,
+                UsuarioModificacion = "admin",
+                CorreccionesPrecios = new List<DetallePrecioCorreccionDto>
+                {
+                    new DetallePrecioCorreccionDto
+                    {
+                        DetalleId = detalle.Id,
+                        NuevoPrecio = 12.50m,
+                        NuevoHonorario = 0m,
+                        NuevaCantidad = 4m
+                    }
+                }
+            };
+
+            // Act
+            var result = await handler.Handle(command, CancellationToken.None);
+
+            // Assert
+            Assert.True(result);
+            Assert.Equal(12.50m, detalle.Precio);
+            Assert.Equal(4m, detalle.Cantidad);
+            Assert.Equal(50.0m, cuenta.CalcularTotal());
+            mockContext.Verify(c => c.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.AtLeastOnce);
         }
     }
 }

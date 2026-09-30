@@ -2,6 +2,12 @@ using System;
 
 namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
 {
+    public readonly record struct AuditoriaPreciosValores(
+        decimal PrecioOriginal,
+        decimal PrecioModificado,
+        decimal HonorarioAnterior,
+        decimal NuevoHonorario);
+
     public class LogAuditoriaPrecio
     {
         public Guid Id { get; private set; }
@@ -30,10 +36,7 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
         public LogAuditoriaPrecio(
             Guid detalleServicioId, 
             string descripcionServicio, 
-            decimal precioOriginal, 
-            decimal precioModificado, 
-            decimal honorarioAnterior,
-            decimal nuevoHonorario,
+            AuditoriaPreciosValores valores,
             Guid? usuarioOperadorId = null,
             string? usuarioOperador = null,
             Guid? autorizadoPorId = null,
@@ -42,10 +45,10 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
             Id = Guid.NewGuid();
             DetalleServicioId = detalleServicioId;
             DescripcionServicio = descripcionServicio ?? throw new ArgumentNullException(nameof(descripcionServicio));
-            PrecioOriginal = precioOriginal;
-            PrecioModificado = precioModificado;
-            HonorarioAnterior = honorarioAnterior;
-            NuevoHonorario = nuevoHonorario;
+            PrecioOriginal = valores.PrecioOriginal;
+            PrecioModificado = valores.PrecioModificado;
+            HonorarioAnterior = valores.HonorarioAnterior;
+            NuevoHonorario = valores.NuevoHonorario;
             
             // 3FN: Asignar ID directo o intentar parsear string si vino el alias
             UsuarioOperadorId = usuarioOperadorId ?? (Guid.TryParse(usuarioOperador, out var parsedOp) ? parsedOp : (Guid?)null);

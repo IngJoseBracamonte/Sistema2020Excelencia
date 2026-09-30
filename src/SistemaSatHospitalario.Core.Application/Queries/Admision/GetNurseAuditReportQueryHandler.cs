@@ -33,8 +33,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
             // 1. Obtener triages
             var triageQuery = _context.TriagesEnfermeria
                 .AsNoTracking()
-                .Include(t => t.CuentaServicio)
-                    .ThenInclude(c => c.Paciente)
+                .Include(t => t.CuentaServicio.Paciente)
                 .Where(t => t.FechaRegistro >= targetStartDate && t.FechaRegistro <= targetEndDate);
 
             if (!string.IsNullOrEmpty(request.NurseUsername))
@@ -48,8 +47,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
             // 2. Obtener cargos de servicios/insumos
             var detailsQuery = _context.DetallesServicioCuenta
                 .AsNoTracking()
-                .Include(d => d.CuentaServicio)
-                    .ThenInclude(c => c.Paciente)
+                .Include(d => d.CuentaServicio.Paciente)
                 .Where(d => d.FechaCarga >= targetStartDate && d.FechaCarga <= targetEndDate);
 
             if (!string.IsNullOrEmpty(request.NurseUsername))

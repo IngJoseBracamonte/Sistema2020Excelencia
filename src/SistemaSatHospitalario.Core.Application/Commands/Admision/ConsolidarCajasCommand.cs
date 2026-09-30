@@ -59,8 +59,9 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             var cierresPendientes = cajasHoy.Count(c => c.EstadoId == EstadoCajaConstants.CerradaPorAsistenteId);
             var cierresRealizados = cajasHoy.Count(c => c.EstadoId == EstadoCajaConstants.CerradaId);
 
-            decimal totalRecaudado = cajasHoy.Where(c => c.EstadoId == EstadoCajaConstants.CerradaId).FirstOrDefault()?.DeclaracionesPorMetodo.Sum(x => x.MontoIngresado) ?? 0;
-            decimal totalEsperado = cajasHoy.Where(c => c.EstadoId == EstadoCajaConstants.CerradaId).FirstOrDefault()?.DeclaracionesPorMetodo.Sum(x => x.MontoEsperadoIngreso) ?? 0;
+            var primeraCajaCerrada = cajasHoy.FirstOrDefault(c => c.EstadoId == EstadoCajaConstants.CerradaId);
+            decimal totalRecaudado = primeraCajaCerrada?.DeclaracionesPorMetodo.Sum(x => x.MontoIngresado) ?? 0;
+            decimal totalEsperado = primeraCajaCerrada?.DeclaracionesPorMetodo.Sum(x => x.MontoEsperadoIngreso) ?? 0;
             decimal diferenciaNeta = totalRecaudado - totalEsperado;
 
             // Efectivo en Bóveda: sumar lo ingresado en Efectivo de las cajas cerradas/consolidadas

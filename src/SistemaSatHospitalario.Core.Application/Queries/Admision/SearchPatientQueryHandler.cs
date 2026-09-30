@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -80,7 +81,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                             var mainPhone = !string.IsNullOrEmpty(p.Celular) ? p.Celular : p.Telefono;
                             
                             DateTime? dob = null;
-                            if (DateTime.TryParse(p.Fecha, out var parsedDob)) dob = parsedDob;
+                            if (DateTime.TryParse(p.Fecha, CultureInfo.InvariantCulture, out var parsedDob)) dob = parsedDob;
 
                             var newNativePatient = new PacienteAdmision(p.Cedula, fullName, mainPhone ?? "", p.IdPersona, dob, p.Direccion);
                             await _context.PacientesAdmision.AddAsync(newNativePatient, cancellationToken);

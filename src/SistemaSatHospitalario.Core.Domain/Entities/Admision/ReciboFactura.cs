@@ -5,6 +5,11 @@ using SistemaSatHospitalario.Core.Domain.Constants;
 
 namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
 {
+    public readonly record struct ReciboFacturaMontos(
+        decimal TasaCambioDia,
+        decimal TotalFacturadoUSD,
+        decimal MontoVueltoUSD = 0);
+
     public class ReciboFactura
     {
         public Guid Id { get; protected set; }
@@ -32,15 +37,21 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
 
         protected ReciboFactura() { }
 
-        public ReciboFactura(Guid cuentaServicioId, Guid pacienteId, Guid? cajaDiariaId, decimal tasaCambioDia, decimal totalFacturadoUSD, decimal montoVueltoUSD = 0, string estadoFiscal = EstadoConstants.Borrador, string? numeroComprobante = null)
+        public ReciboFactura(
+            Guid cuentaServicioId, 
+            Guid pacienteId, 
+            Guid? cajaDiariaId, 
+            ReciboFacturaMontos montos, 
+            string estadoFiscal = EstadoConstants.Borrador, 
+            string? numeroComprobante = null)
         {
             Id = Guid.NewGuid();
             CuentaServicioId = cuentaServicioId;
             PacienteId = pacienteId;
             CajaDiariaId = cajaDiariaId;
-            TasaCambioDia = tasaCambioDia;
-            TotalFacturadoUSD = totalFacturadoUSD;
-            MontoVueltoUSD = montoVueltoUSD;
+            TasaCambioDia = montos.TasaCambioDia;
+            TotalFacturadoUSD = montos.TotalFacturadoUSD;
+            MontoVueltoUSD = montos.MontoVueltoUSD;
             EstadoFiscalId = EstadoFiscalConstants.FromLegacyString(estadoFiscal);
             FechaEmision = DateTime.UtcNow;
             NumeroRecibo = $"REC-{DateTime.Now:yyyyMMdd}-{Id.ToString().Substring(0, 8)}";
@@ -89,7 +100,7 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
         {
             if (EstadoFiscalId == EstadoFiscalConstants.AnuladaId) throw new InvalidOperationException("No se pueden agregar pagos a un recibo anulado.");
             if (metodoPagoId == Guid.Empty) throw new ArgumentException("El método de pago es requerido.", nameof(metodoPagoId));
-            _detallesPago.Add(new DetallePago(Id, metodoPago, referencia, montoCambiario, equivalenteBase, tasaCambioAplicada, usuarioCarga, metodoPagoId));
+            _detallesPago.Add(new DetallePago(Id, metodoPagoId, referencia, montoCambiario, equivalenteBase, tasaCambioAplicada, usuarioCarga));
         }
 
         public decimal ObtenerTotalPagadoBase() => _detallesPago.Sum(p => p.EquivalenteAbonadoBase);

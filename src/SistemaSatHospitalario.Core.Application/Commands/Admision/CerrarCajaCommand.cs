@@ -75,9 +75,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                                         ?? new MetodoDeclaradoDto { MetodoPago = metodo.Valor };
 
                 decimal esperadoIngresoOriginal = calc.EsperadoIngresoOriginal;
-                decimal esperadoIngresoBase = calc.EsperadoIngresoBase;
                 decimal esperadoVueltosOriginal = calc.EsperadoVueltosOriginal;
-                decimal esperadoVueltosBase = calc.EsperadoVueltosBase;
                 decimal esperadoNetoOriginal = calc.EsperadoNetoOriginal;
                 decimal esperadoNetoBase = calc.EsperadoNetoBase;
 
@@ -90,8 +88,17 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 // Usar la tasa del día de la caja (si no hay pagos, usar 1 o tasa de la configuración)
                 decimal tasaCambioCaja = recibos.FirstOrDefault(r => r.TasaCambioDia > 0)?.TasaCambioDia ?? 1;
                 
-                decimal declaradoIngresoBase = (metodo.GrupoMoneda == 1 || metodo.EsUSD) ? declaradoIngresoOriginal : (tasaCambioCaja > 0 ? declaradoIngresoOriginal / tasaCambioCaja : 0);
-                decimal declaradoVueltosBase = (metodo.GrupoMoneda == 1 || metodo.EsUSD) ? declaradoVueltosOriginal : (tasaCambioCaja > 0 ? declaradoVueltosOriginal / tasaCambioCaja : 0);
+                decimal ConvertToUsdBase(decimal amount)
+                {
+                    if (metodo.GrupoMoneda == 1 || metodo.EsUSD)
+                    {
+                        return amount;
+                    }
+                    return tasaCambioCaja > 0 ? amount / tasaCambioCaja : 0;
+                }
+
+                decimal declaradoIngresoBase = ConvertToUsdBase(declaradoIngresoOriginal);
+                decimal declaradoVueltosBase = ConvertToUsdBase(declaradoVueltosOriginal);
                 decimal declaradoNetoBase = declaradoIngresoBase - declaradoVueltosBase;
 
                 // Diferencia en moneda original
@@ -125,12 +132,13 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 declaracionesPorMetodo.Add(new CajaDeclaracionMetodo(
                     cajaAbierta.Id,
                     metodo.Id,
-                    declaradoIngresoOriginal,
-                    declaradoVueltosOriginal,
-                    esperadoIngresoOriginal,
-                    esperadoVueltosOriginal,
-                    diferenciaOriginal,
-                    diferenciaBase));
+                    new CajaDeclaracionMontos(
+                        declaradoIngresoOriginal,
+                        declaradoVueltosOriginal,
+                        esperadoIngresoOriginal,
+                        esperadoVueltosOriginal,
+                        diferenciaOriginal,
+                        diferenciaBase)));
             }
 
             decimal totalDiferenciaUSD = totalIngresadoBaseUSD - totalCobradoBaseUSD;

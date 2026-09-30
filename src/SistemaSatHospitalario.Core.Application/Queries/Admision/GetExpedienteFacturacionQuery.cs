@@ -121,6 +121,20 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     metodo = payment?.MetodoPagoNav?.Nombre ?? "N/A";
                 }
 
+                string estadoFacturacion;
+                if (x.CitaEstado == EstadoConstants.Cancelado || x.CitaEstado == EstadoConstants.Cancelada)
+                {
+                    estadoFacturacion = "No Efectuado";
+                }
+                else if (x.c.EstadoId == EstadoCuentaConstants.FacturadaId && (x.c.ConvenioId == null || x.ar == null || x.ar.IsAudited))
+                {
+                    estadoFacturacion = "Facturado";
+                }
+                else
+                {
+                    estadoFacturacion = "Pendiente";
+                }
+
                 return new ExpedienteFacturacionDto
                 {
                     Id = x.d.Id,
@@ -134,9 +148,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     MetodoPago = metodo,
                     MontoUSD = x.d.Precio * x.d.Cantidad,
                     FacturadoPor = facturadorInfo,
-                    Estado = (x.CitaEstado == EstadoConstants.Cancelado || x.CitaEstado == EstadoConstants.Cancelada) 
-                        ? "No Efectuado" 
-                        : ((x.c.EstadoId == EstadoCuentaConstants.FacturadaId && (x.c.ConvenioId == null || x.ar == null || x.ar.IsAudited)) ? "Facturado" : "Pendiente"),
+                    Estado = estadoFacturacion,
                     TipoServicio = x.d.TipoServicioNav?.Nombre ?? "Servicio",
                     CuentaPorCobrarId = x.ar?.Id,
                     QuienAutorizo = x.ar?.QuienAutorizo,

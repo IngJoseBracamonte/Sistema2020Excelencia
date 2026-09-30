@@ -1,5 +1,25 @@
 namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
 {
+    public readonly record struct EscalaGlasgow(
+        string EstadoConciencia,
+        int GlasgowOcular,
+        int GlasgowVerbal,
+        int GlasgowMotor);
+
+    public readonly record struct EvaluacionFisicaPrimaria(
+        string ViaAerea,
+        string Ventilacion,
+        string Pulso,
+        string PielMucosas,
+        string LlenadoCapilar,
+        string Pupilas);
+
+    public readonly record struct InformacionClinicaAdicional(
+        string? Alergias = null,
+        string? AccesosVenosos = null,
+        string? Pertenencias = null,
+        string? AntecedentesMedicos = null);
+
     public class ValoracionFisica
     {
         public Guid Id { get; private set; }
@@ -38,73 +58,54 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
 
         protected ValoracionFisica() { }
 
-            public ValoracionFisica(
-                Guid cuentaServicioId, 
-                string estadoConciencia, 
-                int glasgowOcular, 
-                int glasgowVerbal, 
-                int glasgowMotor, 
-                string viaAerea, 
-                string ventilacion, 
-                string pulso, 
-                string pielMucosas, 
-                string llenadoCapilar, 
-                string pupilas, 
-                string? allergies = null, 
-                string? accesosVenosos = null, 
-                string? pertenencias = null, 
-                string? antecedentesMedicos = null, 
-                Guid? usuarioRegistroId = null,
-                string? usuarioRegistro = null)
-            {
-                Id = Guid.NewGuid();
-                CuentaServicioId = cuentaServicioId;
-                EstadoConciencia = estadoConciencia ?? throw new ArgumentNullException(nameof(estadoConciencia));
-                GlasgowOcular = glasgowOcular;
-                GlasgowVerbal = glasgowVerbal;
-                GlasgowMotor = glasgowMotor;
-                ViaAerea = viaAerea ?? throw new ArgumentNullException(nameof(viaAerea));
-                Ventilacion = ventilacion ?? throw new ArgumentNullException(nameof(ventilacion));
-                Pulso = pulso ?? throw new ArgumentNullException(nameof(pulso));
-                PielMucosas = pielMucosas ?? throw new ArgumentNullException(nameof(pielMucosas));
-                LlenadoCapilar = llenadoCapilar ?? throw new ArgumentNullException(nameof(llenadoCapilar));
-                Pupilas = pupilas ?? throw new ArgumentNullException(nameof(pupilas));
-                Alergias = allergies ?? string.Empty;
-                AccesosVenosos = accesosVenosos ?? string.Empty;
-                Pertenencias = pertenencias ?? string.Empty;
-                AntecedentesMedicos = antecedentesMedicos ?? string.Empty;
-            }
-
-            public void ActualizarDatos(
-                string estadoConciencia, 
-                int glasgowOcular, 
-                int glasgowVerbal, 
-                int glasgowMotor, 
-                string viaAerea, 
-                string ventilacion, 
-                string pulso, 
-                string pielMucosas, 
-                string llenadoCapilar, 
-                string pupilas, 
-                string? allergies = null, 
-                string? accesosVenosos = null, 
-                string? pertenencias = null, 
-                string? antecedentesMedicos = null)
-            {
-                EstadoConciencia = estadoConciencia ?? throw new ArgumentNullException(nameof(estadoConciencia));
-                GlasgowOcular = glasgowOcular;
-                GlasgowVerbal = glasgowVerbal;
-                GlasgowMotor = glasgowMotor;
-                ViaAerea = viaAerea ?? throw new ArgumentNullException(nameof(viaAerea));
-                Ventilacion = ventilacion ?? throw new ArgumentNullException(nameof(ventilacion));
-                Pulso = pulso ?? throw new ArgumentNullException(nameof(pulso));
-                PielMucosas = pielMucosas ?? throw new ArgumentNullException(nameof(pielMucosas));
-                LlenadoCapilar = llenadoCapilar ?? throw new ArgumentNullException(nameof(llenadoCapilar));
-                Pupilas = pupilas ?? throw new ArgumentNullException(nameof(pupilas));
-                Alergias = allergies ?? string.Empty;
-                AccesosVenosos = accesosVenosos ?? string.Empty;
-                Pertenencias = pertenencias ?? string.Empty;
-                AntecedentesMedicos = antecedentesMedicos ?? string.Empty;
-            }
+        public ValoracionFisica(
+            Guid cuentaServicioId, 
+            EscalaGlasgow glasgow,
+            EvaluacionFisicaPrimaria evaluacion,
+            InformacionClinicaAdicional? info = null,
+            Guid? usuarioRegistroId = null,
+            string? usuarioRegistro = null)
+        {
+            Id = Guid.NewGuid();
+            CuentaServicioId = cuentaServicioId;
+            EstadoConciencia = glasgow.EstadoConciencia ?? throw new ArgumentNullException(nameof(glasgow));
+            GlasgowOcular = glasgow.GlasgowOcular;
+            GlasgowVerbal = glasgow.GlasgowVerbal;
+            GlasgowMotor = glasgow.GlasgowMotor;
+            ViaAerea = evaluacion.ViaAerea ?? throw new ArgumentNullException(nameof(evaluacion));
+            Ventilacion = evaluacion.Ventilacion ?? throw new ArgumentNullException(nameof(evaluacion));
+            Pulso = evaluacion.Pulso ?? throw new ArgumentNullException(nameof(evaluacion));
+            PielMucosas = evaluacion.PielMucosas ?? throw new ArgumentNullException(nameof(evaluacion));
+            LlenadoCapilar = evaluacion.LlenadoCapilar ?? throw new ArgumentNullException(nameof(evaluacion));
+            Pupilas = evaluacion.Pupilas ?? throw new ArgumentNullException(nameof(evaluacion));
+            Alergias = info?.Alergias ?? string.Empty;
+            AccesosVenosos = info?.AccesosVenosos ?? string.Empty;
+            Pertenencias = info?.Pertenencias ?? string.Empty;
+            AntecedentesMedicos = info?.AntecedentesMedicos ?? string.Empty;
+            UsuarioRegistroId = usuarioRegistroId ?? (Guid.TryParse(usuarioRegistro, out var parsed) ? parsed : (Guid?)null);
+            UsuarioRegistro = usuarioRegistro;
+            FechaRegistro = DateTime.UtcNow;
         }
+
+        public void ActualizarDatos(
+            EscalaGlasgow glasgow,
+            EvaluacionFisicaPrimaria evaluacion,
+            InformacionClinicaAdicional? info = null)
+        {
+            EstadoConciencia = glasgow.EstadoConciencia ?? throw new ArgumentNullException(nameof(glasgow));
+            GlasgowOcular = glasgow.GlasgowOcular;
+            GlasgowVerbal = glasgow.GlasgowVerbal;
+            GlasgowMotor = glasgow.GlasgowMotor;
+            ViaAerea = evaluacion.ViaAerea ?? throw new ArgumentNullException(nameof(evaluacion));
+            Ventilacion = evaluacion.Ventilacion ?? throw new ArgumentNullException(nameof(evaluacion));
+            Pulso = evaluacion.Pulso ?? throw new ArgumentNullException(nameof(evaluacion));
+            PielMucosas = evaluacion.PielMucosas ?? throw new ArgumentNullException(nameof(evaluacion));
+            LlenadoCapilar = evaluacion.LlenadoCapilar ?? throw new ArgumentNullException(nameof(evaluacion));
+            Pupilas = evaluacion.Pupilas ?? throw new ArgumentNullException(nameof(evaluacion));
+            Alergias = info?.Alergias ?? string.Empty;
+            AccesosVenosos = info?.AccesosVenosos ?? string.Empty;
+            Pertenencias = info?.Pertenencias ?? string.Empty;
+            AntecedentesMedicos = info?.AntecedentesMedicos ?? string.Empty;
+        }
+    }
     }

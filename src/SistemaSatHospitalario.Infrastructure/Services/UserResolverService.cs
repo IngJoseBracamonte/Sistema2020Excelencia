@@ -122,9 +122,18 @@ public sealed class UserResolverService : IUserResolverService
             if (user != null)
             {
                 var fullName = $"{user.NombreReal} {user.ApellidoReal}".Trim();
-                result[id] = !string.IsNullOrWhiteSpace(fullName)
-                    ? fullName
-                    : (!string.IsNullOrWhiteSpace(user.UserName) ? user.UserName : $"User_{id}");
+                if (!string.IsNullOrWhiteSpace(fullName))
+                {
+                    result[id] = fullName;
+                }
+                else if (!string.IsNullOrWhiteSpace(user.UserName))
+                {
+                    result[id] = user.UserName;
+                }
+                else
+                {
+                    result[id] = $"User_{id}";
+                }
             }
             else
             {

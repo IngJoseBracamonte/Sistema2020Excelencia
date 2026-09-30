@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
 using MediatR;
@@ -57,7 +58,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 var mainPhone = !string.IsNullOrEmpty(existingLegacy.Celular) ? existingLegacy.Celular : existingLegacy.Telefono;
                 
                 DateTime? dob = null;
-                if (DateTime.TryParse(existingLegacy.Fecha, out var parsedDob)) dob = parsedDob;
+                if (DateTime.TryParse(existingLegacy.Fecha, CultureInfo.InvariantCulture, out var parsedDob)) dob = parsedDob;
 
                 nativePatient = new PacienteAdmision(existingLegacy.Cedula, fullName, mainPhone ?? "", unifiedId, dob, existingLegacy.Direccion);
                 await _context.PacientesAdmision.AddAsync(nativePatient, cancellationToken);
@@ -89,7 +90,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 var mainPhone = !string.IsNullOrEmpty(request.Celular) ? request.Celular : request.Telefono;
 
                 DateTime? dob = null;
-                if (DateTime.TryParse(request.FechaNacimiento, out var parsedDob)) dob = parsedDob;
+                if (DateTime.TryParse(request.FechaNacimiento, CultureInfo.InvariantCulture, out var parsedDob)) dob = parsedDob;
 
                 nativePatient = new PacienteAdmision(request.Cedula, fullName, mainPhone ?? "", unifiedId, dob, request.Direccion);
                 await _context.PacientesAdmision.AddAsync(nativePatient, cancellationToken);

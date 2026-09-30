@@ -76,12 +76,21 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 await _context.CuentasServicios.AddAsync(cuenta, cancellationToken);
             }
 
-            var usuarioLog = !string.IsNullOrWhiteSpace(_currentUserService.UserName)
-                ? _currentUserService.UserName
-                : (!string.IsNullOrWhiteSpace(request.UsuarioId) ? request.UsuarioId : "Sistema");
+            string usuarioLog = "Sistema";
+            if (!string.IsNullOrWhiteSpace(_currentUserService.UserName))
+            {
+                usuarioLog = _currentUserService.UserName;
+            }
+            else if (!string.IsNullOrWhiteSpace(request.UsuarioId))
+            {
+                usuarioLog = request.UsuarioId;
+            }
 
-            var usuarioGuid = _currentUserService.UserId
-                ?? (Guid.TryParse(request.UsuarioId, out var parsedGuid) ? parsedGuid : (Guid?)null);
+            Guid? usuarioGuid = _currentUserService.UserId;
+            if (!usuarioGuid.HasValue && Guid.TryParse(request.UsuarioId, out var parsedGuid))
+            {
+                usuarioGuid = parsedGuid;
+            }
 
             // Determinar si el destino es Quirófano o Sala de Cirugía según la clasificación de la cama seleccionada
             bool esDestinoQuirofano = camaArea.ClasificacionId == AreaConstants.ClasificacionId_Quirofano 
@@ -163,8 +172,19 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                     if (servicioCatalogo == null)
                     {
                         string areaUpper = sedeNombre.ToUpperInvariant();
-                        string codigoServicio = areaUpper.Contains("UCI") || areaUpper.Contains("INTENSIV") ? "HOSP-UCI-01" :
-                                                areaUpper.Contains("EMERG") ? "HOSP-EMG-01" : "HOSP-HOS-01";
+                        string codigoServicio;
+                        if (areaUpper.Contains("UCI") || areaUpper.Contains("INTENSIV"))
+                        {
+                            codigoServicio = "HOSP-UCI-01";
+                        }
+                        else if (areaUpper.Contains("EMERG"))
+                        {
+                            codigoServicio = "HOSP-EMG-01";
+                        }
+                        else
+                        {
+                            codigoServicio = "HOSP-HOS-01";
+                        }
 
                         servicioCatalogo = await _context.ServiciosClinicos
                             .FirstOrDefaultAsync(s => s.Codigo == codigoServicio, cancellationToken)
@@ -176,13 +196,13 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                         var nuevoDetalle = cuenta.AgregarServicio(
                             servicioCatalogo.Id,
                             $"{servicioCatalogo.Descripcion} ({sedeNombre} - {camaNombre}) - Post-Quirúrgico",
-                            request.MontoEstanciaUsd.Value,
-                            0,
-                            1,
-                            servicioCatalogo.TipoServicio ?? "Hospitalario",
-                            usuarioGuid,
-                            servicioCatalogo.LegacyMappingId,
-                            camaArea.Id
+                            new ServicioItemPrecios(request.MontoEstanciaUsd.Value, 0m, 1m),
+                            new DetalleServicioConfig(
+                                UsuarioCargaId: usuarioGuid,
+                                LegacyMappingId: servicioCatalogo.LegacyMappingId,
+                                AreaClinicaId: camaArea.Id,
+                                TipoServicioTexto: servicioCatalogo.TipoServicio ?? "Hospitalario"
+                            )
                         );
                         await _context.DetallesServicioCuenta.AddAsync(nuevoDetalle, cancellationToken);
                     }

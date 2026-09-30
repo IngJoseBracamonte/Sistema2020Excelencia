@@ -867,7 +867,7 @@
                                 <td class="py-4 px-2 text-center">
                                     <div class="flex items-center justify-center space-x-2">
                                         <!-- Devolución de Insumos Quirófano -->
-                                        <button *ngIf="selectedAccount()?.estado !== 'Facturada' && (item.tipoServicio.toLowerCase().includes('insumo') || item.tipoServicio.toLowerCase().includes('med'))" 
+                                        <button *ngIf="selectedAccount()?.estado !== 'Facturada' && (item.tipoServicio?.toLowerCase()?.includes('insumo') || item.tipoServicio?.toLowerCase()?.includes('med'))" 
                                             (click)="devolverInsumoQuirofano(item)" type="button"
                                             class="p-1.5 bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/20 hover:border-indigo-500/30 rounded-lg text-indigo-400 hover:text-indigo-300 transition-all font-black uppercase text-[8px] tracking-wider"
                                             title="Devolver Insumo a Quirófano">
@@ -1280,52 +1280,63 @@
 
         </div>
 
-        <!-- Modal de Edición de Servicio (Admin) -->
-        <div *ngIf="selectedDetailToEdit()" class="fixed inset-0 z-[100] flex items-center justify-center p-4">
-            <div (keydown)="cancelarEdicionDetalle()" tabindex="0" role="button" aria-label="Acción interactiva" class="absolute inset-0 bg-slate-950/90 backdrop-blur-md animate-fade-in-slow" (click)="cancelarEdicionDetalle()"></div>
-            <div class="bg-slate-900 border border-white/10 p-6 rounded-[2rem] w-full max-w-md space-y-4 shadow-3xl relative overflow-hidden">
-                <div class="flex items-center justify-between pb-3 border-b border-white/5">
+    </div>
+
+    <!-- Modal de Edición de Servicio (Admin) - Reubicado a nivel raíz para evitar bloqueo de viewport/grid -->
+    <div *ngIf="selectedDetailToEdit()" class="fixed inset-0 z-[100] flex items-center justify-center p-4 overflow-y-auto">
+        <div (keydown.enter)="cancelarEdicionDetalle()" tabindex="0" role="button" aria-label="Cerrar modal de edición" class="absolute inset-0 bg-slate-950/90 backdrop-blur-md animate-fade-in-slow" (click)="cancelarEdicionDetalle()"></div>
+        <div class="bg-slate-900 border border-white/10 p-6 rounded-[2rem] w-full max-w-md space-y-4 shadow-3xl relative overflow-hidden z-10 animate-scale-in">
+            <div class="flex items-center justify-between pb-3 border-b border-white/5">
+                <div class="flex items-center space-x-2">
+                    <lucide-icon [name]="icons.Edit" class="w-4 h-4 text-amber-400"></lucide-icon>
                     <h3 class="text-sm font-black text-white tracking-tight uppercase">Modificar Servicio</h3>
-                    <button (click)="cancelarEdicionDetalle()" class="p-1.5 text-slate-500 hover:text-white transition-colors">
-                        <lucide-icon [name]="icons.X" class="w-4 h-4"></lucide-icon>
-                    </button>
                 </div>
-                <div class="space-y-4">
+                <button (click)="cancelarEdicionDetalle()" type="button" aria-label="Cerrar" class="p-1.5 text-slate-500 hover:text-white transition-colors">
+                    <lucide-icon [name]="icons.X" class="w-4 h-4"></lucide-icon>
+                </button>
+            </div>
+
+            <!-- Feedback de Error Contextual Dentro del Modal -->
+            <div *ngIf="modalErrorMessage()" class="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl flex items-center gap-2 text-rose-400 text-xs animate-fade-in">
+                <lucide-icon [name]="icons.Info" class="w-4 h-4 shrink-0"></lucide-icon>
+                <span>{{ modalErrorMessage() }}</span>
+            </div>
+
+            <div class="space-y-4">
+                <div>
+                    <span class="text-[8px] font-black text-slate-500 uppercase tracking-widest block">Servicio:</span>
+                    <span class="text-xs font-bold text-white block mt-1">{{ selectedDetailToEdit()?.descripcion }}</span>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
                     <div>
-                        <span class="text-[8px] font-black text-slate-500 uppercase tracking-widest block">Servicio:</span>
-                        <span class="text-xs font-bold text-white block mt-1">{{ selectedDetailToEdit()?.descripcion }}</span>
+                        <span class="text-[8px] font-black text-slate-500 uppercase tracking-widest block mb-1">Cantidad:</span>
+                        <input aria-label="Cantidad de servicio" type="number" [(ngModel)]="editCantidad" min="1" step="any"
+                            class="w-full bg-slate-950 border border-white/10 rounded-xl px-3 py-2 text-xs text-white font-mono focus:outline-none focus:border-indigo-500 transition-colors">
                     </div>
-                    <div class="grid grid-cols-2 gap-4">
-                        <div>
-                            <span class="text-[8px] font-black text-slate-500 uppercase tracking-widest block mb-1">Cantidad:</span>
-                            <input aria-label="EditCantidad" type="number" [(ngModel)]="editCantidad" min="1" step="any"
-                                class="w-full bg-slate-950 border border-white/10 rounded-xl px-3 py-2 text-xs text-white font-mono focus:outline-none focus:border-indigo-500 transition-colors">
-                        </div>
-                        <div>
-                            <span class="text-[8px] font-black text-slate-500 uppercase tracking-widest block mb-1">Precio Unit. ($):</span>
-                            <input aria-label="EditPrecio" type="number" [(ngModel)]="editPrecio" min="0" step="any"
-                                class="w-full bg-slate-950 border border-white/10 rounded-xl px-3 py-2 text-xs text-white font-mono focus:outline-none focus:border-indigo-500 transition-colors">
-                        </div>
-                    </div>
-                    <div *ngIf="selectedDetailToEdit()?.tipoServicio === 'Medico'">
-                        <span class="text-[8px] font-black text-slate-500 uppercase tracking-widest block mb-1">Honorario ($):</span>
-                        <input aria-label="EditHonorario" type="number" [(ngModel)]="editHonorario" min="0" step="any"
+                    <div>
+                        <span class="text-[8px] font-black text-slate-500 uppercase tracking-widest block mb-1">Precio Unit. ($):</span>
+                        <input aria-label="Precio unitario en dólares" type="number" [(ngModel)]="editPrecio" min="0" step="any"
                             class="w-full bg-slate-950 border border-white/10 rounded-xl px-3 py-2 text-xs text-white font-mono focus:outline-none focus:border-indigo-500 transition-colors">
                     </div>
                 </div>
-                <div class="flex space-x-3 pt-2">
-                    <button (click)="cancelarEdicionDetalle()" type="button"
-                        class="flex-1 px-4 py-2 border border-white/10 hover:bg-white/5 rounded-xl text-xs font-bold text-slate-400 hover:text-white transition-all uppercase tracking-wider">
-                        Cancelar
-                    </button>
-                    <button (click)="guardarEdicionDetalle()" type="button"
-                        class="flex-1 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 rounded-xl text-xs font-bold text-white shadow-lg shadow-indigo-500/20 transition-all uppercase tracking-wider">
-                        Guardar Cambios
-                    </button>
+                <div *ngIf="selectedDetailToEdit()?.tipoServicio?.toUpperCase() === 'MEDICO'">
+                    <span class="text-[8px] font-black text-slate-500 uppercase tracking-widest block mb-1">Honorario ($):</span>
+                    <input aria-label="Honorario médico en dólares" type="number" [(ngModel)]="editHonorario" min="0" step="any"
+                        class="w-full bg-slate-950 border border-white/10 rounded-xl px-3 py-2 text-xs text-white font-mono focus:outline-none focus:border-indigo-500 transition-colors">
                 </div>
             </div>
+            <div class="flex space-x-3 pt-2">
+                <button (click)="cancelarEdicionDetalle()" type="button" [disabled]="isLoading()"
+                    class="flex-1 px-4 py-2 border border-white/10 hover:bg-white/5 rounded-xl text-xs font-bold text-slate-400 hover:text-white transition-all uppercase tracking-wider disabled:opacity-50">
+                    Cancelar
+                </button>
+                <button (click)="guardarEdicionDetalle()" type="button" [disabled]="isLoading()"
+                    class="flex-1 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 rounded-xl text-xs font-bold text-white shadow-lg shadow-indigo-500/20 transition-all uppercase tracking-wider disabled:opacity-50 flex items-center justify-center space-x-2">
+                    <span *ngIf="isLoading()" class="w-3.5 h-3.5 border-2 border-white/20 border-t-white rounded-full animate-spin"></span>
+                    <span>{{ isLoading() ? 'Guardando...' : 'Guardar Cambios' }}</span>
+                </button>
+            </div>
         </div>
-
     </div>
 
 </div>

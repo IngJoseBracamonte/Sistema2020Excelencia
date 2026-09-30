@@ -39,7 +39,7 @@ namespace SistemaSatHospitalario.WebAPI.Infrastructure.Json
                     return dt;
                 }
 
-                if (DateTime.TryParse(str, out DateTime dtLocal))
+                if (DateTime.TryParse(str, CultureInfo.CurrentCulture, DateTimeStyles.None, out DateTime dtLocal))
                 {
                     return dtLocal;
                 }
@@ -90,7 +90,7 @@ namespace SistemaSatHospitalario.WebAPI.Infrastructure.Json
                     return dt;
                 }
 
-                if (DateTime.TryParse(str, out DateTime dtLocal))
+                if (DateTime.TryParse(str, CultureInfo.CurrentCulture, DateTimeStyles.None, out DateTime dtLocal))
                 {
                     return dtLocal;
                 }

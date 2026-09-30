@@ -167,7 +167,16 @@ try
 }
 catch (Exception ex)
 {
-    await File.WriteAllTextAsync("startup_error.txt", ex.ToString());
+    try
+    {
+        var tempErrorPath = Path.Combine(Path.GetTempPath(), "startup_error.txt");
+        await File.WriteAllTextAsync(tempErrorPath, ex.ToString());
+    }
+    catch
+    {
+        // Ignorar fallos de escritura en disco para no enmascarar la excepción original
+    }
+
     Log.Fatal(ex, "El sistema falló durante el arranque.");
     throw;
 }

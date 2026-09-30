@@ -284,27 +284,22 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 // --- CAPTURAR ESTADO NUEVO Y AGREGAR LOG DE AUDITORÍA ---
                 string tipoIngresoNuevo = cuenta.TipoIngresoNav?.Nombre ?? EstadoConstants.Particular;
                 int? convenioNuevoIdVal = cuenta.ConvenioId;
-                string? convenioNuevoNombreVal = "PARTICULAR";
-
-                if (tipoIngresoNuevo != EstadoConstants.Particular && convenioNuevoIdVal.HasValue)
-                {
-                    convenioNuevoNombreVal = (await _context.SegurosConvenios.AsNoTracking().FirstOrDefaultAsync(c => c.Id == convenioNuevoIdVal.Value, cancellationToken))?.Nombre;
-                }
 
                 decimal totalNuevoUSD = cuenta.CalcularTotal();
                 decimal reciboTotalNuevoUSD = recibo?.TotalFacturadoUSD ?? 0;
                 decimal reciboVueltoNuevoUSD = recibo?.MontoVueltoUSD ?? 0;
                 decimal cxcSaldoNuevoUSD = arExistente?.SaldoPendienteBase ?? arNueva?.SaldoPendienteBase ?? 0;
 
-                var logAuditoria = new HistorialModificacionCuenta(
-                    cuenta.Id,
-                    request.UsuarioModificacion,
+                var contexto = new HistorialModificacionContexto(
                     pacienteAnteriorId,
                     pacienteNuevoId,
                     tipoIngresoAnterior,
                     tipoIngresoNuevo,
                     convenioAnteriorId,
-                    convenioNuevoIdVal,
+                    convenioNuevoIdVal
+                );
+
+                var totales = new HistorialModificacionTotales(
                     totalAnteriorUSD,
                     totalNuevoUSD,
                     reciboTotalAnteriorUSD,
@@ -314,6 +309,13 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                     reciboPagadoUSD,
                     cxcSaldoAnteriorUSD,
                     cxcSaldoNuevoUSD
+                );
+
+                var logAuditoria = new HistorialModificacionCuenta(
+                    cuenta.Id,
+                    request.UsuarioModificacion,
+                    contexto,
+                    totales
                 );
 
                 _context.HistorialModificacionCuentas.Add(logAuditoria);

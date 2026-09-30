@@ -5,6 +5,7 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using SistemaSatHospitalario.Core.Application.Common.Interfaces;
 using SistemaSatHospitalario.Core.Application.DTOs.Admision;
+using SistemaSatHospitalario.Core.Domain.Entities.Admision;
 
 namespace SistemaSatHospitalario.Core.Application.Commands.Admision
 {
@@ -36,36 +37,44 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             }
 
             // Actualizar datos del Triage
-            triage.ActualizarDatos(
-                request.MotivoConsulta,
+            var signos = new SignosVitales(
                 request.TensionArterial,
                 request.FrecuenciaCardiaca,
                 request.FrecuenciaRespiratoria,
                 request.Temperatura,
                 request.SaturacionO2,
-                request.GlicemiaCapilar,
+                request.GlicemiaCapilar);
+
+            triage.ActualizarDatos(
+                request.MotivoConsulta,
+                signos,
                 request.UsuarioRegistro,
                 request.DescripcionRapida,
                 request.DescripcionDetallada
             );
 
             // Actualizar datos de Valoración Física
-            valoracion.ActualizarDatos(
+            var glasgow = new EscalaGlasgow(
                 request.EstadoConciencia,
                 request.GlasgowOcular,
                 request.GlasgowVerbal,
-                request.GlasgowMotor,
+                request.GlasgowMotor);
+
+            var evaluacion = new EvaluacionFisicaPrimaria(
                 request.ViaAerea,
                 request.Ventilacion,
                 request.Pulso,
                 request.PielMucosas,
                 request.LlenadoCapilar,
-                request.Pupilas,
+                request.Pupilas);
+
+            var infoClinica = new InformacionClinicaAdicional(
                 request.Alergias,
                 request.AccesosVenosos,
                 request.Pertenencias,
-                request.AntecedentesMedicos
-            );
+                request.AntecedentesMedicos);
+
+            valoracion.ActualizarDatos(glasgow, evaluacion, infoClinica);
 
             _context.TriagesEnfermeria.Update(triage);
             _context.ValoracionesFisicas.Update(valoracion);

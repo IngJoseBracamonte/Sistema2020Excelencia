@@ -19,9 +19,7 @@ namespace SistemaSatHospitalario.Infrastructure.Identity.Contexts
         {
             base.OnModelCreating(builder);
 
-            // Personalización opcional del esquema genérico de Identity
-            // MySQL no soporta esquemas, se ignora para compatibilidad multi-proveedor
-            // builder.HasDefaultSchema("Identity");
+            // Personalización opcional del esquema genérico de Identity (MySQL no soporta esquemas)
 
             builder.Entity<UsuarioHospital>(entity =>
             {

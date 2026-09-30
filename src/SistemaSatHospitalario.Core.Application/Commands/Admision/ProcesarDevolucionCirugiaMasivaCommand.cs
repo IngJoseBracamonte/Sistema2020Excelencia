@@ -86,9 +86,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                     item.InsumoId,
                     SeedConstants.SedeId_Principal,
                     TipoMovimientoInsumo.Devolucion,
-                    cantidadADevolver,
-                    (UnidadMedidaEnum)kitAsignacion.Insumo.UnidadMedidaId,
-                    cantidadADevolver,
+                    new MovimientoCantidades(cantidadADevolver, (UnidadMedidaEnum)kitAsignacion.Insumo.UnidadMedidaId),
                     $"Devolución masiva de Quirófano a Sede Principal (Orden: {request.OrdenCirugiaId})",
                     _currentUserService.UserId);
                 _context.MovimientosInsumo.Add(movimiento);

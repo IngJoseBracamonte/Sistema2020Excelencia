@@ -131,9 +131,16 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     }
                     else if (reservaVigente != null) 
                     {
-                        comentario = esReservaPropia 
-                            ? (string.IsNullOrEmpty(reservaVigente.Comentario) ? EstadoConstants.LabelTuReserva : reservaVigente.Comentario) 
-                            : EstadoConstants.LabelEnProceso;
+                        if (esReservaPropia)
+                        {
+                            comentario = string.IsNullOrEmpty(reservaVigente.Comentario)
+                                ? EstadoConstants.LabelTuReserva
+                                : reservaVigente.Comentario;
+                        }
+                        else
+                        {
+                            comentario = EstadoConstants.LabelEnProceso;
+                        }
                         targetId = reservaVigente.Id;
                         type = EstadoConstants.TypeReserva;
                     }

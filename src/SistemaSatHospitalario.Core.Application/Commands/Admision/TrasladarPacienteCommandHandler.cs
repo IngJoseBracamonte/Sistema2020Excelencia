@@ -102,13 +102,13 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                         var nuevoDetalle = cuentaActual.AgregarServicio(
                             servicio.Id,
                             descripcionCargo,
-                            precioEstancia,
-                            0, // Honorario
-                            cantidadEstancia,
-                            servicio.TipoServicio,
-                            _currentUserService.UserId,
-                            servicio.LegacyMappingId,
-                            camaAnterior.Id
+                            new ServicioItemPrecios(precioEstancia, 0m, cantidadEstancia),
+                            new DetalleServicioConfig(
+                                UsuarioCargaId: _currentUserService.UserId,
+                                LegacyMappingId: servicio.LegacyMappingId,
+                                AreaClinicaId: camaAnterior.Id,
+                                TipoServicioTexto: servicio.TipoServicio
+                            )
                         );
 
                         await _context.DetallesServicioCuenta.AddAsync(nuevoDetalle, cancellationToken);
@@ -238,13 +238,13 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                     nuevaCuenta.AgregarServicio(
                         servicioId,
                         descripcionCargo,
-                        precioTraslado,
-                        0m, // Honorario
-                        1m, // Cantidad
-                        "Servicio",
-                        _currentUserService.UserId,
-                        legacyMappingId,
-                        nuevaCama?.Id
+                        new ServicioItemPrecios(precioTraslado, 0m, 1m),
+                        new DetalleServicioConfig(
+                            UsuarioCargaId: _currentUserService.UserId,
+                            LegacyMappingId: legacyMappingId,
+                            AreaClinicaId: nuevaCama?.Id,
+                            TipoServicioTexto: "Servicio"
+                        )
                     );
                 }
 

@@ -36,10 +36,9 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admin
         public async Task<List<DoctorHonorariaDto>> Handle(GetDoctorHonorariaReportQuery request, CancellationToken cancellationToken)
         {
             var now = DateTime.UtcNow;
-            var startOfMonth = new DateTime(now.Year, now.Month, 1);
+            var startOfMonth = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
 
             var report = await _context.Medicos
-                .Include(m => m.Especialidad)
                 .AsNoTracking()
                 .Select(m => new DoctorHonorariaDto
                 {

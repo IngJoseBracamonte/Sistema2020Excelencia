@@ -2,6 +2,14 @@ using System;
 
 namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
 {
+    public readonly record struct SignosVitales(
+        string TensionArterial,
+        int FrecuenciaCardiaca,
+        int FrecuenciaRespiratoria,
+        decimal Temperatura,
+        int SaturacionO2,
+        int? GlicemiaCapilar);
+
     public class TriageEnfermeria
     {
         public Guid Id { get; private set; }
@@ -27,12 +35,7 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
         public TriageEnfermeria(
             Guid cuentaServicioId, 
             string motivoConsulta, 
-            string tensionArterial, 
-            int frecuenciaCardiaca, 
-            int frecuenciaRespiratoria, 
-            decimal temperatura, 
-            int saturacionO2, 
-            int? glicemiaCapilar, 
+            SignosVitales signos, 
             string usuarioRegistro,
             string? descripcionRapida = null,
             string? descripcionDetallada = null)
@@ -40,12 +43,12 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
             Id = Guid.NewGuid();
             CuentaServicioId = cuentaServicioId;
             MotivoConsulta = motivoConsulta ?? throw new ArgumentNullException(nameof(motivoConsulta));
-            TensionArterial = tensionArterial ?? throw new ArgumentNullException(nameof(tensionArterial));
-            FrecuenciaCardiaca = frecuenciaCardiaca;
-            FrecuenciaRespiratoria = frecuenciaRespiratoria;
-            Temperatura = temperatura;
-            SaturacionO2 = saturacionO2;
-            GlicemiaCapilar = glicemiaCapilar;
+            TensionArterial = signos.TensionArterial ?? throw new ArgumentNullException(nameof(signos));
+            FrecuenciaCardiaca = signos.FrecuenciaCardiaca;
+            FrecuenciaRespiratoria = signos.FrecuenciaRespiratoria;
+            Temperatura = signos.Temperatura;
+            SaturacionO2 = signos.SaturacionO2;
+            GlicemiaCapilar = signos.GlicemiaCapilar;
             FechaRegistro = DateTime.UtcNow;
             // 3FN: poblar la FK si el texto es un GUID válido
             UsuarioRegistroId = Guid.TryParse(usuarioRegistro, out var parsed) ? parsed : (Guid?)null;
@@ -55,23 +58,18 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
 
         public void ActualizarDatos(
             string motivoConsulta, 
-            string tensionArterial, 
-            int frecuenciaCardiaca, 
-            int frecuenciaRespiratoria, 
-            decimal temperatura, 
-            int saturacionO2, 
-            int? glicemiaCapilar, 
+            SignosVitales signos, 
             string usuarioRegistro,
             string? descripcionRapida = null,
             string? descripcionDetallada = null)
         {
             MotivoConsulta = motivoConsulta ?? throw new ArgumentNullException(nameof(motivoConsulta));
-            TensionArterial = tensionArterial ?? throw new ArgumentNullException(nameof(tensionArterial));
-            FrecuenciaCardiaca = frecuenciaCardiaca;
-            FrecuenciaRespiratoria = frecuenciaRespiratoria;
-            Temperatura = temperatura;
-            SaturacionO2 = saturacionO2;
-            GlicemiaCapilar = glicemiaCapilar;
+            TensionArterial = signos.TensionArterial ?? throw new ArgumentNullException(nameof(signos));
+            FrecuenciaCardiaca = signos.FrecuenciaCardiaca;
+            FrecuenciaRespiratoria = signos.FrecuenciaRespiratoria;
+            Temperatura = signos.Temperatura;
+            SaturacionO2 = signos.SaturacionO2;
+            GlicemiaCapilar = signos.GlicemiaCapilar;
             // 3FN: poblar la FK si el texto es un GUID válido
             UsuarioRegistroId = Guid.TryParse(usuarioRegistro, out var parsed) ? parsed : (Guid?)null;
             DescripcionRapida = descripcionRapida;

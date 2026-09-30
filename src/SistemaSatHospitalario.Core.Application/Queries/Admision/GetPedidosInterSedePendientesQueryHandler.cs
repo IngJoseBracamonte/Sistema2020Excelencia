@@ -28,8 +28,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
         {
             // Auto-sincronización de solicitudes quirúrgicas pendientes huérfanas
             var solicitudesQuirofano = await _context.SolicitudesInsumosCirugia
-                .Include(s => s.OrdenCirugia)
-                    .ThenInclude(o => o.Paciente)
+                .Include(s => s.OrdenCirugia.Paciente)
                 .Where(s => s.EstadoSolicitud == EstadoSolicitudInsumoConstants.Pendiente)
                 .ToListAsync(cancellationToken);
 

@@ -30,8 +30,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Inventario
         {
             var query = _context.PagosProveedores
                 .AsNoTracking()
-                .Include(p => p.OrdenCompra)
-                    .ThenInclude(o => o.Proveedor)
+                .Include(p => p.OrdenCompra.Proveedor)
                 .AsQueryable();
 
             if (!string.IsNullOrWhiteSpace(request.Busqueda))

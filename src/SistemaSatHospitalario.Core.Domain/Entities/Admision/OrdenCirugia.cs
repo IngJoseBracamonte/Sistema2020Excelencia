@@ -5,6 +5,16 @@ using SistemaSatHospitalario.Core.Domain.State;
 
 namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
 {
+    public readonly record struct CirugiaConfigParams(
+        DateTime FechaHoraProgramada,
+        string UsuarioCreacion,
+        Guid? AreaClinicaId = null,
+        string SalaQuirofano = "Quirófano 1",
+        string ModalidadAnestesia = "General",
+        bool EsAlquilado = false,
+        decimal PrecioDerechoSalaUsd = 0,
+        Guid? SedeQuirofanoId = null);
+
     /// <summary>
     /// Representa una orden de cirugía programada asociada a una cuenta de paciente.
     /// Gestiona el ciclo de vida completo mediante el Patrón State: agendamiento, ejecución, consumo y cierre.
@@ -72,43 +82,35 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
             string descripcionCirugia,
             decimal precioBaseUsd,
             Guid medicoId,
-            DateTime fechaHoraProgramada,
-            string usuarioCreacion,
-            Guid? areaClinicaId = null,
-            string salaQuirofano = "Quirófano 1",
-            string modalidadAnestesia = "General",
-            bool esAlquilado = false,
-            decimal precioDerechoSalaUsd = 0,
-            Guid? sedeQuirofanoId = null)
+            CirugiaConfigParams config)
         {
             if (string.IsNullOrWhiteSpace(descripcionCirugia))
                 throw new ArgumentException("La descripción de la cirugía es obligatoria.", nameof(descripcionCirugia));
             if (precioBaseUsd < 0)
                 throw new ArgumentException("El precio base no puede ser negativo.", nameof(precioBaseUsd));
-            if (precioDerechoSalaUsd < 0)
-                throw new ArgumentException("El derecho de sala no puede ser negativo.", nameof(precioDerechoSalaUsd));
+            if (config.PrecioDerechoSalaUsd < 0)
+                throw new ArgumentException("El derecho de sala no puede ser negativo.", nameof(config));
             if (medicoId == Guid.Empty)
                 throw new ArgumentException("El médico cirujano es obligatorio.", nameof(medicoId));
-            if (string.IsNullOrWhiteSpace(usuarioCreacion))
-                throw new ArgumentException("El usuario de creación es obligatorio.", nameof(usuarioCreacion));
+            if (string.IsNullOrWhiteSpace(config.UsuarioCreacion))
+                throw new ArgumentException("El usuario de creación es obligatorio.", nameof(config));
 
             Id = Guid.NewGuid();
             CuentaServicioId = cuentaServicioId;
             PacienteId = pacienteId;
-            AreaClinicaId = areaClinicaId;
-            SedeQuirofanoId = sedeQuirofanoId;
+            AreaClinicaId = config.AreaClinicaId;
+            SedeQuirofanoId = config.SedeQuirofanoId;
             DescripcionCirugia = descripcionCirugia.Trim();
             PrecioBaseUsd = precioBaseUsd;
-            PrecioDerechoSalaUsd = precioDerechoSalaUsd;
+            PrecioDerechoSalaUsd = config.PrecioDerechoSalaUsd;
             MedicoId = medicoId;
-            FechaHoraProgramada = fechaHoraProgramada;
-            SalaQuirofano = string.IsNullOrWhiteSpace(salaQuirofano) ? "Quirófano 1" : salaQuirofano.Trim();
-            ModalidadAnestesia = string.IsNullOrWhiteSpace(modalidadAnestesia) ? "General" : modalidadAnestesia.Trim();
-            EsAlquilado = esAlquilado;
+            FechaHoraProgramada = config.FechaHoraProgramada;
+            SalaQuirofano = string.IsNullOrWhiteSpace(config.SalaQuirofano) ? "Quirófano 1" : config.SalaQuirofano.Trim();
+            ModalidadAnestesia = string.IsNullOrWhiteSpace(config.ModalidadAnestesia) ? "General" : config.ModalidadAnestesia.Trim();
+            EsAlquilado = config.EsAlquilado;
             Estado = EstadoCirugiaConstants.Programada;
             FechaCreacion = DateTime.UtcNow;
-            // 3FN: poblar la FK si el texto es un GUID válido
-            UsuarioCreacionId = Guid.TryParse(usuarioCreacion, out var parsed) ? parsed : (Guid?)null;
+            UsuarioCreacionId = Guid.TryParse(config.UsuarioCreacion, out var parsed) ? parsed : (Guid?)null;
             _currentState = new ProgramadaState();
         }
 

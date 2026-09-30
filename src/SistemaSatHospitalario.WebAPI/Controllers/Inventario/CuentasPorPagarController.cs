@@ -18,12 +18,10 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Inventario
     public class CuentasPorPagarController : ControllerBase
     {
         private readonly IMediator _mediator;
-        private readonly ILogger<CuentasPorPagarController> _logger;
-
-        public CuentasPorPagarController(IMediator mediator, ILogger<CuentasPorPagarController> logger)
+ 
+        public CuentasPorPagarController(IMediator mediator)
         {
             _mediator = mediator;
-            _logger = logger;
         }
 
         [HttpGet("ordenes")]

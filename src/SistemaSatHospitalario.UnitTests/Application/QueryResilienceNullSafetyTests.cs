@@ -76,8 +76,10 @@ namespace SistemaSatHospitalario.UnitTests.Application
                 descripcionCirugia: "Cirugía de Emergencia",
                 precioBaseUsd: 100m,
                 medicoId: Guid.NewGuid(),
-                fechaHoraProgramada: DateTime.UtcNow,
-                usuarioCreacion: "admin"
+                config: new CirugiaConfigParams(
+                    FechaHoraProgramada: DateTime.UtcNow,
+                    UsuarioCreacion: "admin"
+                )
             );
             // orden.Paciente y orden.Medico y orden.CuentaServicio son null
 

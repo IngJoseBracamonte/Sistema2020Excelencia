@@ -67,7 +67,6 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 request.Role.Contains("Admin", StringComparison.OrdinalIgnoreCase))
             {
                 response.Citas = await _context.CitasMedicas
-                    .Include(c => c.Medico)
                     .Where(c => c.HoraPautada >= targetDate && c.HoraPautada < nextDate)
                     .Select(c => new AppointmentValidationDto
                     {

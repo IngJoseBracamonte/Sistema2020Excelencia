@@ -29,9 +29,17 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             }
 
             // Si no se especifica clasificación, determinar por contexto de sede (Cirugía -> Quirófano, Resto -> Cama)
-            var clasificacionId = request.ClasificacionId.HasValue && request.ClasificacionId.Value != Guid.Empty
-                ? request.ClasificacionId.Value
-                : (request.SedeId == SeedConstants.SedeId_Cirugia ? SeedConstants.ClasificacionId_Quirofano : SeedConstants.ClasificacionId_Cama);
+            Guid clasificacionId;
+            if (request.ClasificacionId.HasValue && request.ClasificacionId.Value != Guid.Empty)
+            {
+                clasificacionId = request.ClasificacionId.Value;
+            }
+            else
+            {
+                clasificacionId = request.SedeId == SeedConstants.SedeId_Cirugia
+                    ? SeedConstants.ClasificacionId_Quirofano
+                    : SeedConstants.ClasificacionId_Cama;
+            }
 
             var entity = new AreaClinica(
                 request.SedeId,

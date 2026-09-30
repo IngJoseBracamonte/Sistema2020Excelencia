@@ -32,10 +32,8 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
             
             // 1. Obtener todas las citas del día con sus relaciones base
             var citas = await _context.CitasMedicas
-                .Include(c => c.Medico)
-                    .ThenInclude(m => m.Especialidad)
-                .Include(c => c.CuentaServicio)
-                    .ThenInclude(cs => cs.TipoIngresoNav)
+                .Include(c => c.Medico.Especialidad)
+                .Include(c => c.CuentaServicio.TipoIngresoNav)
                 .Where(c => c.HoraPautada.Date == date)
                 .OrderBy(c => c.HoraPautada)
                 .ToListAsync(cancellationToken);

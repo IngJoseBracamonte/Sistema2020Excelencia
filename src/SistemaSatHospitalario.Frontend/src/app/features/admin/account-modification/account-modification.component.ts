@@ -184,14 +184,23 @@ export class AccountModificationComponent implements OnInit {
     this.foundPatients.set([]);
   }
 
-  updatePriceEdit(detailId: string, field: 'precio' | 'honorario', value: number) {
+  public parseNumeric(value: any, defaultValue: number = 0): number {
+    if (value === null || value === undefined) return defaultValue;
+    if (typeof value === 'number') return Number.isNaN(value) ? defaultValue : value;
+    const str = String(value).trim().replace(',', '.');
+    const parsed = Number.parseFloat(str);
+    return Number.isNaN(parsed) ? defaultValue : parsed;
+  }
+
+  updatePriceEdit(detailId: string, field: 'precio' | 'honorario', value: any) {
+    const numericVal = Math.max(0, this.parseNumeric(value, 0));
     this.editedPrices.update(prev => {
       const current = prev[detailId] || { precio: 0, honorario: 0 };
       return {
         ...prev,
         [detailId]: {
           ...current,
-          [field]: Math.max(0, value)
+          [field]: numericVal
         }
       };
     });
@@ -212,12 +221,16 @@ export class AccountModificationComponent implements OnInit {
       const orig = account.detalles.find(d => d.id === detailId);
       if (orig) {
         const edited = edits[detailId];
-        if (edited && (edited.precio !== orig.precio || edited.honorario !== orig.honorario)) {
-          correccionesPrecios.push({
-            detalleId: detailId,
-            nuevoPrecio: edited.precio,
-            nuevoHonorario: edited.honorario
-          });
+        if (edited) {
+          const precioSanitizado = this.parseNumeric(edited.precio, orig.precio);
+          const honorarioSanitizado = this.parseNumeric(edited.honorario, orig.honorario);
+          if (precioSanitizado !== orig.precio || honorarioSanitizado !== orig.honorario) {
+            correccionesPrecios.push({
+              detalleId: detailId,
+              nuevoPrecio: precioSanitizado,
+              nuevoHonorario: honorarioSanitizado
+            });
+          }
         }
       }
     }

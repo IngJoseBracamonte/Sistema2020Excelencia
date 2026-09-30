@@ -131,14 +131,7 @@ namespace SistemaSatHospitalario.UnitTests.Application
             Assert.NotNull(result);
             Assert.Equal(cuentaId, result.CuentaId);
             _mockInventoryService.Verify(i => i.DeductInventoryForServiceDetailAsync(
-                It.IsAny<Guid>(),
-                It.IsAny<Guid>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                1m,
-                It.IsAny<Guid?>(),
-                cuentaId,
-                sedeId,
+                It.Is<DeductServiceContext>(ctx => ctx.CantidadServicio == 1m && ctx.CuentaId == cuentaId && ctx.SedeId == sedeId),
                 It.IsAny<CancellationToken>()
             ), Times.Once);
         }
@@ -216,14 +209,7 @@ namespace SistemaSatHospitalario.UnitTests.Application
             // Assert
             Assert.NotNull(result);
             _mockInventoryService.Verify(i => i.DeductInventoryForServiceDetailAsync(
-                It.IsAny<Guid>(),
-                It.IsAny<Guid>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                2m,
-                It.IsAny<Guid?>(),
-                cuentaId,
-                exactSedeId, // Debe coincidir exactamente con el SedeId enviado
+                It.Is<DeductServiceContext>(ctx => ctx.CantidadServicio == 2m && ctx.CuentaId == cuentaId && ctx.SedeId == exactSedeId),
                 It.IsAny<CancellationToken>()
             ), Times.Once);
         }

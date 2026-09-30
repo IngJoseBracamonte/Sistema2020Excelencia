@@ -164,13 +164,13 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 var nuevoDetalle = cuenta.AgregarServicio(
                     servicioId,
                     descripcionCargo,
-                    request.MontoACobrarUsd,
-                    0, // Honorario médico base
-                    1, // Cantidad
-                    servicioCatalogo?.TipoServicio ?? "Hospitalario",
-                    _currentUserService.UserId,
-                    servicioCatalogo?.LegacyMappingId,
-                    camaDestino.Id
+                    new ServicioItemPrecios(request.MontoACobrarUsd, 0m, 1m),
+                    new DetalleServicioConfig(
+                        UsuarioCargaId: _currentUserService.UserId,
+                        LegacyMappingId: servicioCatalogo?.LegacyMappingId,
+                        AreaClinicaId: camaDestino.Id,
+                        TipoServicioTexto: servicioCatalogo?.TipoServicio ?? "Hospitalario"
+                    )
                 );
 
                 await _context.DetallesServicioCuenta.AddAsync(nuevoDetalle, cancellationToken);

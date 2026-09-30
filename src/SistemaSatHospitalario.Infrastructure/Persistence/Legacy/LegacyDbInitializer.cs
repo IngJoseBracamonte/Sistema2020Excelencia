@@ -61,8 +61,6 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Legacy
                     await cmd.ExecuteNonQueryAsync();
                 }
 
-                // await _context.Database.MigrateAsync();
-                
                 // Self-healing: Ensure Direccion column exists in datospersonales table
                 try
                 {
@@ -190,7 +188,7 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Legacy
                 // Extraemos info de host para el log de error
                 var builder = new MySqlConnectionStringBuilder(conStr);
                 _logger.LogCritical(ex, "ERROR CRÍTICO: No se pudo inicializar la base de datos Legacy en {Host}:{Port}.", builder.Server, builder.Port);
-                throw new Exception($"Fallo crítico al inicializar la conexión Legacy ({builder.Server}): {ex.Message}", ex);
+                throw new InvalidOperationException($"Fallo crítico al inicializar la conexión Legacy ({builder.Server}): {ex.Message}", ex);
             }
         }
 
@@ -216,7 +214,7 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Legacy
             cmd.CommandText = $"CREATE DATABASE IF NOT EXISTS `{databaseName}` CHARACTER SET utf8mb4;"; // NOSONAR csharpsquid:S2077
             await cmd.ExecuteNonQueryAsync();
             
-            _logger.LogInformation($"Base de datos `{databaseName}` verificada/creada.");
+            _logger.LogInformation("Base de datos `{DatabaseName}` verificada/creada.", databaseName);
         }
     }
 }

@@ -98,12 +98,16 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
             CuentaPrincipalId = cuentaPrincipalId;
         }
 
-        public DetalleServicioCuenta AgregarServicio(Guid servicioId, string descripcion, decimal precio, decimal honorario, decimal cantidad, string tipoServicio, Guid? usuarioAuditoriaId, string? legacyMappingId = null, Guid? areaClinicaId = null, int? tipoServicioId = null)
+        public DetalleServicioCuenta AgregarServicio(
+            Guid servicioId,
+            string descripcion,
+            ServicioItemPrecios precios,
+            DetalleServicioConfig config = default)
         {
             if (EstadoId != EstadoCuentaConstants.AbiertaId)
                 throw new InvalidOperationException("No se pueden agregar servicios a una cuenta que no está abierta.");
 
-            int resolvedTipoServicioId = tipoServicioId ?? (tipoServicio?.ToUpperInvariant() switch
+            int resolvedTipoServicioId = config.TipoServicioId ?? (config.TipoServicioTexto?.ToUpperInvariant() switch
             {
                 "MEDICO" or "CONSULTA" => Constants.TipoServicioConstants.Medico,
                 "LABORATORIO" => Constants.TipoServicioConstants.Laboratorio,
@@ -113,7 +117,8 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
                 _ => Constants.TipoServicioConstants.Insumo
             });
 
-            var detalle = new DetalleServicioCuenta(Id, servicioId, descripcion, precio, honorario, cantidad, tipoServicio, legacyMappingId, areaClinicaId, null, resolvedTipoServicioId, usuarioAuditoriaId);
+            var resolvedConfig = config with { TipoServicioId = resolvedTipoServicioId };
+            var detalle = new DetalleServicioCuenta(Id, servicioId, descripcion, precios, resolvedConfig);
             _detalles.Add(detalle);
             return detalle;
         }

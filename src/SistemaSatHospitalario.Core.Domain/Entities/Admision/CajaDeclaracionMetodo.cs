@@ -2,6 +2,14 @@ using System;
 
 namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
 {
+    public readonly record struct CajaDeclaracionMontos(
+        decimal MontoIngresado,
+        decimal MontoVueltos,
+        decimal MontoEsperadoIngreso,
+        decimal MontoEsperadoVueltos,
+        decimal DiferenciaOriginal,
+        decimal DiferenciaBase);
+
     public class CajaDeclaracionMetodo
     {
         public Guid Id { get; private set; }
@@ -22,12 +30,7 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
         public CajaDeclaracionMetodo(
             Guid cajaDiariaId,
             Guid metodoPagoId,
-            decimal montoIngresado,
-            decimal montoVueltos,
-            decimal montoEsperadoIngreso,
-            decimal montoEsperadoVueltos,
-            decimal diferenciaOriginal,
-            decimal diferenciaBase)
+            CajaDeclaracionMontos montos)
         {
             if (cajaDiariaId == Guid.Empty) throw new ArgumentException("La caja es requerida.", nameof(cajaDiariaId));
             if (metodoPagoId == Guid.Empty) throw new ArgumentException("El método de pago es requerido.", nameof(metodoPagoId));
@@ -35,12 +38,12 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
             Id = Guid.NewGuid();
             CajaDiariaId = cajaDiariaId;
             MetodoPagoId = metodoPagoId;
-            MontoIngresado = montoIngresado;
-            MontoVueltos = montoVueltos;
-            MontoEsperadoIngreso = montoEsperadoIngreso;
-            MontoEsperadoVueltos = montoEsperadoVueltos;
-            DiferenciaOriginal = diferenciaOriginal;
-            DiferenciaBase = diferenciaBase;
+            MontoIngresado = montos.MontoIngresado;
+            MontoVueltos = montos.MontoVueltos;
+            MontoEsperadoIngreso = montos.MontoEsperadoIngreso;
+            MontoEsperadoVueltos = montos.MontoEsperadoVueltos;
+            DiferenciaOriginal = montos.DiferenciaOriginal;
+            DiferenciaBase = montos.DiferenciaBase;
         }
     }
 }

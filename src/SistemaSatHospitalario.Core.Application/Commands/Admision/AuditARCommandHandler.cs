@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using MediatR;
@@ -24,7 +25,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 .FirstOrDefaultAsync(x => x.Id == request.ArId, cancellationToken);
 
             if (ar == null)
-                throw new Exception("La cuenta por cobrar no existe.");
+                throw new KeyNotFoundException("La cuenta por cobrar no existe.");
 
             ar.MarcarComoAuditada(_currentUserService.UserId);
             
