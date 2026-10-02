@@ -23,6 +23,7 @@ export abstract class BasePricedItem {
   medicoInterpreteId?: string;
   sugerenciasIds?: string[];
   honorariosMedicos?: { medicoId: string; medicoNombre?: string; honorario: number }[];
+  recetaInsumos?: { insumoId: string; cantidad: number; unidadMedidaConsumo: string }[];
 
   // Campos generales de precio base
   precioBaseUsd?: number;
@@ -101,6 +102,7 @@ export abstract class BasePricedItem {
     this.esServicioInforme = data.esServicioInforme ?? data.EsServicioInforme ?? false;
     this.sugerenciasIds = data.sugerenciasIds ?? data.SugerenciasIds ?? [];
     this.honorariosMedicos = data.honorariosMedicos || data.HonorariosMedicos || [];
+    this.recetaInsumos = data.recetaInsumos || data.RecetaInsumos || [];
 
     // Precio base USD (campo específico de servicios con precio base distinto al honorario)
     this.precioBaseUsd = data.precioBaseUsd ?? data.PrecioBaseUsd;

@@ -97,11 +97,9 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             {
                 foreach (var r in recetaItems)
                 {
-                    if (Enum.TryParse<UnidadMedidaEnum>(r.UnidadMedidaConsumo, true, out var uom))
-                    {
-                        var receta = new ServicioInsumoReceta(item.Id, r.InsumoId, r.Cantidad, uom);
-                        _context.ServiciosInsumoRecetas.Add(receta);
-                    }
+                    var uom = UnidadMedidaConstants.ParseToEnum(r.UnidadMedidaConsumo);
+                    var receta = new ServicioInsumoReceta(item.Id, r.InsumoId, r.Cantidad, uom);
+                    _context.ServiciosInsumoRecetas.Add(receta);
                 }
             }
 

@@ -8,9 +8,11 @@ import { CatalogHonorariosHandler } from '../handlers/catalog-honorarios.handler
 import { CatalogSugerenciasHandler } from '../handlers/catalog-sugerencias.handler';
 import { getTipoColor, formatAndSanitizeCatalogItem, MedicoOption, CatalogEditorType } from '../models/catalog-edit.models';
 import { Insumo } from '../../../../core/models/inventory.model';
+import { AlertCircle, Check, X, Save, Loader2 } from 'lucide-angular';
 
 @Directive()
 export abstract class BaseCatalogEditComponent {
+  public readonly baseIcons = { AlertCircle, Check, X, Save, Loader2 } as const;
   // ── Inputs & Models ────────────────────────────────────────────────────────
   public readonly itemId = input<string | null>(null);
   public readonly isEditing = model<boolean>(false);
@@ -51,6 +53,8 @@ export abstract class BaseCatalogEditComponent {
 
   // ── Base Form Signals ───────────────────────────────────────────────────
   public readonly isSaving = signal<boolean>(false);
+  public readonly errorMessage = signal<string | null>(null);
+  public readonly successMessage = signal<string | null>(null);
   public readonly currentItem = signal<CatalogItem | null>(null);
 
   public readonly nombre = signal<string>('');
@@ -89,6 +93,8 @@ export abstract class BaseCatalogEditComponent {
     this.precioBaseUsd.set(0);
     this.honorarioBase.set(0);
     this.activo.set(true);
+    this.errorMessage.set(null);
+    this.successMessage.set(null);
     this.currentItem.set(null);
     this.bomHandler.reset();
     this.honorariosHandler.reset();
@@ -244,23 +250,65 @@ export abstract class BaseCatalogEditComponent {
   }
 
   public save(): void {
-    if (!this.nombre() || !this.codigo() || this.precioBaseUsd() <= 0) return;
+    this.errorMessage.set(null);
+    this.successMessage.set(null);
+
+    const nom = (this.nombre() || '').trim();
+    const cod = (this.codigo() || '').trim();
+    const precio = Number(this.precioBaseUsd());
+
+    if (!nom) {
+      this.errorMessage.set('El nombre o descripción es obligatorio.');
+      return;
+    }
+    if (!cod) {
+      this.errorMessage.set('El código del ítem es obligatorio.');
+      return;
+    }
+    if (Number.isNaN(precio) || precio <= 0) {
+      this.errorMessage.set('El precio base en USD debe ser mayor a 0.00.');
+      return;
+    }
+
     this.isSaving.set(true);
 
     const payload = this.getItemPayload();
     const itemData = formatAndSanitizeCatalogItem(payload, this.catalogType);
 
     if (this.isEditing() && this.itemId()) {
-      this.catalogService.updateItem(this.itemId()!, itemData as CatalogItem).subscribe({
+      this.catalogService.updateItem(this.itemId()!, itemData as unknown as CatalogItem).subscribe({
         next: () => this.saveRecipeAndFinish(this.itemId()!),
-        error: () => { this.isSaving.set(false); console.error(`Error updating ${this.catalogType} item`); }
+        error: (err: any) => {
+          this.isSaving.set(false);
+          const msg = this.extractErrorMessage(err, `Error al actualizar el ${this.catalogType.toLowerCase()}`);
+          this.errorMessage.set(msg);
+          console.error(`Error updating ${this.catalogType} item:`, err);
+        }
       });
     } else {
       this.catalogService.createItem(itemData).subscribe({
         next: (newId: string) => this.saveRecipeAndFinish(newId),
-        error: () => { this.isSaving.set(false); console.error(`Error creating ${this.catalogType} item`); }
+        error: (err: any) => {
+          this.isSaving.set(false);
+          const msg = this.extractErrorMessage(err, `Error al crear el ${this.catalogType.toLowerCase()}`);
+          this.errorMessage.set(msg);
+          console.error(`Error creating ${this.catalogType} item:`, err);
+        }
       });
     }
+  }
+
+  protected extractErrorMessage(err: any, fallback: string): string {
+    if (!err) return fallback;
+    if (typeof err === 'string') return err;
+    if (err.error?.message) return err.error.message;
+    if (err.error?.Message) return err.error.Message;
+    if (err.error?.error && typeof err.error.error === 'string') {
+      return `${err.error.message ? err.error.message + ': ' : ''}${err.error.error}`;
+    }
+    if (typeof err.error === 'string') return err.error;
+    if (err.message) return err.message;
+    return fallback;
   }
 
   protected saveRecipeAndFinish(id: string): void {

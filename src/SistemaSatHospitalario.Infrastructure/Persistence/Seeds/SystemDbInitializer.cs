@@ -123,7 +123,9 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
 
                     await _context.Database.ExecuteSqlRawAsync(@"
                         ALTER TABLE ServiciosClinicos 
-                            MODIFY COLUMN TipoServicio longtext NULL DEFAULT NULL;
+                            MODIFY COLUMN TipoServicio longtext NULL DEFAULT NULL,
+                            MODIFY COLUMN Activo tinyint(1) NOT NULL DEFAULT 1,
+                            MODIFY COLUMN Category int NOT NULL DEFAULT 0;
                     ");
 
                     await _context.Database.ExecuteSqlRawAsync(@"

@@ -23,6 +23,7 @@ export interface CatalogItemPayload {
   honorariosMedicos: { medicoId: string; honorario: number }[];
   sugerenciasIds: string[];
   requiereInventario: boolean;
+  recetaInsumos: { insumoId: string; cantidad: number; unidadMedidaConsumo: string }[];
   [key: string]: any;
 }
 
@@ -54,7 +55,12 @@ export function formatAndSanitizeCatalogItem(raw: {
       honorario: Math.max(0, Number(h.honorario ?? h.honorarioUsd ?? 0) || 0)
     })),
     sugerenciasIds: (raw.sugerenciasIds || []).filter((id: any) => !!id),
-    requiereInventario: (raw.bomLines?.length ?? 0) > 0 || Boolean(raw.requiereInventario)
+    requiereInventario: (raw.bomLines?.length ?? 0) > 0 || Boolean(raw.requiereInventario),
+    recetaInsumos: (raw.bomLines || []).map((b: any) => ({
+      insumoId: b.insumoId,
+      cantidad: Math.max(0.01, Number(b.cantidad) || 1),
+      unidadMedidaConsumo: (b.unidadMedida || 'UNIDAD').trim()
+    }))
   };
 }
 

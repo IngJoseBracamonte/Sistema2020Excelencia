@@ -124,9 +124,8 @@ export class EditServicioComponent extends BaseCatalogEditComponent implements O
   }
 
   public override save(): void {
-    if (!this.nombre() || !this.codigo() || this.precioBaseUsd() <= 0) return;
     if (this.isPriceLessThanHonorarium()) {
-      alert(`El precio base del informe ($${this.precioBaseUsd()}) no puede ser inferior al honorario del médico ($${this.honorarioBase()}).`);
+      this.errorMessage.set(`El precio base del informe ($${this.precioBaseUsd()}) no puede ser inferior al honorario del médico ($${this.honorarioBase()}).`);
       return;
     }
     super.save();

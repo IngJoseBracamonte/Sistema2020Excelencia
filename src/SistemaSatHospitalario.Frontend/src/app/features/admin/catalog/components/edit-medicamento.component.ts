@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import {
   LucideAngularModule, X, Save, Loader2, Search, Trash2, Check, Package,
-  Pill, FileText, UserCog, Plus, Layers
+  Pill, FileText, UserCog, Plus, Layers, AlertCircle
 } from 'lucide-angular';
 import { BaseCatalogEditComponent } from './base-catalog-edit.component';
 import { CATALOG_EDITOR_TYPES } from '../models/catalog-edit.models';
@@ -17,7 +17,7 @@ import { CATALOG_EDITOR_TYPES } from '../models/catalog-edit.models';
 export class EditMedicamentoComponent extends BaseCatalogEditComponent implements OnInit {
   protected readonly icons = {
     X, Save, Loader2, Search, Trash2, Check, Package, Pill, FileText,
-    UserCog, Plus, Layers
+    UserCog, Plus, Layers, AlertCircle
   } as const;
 
   protected readonly catalogType = CATALOG_EDITOR_TYPES.MEDICAMENTO;
