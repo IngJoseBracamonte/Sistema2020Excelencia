@@ -48,7 +48,7 @@ export class CatalogService {
     return this.http.delete<boolean>(`${this.apiUrl}/payment-method/${id}`);
   }
 
-  createItem(item: Partial<CatalogItem> | any): Observable<string> {
+  createItem(item: Partial<CatalogItem>): Observable<string> {
     return this.http.post<string>(this.apiUrl, {
       descripcion: item.descripcion,
       codigo: item.codigo,
@@ -68,7 +68,7 @@ export class CatalogService {
     });
   }
 
-  updateItem(id: string, item: Partial<CatalogItem> | any): Observable<boolean> {
+  updateItem(id: string, item: Partial<CatalogItem>): Observable<boolean> {
     return this.http.put<boolean>(this.apiUrl, {
       id,
       descripcion: item.descripcion,
