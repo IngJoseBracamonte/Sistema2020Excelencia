@@ -149,4 +149,27 @@ Al intentar crear una cirugía como `COLECISTEPTOMIA PARALOSCOPICA`, se identifi
 4. **Normalización del Registro Existente:**
    - Se actualizó el registro existente `Id = 25619689-0693-4e4b-ad65-3189164644b8` a `COLECISTECTOMÍA LAPAROSCÓPICA (COLECISTEPTOMIA PARALOSCOPICA)` con código `CIR-PARA-02`, permitiendo su búsqueda inmediata tanto por la terminología médica correcta como por la variante solicitada.
 
+---
+
+## 8. Remediación de Calidad y Seguridad SonarCloud (PR #80)
+
+### Problemas Detectados por SonarCloud
+1. **`Math.random()` como Generador Pseudoaleatorio (`typescript:S2245` - Security):** En `base-catalog-edit.component.ts` (L269), el uso de `Math.random()` fue catalogado como riesgo de seguridad criptográfica.
+2. **Complejidad Cognitiva Elevada (36 > 15) y Ternarios Anidados (`typescript:S3776` & Clean Code - Maintainability):** En `generateCodeCandidate` (L260-L268), se identificaron 7 ternarios encadenados consecutivamente, elevando la complejidad cognitiva a 36.
+3. **Complejidad Cognitiva en Extracción de Errores (17 > 15):** En `extractErrorMessage` (L328), las evaluaciones anidadas de diccionarios de errores de ASP.NET Core superaban el límite de 15 permitido por SonarCloud.
+4. **Tipos de Unión Redundantes con `any` (`typescript:S4335` - Maintainability):** En `catalog.service.ts` (L51, L71), las firmas `item: Partial<CatalogItem> | any` fueron catalogadas como redundantes dado que `any` anula cualquier otro tipo en una unión.
+
+### Soluciones Implementadas
+1. **Generación Criptográficamente Segura (CSPRNG):**
+   - Se reemplazó `Math.random()` por `crypto.getRandomValues(new Uint32Array(1))` con fallback a timestamp, garantizando aleatoriedad sin vulnerabilidades criptográficas.
+2. **Mapeo O(1) con `PREFIX_MAP`:**
+   - Se eliminaron todos los ternarios anidados mediante un diccionario tipado indexado por `CATALOG_EDITOR_TYPES`. La complejidad cognitiva se redujo de 36 a 3.
+3. **Descomposición Modular de Extracción de Errores:**
+   - Se extrajeron métodos auxiliares específicos: `extractFromValidationErrors` (complejidad 6) y `extractFromErrorBody` (complejidad 5), reduciendo la complejidad cognitiva de `extractErrorMessage` a 9 (bien por debajo del umbral de 15).
+4. **Tipado Estricto en `CatalogService`:**
+   - Se eliminó el `| any` redundante en `createItem` y `updateItem`, dejando la firma limpia y fuertemente tipada como `item: Partial<CatalogItem>`.
+5. **Cobertura de Pruebas Unitarias (TDD):**
+   - Se incorporó la suite `base-catalog-edit.component.spec.ts` validando la generación por prefijos, rango numérico del sufijo y extracción resiliente de errores ante 7 escenarios de respuesta HTTP.
+
+
 

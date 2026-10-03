@@ -6,7 +6,7 @@ import { BillingFacadeService } from '../../../../core/services/billing-facade.s
 import { CatalogBOMHandler } from '../handlers/catalog-bom.handler';
 import { CatalogHonorariosHandler } from '../handlers/catalog-honorarios.handler';
 import { CatalogSugerenciasHandler } from '../handlers/catalog-sugerencias.handler';
-import { getTipoColor, formatAndSanitizeCatalogItem, MedicoOption, CatalogEditorType } from '../models/catalog-edit.models';
+import { getTipoColor, formatAndSanitizeCatalogItem, MedicoOption, CatalogEditorType, CATALOG_EDITOR_TYPES } from '../models/catalog-edit.models';
 import { Insumo } from '../../../../core/models/inventory.model';
 import { AlertCircle, Check, X, Save, Loader2 } from 'lucide-angular';
 
@@ -257,16 +257,26 @@ export abstract class BaseCatalogEditComponent {
     return Number.isNaN(parsed) ? defaultValue : parsed;
   }
 
+  private static readonly PREFIX_MAP: Record<string, string> = {
+    [CATALOG_EDITOR_TYPES.CIRUGIA]: 'CIR',
+    [CATALOG_EDITOR_TYPES.CONSULTA]: 'CONS',
+    [CATALOG_EDITOR_TYPES.LABORATORIO]: 'LAB',
+    [CATALOG_EDITOR_TYPES.TOMOGRAFIA]: 'TOMO',
+    [CATALOG_EDITOR_TYPES.RX]: 'RX',
+    [CATALOG_EDITOR_TYPES.MEDICAMENTO]: 'MED',
+    [CATALOG_EDITOR_TYPES.PROCEDIMIENTO]: 'PROC',
+    [CATALOG_EDITOR_TYPES.HOSPITALARIO]: 'HOSP'
+  };
+
   public generateCodeCandidate(): string {
-    const prefix = this.catalogType === 'CIRUGIA' ? 'CIR' :
-                   this.catalogType === 'CONSULTA' ? 'CONS' :
-                   this.catalogType === 'LABORATORIO' ? 'LAB' :
-                   this.catalogType === 'TOMOGRAFIA' ? 'TOMO' :
-                   this.catalogType === 'RX' ? 'RX' :
-                   this.catalogType === 'MEDICAMENTO' ? 'MED' :
-                   this.catalogType === 'PROCEDIMIENTO' ? 'PROC' :
-                   this.catalogType === 'HOSPITALARIO' ? 'HOSP' : 'SRV';
-    const randomSuffix = Math.floor(1000 + Math.random() * 9000);
+    const prefix = BaseCatalogEditComponent.PREFIX_MAP[this.catalogType] ?? 'SRV';
+    const buffer = new Uint32Array(1);
+    if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+      crypto.getRandomValues(buffer);
+    } else {
+      buffer[0] = Date.now() & 0xffffffff;
+    }
+    const randomSuffix = 1000 + (buffer[0] % 9000);
     return `${prefix}-${randomSuffix}`;
   }
 
@@ -325,24 +335,50 @@ export abstract class BaseCatalogEditComponent {
     }
   }
 
+  private extractFromValidationErrors(errors: unknown): string | null {
+    if (!errors || typeof errors !== 'object') {
+      return null;
+    }
+    const entries = Object.entries(errors as Record<string, unknown>);
+    if (entries.length === 0) {
+      return null;
+    }
+    const firstList = entries[0][1];
+    if (Array.isArray(firstList) && firstList.length > 0 && typeof firstList[0] === 'string') {
+      return firstList[0];
+    }
+    return null;
+  }
+
+  private extractFromErrorBody(errBody: Record<string, unknown>): string | null {
+    const direct = errBody['message'] ?? errBody['Message'] ?? errBody['detail'] ?? errBody['title'];
+    if (typeof direct === 'string' && direct.trim().length > 0) {
+      return direct.trim();
+    }
+    const validation = this.extractFromValidationErrors(errBody['errors']);
+    if (validation) {
+      return validation;
+    }
+    if (typeof errBody['error'] === 'string' && errBody['error'].trim().length > 0) {
+      return errBody['error'].trim();
+    }
+    return null;
+  }
+
   protected extractErrorMessage(err: any, fallback: string): string {
     if (!err) return fallback;
     if (typeof err === 'string') return err;
-    if (err.error?.message) return err.error.message;
-    if (err.error?.Message) return err.error.Message;
-    if (err.error?.detail) return err.error.detail;
-    if (err.error?.title) return err.error.title;
-    if (err.error?.errors && typeof err.error.errors === 'object') {
-      const firstKey = Object.keys(err.error.errors)[0];
-      if (firstKey && Array.isArray(err.error.errors[firstKey]) && err.error.errors[firstKey].length > 0) {
-        return err.error.errors[firstKey][0];
-      }
-    }
-    if (err.error?.error && typeof err.error.error === 'string') {
-      return `${err.error.message ? err.error.message + ': ' : ''}${err.error.error}`;
-    }
     if (typeof err.error === 'string') return err.error;
-    if (err.message) return err.message;
+
+    if (err.error && typeof err.error === 'object') {
+      const extracted = this.extractFromErrorBody(err.error as Record<string, unknown>);
+      if (extracted) return extracted;
+    }
+
+    if (typeof err.message === 'string' && err.message.trim().length > 0) {
+      return err.message.trim();
+    }
+
     return fallback;
   }
 
