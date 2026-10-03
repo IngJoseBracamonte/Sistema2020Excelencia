@@ -296,7 +296,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
             return result;
         }
 
-        private static string ResolveEditorType(string? rawTipo, bool esLegacy)
+        public static string ResolveEditorType(string? rawTipo, bool esLegacy)
         {
             if (esLegacy) return TipoLaboratorioConst;
             if (string.IsNullOrWhiteSpace(rawTipo)) return TipoServicioConst;
@@ -326,13 +326,20 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 case "ANALISIS":
                     return TipoLaboratorioConst;
 
+                case "RX":
+                case "RAYOSX":
+                case "RAYOS X":
+                case "RADIOGRAFIA":
+                case "RADIOGRAFÍAS":
+                    return "RX";
+
                 case "TOMOGRAFIA":
                 case "TOMO":
-                case "RX":
-                case "RADIOGRAFIA":
+                case "TOMOGRAFÍA":
                 case "IMAGEN":
                 case "ECO":
                 case "ECOGRAFIA":
+                case "ECOGRAFÍA":
                 case "ULTRASONIDO":
                 case "RESONANCIA":
                 case "ESTUDIO":
@@ -356,8 +363,17 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 case "PABELLON":
                     return "CIRUGIA";
 
+                case "PROCEDIMIENTO":
+                case "PROCEDIMIENTOS":
+                case "CURACION":
+                case "CURACIONES":
+                case "TERAPIA":
+                case "REHABILITACION":
+                    return "PROCEDIMIENTO";
+
                 case "HOSPITALARIO":
                 case "HOSPITALIZACION":
+                case "HOSPITALIZACIÓN":
                 case "EMERGENCIA":
                 case "UCI":
                 case "TRASLADO":

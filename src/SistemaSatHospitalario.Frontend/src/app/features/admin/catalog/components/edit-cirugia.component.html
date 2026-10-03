@@ -18,6 +18,23 @@
 
     <!-- Body -->
     <div class="flex-1 overflow-y-auto p-6">
+      <!-- Feedback Contextual Dentro del Modal (Regla 16) -->
+      @if (errorMessage()) {
+        <div class="mb-5 p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-sm flex items-center gap-3 animate-fade-in shadow-lg">
+          <lucide-icon [img]="baseIcons.AlertCircle" [size]="20" class="text-rose-400 shrink-0" />
+          <span class="flex-1 font-medium">{{ errorMessage() }}</span>
+          <button type="button" (click)="errorMessage.set(null)" class="text-rose-400 hover:text-rose-200 transition-colors p-1" aria-label="Cerrar notificación de error">
+            <lucide-icon [img]="baseIcons.X" [size]="16" />
+          </button>
+        </div>
+      }
+      @if (successMessage()) {
+        <div class="mb-5 p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-sm flex items-center gap-3 animate-fade-in shadow-lg">
+          <lucide-icon [img]="baseIcons.Check" [size]="20" class="text-emerald-400 shrink-0" />
+          <span class="flex-1 font-medium">{{ successMessage() }}</span>
+        </div>
+      }
+
       <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
         <!-- Main Form (3/4) -->
         <section class="lg:col-span-3 space-y-6">
@@ -33,8 +50,13 @@
                 <input aria-label="Ej: Apendicectomía Laparoscópica" type="text" [ngModel]="nombre()" (ngModelChange)="nombre.set($event)" class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-slate-100 placeholder-slate-500 focus:border-red-500 focus:ring-1 focus:ring-red-500 transition" placeholder="Ej: Apendicectomía Laparoscópica" />
               </div>
               <div>
-                <span class="block text-xs font-medium text-slate-400 mb-1.5">Código *</span>
-                <input aria-label="CIR-APP-001" type="text" [ngModel]="codigo()" (ngModelChange)="codigo.set($event)" class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-slate-100 placeholder-slate-500 focus:border-red-500 focus:ring-1 focus:ring-red-500 transition" placeholder="CIR-APP-001" />
+                <div class="flex items-center justify-between mb-1.5">
+                  <span class="block text-xs font-medium text-slate-400">Código</span>
+                  <button type="button" (click)="autoGenerateCode()" class="text-[11px] text-red-400 hover:text-red-300 font-semibold transition-colors flex items-center gap-1 cursor-pointer">
+                    Auto-generar
+                  </button>
+                </div>
+                <input aria-label="Código de la cirugía" type="text" [ngModel]="codigo()" (ngModelChange)="codigo.set($event)" class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-slate-100 placeholder-slate-500 focus:border-red-500 focus:ring-1 focus:ring-red-500 transition uppercase" placeholder="Ej: CIR-COL-001 (o dejar en blanco)" />
               </div>
               <div>
                 <span class="block text-xs font-medium text-slate-400 mb-1.5">Precio Base USD *</span>
@@ -340,7 +362,7 @@
       <button
         type="button"
         (click)="save()"
-        [disabled]="isSaving() || !nombre() || !codigo() || precioBaseUsd() <= 0"
+        [disabled]="isSaving()"
         class="px-5 py-2.5 rounded-lg bg-red-500 text-white hover:bg-red-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-medium flex items-center gap-2"
       >
         @if (isSaving()) {

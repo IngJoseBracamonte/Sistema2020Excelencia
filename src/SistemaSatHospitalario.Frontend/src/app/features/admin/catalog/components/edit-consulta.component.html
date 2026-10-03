@@ -18,6 +18,23 @@
 
     <!-- Body -->
     <div class="flex-1 overflow-y-auto p-6">
+      <!-- Feedback Contextual Dentro del Modal (Regla 16) -->
+      @if (errorMessage()) {
+        <div class="mb-5 p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-sm flex items-center gap-3 animate-fade-in shadow-lg">
+          <lucide-icon [img]="baseIcons.AlertCircle" [size]="20" class="text-rose-400 shrink-0" />
+          <span class="flex-1 font-medium">{{ errorMessage() }}</span>
+          <button type="button" (click)="errorMessage.set(null)" class="text-rose-400 hover:text-rose-200 transition-colors p-1" aria-label="Cerrar notificación de error">
+            <lucide-icon [img]="baseIcons.X" [size]="16" />
+          </button>
+        </div>
+      }
+      @if (successMessage()) {
+        <div class="mb-5 p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-sm flex items-center gap-3 animate-fade-in shadow-lg">
+          <lucide-icon [img]="baseIcons.Check" [size]="20" class="text-emerald-400 shrink-0" />
+          <span class="flex-1 font-medium">{{ successMessage() }}</span>
+        </div>
+      }
+
       <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
         <!-- Main Form (3/4) -->
         <section class="lg:col-span-3 space-y-6">
@@ -340,7 +357,7 @@
       <button
         type="button"
         (click)="save()"
-        [disabled]="isSaving() || !nombre() || !codigo() || precioBaseUsd() <= 0"
+        [disabled]="isSaving()"
         class="px-5 py-2.5 rounded-lg bg-rose-500 text-white hover:bg-rose-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-medium flex items-center gap-2"
       >
         @if (isSaving()) {

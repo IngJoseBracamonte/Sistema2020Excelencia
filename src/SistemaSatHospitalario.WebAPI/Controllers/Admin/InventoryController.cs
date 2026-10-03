@@ -1076,16 +1076,28 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
                 return NotFound(new { Message = "El servicio clínico o el insumo no existen." });
             }
 
-            Enum.TryParse<UnidadMedidaEnum>(dto.UnidadMedidaConsumo ?? insumo.UnidadMedidaNav.Nombre.ToString(), true, out var unidad);
+            var unidad = UnidadMedidaConstants.ParseToEnum(dto.UnidadMedidaConsumo ?? insumo.UnidadMedidaNav?.Nombre);
 
-            var receta = new ServicioInsumoReceta(
-                servicio.Id,
-                insumo.Id,
-                dto.Cantidad,
-                unidad
-            );
+            var existingReceta = await _context.ServiciosInsumoRecetas
+                .FirstOrDefaultAsync(r => r.ServicioClinicoId == servicio.Id && r.InsumoId == insumo.Id, ct);
 
-            _context.ServiciosInsumoRecetas.Add(receta);
+            ServicioInsumoReceta receta;
+            if (existingReceta != null)
+            {
+                existingReceta.ActualizarReceta(dto.Cantidad, unidad);
+                receta = existingReceta;
+            }
+            else
+            {
+                receta = new ServicioInsumoReceta(
+                    servicio.Id,
+                    insumo.Id,
+                    dto.Cantidad,
+                    unidad
+                );
+                _context.ServiciosInsumoRecetas.Add(receta);
+            }
+
             await _context.SaveChangesAsync(ct);
 
             // La navegación UnidadMedidaNav de la receta no está cargada tras SaveChanges;

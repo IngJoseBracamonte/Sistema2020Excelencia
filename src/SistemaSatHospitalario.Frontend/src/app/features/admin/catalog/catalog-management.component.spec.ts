@@ -85,6 +85,7 @@ describe('CatalogManagementComponent (Senior Refactoring - Procesos CRUD y Soft 
       { type: 'CIRUGIA', label: 'Cirugía' },
       { type: 'LABORATORIO', label: 'Laboratorio' },
       { type: 'TOMOGRAFIA', label: 'Tomografía' },
+      { type: 'RX', label: 'Rayos X' },
       { type: 'MEDICAMENTO', label: 'Medicamento' },
       { type: 'PROCEDIMIENTO', label: 'Procedimiento' },
       { type: 'HOSPITALARIO', label: 'Hospitalario' },

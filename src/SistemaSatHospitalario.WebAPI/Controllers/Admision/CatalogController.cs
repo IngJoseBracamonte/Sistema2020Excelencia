@@ -95,16 +95,40 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
         [Authorize(Roles = AuthorizationConstants.AdminRoles)]
         public async Task<ActionResult<Guid>> Create([FromBody] CreateCatalogItemCommand command)
         {
-            var result = await _mediator.Send(command);
-            return Ok(result);
+            try
+            {
+                var result = await _mediator.Send(command);
+                return Ok(result);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error al crear el servicio en el catálogo.");
+                return StatusCode(500, new { message = ex.InnerException?.Message ?? ex.Message });
+            }
         }
 
         [HttpPut]
         [Authorize(Roles = AuthorizationConstants.AdminRoles)]
         public async Task<ActionResult<bool>> Update([FromBody] UpdateCatalogItemCommand command)
         {
-            var result = await _mediator.Send(command);
-            return Ok(result);
+            try
+            {
+                var result = await _mediator.Send(command);
+                return Ok(result);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error al actualizar el servicio en el catálogo.");
+                return StatusCode(500, new { message = ex.InnerException?.Message ?? ex.Message });
+            }
         }
 
         [HttpDelete("{id}")]
@@ -190,14 +214,14 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
 
                 foreach (var ins in dto.Insumos)
                 {
-                    Enum.TryParse<UnidadMedidaEnum>(ins.UnidadMedidaConsumo ?? "UNIDAD", true, out var uom);
+                    var uom = UnidadMedidaConstants.ParseToEnum(ins.UnidadMedidaConsumo);
                     var receta = new ServicioInsumoReceta(servicio.Id, ins.InsumoId, ins.Cantidad, uom);
                     context.ServiciosInsumoRecetas.Add(receta);
                 }
             }
             else if (dto.InsumoId != Guid.Empty)
             {
-                Enum.TryParse<UnidadMedidaEnum>(dto.UnidadMedidaConsumo ?? "UNIDAD", true, out var uom);
+                var uom = UnidadMedidaConstants.ParseToEnum(dto.UnidadMedidaConsumo);
                 var receta = new ServicioInsumoReceta(servicio.Id, dto.InsumoId, dto.Cantidad, uom);
                 context.ServiciosInsumoRecetas.Add(receta);
             }

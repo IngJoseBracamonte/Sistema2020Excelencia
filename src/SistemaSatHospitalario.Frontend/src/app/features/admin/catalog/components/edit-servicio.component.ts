@@ -1,4 +1,4 @@
-import { Component, signal, computed, OnInit } from '@angular/core';
+import { Component, signal, computed, input, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import {
@@ -22,6 +22,8 @@ export class EditServicioComponent extends BaseCatalogEditComponent implements O
   } as const;
 
   protected readonly catalogType = CATALOG_EDITOR_TYPES.SERVICIO;
+
+  public readonly initialTipo = input<string | null>(null);
 
   // Propiedades para Tipo de Servicio, Informes y Validaciones
   public readonly tipoServicioId = signal<number>(1);
@@ -70,13 +72,29 @@ export class EditServicioComponent extends BaseCatalogEditComponent implements O
 
   protected override resetBaseForm(): void {
     super.resetBaseForm();
-    this.tipoServicioId.set(1);
+    const init = this.initialTipo();
+    if (init === 'RX') {
+      this.tipoServicioId.set(3);
+    } else if (init === 'INFORME') {
+      this.tipoServicioId.set(6);
+    } else {
+      this.tipoServicioId.set(1);
+    }
     this.servicioInformeId.set(null);
   }
 
   protected override populateForm(item: CatalogItem): void {
     super.populateForm(item);
-    this.tipoServicioId.set(item.tipoServicioId || (item.esServicioInforme ? 6 : 1));
+    const tipoTarget = (item.editorType || item.tipo || '').toUpperCase();
+    if (tipoTarget === 'RX' || item.tipoServicioId === 3) {
+      this.tipoServicioId.set(3);
+    } else if (item.esServicioInforme || item.tipoServicioId === 6 || tipoTarget === 'INFORME') {
+      this.tipoServicioId.set(6);
+    } else if (item.tipoServicioId) {
+      this.tipoServicioId.set(item.tipoServicioId);
+    } else {
+      this.tipoServicioId.set(1);
+    }
     this.servicioInformeId.set(item.servicioInformeId || null);
   }
 
@@ -124,9 +142,8 @@ export class EditServicioComponent extends BaseCatalogEditComponent implements O
   }
 
   public override save(): void {
-    if (!this.nombre() || !this.codigo() || this.precioBaseUsd() <= 0) return;
     if (this.isPriceLessThanHonorarium()) {
-      alert(`El precio base del informe ($${this.precioBaseUsd()}) no puede ser inferior al honorario del médico ($${this.honorarioBase()}).`);
+      this.errorMessage.set(`El precio base del informe ($${this.precioBaseUsd()}) no puede ser inferior al honorario del médico ($${this.honorarioBase()}).`);
       return;
     }
     super.save();
