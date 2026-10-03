@@ -249,30 +249,57 @@ export abstract class BaseCatalogEditComponent {
     };
   }
 
+  public parseNumeric(val: any, defaultValue: number = 0): number {
+    if (val === null || val === undefined) return defaultValue;
+    if (typeof val === 'number') return Number.isNaN(val) ? defaultValue : val;
+    const str = String(val).trim().replace(',', '.');
+    const parsed = Number.parseFloat(str);
+    return Number.isNaN(parsed) ? defaultValue : parsed;
+  }
+
+  public generateCodeCandidate(): string {
+    const prefix = this.catalogType === 'CIRUGIA' ? 'CIR' :
+                   this.catalogType === 'CONSULTA' ? 'CONS' :
+                   this.catalogType === 'LABORATORIO' ? 'LAB' :
+                   this.catalogType === 'TOMOGRAFIA' ? 'TOMO' :
+                   this.catalogType === 'RX' ? 'RX' :
+                   this.catalogType === 'MEDICAMENTO' ? 'MED' :
+                   this.catalogType === 'PROCEDIMIENTO' ? 'PROC' :
+                   this.catalogType === 'HOSPITALARIO' ? 'HOSP' : 'SRV';
+    const randomSuffix = Math.floor(1000 + Math.random() * 9000);
+    return `${prefix}-${randomSuffix}`;
+  }
+
+  public autoGenerateCode(): void {
+    this.codigo.set(this.generateCodeCandidate());
+  }
+
   public save(): void {
     this.errorMessage.set(null);
     this.successMessage.set(null);
 
     const nom = (this.nombre() || '').trim();
-    const cod = (this.codigo() || '').trim();
-    const precio = Number(this.precioBaseUsd());
+    let cod = (this.codigo() || '').trim().toUpperCase();
+    const precio = this.parseNumeric(this.precioBaseUsd());
 
     if (!nom) {
       this.errorMessage.set('El nombre o descripción es obligatorio.');
       return;
     }
-    if (!cod) {
-      this.errorMessage.set('El código del ítem es obligatorio.');
-      return;
-    }
-    if (Number.isNaN(precio) || precio <= 0) {
+    if (precio <= 0) {
       this.errorMessage.set('El precio base en USD debe ser mayor a 0.00.');
       return;
+    }
+    if (!cod) {
+      cod = this.generateCodeCandidate();
+      this.codigo.set(cod);
     }
 
     this.isSaving.set(true);
 
     const payload = this.getItemPayload();
+    payload.codigo = cod;
+    payload.precioBaseUsd = precio;
     const itemData = formatAndSanitizeCatalogItem(payload, this.catalogType);
 
     if (this.isEditing() && this.itemId()) {
@@ -303,6 +330,14 @@ export abstract class BaseCatalogEditComponent {
     if (typeof err === 'string') return err;
     if (err.error?.message) return err.error.message;
     if (err.error?.Message) return err.error.Message;
+    if (err.error?.detail) return err.error.detail;
+    if (err.error?.title) return err.error.title;
+    if (err.error?.errors && typeof err.error.errors === 'object') {
+      const firstKey = Object.keys(err.error.errors)[0];
+      if (firstKey && Array.isArray(err.error.errors[firstKey]) && err.error.errors[firstKey].length > 0) {
+        return err.error.errors[firstKey][0];
+      }
+    }
     if (err.error?.error && typeof err.error.error === 'string') {
       return `${err.error.message ? err.error.message + ': ' : ''}${err.error.error}`;
     }

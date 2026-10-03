@@ -46,6 +46,7 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
             PrecioBase = precioBase;
             TipoServicio = tipoServicio;
             TipoServicioId = MapearTipoServicioAId(tipoServicio);
+            Category = MapearTipoServicioACategoria(tipoServicio);
             Activo = true;
         }
 
@@ -80,16 +81,35 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
             }
         }
 
-        private static int MapearTipoServicioAId(string tipoServicio)
+        public static int MapearTipoServicioAId(string tipoServicio)
         {
             if (string.IsNullOrWhiteSpace(tipoServicio)) return TipoServicioConstants.Insumo;
             var t = tipoServicio.ToUpperInvariant();
             if (t == "INFORME" || t == "INFORME MEDICO" || t == "INFORME MÉDICO") return TipoServicioConstants.Informe;
-            if (t == "LABORATORIO" || t == "LAB") return TipoServicioConstants.Laboratorio;
-            if (t == "RX") return TipoServicioConstants.RX;
+            if (t == "LABORATORIO" || t == "LAB" || t == "EXAMEN" || t == "PERFIL" || t == "ANALISIS") return TipoServicioConstants.Laboratorio;
+            if (t == "RX" || t == "RAYOSX" || t == "RAYOS X" || t == "RADIOGRAFIA" || t == "RADIOGRAFÍA") return TipoServicioConstants.RX;
             if (t == "TOMO" || t == "TOMOGRAFIA" || t == "TOMOGRAFÍA") return TipoServicioConstants.Tomo;
-            if (t == "MEDICO" || t == "MEDICA" || t == "MÉDICO" || t == "MÉDICA" || t == "CONSULTA") return TipoServicioConstants.Medico;
+            if (t == "MEDICO" || t == "MEDICA" || t == "MÉDICO" || t == "MÉDICA" || t == "CONSULTA" || t == "PROCEDIMIENTO" || t == "PROCEDIMIENTOS" || t == "CIRUGIA" || t == "QUIRURGICO") return TipoServicioConstants.Medico;
             return TipoServicioConstants.Insumo;
+        }
+
+        public static ServiceCategoryConstants MapearTipoServicioACategoria(string tipoServicio)
+        {
+            if (string.IsNullOrWhiteSpace(tipoServicio)) return ServiceCategoryConstants.Other;
+            var t = tipoServicio.Trim().ToUpperInvariant();
+            if (t == "CONSULTA" || t == "CITAS" || t == "MEDICO" || t == "MEDICA" || t == "MÉDICO" || t == "MÉDICA" || t == "EVALUACION")
+                return ServiceCategoryConstants.Consultation;
+            if (t == "LABORATORIO" || t == "LAB" || t == "EXAMEN" || t == "PERFIL" || t == "ANALISIS")
+                return ServiceCategoryConstants.Laboratory;
+            if (t == "RX" || t == "RAYOSX" || t == "RAYOS X" || t == "RADIOGRAFIA" || t == "RADIOGRAFÍA")
+                return ServiceCategoryConstants.Radiology;
+            if (t == "TOMOGRAFIA" || t == "TOMO" || t == "TOMOGRAFÍA")
+                return ServiceCategoryConstants.Tomography;
+            if (t == "MEDICAMENTO" || t == "MEDICINA" || t == "INSUMO" || t == "FARMACIA")
+                return ServiceCategoryConstants.Insumo;
+            if (t == "EMERGENCIA" || t == "HOSPITALARIO" || t == "HOSPITALIZACION" || t == "HOSPITALIZACIÓN" || t == "UCI" || t == "ESTANCIA")
+                return ServiceCategoryConstants.Emergency;
+            return ServiceCategoryConstants.Other;
         }
     }
 }

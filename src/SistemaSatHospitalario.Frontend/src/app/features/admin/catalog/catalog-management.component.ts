@@ -127,6 +127,13 @@ export class CatalogManagementComponent implements OnInit {
       colorClass: 'text-violet-400 bg-violet-500/10 border-violet-500/20'
     },
     {
+      type: 'RX',
+      label: 'Rayos X / Radiología',
+      sublabel: 'Estudios radiológicos, placas e informe médico',
+      icon: Scan,
+      colorClass: 'text-sky-400 bg-sky-500/10 border-sky-500/20'
+    },
+    {
       type: 'MEDICAMENTO',
       label: 'Medicamento / Fármaco',
       sublabel: 'Principio activo, dosis y control de Kárdex',
@@ -312,6 +319,8 @@ export class CatalogManagementComponent implements OnInit {
       case 'CIRUGIA':
       case 'HOSPITALARIO':
       case 'PROCEDIMIENTO':
+      case 'RX':
+      case 'INFORME':
         return type as CatalogEditorType;
 
       default:

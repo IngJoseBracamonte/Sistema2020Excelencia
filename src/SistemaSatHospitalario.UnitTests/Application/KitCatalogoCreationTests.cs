@@ -162,5 +162,64 @@ namespace SistemaSatHospitalario.UnitTests.Application
                 await context.SaveChangesAsync();
             }
         }
+
+        [Fact]
+        public async Task Test_SearchColecistAndTestCirugiaCreation()
+        {
+            using var context = GetDbContext();
+            
+            // 1. Search for any existing items with COLECIST
+            var existingItems = await context.ServiciosClinicos
+                .Where(s => s.Descripcion.Contains("COLECIST") || s.Codigo.Contains("COLECIST"))
+                .ToListAsync();
+
+            foreach (var item in existingItems)
+            {
+                Console.WriteLine($"EXISTING FULL: Id={item.Id}, Codigo={item.Codigo}, Descripcion={item.Descripcion}, Tipo={item.TipoServicio}, TipoServicioId={item.TipoServicioId}, Category={item.Category}, Activo={item.Activo}, PrecioBase={item.PrecioBase}, HonorarioBase={item.HonorarioBase}");
+                if (item.Codigo == "CIR-PARA-02")
+                {
+                    item.Descripcion = "COLECISTECTOMÍA LAPAROSCÓPICA (COLECISTEPTOMIA PARALOSCOPICA)";
+                }
+            }
+            await context.SaveChangesAsync();
+
+            // 2. Try creating a surgery with auto-generated code
+            var handler = new CreateCatalogItemCommandHandler(context, _currentUserService);
+            var commandAuto = new CreateCatalogItemCommand
+            {
+                Codigo = "", // Auto-generation test
+                Descripcion = "COLECISTECTOMÍA CON EXPLORACIÓN DE VÍAS BILIARES",
+                PrecioUsd = 1800.00m,
+                Tipo = "CIRUGIA",
+                Activo = true,
+                HonorarioBase = 600.00m,
+                RequiereInventario = true
+            };
+
+            var id = await handler.Handle(commandAuto, CancellationToken.None);
+            Assert.NotEqual(Guid.Empty, id);
+
+            var created = await context.ServiciosClinicos.FirstOrDefaultAsync(s => s.Id == id);
+            Assert.NotNull(created);
+            Assert.StartsWith("CIR-", created.Codigo);
+            Assert.Equal("CIRUGIA", created.TipoServicio);
+            Assert.Equal(TipoServicioConstants.Medico, created.TipoServicioId);
+
+            // 3. Test that creating with duplicate code throws InvalidOperationException
+            var commandDup = new CreateCatalogItemCommand
+            {
+                Codigo = "CIR-PARA-02",
+                Descripcion = "OTRA CIRUGIA DUPLICADA",
+                PrecioUsd = 1000m,
+                Tipo = "CIRUGIA"
+            };
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                handler.Handle(commandDup, CancellationToken.None));
+
+            // Cleanup
+            context.ServiciosClinicos.Remove(created);
+            await context.SaveChangesAsync();
+        }
     }
 }

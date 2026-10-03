@@ -45,14 +45,52 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
 
         public async Task<Guid> Handle(CreateCatalogItemCommand request, CancellationToken cancellationToken)
         {
-            var item = new ServicioClinico(request.Codigo, request.Descripcion, request.PrecioUsd, request.Tipo)
+            if (string.IsNullOrWhiteSpace(request.Codigo))
+            {
+                var tipoNorm = (request.Tipo ?? string.Empty).Trim().ToUpperInvariant();
+                var prefix = tipoNorm switch
+                {
+                    "CIRUGIA" or "QUIRURGICO" or "PABELLON" => "CIR",
+                    "CONSULTA" or "CITAS" or "MEDICO" or "MEDICA" => "CONS",
+                    "LABORATORIO" or "LAB" or "EXAMEN" or "PERFIL" => "LAB",
+                    "TOMOGRAFIA" or "TOMO" => "TOMO",
+                    "RX" or "RAYOSX" or "RAYOS X" => "RX",
+                    "MEDICAMENTO" or "MEDICINA" => "MED",
+                    "PROCEDIMIENTO" or "PROCEDIMIENTOS" or "CURACION" => "PROC",
+                    "HOSPITALARIO" or "HOSPITALIZACION" or "UCI" or "EMERGENCIA" => "HOSP",
+                    "INFORME" => "INF",
+                    _ => "SRV"
+                };
+
+                var count = await _context.ServiciosClinicos
+                    .CountAsync(s => s.Codigo.StartsWith(prefix + "-"), cancellationToken);
+                
+                var candidate = $"{prefix}-{(count + 1):D4}";
+                while (await _context.ServiciosClinicos.AnyAsync(s => s.Codigo == candidate, cancellationToken))
+                {
+                    count++;
+                    candidate = $"{prefix}-{(count + 1):D4}";
+                }
+                request.Codigo = candidate;
+            }
+            else
+            {
+                request.Codigo = request.Codigo.Trim().ToUpperInvariant();
+                if (await _context.ServiciosClinicos.AnyAsync(s => s.Codigo == request.Codigo, cancellationToken))
+                {
+                    throw new InvalidOperationException($"Ya existe un servicio clínico con el código '{request.Codigo}'. Por favor ingrese un código diferente.");
+                }
+            }
+
+            var safeTipo = string.IsNullOrWhiteSpace(request.Tipo) ? "SERVICIO" : request.Tipo.Trim();
+            var item = new ServicioClinico(request.Codigo, request.Descripcion, request.PrecioUsd, safeTipo)
             {
                 Activo = request.Activo,
                 HonorarioBase = request.HonorarioBase,
                 HonorariumCategory = request.HonorariumCategory,
                 RequiereInventario = request.RequiereInventario,
                 ServicioInformeId = request.ServicioInformeId,
-                EsServicioInforme = request.EsServicioInforme || (request.TipoServicioId == TipoServicioConstants.Informe) || request.Tipo.Equals("INFORME", StringComparison.OrdinalIgnoreCase)
+                EsServicioInforme = request.EsServicioInforme || (request.TipoServicioId == TipoServicioConstants.Informe) || string.Equals(safeTipo, "INFORME", StringComparison.OrdinalIgnoreCase)
             };
 
             if (request.TipoServicioId.HasValue)

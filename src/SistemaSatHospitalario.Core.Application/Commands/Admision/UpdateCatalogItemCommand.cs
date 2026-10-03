@@ -63,27 +63,44 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 
             if (item == null) return false;
 
+            if (!string.IsNullOrWhiteSpace(request.Codigo))
+            {
+                var newCodigo = request.Codigo.Trim().ToUpperInvariant();
+                if (await _context.ServiciosClinicos.AnyAsync(s => s.Codigo == newCodigo && s.Id != request.Id, cancellationToken))
+                {
+                    throw new InvalidOperationException($"Ya existe otro servicio clínico con el código '{newCodigo}'.");
+                }
+                item.Codigo = newCodigo;
+            }
+
+            var safeTipo = string.IsNullOrWhiteSpace(request.Tipo) ? item.TipoServicio : request.Tipo.Trim();
             item.Descripcion = request.Descripcion;
             item.PrecioBase = request.PrecioUsd;
             item.HonorarioBase = request.HonorarioBase;
-            item.TipoServicio = request.Tipo;
-            item.Codigo = request.Codigo;
+            item.TipoServicio = safeTipo;
+            item.Category = ServicioClinico.MapearTipoServicioACategoria(safeTipo);
+            item.TipoServicioId = request.TipoServicioId ?? ServicioClinico.MapearTipoServicioAId(safeTipo);
             item.Activo = request.Activo;
             item.HonorariumCategory = request.HonorariumCategory;
             item.RequiereInventario = request.RequiereInventario;
             item.ServicioInformeId = request.ServicioInformeId;
-            item.EsServicioInforme = request.EsServicioInforme || (request.TipoServicioId == TipoServicioConstants.Informe) || request.Tipo.Equals("INFORME", StringComparison.OrdinalIgnoreCase);
+            item.EsServicioInforme = request.EsServicioInforme || (request.TipoServicioId == TipoServicioConstants.Informe) || string.Equals(safeTipo, "INFORME", StringComparison.OrdinalIgnoreCase);
 
             if (request.TipoServicioId.HasValue)
             {
-                item.TipoServicioId = request.TipoServicioId.Value;
+                if (item.TipoServicioId == TipoServicioConstants.RX) item.Category = ServiceCategoryConstants.Radiology;
+                else if (item.TipoServicioId == TipoServicioConstants.Tomo) item.Category = ServiceCategoryConstants.Tomography;
+                else if (item.TipoServicioId == TipoServicioConstants.Laboratorio) item.Category = ServiceCategoryConstants.Laboratory;
             }
 
             // Validar Invariantes de Dominio
             item.ValidarInvariantes();
 
             // Actualizar sugerencias
-            _context.ServiciosSugerencias.RemoveRange(item.Sugerencias);
+            if (item.Sugerencias != null && item.Sugerencias.Any())
+            {
+                _context.ServiciosSugerencias.RemoveRange(item.Sugerencias);
+            }
             if (request.SugerenciasIds != null && request.SugerenciasIds.Any())
             {
                 foreach (var sugeridoId in request.SugerenciasIds)
