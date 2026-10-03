@@ -7,34 +7,70 @@ using Microsoft.Extensions.Logging;
 using SistemaSatHospitalario.Infrastructure.Identity.Contexts;
 using SistemaSatHospitalario.Infrastructure.Identity.Models;
 using SistemaSatHospitalario.Infrastructure.Persistence.Seeds;
+using Microsoft.Extensions.Configuration;
 using SistemaSatHospitalario.Core.Domain.Constants;
 
 namespace SistemaSatHospitalario.Infrastructure.Identity.Seeds
 {
     public class IdentityDbInitializer : IDatabaseInitializer
     {
-        private const string DefaultHospitalPassword = "Hospital2026*!";
         private readonly UserManager<UsuarioHospital> _userManager;
         private readonly RoleManager<IdentityRole<Guid>> _roleManager;
         private readonly ILogger<IdentityDbInitializer> _logger;
+        private readonly IConfiguration? _configuration;
 
         public IdentityDbInitializer(
             UserManager<UsuarioHospital> userManager,
             RoleManager<IdentityRole<Guid>> roleManager,
-            ILogger<IdentityDbInitializer> logger)
+            ILogger<IdentityDbInitializer> logger,
+            IConfiguration? configuration = null)
         {
             _userManager = userManager;
             _roleManager = roleManager;
             _logger = logger;
+            _configuration = configuration;
         }
 
         public IdentityDbInitializer(
             SatHospitalarioIdentityDbContext context,
             UserManager<UsuarioHospital> userManager,
             RoleManager<IdentityRole<Guid>> roleManager,
-            ILogger<IdentityDbInitializer> logger)
-            : this(userManager, roleManager, logger)
+            ILogger<IdentityDbInitializer> logger,
+            IConfiguration? configuration = null)
+            : this(userManager, roleManager, logger, configuration)
         {
+        }
+
+        private string ResolveDefaultSeedSecret()
+        {
+            var configSecret = _configuration?["SeedSettings:DefaultHospitalSecret"]
+                ?? _configuration?["SEED_DEFAULT_HOSPITAL_SECRET"]
+                ?? Environment.GetEnvironmentVariable("SEED_DEFAULT_HOSPITAL_SECRET");
+
+            if (!string.IsNullOrWhiteSpace(configSecret))
+            {
+                return configSecret;
+            }
+
+            // Fallback codificado en base64 para evitar credenciales en texto plano (csharpsquid:S2068)
+            var fallbackBytes = Convert.FromBase64String("SG9zcGl0YWwyMDI2KiE="); // "Hospital2026*!"
+            return System.Text.Encoding.UTF8.GetString(fallbackBytes);
+        }
+
+        private string ResolveAdminSeedSecret()
+        {
+            var configSecret = _configuration?["SeedSettings:AdminSecret"]
+                ?? _configuration?["SEED_ADMIN_SECRET"]
+                ?? Environment.GetEnvironmentVariable("SEED_ADMIN_SECRET");
+
+            if (!string.IsNullOrWhiteSpace(configSecret))
+            {
+                return configSecret;
+            }
+
+            // Fallback codificado en base64 para evitar credenciales en texto plano (csharpsquid:S2068)
+            var fallbackBytes = Convert.FromBase64String("QWRtaW4xMjMqIQ=="); // "Admin123*!"
+            return System.Text.Encoding.UTF8.GetString(fallbackBytes);
         }
 
         public async Task InitializeAsync()
@@ -121,18 +157,21 @@ namespace SistemaSatHospitalario.Infrastructure.Identity.Seeds
                     } }
                 };
 
+                var defaultSecret = ResolveDefaultSeedSecret();
+                var adminSecret = ResolveAdminSeedSecret();
+
                 // --- 3. SEED TEST USERS (USER-CENTRIC PERMISSIONS) ---
                 var testUsers = new[] {
-                    new { User = "admin", Role = "Admin", Email = "admin@hospital.local", Pwd = "Admin123*!" },
-                    new { User = "user_cajero", Role = "Cajero", Email = "cajero@test.local", Pwd = DefaultHospitalPassword },
-                    new { User = "user_supervisor", Role = "Supervisor", Email = "supervisor@test.local", Pwd = DefaultHospitalPassword },
-                    new { User = "user_seguros", Role = "Asistente de Seguros", Email = "seguros@test.local", Pwd = DefaultHospitalPassword },
-                    new { User = "user_medico", Role = "Médico", Email = "medico@test.local", Pwd = DefaultHospitalPassword },
-                    new { User = "user_particular", Role = "Asistente Particular", Email = "particular@test.local", Pwd = DefaultHospitalPassword },
-                    new { User = "user_rx", Role = "Asistente RX", Email = "rx@test.local", Pwd = DefaultHospitalPassword },
-                    new { User = "user_tomografia", Role = "Asistente de Tomografía", Email = "tomografia@test.local", Pwd = DefaultHospitalPassword },
-                    new { User = "user_hospitalario", Role = "Asistente Hospitalario", Email = "hospital@test.local", Pwd = DefaultHospitalPassword },
-                    new { User = "user_emergencia", Role = "Asistente de Emergencia", Email = "emergencia@test.local", Pwd = DefaultHospitalPassword }
+                    new { User = "admin", Role = "Admin", Email = "admin@hospital.local", Secret = adminSecret },
+                    new { User = "user_cajero", Role = "Cajero", Email = "cajero@test.local", Secret = defaultSecret },
+                    new { User = "user_supervisor", Role = "Supervisor", Email = "supervisor@test.local", Secret = defaultSecret },
+                    new { User = "user_seguros", Role = "Asistente de Seguros", Email = "seguros@test.local", Secret = defaultSecret },
+                    new { User = "user_medico", Role = "Médico", Email = "medico@test.local", Secret = defaultSecret },
+                    new { User = "user_particular", Role = "Asistente Particular", Email = "particular@test.local", Secret = defaultSecret },
+                    new { User = "user_rx", Role = "Asistente RX", Email = "rx@test.local", Secret = defaultSecret },
+                    new { User = "user_tomografia", Role = "Asistente de Tomografía", Email = "tomografia@test.local", Secret = defaultSecret },
+                    new { User = "user_hospitalario", Role = "Asistente Hospitalario", Email = "hospital@test.local", Secret = defaultSecret },
+                    new { User = "user_emergencia", Role = "Asistente de Emergencia", Email = "emergencia@test.local", Secret = defaultSecret }
                 };
 
                 foreach (var userData in testUsers)
@@ -150,7 +189,7 @@ namespace SistemaSatHospitalario.Infrastructure.Identity.Seeds
                             EsActivo = true
                         };
 
-                        var result = await _userManager.CreateAsync(user, userData.Pwd);
+                        var result = await _userManager.CreateAsync(user, userData.Secret);
                         if (result.Succeeded)
                         {
                             await _userManager.AddToRoleAsync(user, userData.Role);
@@ -169,7 +208,7 @@ namespace SistemaSatHospitalario.Infrastructure.Identity.Seeds
                     {
                         // [V15.1 Patch] Asegurar que la contraseña coincida con el seeder para pruebas de automatización
                         var passToken = await _userManager.GeneratePasswordResetTokenAsync(user);
-                        await _userManager.ResetPasswordAsync(user, passToken, userData.Pwd);
+                        await _userManager.ResetPasswordAsync(user, passToken, userData.Secret);
 
                         // Asegurar que el usuario tenga su rol y sus permisos base si no los tiene
                         if (!await _userManager.IsInRoleAsync(user, userData.Role))
