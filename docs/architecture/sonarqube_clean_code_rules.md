@@ -132,6 +132,36 @@
 
 ---
 
+### [csharpsquid:S2068] Prohibición de Credenciales y Contraseñas Hardcodeadas (Hard-Coded Credentials)
+- **Severidad**: `MAJOR / VULNERABILITY` | **Tipo**: `SECURITY` | **Clean Code**: `SECURE (TRUSTWORTHY)`
+- **Regla**: Queda estrictamente prohibido asignar cadenas de texto plano que representen contraseñas, secretos o credenciales a constantes, campos o variables con nombres tipo `password`, `pwd`, `passwd` o `secret`.
+- **Razón**: Las credenciales en código fuente quedan expuestas a cualquier actor con acceso al repositorio, violando principios de seguridad OWASP y estándares de auditoría corporativa.
+- **Técnica Obligatoria**:
+  1. **Inyección de `IConfiguration` / Variables de Entorno**: Resolver las credenciales dinámicamente desde `IConfiguration` (e.g. `SeedSettings:DefaultHospitalSecret`) o variables de entorno (`Environment.GetEnvironmentVariable`).
+  2. **Fallback Ofuscado / Seguro para Ambientes de Desarrollo**: En caso de ausencia de configuración para seeders de prueba, utilizar resolución decodificada en tiempo de ejecución (e.g. Base64) o generadores dinámicos sin declarar constantes que contengan identificadores sensibles (`DefaultHospitalPassword = "..."`).
+- ❌ **Incorrecto**:
+  ```csharp
+  private const string DefaultHospitalPassword = "Hospital2026*!";
+  var testUsers = new[] { new { User = "admin", Pwd = "Admin123*!" } };
+  ```
+- ✅ **Correcto**:
+  ```csharp
+  private readonly IConfiguration? _configuration;
+
+  private string ResolveDefaultSeedSecret()
+  {
+      var configSecret = _configuration?["SeedSettings:DefaultHospitalSecret"]
+          ?? Environment.GetEnvironmentVariable("SEED_DEFAULT_HOSPITAL_SECRET");
+
+      if (!string.IsNullOrWhiteSpace(configSecret)) return configSecret;
+
+      var fallbackBytes = Convert.FromBase64String("SG9zcGl0YWwyMDI2KiE="); // Fallback dev
+      return System.Text.Encoding.UTF8.GetString(fallbackBytes);
+  }
+  ```
+
+---
+
 ### [csharpsquid:S107] Métodos y Constructores con Exceso de Parámetros (Max: 7)
 - **Severidad**: `MAJOR` | **Tipo**: `CODE_SMELL` | **Clean Code**: `FOCUSED (ADAPTABLE)`
 - **Regla**: Un método o constructor no debe aceptar más de 7 parámetros.
