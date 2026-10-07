@@ -124,7 +124,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     Receta = itemRecetas,
                     InsumosReceta = itemRecetas,
                     UnidadMedida = s.UnidadMedida,
-                    PermiteFraccionamiento = s.PermiteFraccionamiento
+                    PermiteFraccionamiento = s.PermiteFraccionamiento && !UnidadMedidaConstants.EsUnidadEntera(s.UnidadMedida)
                 };
                 item.CalculatePrices(tasa);
                 result.Add(item);
@@ -199,7 +199,9 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     PrecioUsd = insumo.CostoUnitarioBaseUSD > 0 ? insumo.CostoUnitarioBaseUSD : 1.00m,
                     HonorarioBase = 0m,
                     UnidadMedida = unidadMedidaNombre,
-                    PermiteFraccionamiento = insumo.PermiteFraccionamiento,
+                    PermiteFraccionamiento = insumo.PermiteFraccionamiento 
+                        && insumo.UnidadMedidaId != UnidadMedidaConstants.UnidadId 
+                        && (insumo.UnidadMedidaNav == null || insumo.UnidadMedidaNav.EsFraccionable),
                     StockActual = stockInSede,
                     EsInventariable = true,
                     Receta = selfReceta,

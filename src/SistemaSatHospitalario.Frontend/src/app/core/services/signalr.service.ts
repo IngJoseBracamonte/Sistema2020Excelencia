@@ -13,6 +13,17 @@ export interface TicketUpdate {
   informe?: string;
 }
 
+export interface ARUpdate {
+  arId: string;
+  cuentaId: string;
+  montoTotal: number;
+  montoPagado: number;
+  saldoPendiente: number;
+  estado: string;
+  usuarioId?: string;
+  fechaActualizacion?: string;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -24,6 +35,7 @@ export class SignalrService {
   public incomingTickets = signal<TicketUpdate[]>([]);
   public incomingNotifications = signal<any[]>([]);
   public incomingCamaUpdates = signal<any>(null);
+  public incomingARUpdates = signal<ARUpdate | null>(null);
   public connectionStatus = signal<string>('Desconectado');
 
   constructor() { }
@@ -82,12 +94,20 @@ export class SignalrService {
     this.hubConnection?.on('ReceiveCamaUpdate', (data: any) => {
       this.incomingCamaUpdates.set(data);
     });
+
+    this.hubConnection?.on('ReceiveARUpdate', (data: ARUpdate) => {
+      this.incomingARUpdates.set(data);
+    });
   }
 
   private addNotificationListener = () => {
     this.notificationConnection?.on('ReceiveNotification', (data: any) => {
       this.incomingNotifications.update(nots => [data, ...nots]);
       console.log('[SIGNALR NOTIFY] Nueva Notificación:', data);
+    });
+
+    this.notificationConnection?.on('ReceiveARUpdate', (data: ARUpdate) => {
+      this.incomingARUpdates.set(data);
     });
   }
 

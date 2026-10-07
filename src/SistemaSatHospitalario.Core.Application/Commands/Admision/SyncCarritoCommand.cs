@@ -537,6 +537,17 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                     detallesRes.Add(new DetalleSyncDto(serviceGuid, detalle.Id));
                 }
 
+                // Sincronizar CuentaPorCobrar activa si existe
+                if (_context.CuentasPorCobrar != null)
+                {
+                    var arExistente = await _context.CuentasPorCobrar
+                        .FirstOrDefaultAsync(c => c.CuentaServicioId == cuenta.Id && c.Estado != EstadoConstants.Anulada, ct);
+                    if (arExistente != null)
+                    {
+                        arExistente.ActualizarMontoTotalAdministrativo(cuenta.CalcularTotal());
+                    }
+                }
+
                 _logger.LogInformation("[SYNC] Persistiendo cambios en base de datos para Cuenta: {CuentaId}", cuenta.Id);
                 await _repository.GuardarCambiosAsync(ct);
 

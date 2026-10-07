@@ -1,4 +1,4 @@
-import { Component, inject, signal, computed, OnInit } from '@angular/core';
+import { Component, inject, signal, computed, effect, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -26,6 +26,7 @@ import { FacturacionService } from '../../../core/services/facturacion.service';
 import { SettingsService } from '../../../core/services/settings.service';
 import { CatalogService } from '../../../core/services/catalog.service';
 import { CatalogLookupService } from '../../../core/services/catalog-lookup.service';
+import { SignalrService } from '../../../core/services/signalr.service';
 import { Subscription } from 'rxjs';
 
 @Component({
@@ -59,7 +60,52 @@ export class ReceivablesComponent implements OnInit {
   private readonly settingsService = inject(SettingsService);
   private readonly catalogService = inject(CatalogService);
   private readonly catalogLookup = inject(CatalogLookupService);
+  private readonly signalrService = inject(SignalrService);
   private tasaSubscription?: Subscription;
+
+  constructor() {
+    effect(() => {
+      const update = this.signalrService.incomingARUpdates();
+      if (!update) return;
+
+      // 1. Actualización reactiva de la lista de cuentas por cobrar en tiempo real
+      this.receivables.update(list => {
+        return list.map(item => {
+          if (item.id === update.arId || item.cuentaId === update.cuentaId) {
+            return {
+              ...item,
+              montoTotal: update.montoTotal,
+              saldoPendiente: update.saldoPendiente,
+              estado: update.estado
+            };
+          }
+          return item;
+        });
+      });
+
+      // 2. Si el modal de cobro está actualmente abierto para esta cuenta
+      const currentSelected = this.selectedAR();
+      if (currentSelected && (currentSelected.id === update.arId || currentSelected.cuentaId === update.cuentaId)) {
+        this.selectedAR.update(curr => {
+          if (!curr) return null;
+          return {
+            ...curr,
+            montoTotal: update.montoTotal,
+            saldoPendiente: update.saldoPendiente,
+            estado: update.estado
+          };
+        });
+
+        // Si la cuenta ya fue completamente saldada en otra terminal:
+        if (update.saldoPendiente <= 0.005 || update.estado === 'Cobrada' || update.estado === 'Saldada') {
+          this.settlementErrorMessage.set('¡Atención! Esta cuenta acaba de ser saldada en otra terminal por otro operador. Se ha bloqueado la liquidación para evitar cobro duplicado.');
+        } else {
+          this.actionMessage.set(`Saldo actualizado en tiempo real: $ ${update.saldoPendiente.toFixed(2)}.`);
+          setTimeout(() => this.actionMessage.set(null), 5000);
+        }
+      }
+    });
+  }
 
   // Signals para estado
   public tasaCambio = signal<number>(0);
@@ -79,6 +125,7 @@ export class ReceivablesComponent implements OnInit {
 
   public actionMessage = signal<string | null>(null);
   public errorMessage = signal<string | null>(null);
+  public settlementErrorMessage = signal<string | null>(null);
 
   // Gestión de Seguros (V12.1 Integration)
   public showInsuranceModal = signal(false);
@@ -221,6 +268,7 @@ export class ReceivablesComponent implements OnInit {
     this.selectedAR.set(ar);
     this.payments.set([]);
     this.observaciones.set('');
+    this.settlementErrorMessage.set(null);
     this.resetNewPayment(ar.saldoPendiente);
   }
 
@@ -238,6 +286,7 @@ export class ReceivablesComponent implements OnInit {
   }
 
   addPayment() {
+    this.settlementErrorMessage.set(null);
     const amountOriginal = this.amSelected();
     if (amountOriginal <= 0) return;
     
@@ -288,12 +337,19 @@ export class ReceivablesComponent implements OnInit {
   liquidar() {
     if (!this.selectedAR() || this.payments().length === 0) return;
 
+    if ((this.selectedAR()?.saldoPendiente ?? 0) <= 0.005 || this.selectedAR()?.estado === 'Cobrada' || this.selectedAR()?.estado === 'Saldada') {
+      this.settlementErrorMessage.set("Operación cancelada: La cuenta ya se encuentra saldada en su totalidad.");
+      return;
+    }
+
     if (this.tasaCambio() <= 0) {
-      this.errorMessage.set("No se puede procesar el cobro: No existe una tasa de cambio cargada. Por favor, espere a que se sincronice o contacte al administrador.");
+      this.settlementErrorMessage.set("No se puede procesar el cobro: No existe una tasa de cambio cargada. Por favor espere a que se sincronice o contacte al administrador.");
       return;
     }
 
     this.isSettling.set(true);
+    this.settlementErrorMessage.set(null);
+
     const command: SettleARRequest = {
       arId: this.selectedAR()!.id,
       payments: this.payments(),
@@ -306,6 +362,7 @@ export class ReceivablesComponent implements OnInit {
     this.arService.settle(command).subscribe({
       next: () => {
         this.isSettling.set(false);
+        this.settlementErrorMessage.set(null);
         this.selectedAR.set(null);
         this.payments.set([]);
         this.refresh();
@@ -316,9 +373,14 @@ export class ReceivablesComponent implements OnInit {
       },
       error: (err: any) => {
         this.isSettling.set(false);
-        const serverError = err.error?.Error || err.error?.error || "Error al procesar el cobro.";
-        alert(`Fallo en la liquidación:\n${serverError}`);
-        this.errorMessage.set(serverError);
+        const serverError = err.error?.message || 
+                            err.error?.error || 
+                            err.error?.detail || 
+                            err.error?.title || 
+                            (typeof err.error === 'string' ? err.error : null) || 
+                            err.message || 
+                            "Error al procesar el cobro.";
+        this.settlementErrorMessage.set(serverError);
       }
     });
   }

@@ -110,20 +110,44 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             // decimal totalPagado = recibo.ObtenerTotalPagadoBase(); // Ya disponible arriba
             // decimal totalCuenta = cuenta.CalcularTotal(); // Ya calculado arriba
 
-            if (totalPagado >= totalCuenta)
+            var totalPagadoPrevio = await _context.RecibosFactura
+                .AsNoTracking()
+                .Where(r => r.CuentaServicioId == cuenta.Id && (r.EstadoFiscalNav == null || r.EstadoFiscalNav.Nombre != EstadoConstants.Anulada))
+                .SelectMany(r => r.DetallesPago)
+                .SumAsync(dp => (decimal?)dp.EquivalenteAbonadoBase, cancellationToken) ?? 0m;
+
+            decimal totalPagadoAcumulado = totalPagadoPrevio + totalPagado;
+
+            if (totalPagadoAcumulado >= (totalCuenta - 0.005m))
             {
                 // Pago total o excedente: Cerrar Cuenta
                 cuenta.Facturar();
+                var arExistente = await _context.CuentasPorCobrar
+                    .FirstOrDefaultAsync(c => c.CuentaServicioId == cuenta.Id, cancellationToken);
+                if (arExistente != null)
+                {
+                    arExistente.SincronizarMontos(totalCuenta, totalPagadoAcumulado);
+                }
             }
             else
             {
-                // Pago parcial: Generar Deuda (Cuentas por Cobrar)
-                var deuda = new CuentaPorCobrar(cuenta.Id, cuenta.PacienteId, totalCuenta, totalPagado);
-                if (cuenta.ConvenioId == null)
+                // Pago parcial: Generar o Actualizar Deuda (Cuentas por Cobrar)
+                var arExistente = await _context.CuentasPorCobrar
+                    .FirstOrDefaultAsync(c => c.CuentaServicioId == cuenta.Id, cancellationToken);
+
+                if (arExistente != null)
                 {
-                    deuda.MarcarComoAuditada(_currentUserService.UserId);
+                    arExistente.SincronizarMontos(totalCuenta, totalPagadoAcumulado);
                 }
-                await _context.CuentasPorCobrar.AddAsync(deuda, cancellationToken);
+                else
+                {
+                    var deuda = new CuentaPorCobrar(cuenta.Id, cuenta.PacienteId, totalCuenta, totalPagadoAcumulado);
+                    if (cuenta.ConvenioId == null)
+                    {
+                        deuda.MarcarComoAuditada(_currentUserService.UserId);
+                    }
+                    await _context.CuentasPorCobrar.AddAsync(deuda, cancellationToken);
+                }
             }
 
             // 5. Persistencia Atómica

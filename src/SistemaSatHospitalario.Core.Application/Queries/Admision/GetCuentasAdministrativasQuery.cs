@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using SistemaSatHospitalario.Core.Application.DTOs.Admision;
 using SistemaSatHospitalario.Core.Application.Common.Interfaces;
 using SistemaSatHospitalario.Core.Domain.Constants;
+using SistemaSatHospitalario.Core.Domain.Entities.Admision;
 
 namespace SistemaSatHospitalario.Core.Application.Queries.Admision
 {
@@ -81,11 +82,21 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     .OrderByDescending(r => r.FechaEmision)
                     .FirstOrDefaultAsync(cancellationToken);
 
-                var totalPagado = await _context.RecibosFactura
+                var totalPagadoRecibos = await _context.RecibosFactura
                     .AsNoTracking()
                     .Where(r => r.CuentaServicioId == c.Id && (r.EstadoFiscalNav == null || r.EstadoFiscalNav.Nombre != EstadoConstants.Anulada))
-                    .SumAsync(r => (decimal?)r.TotalFacturadoUSD, cancellationToken) ?? 0m;
+                    .SelectMany(r => r.DetallesPago)
+                    .SumAsync(dp => (decimal?)dp.EquivalenteAbonadoBase, cancellationToken) ?? 0m;
 
+                CuentaPorCobrar? arExistente = null;
+                if (_context.CuentasPorCobrar != null)
+                {
+                    arExistente = await _context.CuentasPorCobrar
+                        .AsNoTracking()
+                        .FirstOrDefaultAsync(ar => ar.CuentaServicioId == c.Id && ar.Estado != EstadoConstants.Anulada, cancellationToken);
+                }
+
+                var totalPagado = Math.Max(totalPagadoRecibos, arExistente?.MontoPagadoBase ?? 0m);
                 var totalCuenta = c.CalcularTotal();
                 var saldoPendiente = Math.Max(0m, totalCuenta - totalPagado);
 

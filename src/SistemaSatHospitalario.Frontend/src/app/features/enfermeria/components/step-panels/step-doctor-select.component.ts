@@ -11,9 +11,12 @@ import { AreaClinica } from '../../../../core/services/multi-sede.service';
   template: `
     <div class="space-y-4">
       <div>
-        <label class="text-[10px] uppercase font-black tracking-widest text-slate-400 block mb-1">Médico Tratante (Obligatorio)</label>
+        <label for="selectMedicoFastCharge" class="text-[10px] uppercase font-black tracking-widest text-slate-400 block mb-1">
+          {{ isDoctorRequired ? 'Médico Tratante (Obligatorio)' : 'Médico Tratante (Opcional)' }}
+        </label>
         <select 
           id="selectMedicoFastCharge"
+          aria-label="Médico Tratante"
           [ngModel]="selectedMedicoId"
           (ngModelChange)="medicoSelected.emit($event)"
           class="w-full bg-slate-950/60 border border-slate-700 rounded-lg py-2 px-3 text-xs text-white focus:outline-none focus:border-indigo-500"
@@ -24,9 +27,10 @@ import { AreaClinica } from '../../../../core/services/multi-sede.service';
       </div>
 
       <div>
-        <label class="text-[10px] uppercase font-black tracking-widest text-slate-400 block mb-1">Ubicación / Sede de Atención</label>
+        <label for="selectAreaClinicaFastCharge" class="text-[10px] uppercase font-black tracking-widest text-slate-400 block mb-1">Ubicación / Sede de Atención</label>
         <select 
           id="selectAreaClinicaFastCharge"
+          aria-label="Ubicación o Sede de Atención"
           [ngModel]="selectedAreaClinicaId"
           (ngModelChange)="areaSelected.emit($event)"
           class="w-full bg-slate-950/60 border border-slate-700 rounded-lg py-2 px-3 text-xs text-white focus:outline-none focus:border-indigo-500"
@@ -38,9 +42,11 @@ import { AreaClinica } from '../../../../core/services/multi-sede.service';
 
       <div class="grid grid-cols-2 gap-4 pt-2">
         <div>
-          <label class="text-[9px] uppercase font-black tracking-widest text-slate-500 block mb-0.5">Precio Base USD</label>
+          <label for="inputPrecioBaseUSD" class="text-[9px] uppercase font-black tracking-widest text-slate-500 block mb-0.5">Precio Base USD</label>
           <input 
             type="number"
+            id="inputPrecioBaseUSD"
+            aria-label="Precio Base USD"
             [ngModel]="customPrecio"
             (ngModelChange)="precioChange.emit($event)"
             class="w-full bg-slate-950/60 border border-slate-700 rounded-lg py-2 px-3 text-xs text-white focus:outline-none focus:border-indigo-500 font-mono"
@@ -48,9 +54,11 @@ import { AreaClinica } from '../../../../core/services/multi-sede.service';
           />
         </div>
         <div>
-          <label class="text-[9px] uppercase font-black tracking-widest text-slate-500 block mb-0.5">Honorario Médico USD</label>
+          <label for="inputHonorarioMedicoUSD" class="text-[9px] uppercase font-black tracking-widest text-slate-500 block mb-0.5">Honorario Médico USD</label>
           <input 
             type="number"
+            id="inputHonorarioMedicoUSD"
+            aria-label="Honorario Médico USD"
             [ngModel]="customHonorario"
             (ngModelChange)="honorarioChange.emit($event)"
             class="w-full bg-slate-950/60 border border-slate-700 rounded-lg py-2 px-3 text-xs text-white focus:outline-none focus:border-indigo-500 font-mono"
@@ -60,7 +68,7 @@ import { AreaClinica } from '../../../../core/services/multi-sede.service';
       </div>
 
       <div class="mt-4 p-3 bg-white/5 rounded-lg border border-white/5 flex items-center justify-between">
-        <span class="text-xs font-bold text-slate-400">Total Estimado de Consulta:</span>
+        <span class="text-xs font-bold text-slate-400">{{ totalLabel }}:</span>
         <span class="text-base font-mono font-bold text-emerald-400">\${{ precioFinalCalculado | number:'1.2-2' }}</span>
       </div>
     </div>
@@ -74,6 +82,8 @@ export class StepDoctorSelectComponent {
   @Input() customPrecio: number | null = null;
   @Input() customHonorario: number | null = null;
   @Input() precioFinalCalculado = 0;
+  @Input() isDoctorRequired = true;
+  @Input() totalLabel = 'Total Estimado de Consulta';
 
   @Output() medicoSelected = new EventEmitter<string | null>();
   @Output() areaSelected = new EventEmitter<string | null>();

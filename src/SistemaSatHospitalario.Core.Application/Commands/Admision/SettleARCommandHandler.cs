@@ -1,8 +1,11 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using SistemaSatHospitalario.Core.Application.Commands.Admision;
 using SistemaSatHospitalario.Core.Application.Common.Interfaces;
 using SistemaSatHospitalario.Core.Domain.Constants;
@@ -15,32 +18,35 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
         private readonly IApplicationDbContext _context;
         private readonly INotificationService _notificationService;
         private readonly ICurrentUserService _currentUserService;
+        private readonly ILogger<SettleARCommandHandler>? _logger;
 
-        public SettleARCommandHandler(IApplicationDbContext context, INotificationService notificationService, ICurrentUserService currentUserService)
+        public SettleARCommandHandler(
+            IApplicationDbContext context, 
+            INotificationService notificationService, 
+            ICurrentUserService currentUserService,
+            ILogger<SettleARCommandHandler>? logger = null)
         {
             _context = context;
             _notificationService = notificationService;
             _currentUserService = currentUserService;
+            _logger = logger;
         }
-
 
         public async Task<bool> Handle(SettleARCommand request, CancellationToken cancellationToken)
         {
-            // 0. SENIOR CLEANSE: Eliminamos cualquier rastro de tracking previo para evitar side-effects de concurrencia
-            _context.ChangeTracker.Clear();
-
-            // 1. CARGA AISLADA: Todo con AsNoTracking para que EF no intente "vigilar" ni "actualizar" estos objetos accidentalmente
+            // 1. Carga de la CuentaPorCobrar con seguimiento para atomicidad en SaveChangesAsync
             var ar = await _context.CuentasPorCobrar
-                .AsNoTracking()
                 .Include(a => a.Cuenta)
+                    .ThenInclude(c => c.Paciente)
                 .FirstOrDefaultAsync(a => a.Id == request.ArId, cancellationToken);
 
             if (ar == null) 
                 throw new KeyNotFoundException($"Cuenta por cobrar con ID {request.ArId} no fue encontrada.");
             
             if (ar.Estado == EstadoConstants.Cobrada) 
-                return true;
+                throw new InvalidOperationException("Operación denegada: La cuenta por cobrar ya se encuentra totalmente saldada.");
 
+            // 2. Validación de la tasa de cambio activa
             var tasaActual = await _context.TasaCambio
                 .AsNoTracking()
                 .Where(t => t.Activo)
@@ -48,108 +54,128 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 .FirstOrDefaultAsync(cancellationToken);
 
             if (tasaActual == null || tasaActual.Monto <= 0)
-                throw new InvalidOperationException("No existe una tasa de cambio activa configurada.");
+                throw new InvalidOperationException("No existe una tasa de cambio activa configurada en el sistema.");
 
+            // 3. Resolución del ReciboFactura borrador por EstadoFiscalId (3FN estricto)
             var recibo = await _context.RecibosFactura
-                    .FirstOrDefaultAsync(r => r.CuentaServicioId == ar.CuentaServicioId && r.EstadoFiscalNav.Nombre == EstadoConstants.Borrador, cancellationToken);
+                .FirstOrDefaultAsync(r => r.CuentaServicioId == ar.CuentaServicioId && r.EstadoFiscalId == EstadoFiscalConstants.BorradorId, cancellationToken);
 
-                Guid reciboId;
-                if (recibo == null)
+            Guid reciboId;
+            if (recibo == null)
+            {
+                var numeroComprobante = await GenerarSiguienteNumeroComprobanteAsync(cancellationToken);
+                var montosRecibo = new ReciboFacturaMontos(tasaActual.Monto, ar.MontoTotalBase, 0);
+                var nuevoRecibo = new ReciboFactura(ar.CuentaServicioId, ar.PacienteId, null, montosRecibo, EstadoConstants.Borrador, numeroComprobante);
+                _context.RecibosFactura.Add(nuevoRecibo);
+                reciboId = nuevoRecibo.Id;
+            }
+            else
+            {
+                reciboId = recibo.Id;
+            }
+
+            // 4. Catálogo de Métodos de Pago y Generación de Detalles
+            var metodosPagoCatalog = await _context.CatalogoMetodosPago
+                .Where(m => m.Activo)
+                .ToListAsync(cancellationToken);
+
+            decimal totalAbonadoUSD = 0;
+            foreach (var payment in request.Payments)
+            {
+                var metodoPagoEntidad = metodosPagoCatalog.FirstOrDefault(m => 
+                    string.Equals(m.Valor, payment.Method, StringComparison.OrdinalIgnoreCase) || 
+                    string.Equals(m.Nombre, payment.Method, StringComparison.OrdinalIgnoreCase));
+
+                decimal amountUSD = payment.Amount;
+                decimal tasaAplicada = payment.TasaAplicada > 0 ? payment.TasaAplicada : tasaActual.Monto;
+
+                if (metodoPagoEntidad != null)
                 {
-                    var numeroComprobante = await GenerarSiguienteNumeroComprobanteAsync(cancellationToken);
-                    var montosRecibo = new ReciboFacturaMontos(tasaActual.Monto, ar.MontoTotalBase, 0);
-                    var nuevoRecibo = new ReciboFactura(ar.CuentaServicioId, ar.PacienteId, null, montosRecibo, EstadoConstants.Borrador, numeroComprobante);
-                    _context.RecibosFactura.Add(nuevoRecibo);
-                    reciboId = nuevoRecibo.Id;
+                    if (metodoPagoEntidad.GrupoMoneda == 1) // Divisas / USD
+                    {
+                        tasaAplicada = 1m;
+                        amountUSD = payment.AmountMoneda;
+                    }
+                    else if (metodoPagoEntidad.GrupoMoneda == 2) // Moneda Local / Bs
+                    {
+                        if (tasaAplicada <= 0) 
+                            throw new InvalidOperationException("La tasa de cambio debe ser mayor a cero para pagos en Bolívares.");
+                        amountUSD = payment.AmountMoneda / tasaAplicada;
+                    }
                 }
                 else
                 {
-                    reciboId = recibo.Id;
-                }
-
-                var metodosPagoCatalog = await _context.CatalogoMetodosPago
-                    .Where(m => m.Activo)
-                    .ToListAsync(cancellationToken);
-
-                decimal totalAbonadoUSD = 0;
-                foreach (var payment in request.Payments)
-                {
-                    var metodoPagoEntidad = metodosPagoCatalog.FirstOrDefault(m => m.Valor == payment.Method || m.Nombre == payment.Method);
-                    decimal amountUSD = payment.Amount;
-                    decimal tasaAplicada = payment.TasaAplicada > 0 ? payment.TasaAplicada : tasaActual.Monto;
-
-                    if (metodoPagoEntidad != null)
+                    // Fallback heurístico resiliente
+                    var lower = payment.Method?.ToLowerInvariant() ?? string.Empty;
+                    if (lower.Contains("bs") || lower.Contains("móvil") || lower.Contains("movil") || lower.Contains("punto") || lower.Contains("transferencia"))
                     {
-                        if (metodoPagoEntidad.GrupoMoneda == 1)
-                        {
-                            tasaAplicada = 1m;
-                            amountUSD = payment.AmountMoneda;
-                        }
-                        else if (metodoPagoEntidad.GrupoMoneda == 2)
-                        {
-                            if (tasaAplicada <= 0) throw new InvalidOperationException("La tasa de cambio debe ser mayor a cero para pagos en Bolívares.");
-                            amountUSD = payment.AmountMoneda / tasaAplicada;
-                        }
+                        if (tasaAplicada <= 0) 
+                            throw new InvalidOperationException("La tasa de cambio debe ser mayor a cero para pagos en Bolívares.");
+                        amountUSD = payment.AmountMoneda / tasaAplicada;
                     }
                     else
                     {
-                        // Fallback
-                        var lower = payment.Method.ToLower();
-                        if (lower.Contains("bs") || lower.Contains("móvil") || lower.Contains("punto"))
-                        {
-                            if (tasaAplicada <= 0) throw new InvalidOperationException("La tasa de cambio debe ser mayor a cero para pagos en Bolívares.");
-                            amountUSD = payment.AmountMoneda / tasaAplicada;
-                        }
-                        else
-                        {
-                            tasaAplicada = 1m;
-                            amountUSD = payment.AmountMoneda;
-                        }
-                    }
-
-                    amountUSD = Math.Round(amountUSD, 2);
-                    totalAbonadoUSD += amountUSD;
-
-                    var detalle = new DetallePago(reciboId, null, payment.Reference, payment.AmountMoneda, amountUSD, tasaAplicada, _currentUserService.UserId);
-                    _context.DetallesPago.Add(detalle);
-                }
-
-                await _context.SaveChangesAsync(cancellationToken);
-
-                // Cálculo de nuevo saldo (Atómico e Independiente del Tracker)
-                decimal nuevoMontoPagado = ar.MontoPagadoBase + totalAbonadoUSD;
-                string nuevoEstado = nuevoMontoPagado >= ar.MontoTotalBase ? EstadoConstants.Cobrada : EstadoConstants.Parcial;
-
-                var rowsAffected = await _context.CuentasPorCobrar
-                    .Where(a => a.Id == request.ArId && a.Estado != EstadoConstants.Cobrada)
-                    .ExecuteUpdateAsync(s => s
-                        .SetProperty(a => a.Estado, nuevoEstado)
-                        .SetProperty(a => a.MontoPagadoBase, nuevoMontoPagado), 
-                    cancellationToken);
-
-                // Si rowsAffected es 0, puede ser porque ya estaba Cobrada (reintento). No fallamos si ya está en el estado deseado.
-                if (rowsAffected == 0)
-                {
-                    var checkAr = await _context.CuentasPorCobrar.AsNoTracking().FirstOrDefaultAsync(a => a.Id == request.ArId, cancellationToken);
-                    if (checkAr?.Estado != EstadoConstants.Cobrada && checkAr?.Estado != EstadoConstants.Parcial)
-                    {
-                        throw new DbUpdateConcurrencyException("No se pudo actualizar el saldo de la cuenta. Verifique si el estado cambió simultáneamente.");
+                        tasaAplicada = 1m;
+                        amountUSD = payment.AmountMoneda;
                     }
                 }
 
-                // [PRO-FEATURE] Notificación Silenciosa de Liquidación
-                if (nuevoEstado == EstadoConstants.Cobrada)
+                amountUSD = Math.Round(amountUSD, 2);
+                totalAbonadoUSD += amountUSD;
+
+                var metodoPagoId = metodoPagoEntidad?.Id;
+                var referencia = string.IsNullOrWhiteSpace(payment.Reference) ? "S/R" : payment.Reference.Trim();
+
+                var detalle = new DetallePago(reciboId, metodoPagoId, referencia, payment.AmountMoneda, amountUSD, tasaAplicada, _currentUserService.UserId);
+                _context.DetallesPago.Add(detalle);
+            }
+
+            // 5. Aplicación del Patrón State (GoF): Registra el abono protegiendo contra sobrecobros y tolerando centavos
+            ar.RegistrarAbono(totalAbonadoUSD);
+
+            // 6. Persistencia atómica de toda la transacción (Recibo + Detalles + CuentaPorCobrar)
+            await _context.SaveChangesAsync(cancellationToken);
+
+            // 7. Emisión reactiva de saldo en tiempo real a todas las terminales (prevención de cobro concurrente)
+            try
+            {
+                await _notificationService.BroadcastARBalanceUpdateAsync(
+                    ar.Id,
+                    ar.CuentaServicioId,
+                    ar.MontoTotalBase,
+                    ar.MontoPagadoBase,
+                    ar.SaldoPendienteBase,
+                    ar.Estado,
+                    _currentUserService.UserId,
+                    cancellationToken
+                );
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogWarning(ex, "No se pudo emitir la actualización reactiva de balance para la cuenta {ArId}", ar.Id);
+            }
+
+            // 8. Notificación en tiempo real protegida ante excepciones externas
+            if (ar.Estado == EstadoConstants.Cobrada)
+            {
+                try
                 {
+                    var pacienteNombre = ar.Cuenta?.Paciente?.NombreCorto ?? "Paciente";
                     await _notificationService.CreatePersistentNotificationAsync(
                         "Cuenta Liquidada",
-                        $"La cuenta del paciente {ar.Cuenta?.Paciente?.NombreCorto ?? "N/A"} ha sido saldada en su totalidad ($ {nuevoMontoPagado:N2}).",
+                        $"La cuenta del paciente {pacienteNombre} ha sido saldada en su totalidad ($ {ar.MontoPagadoBase:N2}).",
                         "Success",
                         actionUrl: $"/facturacion?arId={ar.Id}",
                         ct: cancellationToken
                     );
                 }
+                catch (Exception ex)
+                {
+                    _logger?.LogWarning(ex, "No se pudo emitir la notificación persistente de liquidación para la cuenta {ArId}", ar.Id);
+                }
+            }
 
-                return true;
+            return true;
         }
 
         private async Task<string> GenerarSiguienteNumeroComprobanteAsync(CancellationToken cancellationToken)

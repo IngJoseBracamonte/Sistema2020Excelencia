@@ -144,6 +144,27 @@
           </div>
         </div>
 
+        <!-- Fraccionamiento Toggle -->
+        <div class="p-3 bg-black/30 border border-white/5 rounded-xl flex items-center justify-between">
+          <div>
+            <span class="text-xs font-bold text-slate-300 block">Permite Fraccionamiento</span>
+            <span class="text-[9px] text-slate-500 font-semibold">
+              {{ (insumoForm().unidadMedidaBase || '').toUpperCase().includes('UNIDAD') || (insumoForm().unidadMedidaBase || '').toUpperCase() === 'UND' ? 'Fijado en Dosis Entera para artículos por Unidad' : 'Habilita dosis parciales o decimales (ml, g, mg)' }}
+            </span>
+          </div>
+          <label class="relative inline-flex items-center cursor-pointer">
+            <input 
+              id="insumo-permite-fraccionamiento-check"
+              aria-label="Permite fraccionamiento"
+              type="checkbox"
+              [disabled]="(insumoForm().unidadMedidaBase || '').toUpperCase().includes('UNIDAD') || (insumoForm().unidadMedidaBase || '').toUpperCase() === 'UND'"
+              [ngModel]="insumoForm().permiteFraccionamiento"
+              (ngModelChange)="updatePermiteFraccionamiento($event)"
+              class="rounded bg-black border-white/10 text-indigo-500 focus:ring-0 w-4 h-4 disabled:opacity-40"
+            />
+          </label>
+        </div>
+
         <div class="flex justify-between items-center pt-2">
           <button 
             id="btnCancelarEdicion"

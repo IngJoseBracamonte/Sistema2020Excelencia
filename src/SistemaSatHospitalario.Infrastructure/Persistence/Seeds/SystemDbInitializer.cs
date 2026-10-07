@@ -1,9 +1,11 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using MySqlConnector;
 using SistemaSatHospitalario.Core.Application.Common.Interfaces;
 using SistemaSatHospitalario.Core.Domain.Entities.Admision;
 using SistemaSatHospitalario.Infrastructure.Persistence.Contexts;
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 
 namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
@@ -25,24 +27,30 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
         {
             try
             {
-                await RemediateLegacyColumnsAsync();
+                if (_context.Database.IsRelational())
+                {
+                    await EnsureSessionPolicyAndBaselineMigrationsAsync();
 
-                try
-                {
-                    _logger.LogInformation("Aplicando migraciones pendientes...");
-                    // Aplica automáticamente cualquier cambio del ModelBuilder a la BD física
-                    await _context.Database.MigrateAsync();
+                    try
+                    {
+                        _logger.LogInformation("Aplicando migraciones pendientes...");
+                        // Aplica automáticamente cualquier cambio del ModelBuilder a la BD física
+                        await _context.Database.MigrateAsync();
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogWarning(ex, "Aviso durante la aplicación de migraciones EF Core: {Message}", ex.InnerException?.Message ?? ex.Message);
+                    }
                 }
-                catch (Exception ex)
-                {
-                    _logger.LogWarning(ex, "Aviso durante la aplicación de migraciones EF Core.");
-                }
+
+                await RemediateLegacyColumnsAsync();
 
                 _logger.LogInformation("Verificando datos iniciales (Seeds)...");
                 await SeedConfiguracionAsync();
                 await SeedTasaCambioAsync();
                 await NormalizeAuditLogsAsync();
                 await SeedCategoriasInsumoAsync();
+                await ConsolidarCuentasPorCobrarDuplicadasAsync();
                 // Invoca aquí solo los seeds que NO tengas en HasData()
 
                 _logger.LogInformation("Base de datos inicializada correctamente.");
@@ -50,6 +58,127 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
             catch (Exception ex)
             {
                 throw new InvalidOperationException("Ocurrió un error inicializando la base de datos.", ex);
+            }
+        }
+
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Security", "csharpsquid:S2077", Justification = "Database name is validated against strict alphanumeric regex; CREATE DATABASE DDL cannot be parameterized.")]
+        private async Task EnsureDatabaseExistsAsync(string connStr)
+        {
+            var builder = new MySqlConnectionStringBuilder(connStr);
+            var databaseName = builder.Database;
+
+            if (string.IsNullOrWhiteSpace(databaseName) || !System.Text.RegularExpressions.Regex.IsMatch(databaseName, @"^[a-zA-Z0-9_]+$", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromMilliseconds(250)))
+            {
+                return;
+            }
+
+            try
+            {
+                builder.Database = null; 
+                var serverConnStr = builder.ConnectionString;
+
+                using var connection = new MySqlConnection(serverConnStr);
+                await connection.OpenAsync();
+
+                using var cmd = connection.CreateCommand();
+                cmd.CommandText = $"CREATE DATABASE IF NOT EXISTS `{databaseName}` CHARACTER SET utf8mb4;"; // NOSONAR csharpsquid:S2077
+                await cmd.ExecuteNonQueryAsync();
+                
+                _logger.LogInformation("Base de datos `{DatabaseName}` verificada/creada exitosamente.", databaseName);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Aviso durante la verificación/creación de la base de datos `{DatabaseName}`.", databaseName);
+            }
+        }
+
+        private async Task EnsureSessionPolicyAndBaselineMigrationsAsync()
+        {
+            if (!_context.Database.IsMySql()) return;
+
+            try
+            {
+                var connStr = _context.Database.GetConnectionString();
+                if (!string.IsNullOrWhiteSpace(connStr))
+                {
+                    await EnsureDatabaseExistsAsync(connStr);
+                }
+
+                var connection = _context.Database.GetDbConnection();
+                if (connection.State != System.Data.ConnectionState.Open)
+                {
+                    await connection.OpenAsync();
+                }
+
+                // 1. Session-Scoped Policy Bypass (Pomelo / Aiven / Managed MySQL: sql_require_primary_key = 0)
+                using (var cmd = connection.CreateCommand())
+                {
+                    cmd.CommandText = "SET SESSION sql_require_primary_key = 0;";
+                    await cmd.ExecuteNonQueryAsync();
+                }
+
+                // 2. Garantizar que la tabla __EFMigrationsHistory exista antes de cualquier validación
+                using (var cmdHist = connection.CreateCommand())
+                {
+                    cmdHist.CommandText = @"
+                        CREATE TABLE IF NOT EXISTS `__EFMigrationsHistory` (
+                            `MigrationId` varchar(150) NOT NULL,
+                            `ProductVersion` varchar(32) NOT NULL,
+                            PRIMARY KEY (`MigrationId`)
+                        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;";
+                    await cmdHist.ExecuteNonQueryAsync();
+                }
+
+                // 3. Conciliación defensiva de migraciones base si los artefactos físicos ya existen en la base de datos
+                async Task SyncMigrationIfItemExistsAsync(string checkSql, string migrationId)
+                {
+                    try
+                    {
+                        using var checkCmd = connection.CreateCommand();
+                        checkCmd.CommandText = checkSql;
+                        var exists = Convert.ToInt32(await checkCmd.ExecuteScalarAsync()) > 0;
+                        if (exists)
+                        {
+                            using var insertCmd = connection.CreateCommand();
+                            insertCmd.CommandText = "INSERT IGNORE INTO `__EFMigrationsHistory` (`MigrationId`, `ProductVersion`) VALUES (@migId, '9.0.2');";
+                            var param = insertCmd.CreateParameter();
+                            param.ParameterName = "@migId";
+                            param.Value = migrationId;
+                            insertCmd.Parameters.Add(param);
+                            await insertCmd.ExecuteNonQueryAsync();
+                        }
+                    }
+                    catch (Exception exSync)
+                    {
+                        _logger.LogWarning(exSync, "Aviso sincronizando migración baseline {MigrationId}", migrationId);
+                    }
+                }
+
+                // Conciliación Migración Inicial (20260911160227_NombreDeLaMigracion)
+                await SyncMigrationIfItemExistsAsync(
+                    "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'AbonosRecibos';",
+                    "20260911160227_NombreDeLaMigracion");
+
+                // Conciliación IVA y Retenciones en OrdenesCompraInventario (20260925050343_AddIvaAndRetencionesToOrdenCompraInventario)
+                await SyncMigrationIfItemExistsAsync(
+                    "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'OrdenesCompraInventario' AND COLUMN_NAME = 'MontoBaseImponibleUSD';",
+                    "20260925050343_AddIvaAndRetencionesToOrdenCompraInventario");
+
+                // Conciliación TasaCambio en OrdenesCompraInventario (20260928173433_AddTasaCambioToOrdenCompraInventario)
+                await SyncMigrationIfItemExistsAsync(
+                    "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'OrdenesCompraInventario' AND COLUMN_NAME = 'TasaCambio';",
+                    "20260928173433_AddTasaCambioToOrdenCompraInventario");
+
+                // Conciliación PorcentajeRetencionIva en Proveedores (20260928180607_AddPorcentajeRetencionIvaToProveedor)
+                await SyncMigrationIfItemExistsAsync(
+                    "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'Proveedores' AND COLUMN_NAME = 'PorcentajeRetencionIva';",
+                    "20260928180607_AddPorcentajeRetencionIvaToProveedor");
+
+                _logger.LogInformation("✅ Política de sesión y conciliación de migraciones base ejecutadas correctamente.");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Aviso durante la preparación de la sesión o conciliación de migraciones base: {Message}", ex.InnerException?.Message ?? ex.Message);
             }
         }
 
@@ -272,6 +401,7 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
                             PREPARE stmt_tasa FROM @sql_tasa;
                             EXECUTE stmt_tasa;
                             DEALLOCATE PREPARE stmt_tasa;
+                            INSERT IGNORE INTO `__EFMigrationsHistory` (`MigrationId`, `ProductVersion`) VALUES ('20260928173433_AddTasaCambioToOrdenCompraInventario', '9.0.2');
                         ");
                     }
                     catch (Exception ex)
@@ -292,6 +422,7 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
                             PREPARE stmt_ret_prov FROM @sql_ret_prov;
                             EXECUTE stmt_ret_prov;
                             DEALLOCATE PREPARE stmt_ret_prov;
+                            INSERT IGNORE INTO `__EFMigrationsHistory` (`MigrationId`, `ProductVersion`) VALUES ('20260928180607_AddPorcentajeRetencionIvaToProveedor', '9.0.2');
                         ");
                     }
                     catch (Exception ex)
@@ -475,6 +606,48 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
             catch (Exception ex)
             {
                 _logger.LogWarning(ex, "Aviso durante la verificación/siembra de CategoriasInsumo.");
+            }
+        }
+
+        private async Task ConsolidarCuentasPorCobrarDuplicadasAsync()
+        {
+            try
+            {
+                var duplicadas = await _context.CuentasPorCobrar
+                    .GroupBy(c => c.CuentaServicioId)
+                    .Where(g => g.Count() > 1)
+                    .Select(g => g.Key)
+                    .ToListAsync();
+
+                if (duplicadas.Any())
+                {
+                    _logger.LogInformation("Consolidando {Count} grupos de CuentasPorCobrar duplicadas.", duplicadas.Count);
+                    foreach (var cuentaId in duplicadas)
+                    {
+                        var grupo = await _context.CuentasPorCobrar
+                            .Where(c => c.CuentaServicioId == cuentaId)
+                            .OrderByDescending(c => c.FechaCreacion)
+                            .ToListAsync();
+
+                        if (grupo.Count > 1)
+                        {
+                            var principal = grupo.First();
+                            var secundarios = grupo.Skip(1).ToList();
+
+                            decimal totalPagado = grupo.Max(g => g.MontoPagadoBase);
+                            decimal montoTotal = grupo.Max(g => g.MontoTotalBase);
+                            principal.SincronizarMontos(montoTotal, totalPagado);
+
+                            _context.CuentasPorCobrar.RemoveRange(secundarios);
+                        }
+                    }
+                    await _context.SaveChangesAsync();
+                    _logger.LogInformation("Consolidación de CuentasPorCobrar completada con éxito.");
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Aviso durante la consolidación de CuentasPorCobrar duplicadas.");
             }
         }
     }

@@ -65,6 +65,20 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                     request.DetalleId, precioRestaurar, baseService?.PrecioBase);
             }
 
+            // Sincronización reactiva con CuentasPorCobrar si ya existe deuda registrada para esta cuenta
+            var arExistente = await _context.CuentasPorCobrar
+                .FirstOrDefaultAsync(a => a.CuentaServicioId == detalle.CuentaServicioId, cancellationToken);
+            if (arExistente != null)
+            {
+                var cuenta = await _context.CuentasServicios
+                    .Include(c => c.Detalles)
+                    .FirstOrDefaultAsync(c => c.Id == detalle.CuentaServicioId, cancellationToken);
+                if (cuenta != null)
+                {
+                    arExistente.ActualizarMontoTotalAdministrativo(cuenta.CalcularTotal());
+                }
+            }
+
             await _context.SaveChangesAsync(cancellationToken);
             return true;
         }

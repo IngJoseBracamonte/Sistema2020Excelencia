@@ -41,7 +41,18 @@ import { LucideAngularModule, Plus, Minus, AlertTriangle, CheckCircle, Package }
 
       <!-- Cantidad Select Panel -->
       <div class="flex flex-col items-center py-4 bg-white/5 border border-white/5 rounded-2xl">
-        <label class="text-[10px] uppercase font-black tracking-widest text-slate-500 mb-2">Cantidad de Carga</label>
+        <div class="flex items-center justify-between w-full px-6 mb-2">
+          <label for="fastChargeQuantityInput" class="text-[10px] uppercase font-black tracking-widest text-slate-500">Cantidad de Carga</label>
+          @if (!isFractionable) {
+            <span class="text-[9px] font-black uppercase px-2 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/20">
+              Dosis Entera (Sin Decimales)
+            </span>
+          } @else {
+            <span class="text-[9px] font-black uppercase px-2 py-0.5 rounded bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
+              Fraccionable
+            </span>
+          }
+        </div>
         
         <div class="flex items-center gap-4">
           <button 
@@ -55,10 +66,12 @@ import { LucideAngularModule, Plus, Minus, AlertTriangle, CheckCircle, Package }
           <input 
             type="number"
             id="fastChargeQuantityInput"
+            aria-label="Cantidad de carga de insumo o servicio"
             [ngModel]="quantity"
             (ngModelChange)="onInputChange($event)"
-            [step]="permiteFraccionamiento ? '0.01' : '1'"
-            min="0.01"
+            (keydown)="onKeyDown($event)"
+            [step]="isFractionable ? '0.01' : '1'"
+            [min]="isFractionable ? '0.01' : '1'"
             [max]="esInventariable && stockDisponible !== undefined ? stockDisponible : null"
             class="w-24 text-center bg-slate-950 border border-slate-800 rounded-xl py-2 text-lg font-mono font-bold text-slate-200 focus:outline-none focus:border-indigo-500"
           />
@@ -107,16 +120,47 @@ export class StepQuantityComponent {
 
   readonly icons = { Plus, Minus, AlertTriangle, CheckCircle, Package };
 
-  onInputChange(val: any) {
-    const num = Number.parseFloat(val);
-    if (!Number.isNaN(num)) {
-      this.quantityChange.emit(num);
+  get isFractionable(): boolean {
+    if (!this.permiteFraccionamiento) return false;
+    const u = (this.unitLabel || '').trim().toUpperCase();
+    if (u === 'UNIDAD' || u === 'UND' || u === 'UD' || u === 'U' || u === 'PZA' || u === 'PIEZA' || u === 'PIEZAS' || u === 'UNIDADES' || u === 'CAJA' || u === 'CAJAS' || u === 'FRASCO' || u === 'AMPOLLA' || u === 'BLISTER') {
+      return false;
+    }
+    return true;
+  }
+
+  onKeyDown(event: KeyboardEvent) {
+    if (!this.isFractionable) {
+      if (event.key === '.' || event.key === ',' || event.key === 'e' || event.key === 'E' || event.key === '-' || event.key === '+') {
+        event.preventDefault();
+      }
     }
   }
 
+  onInputChange(val: any) {
+    if (val === null || val === undefined || val === '') return;
+    let num = Number.parseFloat(val);
+    if (Number.isNaN(num) || num <= 0) return;
+
+    if (!this.isFractionable) {
+      num = Math.max(1, Math.round(num));
+    } else {
+      num = Number.parseFloat(num.toFixed(2));
+    }
+
+    if (this.esInventariable && this.stockDisponible !== undefined && num > this.stockDisponible) {
+      num = this.stockDisponible;
+    }
+
+    this.quantityChange.emit(num);
+  }
+
   increment() {
-    const step = this.permiteFraccionamiento ? 0.1 : 1;
-    const nextVal = Number.parseFloat((this.quantity + step).toFixed(2));
+    const step = this.isFractionable ? 0.1 : 1;
+    const nextVal = this.isFractionable
+      ? Number.parseFloat((this.quantity + step).toFixed(2))
+      : Math.round(this.quantity + 1);
+
     if (this.esInventariable && this.stockDisponible !== undefined && nextVal > this.stockDisponible) {
       return;
     }
@@ -124,9 +168,15 @@ export class StepQuantityComponent {
   }
 
   decrement() {
-    const step = this.permiteFraccionamiento ? 0.1 : 1;
-    if (this.quantity > step) {
-      this.quantityChange.emit(Number.parseFloat((this.quantity - step).toFixed(2)));
+    if (!this.isFractionable) {
+      if (this.quantity > 1) {
+        this.quantityChange.emit(Math.round(this.quantity - 1));
+      }
+    } else {
+      const step = 0.1;
+      if (this.quantity > step) {
+        this.quantityChange.emit(Number.parseFloat((this.quantity - step).toFixed(2)));
+      }
     }
   }
 }

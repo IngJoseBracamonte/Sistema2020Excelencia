@@ -28,16 +28,13 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                             join cta in _context.CuentasServicios.AsNoTracking() on ar.CuentaServicioId equals cta.Id
                             join conv in _context.SegurosConvenios.AsNoTracking() on cta.ConvenioId equals (int?)conv.Id into convJoin
                             from conv in convJoin.DefaultIfEmpty()
-                            join rf in _context.RecibosFactura.AsNoTracking() on cta.Id equals rf.CuentaServicioId into rfJoin
-                            from rf in rfJoin.DefaultIfEmpty()
                             select new
                             {
                                 ArId = ar.Id,
                                 CuentaId = ar.CuentaServicioId,
-                                ReciboId = rf != null ? (Guid?)rf.Id : null,
                                 PacienteNombre = pac.NombreCorto,
                                 PacienteCedula = pac.CedulaPasaporte,
-                                TipoIngreso = cta.TipoIngresoNav.Nombre,
+                                TipoIngreso = cta.TipoIngresoNav != null ? cta.TipoIngresoNav.Nombre : TipoIngresoConstants.ToLegacyString(cta.TipoIngresoId),
                                 SeguroNombre = conv != null ? conv.Nombre : EstadoConstants.Particular,
                                 MontoTotal = ar.MontoTotalBase,
                                 MontoPagadoBase = ar.MontoPagadoBase,
@@ -53,11 +50,6 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                                 TelefonoContact = pac.TelefonoContact,
                                 ConvenioId = cta.ConvenioId
                             };
-
-            if (!string.IsNullOrEmpty(request.Estado))
-            {
-                baseQuery = baseQuery.Where(ar => ar.Estado == request.Estado);
-            }
 
             if (!string.IsNullOrEmpty(request.SearchTerm))
             {
@@ -83,7 +75,43 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 return new List<PendingARDto>();
             }
 
-            var cuentaIds = rawList.Select(r => r.CuentaId).Distinct().ToList();
+            // Deduplicación por CuentaServicioId para evitar filas duplicadas por creación repetida previa
+            var deduplicatedList = rawList
+                .GroupBy(r => r.CuentaId)
+                .Select(g =>
+                {
+                    var primary = g.OrderByDescending(x => x.FechaEmision).First();
+                    var totalPagadoConsolidado = g.Sum(x => x.MontoPagadoBase);
+                    var anyCompromiso = g.Any(x => x.CompromisoGenerado);
+                    var anyGarantia = g.Any(x => x.GarantiaGenerada);
+                    var anyAudited = g.Any(x => x.IsAudited);
+
+                    return new
+                    {
+                        primary.ArId,
+                        CuentaId = g.Key,
+                        primary.PacienteNombre,
+                        primary.PacienteCedula,
+                        primary.TipoIngreso,
+                        primary.SeguroNombre,
+                        primary.MontoTotal,
+                        MontoPagadoBase = totalPagadoConsolidado,
+                        primary.FechaEmision,
+                        primary.Estado,
+                        IsAudited = anyAudited,
+                        primary.QuienAutorizo,
+                        primary.DoctorProcedimiento,
+                        primary.InformacionAdicional,
+                        CompromisoGenerado = anyCompromiso,
+                        GarantiaGenerada = anyGarantia,
+                        primary.FechaNacimiento,
+                        primary.TelefonoContact,
+                        primary.ConvenioId
+                    };
+                })
+                .ToList();
+
+            var cuentaIds = deduplicatedList.Select(r => r.CuentaId).Distinct().ToList();
 
             var conceptos = await _context.DetallesServicioCuenta
                 .AsNoTracking()
@@ -92,14 +120,15 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 {
                     d.CuentaServicioId,
                     d.Descripcion,
-                    MontoBase = d.Precio * d.Cantidad
+                    MontoBase = d.IncluidoEnTarifaBase ? 0m : d.Precio * d.Cantidad
                 })
                 .ToListAsync(cancellationToken);
 
             var recibos = await _context.RecibosFactura
                 .AsNoTracking()
-                .Where(r => cuentaIds.Contains(r.CuentaServicioId))
+                .Where(r => cuentaIds.Contains(r.CuentaServicioId) && (r.EstadoFiscalNav == null || r.EstadoFiscalNav.Nombre != EstadoConstants.Anulada))
                 .Select(r => new { r.Id, r.CuentaServicioId, r.FechaEmision })
+                .OrderByDescending(r => r.FechaEmision)
                 .ToListAsync(cancellationToken);
 
             var reciboIds = recibos.Select(r => r.Id).Distinct().ToList();
@@ -110,54 +139,85 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 .Select(dp => new
                 {
                     dp.ReciboFacturaId,
-                    dp.MetodoPagoNav.Nombre,
+                    MetodoNombre = dp.MetodoPagoNav != null ? dp.MetodoPagoNav.Nombre : "Pago",
                     dp.ReferenciaBancaria,
                     dp.EquivalenteAbonadoBase,
                     dp.MontoAbonadoMoneda
                 })
                 .ToListAsync(cancellationToken);
 
-            var result = rawList.Select(ar => new PendingARDto
+            var result = new List<PendingARDto>();
+
+            foreach (var ar in deduplicatedList)
             {
-                Id = ar.ArId,
-                CuentaId = ar.CuentaId,
-                ReciboId = ar.ReciboId,
-                PacienteNombre = ar.PacienteNombre,
-                PacienteCedula = ar.PacienteCedula,
-                TipoIngreso = ar.TipoIngreso,
-                SeguroNombre = ar.SeguroNombre,
-                MontoTotal = ar.MontoTotal,
-                SaldoPendiente = ar.MontoTotal - ar.MontoPagadoBase,
-                FechaEmision = ar.FechaEmision,
-                Estado = ar.Estado,
-                IsAudited = ar.IsAudited,
-                QuienAutorizo = ar.QuienAutorizo,
-                DoctorProcedimiento = ar.DoctorProcedimiento,
-                InformacionAdicional = ar.InformacionAdicional,
-                CompromisoGenerado = ar.CompromisoGenerado,
-                GarantiaGenerada = ar.GarantiaGenerada,
-                FechaNacimiento = ar.FechaNacimiento,
-                TelefonoContact = ar.TelefonoContact,
-                Conceptos = conceptos
+                var conceptosDeCuenta = conceptos
                     .Where(c => c.CuentaServicioId == ar.CuentaId)
                     .Select(c => new ConceptoFacturadoDto
                     {
                         Descripcion = c.Descripcion,
                         MontoBase = c.MontoBase
                     })
-                    .ToList(),
-                Pagos = (from dp in pagos
-                         join r in recibos on dp.ReciboFacturaId equals r.Id
-                         where r.CuentaServicioId == ar.CuentaId
-                         select new PaymentHistoryDto
-                         {
-                             Fecha = r.FechaEmision,
-                             Metodo = dp.Nombre,
-                             Referencia = dp.ReferenciaBancaria,
-                             MontoBase = dp.EquivalenteAbonadoBase,
-                             MontoCambiario = dp.MontoAbonadoMoneda
-                         }).ToList()
-            }).ToList();
+                    .ToList();
+
+                decimal totalCuentaCalculado = conceptosDeCuenta.Sum(c => c.MontoBase);
+                decimal montoTotalEfectivo = totalCuentaCalculado > 0 ? totalCuentaCalculado : ar.MontoTotal;
+
+                var pagosDeCuenta = (from dp in pagos
+                                     join r in recibos on dp.ReciboFacturaId equals r.Id
+                                     where r.CuentaServicioId == ar.CuentaId
+                                     select new PaymentHistoryDto
+                                     {
+                                         Fecha = r.FechaEmision,
+                                         Metodo = dp.MetodoNombre,
+                                         Referencia = dp.ReferenciaBancaria,
+                                         MontoBase = dp.EquivalenteAbonadoBase,
+                                         MontoCambiario = dp.MontoAbonadoMoneda
+                                     }).ToList();
+
+                decimal totalPagadoRecibos = pagosDeCuenta.Sum(p => p.MontoBase);
+                decimal montoPagadoEfectivo = Math.Max(ar.MontoPagadoBase, totalPagadoRecibos);
+                decimal saldoPendiente = Math.Max(0m, montoTotalEfectivo - montoPagadoEfectivo);
+
+                string estadoEfectivo = saldoPendiente <= 0.005m 
+                    ? EstadoConstants.Cobrada 
+                    : (montoPagadoEfectivo > 0 ? EstadoConstants.Parcial : EstadoConstants.Pendiente);
+
+                // Aplicar filtro de estado reactivo si fue especificado
+                if (!string.IsNullOrEmpty(request.Estado) && !string.Equals(request.Estado, "Todas", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (!string.Equals(estadoEfectivo, request.Estado, StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+                }
+
+                var ultimoReciboId = recibos.FirstOrDefault(r => r.CuentaServicioId == ar.CuentaId)?.Id;
+
+                result.Add(new PendingARDto
+                {
+                    Id = ar.ArId,
+                    CuentaId = ar.CuentaId,
+                    ReciboId = ultimoReciboId,
+                    PacienteNombre = ar.PacienteNombre,
+                    PacienteCedula = ar.PacienteCedula,
+                    TipoIngreso = ar.TipoIngreso,
+                    SeguroNombre = ar.SeguroNombre,
+                    MontoTotal = montoTotalEfectivo,
+                    SaldoPendiente = saldoPendiente,
+                    FechaEmision = ar.FechaEmision,
+                    Estado = estadoEfectivo,
+                    IsAudited = ar.IsAudited,
+                    QuienAutorizo = ar.QuienAutorizo,
+                    DoctorProcedimiento = ar.DoctorProcedimiento,
+                    InformacionAdicional = ar.InformacionAdicional,
+                    CompromisoGenerado = ar.CompromisoGenerado,
+                    GarantiaGenerada = ar.GarantiaGenerada,
+                    FechaNacimiento = ar.FechaNacimiento,
+                    TelefonoContact = ar.TelefonoContact,
+                    Conceptos = conceptosDeCuenta,
+                    Pagos = pagosDeCuenta
+                });
+            }
 
             return result;
         }

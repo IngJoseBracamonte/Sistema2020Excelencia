@@ -55,7 +55,7 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
             Nombre = nombre ?? throw new ArgumentNullException(nameof(nombre));
             UnidadMedidaId = UnidadMedidaConstants.FromEnum(unidadMedidaBase);
             CostoUnitarioBaseUSD = costoUnitarioBaseUSD;
-            PermiteFraccionamiento = permiteFraccionamiento;
+            PermiteFraccionamiento = unidadMedidaBase != UnidadMedidaEnum.UNIDAD && permiteFraccionamiento;
             OcultoEnTraslados = false;
             IsDeleted = false;
             FechaInactivacion = null;
@@ -75,7 +75,7 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
             Nombre = nombre ?? throw new ArgumentNullException(nameof(nombre));
             UnidadMedidaId = UnidadMedidaConstants.FromEnum(unidadMedidaBase);
             CostoUnitarioBaseUSD = costoUSD;
-            PermiteFraccionamiento = permiteFraccionamiento;
+            PermiteFraccionamiento = unidadMedidaBase != UnidadMedidaEnum.UNIDAD && permiteFraccionamiento;
         }
 
         public void AsignarCategoria(CategoriaInsumo categoria)

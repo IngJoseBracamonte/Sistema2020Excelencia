@@ -11,12 +11,17 @@ namespace SistemaSatHospitalario.Infrastructure.Services
     public class NotificationService : INotificationService
     {
         private readonly IHubContext<NotificationHub> _hubContext;
+        private readonly IHubContext<DashboardHub>? _dashboardHubContext;
         private readonly IApplicationDbContext _context;
 
-        public NotificationService(IHubContext<NotificationHub> hubContext, IApplicationDbContext context)
+        public NotificationService(
+            IHubContext<NotificationHub> hubContext, 
+            IApplicationDbContext context,
+            IHubContext<DashboardHub>? dashboardHubContext = null)
         {
             _hubContext = hubContext;
             _context = context;
+            _dashboardHubContext = dashboardHubContext;
         }
 
         public async Task SendValidationAlertAsync(string title, string message, string category, object? metadata = null, CancellationToken ct = default)
@@ -75,6 +80,27 @@ namespace SistemaSatHospitalario.Infrastructure.Services
             else
             {
                 await _hubContext.Clients.All.SendAsync("ReceiveSilentNotification", dto, ct);
+            }
+        }
+
+        public async Task BroadcastARBalanceUpdateAsync(Guid arId, Guid cuentaId, decimal montoTotal, decimal montoPagado, decimal saldoPendiente, string estado, Guid? usuarioId, CancellationToken ct = default)
+        {
+            var payload = new
+            {
+                arId,
+                cuentaId,
+                montoTotal,
+                montoPagado,
+                saldoPendiente,
+                estado,
+                usuarioId,
+                fechaActualizacion = DateTime.UtcNow
+            };
+
+            await _hubContext.Clients.All.SendAsync("ReceiveARUpdate", payload, ct);
+            if (_dashboardHubContext != null)
+            {
+                await _dashboardHubContext.Clients.All.SendAsync("ReceiveARUpdate", payload, ct);
             }
         }
     }

@@ -1705,7 +1705,7 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Contexts
                 entity.HasIndex(u => u.Activo);
 
                 entity.HasData(
-                    new UnidadMedidaCatalogo(UnidadMedidaConstants.UnidadId, "UNIDAD", "Unidad", "UND", esFraccionable: true, activo: true),
+                    new UnidadMedidaCatalogo(UnidadMedidaConstants.UnidadId, "UNIDAD", "Unidad", "UND", esFraccionable: false, activo: true),
                     new UnidadMedidaCatalogo(UnidadMedidaConstants.KgId, "KG", "Kilogramo", "kg", esFraccionable: true, activo: true),
                     new UnidadMedidaCatalogo(UnidadMedidaConstants.GramoId, "G", "Gramo", "g", esFraccionable: true, activo: true),
                     new UnidadMedidaCatalogo(UnidadMedidaConstants.DecigramoId, "DG", "Decigramo", "dg", esFraccionable: true, activo: true),

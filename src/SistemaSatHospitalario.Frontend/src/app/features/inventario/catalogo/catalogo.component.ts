@@ -78,7 +78,7 @@ export class CatalogoComponent implements OnInit {
     nombre: '',
     unidadMedidaBase: 'UNIDAD',
     costoUnitarioBaseUSD: 0,
-    permiteFraccionamiento: true,
+    permiteFraccionamiento: false,
     categoriaInsumoId: '',
     stockInicial: 0
   });
@@ -198,12 +198,14 @@ export class CatalogoComponent implements OnInit {
     const defaultCatId = cats.find(c => c.nombre.toLowerCase() === 'medicamento')?.id 
       || (cats.length > 0 ? cats[0].id : '');
 
+    const defaultUnidad = this.unidadesMedida().length > 0 ? this.unidadesMedida()[0] : 'UNIDAD';
+    const isUnidad = defaultUnidad.toUpperCase().includes('UNIDAD') || defaultUnidad.toUpperCase() === 'UND';
     this.insumoForm.set({
       codigo: '',
       nombre: '',
-      unidadMedidaBase: this.unidadesMedida().length > 0 ? this.unidadesMedida()[0] : 'UNIDAD',
+      unidadMedidaBase: defaultUnidad,
       costoUnitarioBaseUSD: 0,
-      permiteFraccionamiento: true,
+      permiteFraccionamiento: !isUnidad,
       categoriaInsumoId: defaultCatId,
       stockInicial: 0
     });
@@ -218,7 +220,20 @@ export class CatalogoComponent implements OnInit {
   }
 
   updateUnidad(val: string) {
-    this.insumoForm.update(p => ({ ...p, unidadMedidaBase: val }));
+    const isUnidad = (val || '').toUpperCase().includes('UNIDAD') || (val || '').toUpperCase() === 'UND';
+    this.insumoForm.update(p => ({
+      ...p,
+      unidadMedidaBase: val,
+      permiteFraccionamiento: isUnidad ? false : p.permiteFraccionamiento
+    }));
+  }
+
+  updatePermiteFraccionamiento(val: boolean) {
+    const isUnidad = (this.insumoForm().unidadMedidaBase || '').toUpperCase().includes('UNIDAD') || (this.insumoForm().unidadMedidaBase || '').toUpperCase() === 'UND';
+    this.insumoForm.update(p => ({
+      ...p,
+      permiteFraccionamiento: isUnidad ? false : val
+    }));
   }
 
   updateCategoria(val: string) {
@@ -240,12 +255,13 @@ export class CatalogoComponent implements OnInit {
     const resolvedCatId = insumo.categoriaInsumoId 
       || cats.find(c => c.nombre.toLowerCase() === (insumo.categoria || '').toLowerCase())?.id 
       || (cats.length > 0 ? cats[0].id : '');
+    const isUnidad = (insumo.unidadMedidaBase || '').toUpperCase().includes('UNIDAD') || (insumo.unidadMedidaBase || '').toUpperCase() === 'UND';
     this.insumoForm.set({
       codigo: insumo.codigo,
       nombre: insumo.nombre,
       unidadMedidaBase: insumo.unidadMedidaBase,
       costoUnitarioBaseUSD: insumo.costoUnitarioBaseUSD,
-      permiteFraccionamiento: insumo.permiteFraccionamiento ?? true,
+      permiteFraccionamiento: isUnidad ? false : (insumo.permiteFraccionamiento ?? true),
       categoriaInsumoId: resolvedCatId,
       stockInicial: 0
     });
