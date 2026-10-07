@@ -44,7 +44,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 throw new KeyNotFoundException($"Cuenta por cobrar con ID {request.ArId} no fue encontrada.");
             
             if (ar.Estado == EstadoConstants.Cobrada) 
-                return true;
+                throw new InvalidOperationException("Operación denegada: La cuenta por cobrar ya se encuentra totalmente saldada.");
 
             // 2. Validación de la tasa de cambio activa
             var tasaActual = await _context.TasaCambio
@@ -130,14 +130,32 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 _context.DetallesPago.Add(detalle);
             }
 
-            // 5. Aplicación de reglas de dominio: tolerancia de redondeo flotante <= 0.005 USD
-            decimal nuevoMontoPagado = ar.MontoPagadoBase + totalAbonadoUSD;
-            ar.SincronizarMontos(ar.MontoTotalBase, nuevoMontoPagado);
+            // 5. Aplicación del Patrón State (GoF): Registra el abono protegiendo contra sobrecobros y tolerando centavos
+            ar.RegistrarAbono(totalAbonadoUSD);
 
             // 6. Persistencia atómica de toda la transacción (Recibo + Detalles + CuentaPorCobrar)
             await _context.SaveChangesAsync(cancellationToken);
 
-            // 7. Notificación en tiempo real protegida ante excepciones externas
+            // 7. Emisión reactiva de saldo en tiempo real a todas las terminales (prevención de cobro concurrente)
+            try
+            {
+                await _notificationService.BroadcastARBalanceUpdateAsync(
+                    ar.Id,
+                    ar.CuentaServicioId,
+                    ar.MontoTotalBase,
+                    ar.MontoPagadoBase,
+                    ar.SaldoPendienteBase,
+                    ar.Estado,
+                    _currentUserService.UserId,
+                    cancellationToken
+                );
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogWarning(ex, "No se pudo emitir la actualización reactiva de balance para la cuenta {ArId}", ar.Id);
+            }
+
+            // 8. Notificación en tiempo real protegida ante excepciones externas
             if (ar.Estado == EstadoConstants.Cobrada)
             {
                 try

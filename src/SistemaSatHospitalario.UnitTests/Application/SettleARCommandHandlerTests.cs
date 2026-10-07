@@ -262,5 +262,109 @@ namespace SistemaSatHospitalario.UnitTests.Application
             // Act & Assert
             await Assert.ThrowsAsync<InvalidOperationException>(() => handler.Handle(command, CancellationToken.None));
         }
+
+        [Fact]
+        public async Task Handle_Should_ThrowInvalidOperationException_When_ARIsAlreadyCobrada_PreventingDoubleCharge()
+        {
+            // Arrange (Simulación de cajero concurrente: la cuenta ya fue saldada por otro operador)
+            var ar = new CuentaPorCobrar(Guid.NewGuid(), Guid.NewGuid(), 100m, 0m);
+            ar.MarcarComoCobrada(); // Estado = Cobrada
+            _mockContext.Setup(c => c.CuentasPorCobrar).Returns(new List<CuentaPorCobrar> { ar }.BuildMockDbSet().Object);
+
+            var handler = new SettleARCommandHandler(
+                _mockContext.Object,
+                _mockNotificationService.Object,
+                _mockCurrentUser.Object,
+                _mockLogger.Object
+            );
+
+            var command = new SettleARCommand { ArId = ar.Id };
+
+            // Act & Assert
+            var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => handler.Handle(command, CancellationToken.None));
+            Assert.Contains("totalmente saldada", ex.Message, StringComparison.OrdinalIgnoreCase);
+        }
+
+        [Fact]
+        public async Task Handle_Should_ThrowInvalidOperationException_When_PaymentExceedsSaldoPendiente()
+        {
+            // Arrange: Cuenta con total $100 y saldo $100. Se intenta pagar $150.
+            var ar = new CuentaPorCobrar(Guid.NewGuid(), Guid.NewGuid(), 100m, 0m);
+            _mockContext.Setup(c => c.CuentasPorCobrar).Returns(new List<CuentaPorCobrar> { ar }.BuildMockDbSet().Object);
+
+            var tasa = new TasaCambio(1.00m);
+            _mockContext.Setup(c => c.TasaCambio).Returns(new List<TasaCambio> { tasa }.BuildMockDbSet().Object);
+
+            _mockContext.Setup(c => c.RecibosFactura).Returns(new List<ReciboFactura>().BuildMockDbSet().Object);
+            _mockContext.Setup(c => c.CatalogoMetodosPago).Returns(new List<CatalogoMetodoPago>().BuildMockDbSet().Object);
+            _mockContext.Setup(c => c.DetallesPago).Returns(new List<DetallePago>().BuildMockDbSet().Object);
+
+            var handler = new SettleARCommandHandler(
+                _mockContext.Object,
+                _mockNotificationService.Object,
+                _mockCurrentUser.Object,
+                _mockLogger.Object
+            );
+
+            var command = new SettleARCommand
+            {
+                ArId = ar.Id,
+                Payments = new List<PaymentItem>
+                {
+                    new PaymentItem { Method = "Efectivo", Amount = 150m, AmountMoneda = 150m, TasaAplicada = 1m }
+                }
+            };
+
+            // Act & Assert
+            var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => handler.Handle(command, CancellationToken.None));
+            Assert.Contains("supera el saldo pendiente", ex.Message, StringComparison.OrdinalIgnoreCase);
+        }
+
+        [Fact]
+        public async Task Handle_Should_BroadcastARBalanceUpdate_When_SettlementIsSuccessful()
+        {
+            // Arrange
+            var ar = new CuentaPorCobrar(Guid.NewGuid(), Guid.NewGuid(), 100m, 0m);
+            _mockContext.Setup(c => c.CuentasPorCobrar).Returns(new List<CuentaPorCobrar> { ar }.BuildMockDbSet().Object);
+
+            var tasa = new TasaCambio(1.00m);
+            _mockContext.Setup(c => c.TasaCambio).Returns(new List<TasaCambio> { tasa }.BuildMockDbSet().Object);
+
+            _mockContext.Setup(c => c.RecibosFactura).Returns(new List<ReciboFactura>().BuildMockDbSet().Object);
+            _mockContext.Setup(c => c.CatalogoMetodosPago).Returns(new List<CatalogoMetodoPago>().BuildMockDbSet().Object);
+            _mockContext.Setup(c => c.DetallesPago).Returns(new List<DetallePago>().BuildMockDbSet().Object);
+
+            var handler = new SettleARCommandHandler(
+                _mockContext.Object,
+                _mockNotificationService.Object,
+                _mockCurrentUser.Object,
+                _mockLogger.Object
+            );
+
+            var command = new SettleARCommand
+            {
+                ArId = ar.Id,
+                Payments = new List<PaymentItem>
+                {
+                    new PaymentItem { Method = "Efectivo", Amount = 100m, AmountMoneda = 100m, TasaAplicada = 1m }
+                }
+            };
+
+            // Act
+            var result = await handler.Handle(command, CancellationToken.None);
+
+            // Assert
+            Assert.True(result);
+            _mockNotificationService.Verify(n => n.BroadcastARBalanceUpdateAsync(
+                ar.Id,
+                ar.CuentaServicioId,
+                100m,
+                100m,
+                0m,
+                EstadoConstants.Cobrada,
+                _userId,
+                It.IsAny<CancellationToken>()
+            ), Times.Once);
+        }
     }
 }
