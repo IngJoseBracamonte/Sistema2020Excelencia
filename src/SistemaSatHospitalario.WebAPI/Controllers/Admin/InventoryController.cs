@@ -415,6 +415,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
                 }
             }
 
+            dto.PermiteFraccionamiento = dto.UnidadMedidaBase != UnidadMedidaEnum.UNIDAD && dto.PermiteFraccionamiento;
             var insumo = new Insumo(dto.Codigo, dto.Nombre, dto.StockInicial, dto.UnidadMedidaBase, dto.CostoUnitarioBaseUSD, dto.PermiteFraccionamiento);
 
             // 3FN: asignar categoría normalizada por FK (tiene prioridad sobre el texto legacy)
@@ -517,6 +518,8 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
                 .Include(i => i.UnidadMedidaNav)
                 .FirstOrDefaultAsync(i => i.Id == id, ct);
             if (insumo == null) return NotFound();
+
+            dto.PermiteFraccionamiento = dto.UnidadMedidaBase != UnidadMedidaEnum.UNIDAD && dto.PermiteFraccionamiento;
 
             insumo.ActualizarDetalles(
                 dto.Nombre,

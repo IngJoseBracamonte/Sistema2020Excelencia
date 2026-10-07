@@ -159,7 +159,30 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                         || tipoServicioEfectivo == EstadoConstants.TOMO;
 
             // Regla Polimórfica de Cantidad: Consulta, Laboratorio y RX son unidades unitarias estrictas (1)
-            decimal finalCantidad = (esConsulta || esLab || esRx) ? 1m : Math.Max(1m, request.Cantidad);
+            decimal finalCantidad = (esConsulta || esLab || esRx) ? 1m : Math.Max(0.01m, request.Cantidad);
+
+            bool esUnidadEntera = false;
+            if (baseService != null)
+            {
+                esUnidadEntera = !baseService.PermiteFraccionamiento || UnidadMedidaConstants.EsUnidadEntera(baseService.UnidadMedida);
+            }
+            else if (Guid.TryParse(request.ServicioId, out var parsedGuid))
+            {
+                var insumoDirecto = await _context.Insumos.AsNoTracking().FirstOrDefaultAsync(i => i.Id == parsedGuid, cancellationToken);
+                if (insumoDirecto != null)
+                {
+                    esUnidadEntera = !insumoDirecto.PermiteFraccionamiento || insumoDirecto.UnidadMedidaId == UnidadMedidaConstants.UnidadId;
+                }
+            }
+
+            if (esUnidadEntera && !esConsulta && !esLab && !esRx)
+            {
+                if (request.Cantidad % 1m != 0)
+                {
+                    throw new InvalidOperationException($"El ítem '{request.Descripcion}' se dispensa por unidad entera y no permite cantidades decimales ({request.Cantidad}). Ingrese un número entero.");
+                }
+                finalCantidad = Math.Max(1m, Math.Round(finalCantidad));
+            }
 
             if (esLab)
             {
@@ -367,6 +390,17 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 targetSedeId,
                 _currentUserService.UserId
             );
+
+            // Sincronización reactiva con CuentasPorCobrar si ya existe deuda registrada para esta cuenta
+            if (_context?.CuentasPorCobrar != null)
+            {
+                var arExistente = await _context.CuentasPorCobrar
+                    .FirstOrDefaultAsync(a => a.CuentaServicioId == cuenta.Id, cancellationToken);
+                if (arExistente != null)
+                {
+                    arExistente.ActualizarMontoTotalAdministrativo(cuenta.CalcularTotal());
+                }
+            }
 
             await _inventoryService.DeductInventoryForServiceDetailAsync(deductContext, cancellationToken);
 

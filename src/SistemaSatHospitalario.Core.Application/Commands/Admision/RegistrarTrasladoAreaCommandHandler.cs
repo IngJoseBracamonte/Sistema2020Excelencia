@@ -190,6 +190,16 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             };
             await _context.AuditLogs.AddAsync(auditLog, cancellationToken);
 
+            if (_context.CuentasPorCobrar != null)
+            {
+                var arExistente = await _context.CuentasPorCobrar
+                    .FirstOrDefaultAsync(c => c.CuentaServicioId == cuenta.Id && c.Estado != EstadoConstants.Anulada, cancellationToken);
+                if (arExistente != null)
+                {
+                    arExistente.ActualizarMontoTotalAdministrativo(cuenta.CalcularTotal());
+                }
+            }
+
             await _context.SaveChangesAsync(cancellationToken);
 
             return new RegistrarTrasladoAreaResult

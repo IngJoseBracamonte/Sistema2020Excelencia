@@ -15,13 +15,13 @@ export class DynamicStepperComponent {
   get stepLabels(): string[] {
     switch (this.stepperMode) {
       case 'consulta':
+      case 'servicio':
+      case 'procedimiento':
         return ['Búsqueda', 'Médico', 'Confirmación'];
       case 'lab-rx':
         return ['Búsqueda', 'Precios', 'Confirmación'];
       case 'medicamento':
         return ['Búsqueda', 'Cantidad', 'Confirmación'];
-      case 'procedimiento':
-        return ['Búsqueda', 'Ajustes', 'Confirmación'];
       default:
         return ['Búsqueda', 'Configuración', 'Confirmación'];
     }

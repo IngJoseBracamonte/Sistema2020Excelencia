@@ -79,6 +79,7 @@ export class ReceivablesComponent implements OnInit {
 
   public actionMessage = signal<string | null>(null);
   public errorMessage = signal<string | null>(null);
+  public settlementErrorMessage = signal<string | null>(null);
 
   // Gestión de Seguros (V12.1 Integration)
   public showInsuranceModal = signal(false);
@@ -221,6 +222,7 @@ export class ReceivablesComponent implements OnInit {
     this.selectedAR.set(ar);
     this.payments.set([]);
     this.observaciones.set('');
+    this.settlementErrorMessage.set(null);
     this.resetNewPayment(ar.saldoPendiente);
   }
 
@@ -238,6 +240,7 @@ export class ReceivablesComponent implements OnInit {
   }
 
   addPayment() {
+    this.settlementErrorMessage.set(null);
     const amountOriginal = this.amSelected();
     if (amountOriginal <= 0) return;
     
@@ -289,11 +292,13 @@ export class ReceivablesComponent implements OnInit {
     if (!this.selectedAR() || this.payments().length === 0) return;
 
     if (this.tasaCambio() <= 0) {
-      this.errorMessage.set("No se puede procesar el cobro: No existe una tasa de cambio cargada. Por favor, espere a que se sincronice o contacte al administrador.");
+      this.settlementErrorMessage.set("No se puede procesar el cobro: No existe una tasa de cambio cargada. Por favor espere a que se sincronice o contacte al administrador.");
       return;
     }
 
     this.isSettling.set(true);
+    this.settlementErrorMessage.set(null);
+
     const command: SettleARRequest = {
       arId: this.selectedAR()!.id,
       payments: this.payments(),
@@ -306,6 +311,7 @@ export class ReceivablesComponent implements OnInit {
     this.arService.settle(command).subscribe({
       next: () => {
         this.isSettling.set(false);
+        this.settlementErrorMessage.set(null);
         this.selectedAR.set(null);
         this.payments.set([]);
         this.refresh();
@@ -316,9 +322,14 @@ export class ReceivablesComponent implements OnInit {
       },
       error: (err: any) => {
         this.isSettling.set(false);
-        const serverError = err.error?.Error || err.error?.error || "Error al procesar el cobro.";
-        alert(`Fallo en la liquidación:\n${serverError}`);
-        this.errorMessage.set(serverError);
+        const serverError = err.error?.message || 
+                            err.error?.error || 
+                            err.error?.detail || 
+                            err.error?.title || 
+                            (typeof err.error === 'string' ? err.error : null) || 
+                            err.message || 
+                            "Error al procesar el cobro.";
+        this.settlementErrorMessage.set(serverError);
       }
     });
   }

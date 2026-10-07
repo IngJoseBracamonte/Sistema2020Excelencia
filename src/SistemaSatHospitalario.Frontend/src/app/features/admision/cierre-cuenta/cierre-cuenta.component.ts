@@ -1,7 +1,7 @@
 import { Component, inject, signal, computed, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AdminBillingService, CuentaAdministrativaDto, CuentaAdministrativaDetailDto } from '../../../core/services/admin-billing.service';
 import { FacturacionService, DetallePagoDto, CloseAccountRequest } from '../../../core/services/facturacion.service';
 import { PatientService, PatientRecord } from '../../../core/services/patient.service';
@@ -60,6 +60,7 @@ import {
   imports: [
     CommonModule,
     FormsModule,
+    RouterLink,
     LucideAngularModule,
     DynamicStepperComponent,
     NursingCartComponent,
@@ -357,7 +358,9 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
     const customPriceVal = this.customPrecio();
     const pureBasePrice = s.precioUsd ?? 0;
     const basePrice = customPriceVal ?? pureBasePrice;
-    if (classification === ITEM_CLASSIFICATIONS.CONSULTA) {
+    if (classification === ITEM_CLASSIFICATIONS.CONSULTA ||
+        classification === ITEM_CLASSIFICATIONS.SERVICIO ||
+        classification === ITEM_CLASSIFICATIONS.PROCEDIMIENTO) {
       const customHonoraryVal = this.customHonorario();
       const honorario = customHonoraryVal ?? s.honorarioBase ?? 0;
       return basePrice + honorario;
@@ -609,10 +612,10 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
     let sum = 0;
     if (acc.detalles && acc.detalles.length > 0) {
       sum = acc.detalles.reduce((accSum, d) => {
+        if (d.incluidoEnTarifaBase) return accSum;
         const p = Number(d.precio || 0);
-        const h = Number(d.honorario || 0);
         const q = Number(d.cantidad || 1);
-        return accSum + ((p + h) * q);
+        return accSum + (p * q);
       }, 0);
     }
     if (sum <= 0 && acc.total > 0) {
@@ -1609,10 +1612,12 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
   public mapClassificationToMode(c: ItemClassification): StepperMode {
     switch (c) {
       case ITEM_CLASSIFICATIONS.CONSULTA: return 'consulta';
+      case ITEM_CLASSIFICATIONS.SERVICIO:
+      case ITEM_CLASSIFICATIONS.PROCEDIMIENTO: return 'servicio';
       case ITEM_CLASSIFICATIONS.LABORATORIO:
       case ITEM_CLASSIFICATIONS.RX: return 'lab-rx';
       case ITEM_CLASSIFICATIONS.MEDICAMENTO: return 'medicamento';
-      default: return 'medicamento';
+      default: return 'servicio';
     }
   }
 
@@ -1697,14 +1702,19 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
 
     const classification = this.itemClassification();
     const isFixedQty = classification === ITEM_CLASSIFICATIONS.CONSULTA ||
+      classification === ITEM_CLASSIFICATIONS.SERVICIO ||
+      classification === ITEM_CLASSIFICATIONS.PROCEDIMIENTO ||
       classification === ITEM_CLASSIFICATIONS.LABORATORIO ||
       classification === ITEM_CLASSIFICATIONS.RX;
-    const effectiveQty = isFixedQty ? 1 : Number(this.fastChargeQuantity());
+    let effectiveQty = isFixedQty ? 1 : Number(this.fastChargeQuantity());
 
-    const requiresMedico = classification === ITEM_CLASSIFICATIONS.CONSULTA ||
-      ((service.honorarioBase ?? 0) > 0 &&
-        classification !== ITEM_CLASSIFICATIONS.RX &&
-        classification !== ITEM_CLASSIFICATIONS.LABORATORIO);
+    const unitStr = (service.unidadMedida || '').trim().toUpperCase();
+    const isUnitItem = !service.permiteFraccionamiento || unitStr === 'UNIDAD' || unitStr === 'UND' || unitStr === 'UD' || unitStr === 'U' || unitStr === 'PZA' || unitStr === 'PIEZA' || unitStr === 'PIEZAS' || unitStr === 'CAJA' || unitStr === 'CAJAS' || unitStr === 'FRASCO' || unitStr === 'AMPOLLA' || unitStr === 'BLISTER';
+    if (isUnitItem && !Number.isInteger(effectiveQty)) {
+      effectiveQty = Math.max(1, Math.round(effectiveQty));
+    }
+
+    const requiresMedico = classification === ITEM_CLASSIFICATIONS.CONSULTA;
 
     if (requiresMedico && !this.selectedMedicoId()) {
       alert('Por favor, seleccione el médico tratante para la consulta.');

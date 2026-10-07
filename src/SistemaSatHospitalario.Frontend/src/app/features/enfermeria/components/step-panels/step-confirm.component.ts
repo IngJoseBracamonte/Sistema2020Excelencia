@@ -22,7 +22,7 @@ import { LucideAngularModule, Sparkles, CheckCircle } from 'lucide-angular';
           <span class="text-slate-500">Item Principal:</span>
           <span class="font-bold text-slate-200 truncate">{{ itemDescription }}</span>
 
-          <ng-container *ngIf="classification !== 'RX' && classification !== 'Consulta' && classification !== 'Laboratorio'">
+          <ng-container *ngIf="classification !== 'RX' && classification !== 'Consulta' && classification !== 'Laboratorio' && classification !== 'Servicio' && classification !== 'Procedimiento'">
             <span class="text-slate-500">Cantidad:</span>
             <span class="font-bold text-indigo-400">{{ quantity }} {{ unitLabel }}</span>
           </ng-container>

@@ -61,5 +61,15 @@ namespace SistemaSatHospitalario.Core.Domain.Constants
             MililitroId => "ML",
             _ => "UNIDAD"
         };
+
+        /// <summary>Indica si el texto de la unidad corresponde a una unidad entera indivisible (UNIDAD, UND, PIEZA, etc.).</summary>
+        public static bool EsUnidadEntera(string? unidadMedida)
+        {
+            if (string.IsNullOrWhiteSpace(unidadMedida)) return false;
+            return ParseToEnum(unidadMedida) == Enums.UnidadMedidaEnum.UNIDAD;
+        }
+
+        /// <summary>Indica si el enum de unidad corresponde a UNIDAD indivisible.</summary>
+        public static bool EsUnidadEntera(Enums.UnidadMedidaEnum unidad) => unidad == Enums.UnidadMedidaEnum.UNIDAD;
     }
 }

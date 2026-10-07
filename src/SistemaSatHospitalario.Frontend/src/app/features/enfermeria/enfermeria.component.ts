@@ -76,7 +76,7 @@ export interface ServicioCatalogo {
   [key: string]: any;
 }
 
-export type StepperMode = 'catalog' | 'consulta' | 'lab-rx' | 'medicamento' | 'procedimiento';
+export type StepperMode = 'catalog' | 'consulta' | 'servicio' | 'lab-rx' | 'medicamento' | 'procedimiento';
 
 export interface CartItem {
   id: string;
@@ -141,6 +141,7 @@ export interface TriageRecord {
 
 export const ITEM_CLASSIFICATIONS = {
   CONSULTA: 'Consulta',
+  SERVICIO: 'Servicio',
   LABORATORIO: 'Laboratorio',
   RX: 'RX',
   MEDICAMENTO: 'Medicamento',
@@ -150,7 +151,7 @@ export const ITEM_CLASSIFICATIONS = {
 export type ItemClassification = (typeof ITEM_CLASSIFICATIONS)[keyof typeof ITEM_CLASSIFICATIONS];
 
 export function classifyService(service: ServicioCatalogo | null | undefined): ItemClassification {
-  if (!service) return ITEM_CLASSIFICATIONS.PROCEDIMIENTO;
+  if (!service) return ITEM_CLASSIFICATIONS.SERVICIO;
 
   if (service.requiereMedico) return ITEM_CLASSIFICATIONS.CONSULTA;
   if (service.permiteFraccionamiento || service.esInventariable) return ITEM_CLASSIFICATIONS.MEDICAMENTO;
@@ -168,6 +169,9 @@ export function classifyService(service: ServicioCatalogo | null | undefined): I
   if (tipo.includes('RX') || tipo.includes('TOMO') || tipo.includes('IMAGEN')) {
     return ITEM_CLASSIFICATIONS.RX;
   }
+  if (tipo.includes('PROCED')) {
+    return ITEM_CLASSIFICATIONS.PROCEDIMIENTO;
+  }
 
   const tipoId = service.tipoServicioId;
   if (tipoId === 5 || tipoId === 500) return ITEM_CLASSIFICATIONS.MEDICAMENTO;
@@ -175,7 +179,7 @@ export function classifyService(service: ServicioCatalogo | null | undefined): I
   if (tipoId === 2 || tipoId === 200) return ITEM_CLASSIFICATIONS.LABORATORIO;
   if (tipoId === 1 || tipoId === 100) return ITEM_CLASSIFICATIONS.CONSULTA;
 
-  return ITEM_CLASSIFICATIONS.PROCEDIMIENTO;
+  return ITEM_CLASSIFICATIONS.SERVICIO;
 }
 
 export const DEFAULT_TRIAGE = {
@@ -455,7 +459,9 @@ export class EnfermeriaComponent implements OnInit {
     const pureBasePrice = s.precioUsd ?? 0;
     const basePrice = customPriceVal ?? pureBasePrice;
 
-    if (classification === ITEM_CLASSIFICATIONS.CONSULTA) {
+    if (classification === ITEM_CLASSIFICATIONS.CONSULTA ||
+        classification === ITEM_CLASSIFICATIONS.SERVICIO ||
+        classification === ITEM_CLASSIFICATIONS.PROCEDIMIENTO) {
       const customHonoraryVal = this.customHonorario();
       const honorario = customHonoraryVal ?? s.honorarioBase ?? 0;
       return basePrice + honorario;
@@ -983,11 +989,12 @@ export class EnfermeriaComponent implements OnInit {
   public mapClassificationToMode(c: ItemClassification): StepperMode {
     switch (c) {
       case ITEM_CLASSIFICATIONS.CONSULTA: return 'consulta';
+      case ITEM_CLASSIFICATIONS.SERVICIO:
+      case ITEM_CLASSIFICATIONS.PROCEDIMIENTO: return 'servicio';
       case ITEM_CLASSIFICATIONS.LABORATORIO:
       case ITEM_CLASSIFICATIONS.RX: return 'lab-rx';
       case ITEM_CLASSIFICATIONS.MEDICAMENTO: return 'medicamento';
-      case ITEM_CLASSIFICATIONS.PROCEDIMIENTO: return 'procedimiento';
-      default: return 'medicamento';
+      default: return 'servicio';
     }
   }
 
@@ -1044,12 +1051,19 @@ export class EnfermeriaComponent implements OnInit {
 
     const classification = this.itemClassification();
     const isFixedQty = classification === ITEM_CLASSIFICATIONS.CONSULTA ||
+      classification === ITEM_CLASSIFICATIONS.SERVICIO ||
+      classification === ITEM_CLASSIFICATIONS.PROCEDIMIENTO ||
       classification === ITEM_CLASSIFICATIONS.LABORATORIO ||
       classification === ITEM_CLASSIFICATIONS.RX;
-    const effectiveQty = isFixedQty ? 1 : Number(this.fastChargeQuantity());
+    let effectiveQty = isFixedQty ? 1 : Number(this.fastChargeQuantity());
 
-    const requiresMedico = classification === ITEM_CLASSIFICATIONS.CONSULTA ||
-      ((service.honorarioBase ?? 0) > 0 && classification !== ITEM_CLASSIFICATIONS.RX && classification !== ITEM_CLASSIFICATIONS.LABORATORIO);
+    const unitStr = (service.unidadMedida || '').trim().toUpperCase();
+    const isUnitItem = !service.permiteFraccionamiento || unitStr === 'UNIDAD' || unitStr === 'UND' || unitStr === 'UD' || unitStr === 'U' || unitStr === 'PZA' || unitStr === 'PIEZA' || unitStr === 'PIEZAS' || unitStr === 'CAJA' || unitStr === 'CAJAS' || unitStr === 'FRASCO' || unitStr === 'AMPOLLA' || unitStr === 'BLISTER';
+    if (isUnitItem && !Number.isInteger(effectiveQty)) {
+      effectiveQty = Math.max(1, Math.round(effectiveQty));
+    }
+
+    const requiresMedico = classification === ITEM_CLASSIFICATIONS.CONSULTA;
 
     if (requiresMedico && !this.selectedMedicoId()) {
       alert('Por favor, seleccione el médico tratante para la consulta.');

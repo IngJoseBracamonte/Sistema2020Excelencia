@@ -65,5 +65,29 @@ namespace SistemaSatHospitalario.UnitTests.Infrastructure
             var countCategorias = await context.CategoriasInsumo.CountAsync();
             Assert.Equal(6, countCategorias);
         }
+
+        [Fact]
+        public async Task InitializeAsync_Should_Consolidate_Duplicate_CuentasPorCobrar()
+        {
+            // Arrange
+            using var context = CreateInMemoryContext();
+            var cuentaId = Guid.NewGuid();
+            var pacienteId = Guid.NewGuid();
+
+            var ar1 = new SistemaSatHospitalario.Core.Domain.Entities.Admision.CuentaPorCobrar(cuentaId, pacienteId, 450m, 100m);
+            var ar2 = new SistemaSatHospitalario.Core.Domain.Entities.Admision.CuentaPorCobrar(cuentaId, pacienteId, 450m, 200m);
+            context.CuentasPorCobrar.AddRange(ar1, ar2);
+            await context.SaveChangesAsync();
+
+            var initializer = new SystemDbInitializer(context, NullLogger<SystemDbInitializer>.Instance);
+
+            // Act
+            await initializer.InitializeAsync();
+
+            // Assert
+            var remaining = await context.CuentasPorCobrar.Where(c => c.CuentaServicioId == cuentaId).ToListAsync();
+            Assert.Single(remaining);
+            Assert.Equal(200m, remaining[0].MontoPagadoBase);
+        }
     }
 }

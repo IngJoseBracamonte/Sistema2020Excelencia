@@ -799,6 +799,31 @@
                         <p *ngIf="!canCollectAndClose()" class="text-white text-[11px] font-bold uppercase bg-black/25 border border-white/5 px-3 py-2 rounded-xl min-h-[40px]">{{ diagnostico() }}</p>
                     </div>
 
+                    <!-- Widget Reactivo de Vinculación con Cuentas por Cobrar (CxC) -->
+                    <div class="mt-4 p-4 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[9px] font-black text-indigo-400 uppercase tracking-widest flex items-center gap-1.5">
+                                <lucide-icon [name]="icons.DollarSign" class="w-3.5 h-3.5"></lucide-icon>
+                                Vinculación CxC
+                            </span>
+                            <a [routerLink]="['/admision/receivables']" [queryParams]="{search: selectedAccount()?.pacienteCedula}"
+                                class="px-2.5 py-1 rounded-lg bg-indigo-500/20 hover:bg-indigo-500 text-indigo-300 hover:text-white text-[8px] font-black uppercase tracking-wider transition-all inline-flex items-center gap-1"
+                                title="Ir a Cuentas por Cobrar">
+                                <span>Ver en CxC</span>
+                                <lucide-icon [name]="icons.ChevronRight" class="w-3 h-3"></lucide-icon>
+                            </a>
+                        </div>
+                        <div class="flex justify-between items-baseline pt-1">
+                            <span class="text-[9px] font-bold text-slate-400">Total en CxC:</span>
+                            <span class="text-sm font-black text-white font-mono">$ {{ totalGeneral() | number:'1.2-2' }}</span>
+                        </div>
+                        <div class="flex justify-between items-baseline">
+                            <span class="text-[9px] font-bold text-slate-400">Saldo Pendiente:</span>
+                            <span class="text-xs font-black font-mono" [ngClass]="totalAPagarPaciente() > 0.01 ? 'text-rose-400' : 'text-emerald-400'">
+                                $ {{ totalAPagarPaciente() | number:'1.2-2' }}
+                            </span>
+                        </div>
+                    </div>
 
                 </div>
             </div>
@@ -936,7 +961,7 @@
 
                         <!-- PASO 2: CONFIGURACIÓN POR MODO -->
                         <app-step-doctor-select
-                            *ngIf="currentStep() === 2 && activeStepperMode() === 'consulta'"
+                            *ngIf="currentStep() === 2 && (activeStepperMode() === 'consulta' || activeStepperMode() === 'servicio' || activeStepperMode() === 'procedimiento')"
                             [medicos]="medicosFiltrados()"
                             [selectedMedicoId]="selectedMedicoId()"
                             [areasClinicas]="areasClinicas()"
@@ -944,6 +969,8 @@
                             [customPrecio]="customPrecio()"
                             [customHonorario]="customHonorario()"
                             [precioFinalCalculado]="precioFinalCalculado()"
+                            [isDoctorRequired]="activeStepperMode() === 'consulta'"
+                            [totalLabel]="activeStepperMode() === 'consulta' ? 'Total Estimado de Consulta' : 'Total Estimado de Servicio'"
                             (medicoSelected)="onMedicoSelected($event)"
                             (areaSelected)="onAreaSelected($event)"
                             (precioChange)="customPrecio.set($event)"
@@ -965,7 +992,7 @@
                         </app-step-lab-rx-price>
 
                         <app-step-quantity
-                            *ngIf="currentStep() === 2 && (activeStepperMode() === 'medicamento' || activeStepperMode() === 'procedimiento')"
+                            *ngIf="currentStep() === 2 && activeStepperMode() === 'medicamento'"
                             [quantity]="fastChargeQuantity()"
                             [unitLabel]="selectedService()?.unidadMedida || 'UD'"
                             [permiteFraccionamiento]="selectedService()?.permiteFraccionamiento ?? false"
@@ -984,7 +1011,7 @@
                             [patientName]="selectedAccount()?.pacienteNombre ?? ''"
                             [patientCedula]="selectedAccount()?.pacienteCedula ?? ''"
                             [itemDescription]="selectedService()?.descripcion ?? ''"
-                            [quantity]="(activeStepperMode() === 'consulta' || activeStepperMode() === 'lab-rx') ? 1 : fastChargeQuantity()"
+                            [quantity]="(activeStepperMode() === 'consulta' || activeStepperMode() === 'servicio' || activeStepperMode() === 'procedimiento' || activeStepperMode() === 'lab-rx') ? 1 : fastChargeQuantity()"
                             [unitLabel]="selectedService()?.unidadMedida || 'UD'"
                             [medicoNombre]="selectedMedicoId() ? getMedicoNombre(selectedMedicoId()) : null"
                             [areaClinicaNombre]="selectedAreaClinicaId() ? getAreaClinicaNombre(selectedAreaClinicaId()) : null"

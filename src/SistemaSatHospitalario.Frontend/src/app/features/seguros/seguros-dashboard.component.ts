@@ -3,25 +3,25 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
-import { LucideAngularModule, Shield, Download, Calendar, Search, RefreshCcw, ChevronRight, Check, AlertTriangle } from 'lucide-angular';
+import { LucideAngularModule, Shield, Download, Calendar, Search, RefreshCcw, ChevronRight, Check, AlertTriangle, X } from 'lucide-angular';
 
 @Component({
   selector: 'app-seguros-dashboard',
   standalone: true,
   imports: [CommonModule, FormsModule, LucideAngularModule],
   template: `
-<div class="p-8 max-w-[1700px] space-y-6 animate-fade-in relative z-10">
+<div class="p-3 sm:p-5 md:p-8 max-w-[1700px] space-y-4 sm:space-y-6 animate-fade-in relative z-10">
     <!-- Header Estilo "Clear" Moderno -->
     <div class="px-0 pb-2 animate-fade-in relative">
-        <div class="flex items-center justify-between p-6 bg-white/[0.02] border border-white/5 rounded-3xl transition-all">
-            <div class="flex items-center gap-6">
+        <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between p-4 sm:p-6 bg-white/[0.02] border border-white/5 rounded-2xl sm:rounded-3xl gap-4 transition-all">
+            <div class="flex items-center gap-4 sm:gap-6">
                 <!-- Icono Estilo Estación Claro -->
-                <div class="h-14 w-14 bg-emerald-500/5 border border-emerald-500/20 rounded-xl flex items-center justify-center text-emerald-500 shadow-xl shadow-emerald-500/10">
-                    <lucide-icon [name]="icons.Shield" class="w-7 h-7"></lucide-icon>
+                <div class="h-12 w-12 sm:h-14 sm:w-14 bg-emerald-500/5 border border-emerald-500/20 rounded-xl flex items-center justify-center text-emerald-500 shadow-xl shadow-emerald-500/10 shrink-0">
+                    <lucide-icon [name]="icons.Shield" class="w-6 h-6 sm:w-7 sm:h-7"></lucide-icon>
                 </div>
                 <div>
-                    <h1 class="text-2xl font-black text-white/90 tracking-tight uppercase leading-none">Garantías Ingresadas</h1>
-                    <p class="text-[8px] font-black text-slate-500 uppercase tracking-[0.2em] mt-2 italic">Registro e Historial de Garantías Prendarias y Fiadores</p>
+                    <h1 class="text-xl sm:text-2xl font-black text-white/90 tracking-tight uppercase leading-none">Garantías Ingresadas</h1>
+                    <p class="text-[8px] font-black text-slate-500 uppercase tracking-[0.2em] mt-1.5 sm:mt-2 italic">Registro e Historial de Garantías Prendarias y Fiadores</p>
                 </div>
             </div>
         </div>
@@ -29,7 +29,7 @@ import { LucideAngularModule, Shield, Download, Calendar, Search, RefreshCcw, Ch
 
     <!-- Barra de Filtros Consolidada (Estilo CxC) -->
     <div class="px-0 animate-fade-in-up">
-        <div class="flex flex-col md:flex-row items-stretch bg-white/[0.02] border border-white/5 rounded-[2rem] p-2 gap-2 relative overflow-hidden group">
+        <div class="flex flex-col md:flex-row items-stretch bg-white/[0.02] border border-white/5 rounded-2xl sm:rounded-[2rem] p-2 gap-2 relative overflow-hidden group">
             <!-- Buscador Minimalista -->
             <div class="relative flex-[1.5] min-w-[250px]">
                 <input type="text" [ngModel]="nombreFiltro()" (ngModelChange)="nombreFiltro.set($event)"
@@ -42,7 +42,7 @@ import { LucideAngularModule, Shield, Download, Calendar, Search, RefreshCcw, Ch
             <div class="hidden md:block w-px bg-white/5 my-2"></div>
 
             <!-- Selectores de Fecha -->
-            <div class="flex items-center gap-4 px-4 bg-white/5 rounded-2xl md:bg-transparent md:rounded-none flex-1 justify-around">
+            <div class="flex flex-wrap sm:flex-nowrap items-center gap-3 sm:gap-4 px-3 sm:px-4 py-2 bg-white/5 rounded-xl md:bg-transparent md:rounded-none flex-1 justify-around">
                 <div class="flex flex-col relative group">
                     <span class="text-[7px] font-black text-emerald-500 uppercase tracking-widest mb-0.5">Desde</span>
                     <input type="date" [ngModel]="fechaDesde()" (ngModelChange)="fechaDesde.set($event); loadPacientes()"
@@ -79,7 +79,7 @@ import { LucideAngularModule, Shield, Download, Calendar, Search, RefreshCcw, Ch
             </div>
 
             <button (click)="loadPacientes()"
-                class="bg-emerald-500 hover:bg-emerald-600 text-white px-8 py-3 rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all active:scale-95 shadow-lg shadow-emerald-500/20">
+                class="bg-emerald-500 hover:bg-emerald-600 text-white px-6 sm:px-8 py-3 rounded-xl sm:rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all active:scale-95 shadow-lg shadow-emerald-500/20 text-center flex items-center justify-center">
                 <span *ngIf="!isLoading()">FILTRAR</span>
                 <lucide-icon *ngIf="isLoading()" [name]="icons.RefreshCcw" class="w-4 h-4 animate-spin mx-auto"></lucide-icon>
             </button>
@@ -88,9 +88,9 @@ import { LucideAngularModule, Shield, Download, Calendar, Search, RefreshCcw, Ch
 
     <!-- Barra Consolidadora Flotante / Alerta de Selección Masiva -->
     <div *ngIf="selectedPacientes().length > 0" class="px-0 animate-fade-in">
-        <div class="flex flex-col md:flex-row items-center justify-between p-6 bg-emerald-500/10 border border-emerald-500/20 rounded-3xl transition-all gap-4">
+        <div class="flex flex-col md:flex-row items-center justify-between p-4 sm:p-6 bg-emerald-500/10 border border-emerald-500/20 rounded-2xl sm:rounded-3xl transition-all gap-4">
             <div class="flex items-center gap-4">
-                <div class="h-10 w-10 bg-emerald-500/20 border border-emerald-500/30 rounded-xl flex items-center justify-center text-emerald-400">
+                <div class="h-10 w-10 bg-emerald-500/20 border border-emerald-500/30 rounded-xl flex items-center justify-center text-emerald-400 shrink-0">
                     <lucide-icon [name]="icons.Shield" class="w-5 h-5"></lucide-icon>
                 </div>
                 <div>
@@ -108,12 +108,12 @@ import { LucideAngularModule, Shield, Download, Calendar, Search, RefreshCcw, Ch
                     Limpiar
                 </button>
                 <button (click)="emitirCompromisoSeleccionados(true)"
-                        class="bg-indigo-600 hover:bg-indigo-500 text-white px-5 py-2.5 rounded-xl font-black text-[9px] uppercase tracking-widest transition-all active:scale-95 shadow-lg shadow-indigo-600/15 flex items-center gap-1.5">
+                        class="bg-indigo-600 hover:bg-indigo-500 text-white px-4 sm:px-5 py-2.5 rounded-xl font-black text-[9px] uppercase tracking-widest transition-all active:scale-95 shadow-lg shadow-indigo-600/15 flex items-center gap-1.5">
                     Emitir Garantía Única
                     <lucide-icon [name]="icons.Shield" class="w-3.5 h-3.5"></lucide-icon>
                 </button>
                 <button (click)="emitirCompromisoSeleccionados(false)"
-                        class="bg-emerald-600 hover:bg-emerald-500 text-white px-5 py-2.5 rounded-xl font-black text-[9px] uppercase tracking-widest transition-all active:scale-95 shadow-lg shadow-emerald-600/15 flex items-center gap-1.5">
+                        class="bg-emerald-600 hover:bg-emerald-500 text-white px-4 sm:px-5 py-2.5 rounded-xl font-black text-[9px] uppercase tracking-widest transition-all active:scale-95 shadow-lg shadow-emerald-600/15 flex items-center gap-1.5">
                     Generar Compromiso Único
                     <lucide-icon [name]="icons.Download" class="w-3.5 h-3.5"></lucide-icon>
                 </button>
@@ -122,9 +122,9 @@ import { LucideAngularModule, Shield, Download, Calendar, Search, RefreshCcw, Ch
     </div>
 
     <!-- Listado: Vista de Tabla Premium -->
-    <div class="bg-white/[0.02] border border-white/5 rounded-3xl overflow-hidden shadow-2xl animate-fade-in-up">
-        <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse">
+    <div class="bg-white/[0.02] border border-white/5 rounded-2xl sm:rounded-3xl overflow-hidden shadow-2xl animate-fade-in-up">
+        <div class="overflow-x-auto min-w-full">
+            <table class="w-full text-left border-collapse min-w-[700px] sm:min-w-full">
                 <thead>
                     <tr class="border-b border-white/5">
                         <th class="px-4 py-4 w-12 text-center"></th>
@@ -210,67 +210,109 @@ import { LucideAngularModule, Shield, Download, Calendar, Search, RefreshCcw, Ch
         </div>
     </div>
 
-    <!-- Modal Compromiso de Pago -->
-    <div *ngIf="showModal()" class="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-        <div class="bg-surface-card border border-white/5 rounded-[2.5rem] w-full max-w-2xl p-8 shadow-2xl relative overflow-hidden">
-            <h2 class="text-2xl font-black text-white uppercase tracking-tighter mb-6">{{ isGarantia() ? 'Emitir Garantía de Pago' : 'Generar Compromiso de Pago' }}</h2>
+    <!-- Modal Compromiso de Pago (Completamente Responsive) -->
+    <div *ngIf="showModal()" class="fixed inset-0 z-[200] flex items-center justify-center p-2 sm:p-4 md:p-6 bg-black/85 backdrop-blur-md">
+        <!-- Backdrop clickeable -->
+        <div (keydown.enter)="showModal.set(false)" tabindex="0" role="button" aria-label="Cerrar modal"
+             class="absolute inset-0 bg-transparent"
+             (click)="showModal.set(false)"></div>
+
+        <div class="bg-surface-card border border-white/10 rounded-2xl sm:rounded-3xl md:rounded-[2.5rem] w-full max-w-2xl max-h-[92vh] sm:max-h-[90vh] shadow-2xl relative overflow-hidden animate-scale-in flex flex-col z-10">
+            <!-- Glow Decorativo -->
+            <div class="absolute -top-24 -right-24 w-48 h-48 bg-indigo-500/10 rounded-full blur-[80px] pointer-events-none"></div>
+
+            <!-- Header Modal Fijo -->
+            <div class="p-4 sm:p-6 border-b border-white/5 relative bg-white/[0.02] flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-3 min-w-0 pr-2">
+                    <div class="h-10 w-10 sm:h-12 sm:w-12 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400 shrink-0">
+                        <lucide-icon [name]="icons.Shield" class="w-5 h-5 sm:w-6 sm:h-6"></lucide-icon>
+                    </div>
+                    <div class="min-w-0">
+                        <h2 class="text-base sm:text-xl font-black text-white uppercase tracking-tight leading-tight truncate">
+                            {{ isGarantia() ? 'Emitir Garantía de Pago' : 'Generar Compromiso de Pago' }}
+                        </h2>
+                        <p class="text-[8px] sm:text-[9px] font-black text-indigo-400/80 uppercase tracking-widest mt-0.5 truncate">
+                            {{ compromisoData.nombreResponsable ? (compromisoData.nombreResponsable + ' • ' + (compromisoData.cedulaResponsable || 'S/C')) : 'Documentación Legal y Financiera' }}
+                        </p>
+                    </div>
+                </div>
+                <button (click)="showModal.set(false)" 
+                    aria-label="Cerrar ventana"
+                    class="h-9 w-9 sm:h-10 sm:w-10 flex items-center justify-center rounded-xl bg-white/5 hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 transition-all active:scale-90 shrink-0">
+                    <lucide-icon [name]="icons.X" class="w-5 h-5"></lucide-icon>
+                </button>
+            </div>
             
-            <div class="grid grid-cols-2 gap-4 mb-6">
-                <div class="space-y-2">
-                    <label class="text-[9px] font-black text-slate-500 uppercase tracking-widest">Nombre del Responsable / Garante</label>
-                    <input type="text" [(ngModel)]="compromisoData.nombreResponsable" class="w-full bg-black/40 border border-white/5 p-4 rounded-xl text-white font-black text-xs outline-none">
-                </div>
-                <div class="space-y-2">
-                    <label class="text-[9px] font-black text-slate-500 uppercase tracking-widest">Cédula del Responsable</label>
-                    <input type="text" [(ngModel)]="compromisoData.cedulaResponsable" class="w-full bg-black/40 border border-white/5 p-4 rounded-xl text-white font-black text-xs outline-none">
-                </div>
-                <div class="space-y-2">
-                    <label class="text-[9px] font-black text-slate-500 uppercase tracking-widest">Relación con Paciente</label>
-                    <input type="text" [(ngModel)]="compromisoData.relacionResponsable" placeholder="Ej: Padre" class="w-full bg-black/40 border border-white/5 p-4 rounded-xl text-white font-black text-xs outline-none">
-                </div>
-                <div class="space-y-2">
-                    <label class="text-[9px] font-black text-slate-500 uppercase tracking-widest">Teléfono Responsable</label>
-                    <input type="text" [(ngModel)]="compromisoData.telefonoResponsable" class="w-full bg-black/40 border border-white/5 p-4 rounded-xl text-white font-black text-xs outline-none">
-                </div>
-                <div class="space-y-2 col-span-2">
-                    <label class="text-[9px] font-black text-slate-500 uppercase tracking-widest">Dirección Responsable</label>
-                    <input type="text" [(ngModel)]="compromisoData.direccionResponsable" class="w-full bg-black/40 border border-white/5 p-4 rounded-xl text-white font-black text-xs outline-none">
-                </div>
-                
-                <!-- Datos del Fiador (Opcional) -->
-                <div class="col-span-2 pt-2 border-t border-white/5">
-                    <h3 class="text-xs font-black text-indigo-400 uppercase tracking-widest mb-1">Fiador / Garante Personal (Opcional)</h3>
-                </div>
-                <div class="space-y-2">
-                    <label class="text-[9px] font-black text-slate-500 uppercase tracking-widest">Nombre del Fiador</label>
-                    <input type="text" [(ngModel)]="compromisoData.nombreFiador" placeholder="Ej: Juan Pérez" class="w-full bg-black/40 border border-white/5 p-4 rounded-xl text-white font-black text-xs outline-none focus:border-indigo-500 transition-colors">
-                </div>
-                <div class="space-y-2">
-                    <label class="text-[9px] font-black text-slate-500 uppercase tracking-widest">Cédula del Fiador</label>
-                    <input type="text" [(ngModel)]="compromisoData.cedulaFiador" placeholder="Ej: V-12345678" class="w-full bg-black/40 border border-white/5 p-4 rounded-xl text-white font-black text-xs outline-none focus:border-indigo-500 transition-colors">
-                </div>
-                <div class="space-y-2">
-                    <label class="text-[9px] font-black text-slate-500 uppercase tracking-widest">Teléfono del Fiador</label>
-                    <input type="text" [(ngModel)]="compromisoData.telefonoFiador" placeholder="Ej: 0414-1234567" class="w-full bg-black/40 border border-white/5 p-4 rounded-xl text-white font-black text-xs outline-none focus:border-indigo-500 transition-colors">
-                </div>
-                <div class="space-y-2">
-                    <label class="text-[9px] font-black text-slate-500 uppercase tracking-widest">Dirección del Fiador</label>
-                    <input type="text" [(ngModel)]="compromisoData.direccionFiador" placeholder="Ej: Urb. Centro, Calle 5" class="w-full bg-black/40 border border-white/5 p-4 rounded-xl text-white font-black text-xs outline-none focus:border-indigo-500 transition-colors">
-                </div>
-                <div class="space-y-2">
-                    <label class="text-[9px] font-black text-indigo-400 uppercase tracking-widest">Valor de la Garantía ($)</label>
-                    <input type="number" [(ngModel)]="compromisoData.montoGarantia" placeholder="Ej: 500" class="w-full bg-indigo-500/5 border border-indigo-500/20 p-4 rounded-xl text-white font-black text-xs outline-none focus:border-indigo-500 transition-colors">
-                </div>
-                <div class="space-y-2">
-                    <label class="text-[9px] font-black text-indigo-400 uppercase tracking-widest">Descripción del Bien en Garantía</label>
-                    <input type="text" [(ngModel)]="compromisoData.descripcionGarantia" placeholder="Ej: Motocicleta marca Suzuki" class="w-full bg-indigo-500/5 border border-indigo-500/20 p-4 rounded-xl text-white font-black text-xs outline-none focus:border-indigo-500 transition-colors">
+            <!-- Cuerpo Scrollable -->
+            <div class="flex-1 overflow-y-auto p-4 sm:p-6 custom-scrollbar space-y-4 min-h-0">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                    <div class="space-y-1.5">
+                        <label class="text-[8px] sm:text-[9px] font-black text-slate-500 uppercase tracking-widest ml-1">Nombre del Responsable / Garante</label>
+                        <input aria-label="NombreResponsable" type="text" [(ngModel)]="compromisoData.nombreResponsable" class="w-full bg-black/40 border border-white/5 p-3 sm:p-3.5 rounded-xl text-white font-bold text-xs outline-none focus:border-indigo-500 transition-all">
+                    </div>
+                    <div class="space-y-1.5">
+                        <label class="text-[8px] sm:text-[9px] font-black text-slate-500 uppercase tracking-widest ml-1">Cédula del Responsable</label>
+                        <input aria-label="CedulaResponsable" type="text" [(ngModel)]="compromisoData.cedulaResponsable" class="w-full bg-black/40 border border-white/5 p-3 sm:p-3.5 rounded-xl text-white font-bold text-xs outline-none focus:border-indigo-500 transition-all">
+                    </div>
+                    <div class="space-y-1.5">
+                        <label class="text-[8px] sm:text-[9px] font-black text-slate-500 uppercase tracking-widest ml-1">Relación con Paciente</label>
+                        <input aria-label="RelacionResponsable" type="text" [(ngModel)]="compromisoData.relacionResponsable" placeholder="Ej: Padre" class="w-full bg-black/40 border border-white/5 p-3 sm:p-3.5 rounded-xl text-white font-bold text-xs outline-none focus:border-indigo-500 transition-all">
+                    </div>
+                    <div class="space-y-1.5">
+                        <label class="text-[8px] sm:text-[9px] font-black text-slate-500 uppercase tracking-widest ml-1">Teléfono Responsable</label>
+                        <input aria-label="TelefonoResponsable" type="text" [(ngModel)]="compromisoData.telefonoResponsable" class="w-full bg-black/40 border border-white/5 p-3 sm:p-3.5 rounded-xl text-white font-bold text-xs outline-none focus:border-indigo-500 transition-all">
+                    </div>
+                    <div class="space-y-1.5 col-span-1 sm:col-span-2">
+                        <label class="text-[8px] sm:text-[9px] font-black text-slate-500 uppercase tracking-widest ml-1">Dirección Responsable</label>
+                        <input aria-label="DireccionResponsable" type="text" [(ngModel)]="compromisoData.direccionResponsable" class="w-full bg-black/40 border border-white/5 p-3 sm:p-3.5 rounded-xl text-white font-bold text-xs outline-none focus:border-indigo-500 transition-all">
+                    </div>
+                    
+                    <!-- Datos del Fiador (Opcional) -->
+                    <div class="col-span-1 sm:col-span-2 pt-3 pb-1 border-t border-white/5">
+                        <h3 class="text-xs font-black text-indigo-400 uppercase tracking-widest flex items-center gap-2">
+                            <span class="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>
+                            Fiador / Garante Personal (Opcional)
+                        </h3>
+                    </div>
+                    <div class="space-y-1.5">
+                        <label class="text-[8px] sm:text-[9px] font-black text-slate-500 uppercase tracking-widest ml-1">Nombre del Fiador</label>
+                        <input aria-label="NombreFiador" type="text" [(ngModel)]="compromisoData.nombreFiador" placeholder="Ej: Juan Pérez" class="w-full bg-black/40 border border-white/5 p-3 sm:p-3.5 rounded-xl text-white font-bold text-xs outline-none focus:border-indigo-500 transition-all">
+                    </div>
+                    <div class="space-y-1.5">
+                        <label class="text-[8px] sm:text-[9px] font-black text-slate-500 uppercase tracking-widest ml-1">Cédula del Fiador</label>
+                        <input aria-label="CedulaFiador" type="text" [(ngModel)]="compromisoData.cedulaFiador" placeholder="Ej: V-12345678" class="w-full bg-black/40 border border-white/5 p-3 sm:p-3.5 rounded-xl text-white font-bold text-xs outline-none focus:border-indigo-500 transition-all">
+                    </div>
+                    <div class="space-y-1.5">
+                        <label class="text-[8px] sm:text-[9px] font-black text-slate-500 uppercase tracking-widest ml-1">Teléfono del Fiador</label>
+                        <input aria-label="TelefonoFiador" type="text" [(ngModel)]="compromisoData.telefonoFiador" placeholder="Ej: 0414-1234567" class="w-full bg-black/40 border border-white/5 p-3 sm:p-3.5 rounded-xl text-white font-bold text-xs outline-none focus:border-indigo-500 transition-all">
+                    </div>
+                    <div class="space-y-1.5">
+                        <label class="text-[8px] sm:text-[9px] font-black text-slate-500 uppercase tracking-widest ml-1">Dirección del Fiador</label>
+                        <input aria-label="DireccionFiador" type="text" [(ngModel)]="compromisoData.direccionFiador" placeholder="Ej: Urb. Centro, Calle 5" class="w-full bg-black/40 border border-white/5 p-3 sm:p-3.5 rounded-xl text-white font-bold text-xs outline-none focus:border-indigo-500 transition-all">
+                    </div>
+                    <div class="space-y-1.5">
+                        <label class="text-[8px] sm:text-[9px] font-black text-indigo-400 uppercase tracking-widest ml-1">Valor de la Garantía ($)</label>
+                        <input aria-label="MontoGarantia" type="number" [(ngModel)]="compromisoData.montoGarantia" placeholder="Ej: 500" class="w-full bg-indigo-500/5 border border-indigo-500/20 p-3 sm:p-3.5 rounded-xl text-white font-bold text-xs outline-none focus:border-indigo-500 transition-all">
+                    </div>
+                    <div class="space-y-1.5">
+                        <label class="text-[8px] sm:text-[9px] font-black text-indigo-400 uppercase tracking-widest ml-1">Descripción del Bien en Garantía</label>
+                        <input aria-label="DescripcionGarantia" type="text" [(ngModel)]="compromisoData.descripcionGarantia" placeholder="Ej: Motocicleta marca Suzuki" class="w-full bg-indigo-500/5 border border-indigo-500/20 p-3 sm:p-3.5 rounded-xl text-white font-bold text-xs outline-none focus:border-indigo-500 transition-all">
+                    </div>
                 </div>
             </div>
 
-            <div class="flex justify-end gap-4">
-                <button (click)="showModal.set(false)" class="px-6 py-4 rounded-xl border border-white/10 text-white font-black text-[10px] uppercase tracking-widest hover:bg-white/5 transition-all">Cancelar</button>
-                <button (click)="generarPdf()" [class]="isGarantia() ? 'bg-indigo-500' : 'bg-emerald-500'" class="px-6 py-4 rounded-xl text-white font-black text-[10px] uppercase tracking-widest transition-all flex items-center shadow-lg shadow-emerald-500/20" [disabled]="isGenerating()">
-                    <lucide-icon [name]="icons.Download" class="w-4 h-4 mr-2"></lucide-icon> {{ isGenerating() ? 'Generando...' : (isGarantia() ? 'Descargar Garantía' : 'Descargar Compromiso') }}
+            <!-- Footer Fijo de Acciones -->
+            <div class="p-3 sm:p-5 border-t border-white/5 bg-slate-950/80 backdrop-blur-md shrink-0 flex flex-col-reverse sm:flex-row justify-end items-stretch sm:items-center gap-2.5 sm:gap-4">
+                <button (click)="showModal.set(false)" 
+                    class="w-full sm:w-auto px-4 py-2.5 sm:px-6 sm:py-3.5 rounded-xl border border-white/10 text-slate-300 hover:text-white font-black text-[10px] uppercase tracking-widest hover:bg-white/5 transition-all text-center">
+                    Cancelar
+                </button>
+                <button (click)="generarPdf()" 
+                    [class]="isGarantia() ? 'bg-indigo-600 hover:bg-indigo-500 shadow-indigo-500/20' : 'bg-emerald-600 hover:bg-emerald-500 shadow-emerald-500/20'" 
+                    class="w-full sm:w-auto px-4 py-2.5 sm:px-6 sm:py-3.5 rounded-xl text-white font-black text-[10px] uppercase tracking-widest transition-all flex items-center justify-center shadow-lg active:scale-95 text-center" 
+                    [disabled]="isGenerating()">
+                    <lucide-icon [name]="icons.Download" class="w-4 h-4 mr-2 shrink-0"></lucide-icon> 
+                    <span class="truncate">{{ isGenerating() ? 'Generando...' : (isGarantia() ? 'Descargar Garantía' : 'Descargar Compromiso') }}</span>
                 </button>
             </div>
         </div>
@@ -282,7 +324,7 @@ export class SegurosDashboardComponent implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly apiUrl = `${environment.apiUrl}/api/Seguros`;
 
-  public icons = { Shield, Download, Calendar, Search, RefreshCcw, ChevronRight, Check, AlertTriangle };
+  public icons = { Shield, Download, Calendar, Search, RefreshCcw, ChevronRight, Check, AlertTriangle, X };
 
   public isLoading = signal(false);
   public pacientes = signal<any[]>([]);

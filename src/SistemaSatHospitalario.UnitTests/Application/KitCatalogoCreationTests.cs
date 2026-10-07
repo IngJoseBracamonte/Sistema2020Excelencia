@@ -208,7 +208,7 @@ namespace SistemaSatHospitalario.UnitTests.Application
             // 3. Test that creating with duplicate code throws InvalidOperationException
             var commandDup = new CreateCatalogItemCommand
             {
-                Codigo = "CIR-PARA-02",
+                Codigo = created.Codigo,
                 Descripcion = "OTRA CIRUGIA DUPLICADA",
                 PrecioUsd = 1000m,
                 Tipo = "CIRUGIA"

@@ -57,22 +57,22 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                 container.Page(page =>
                 {
                     page.Size(PageSizes.A4);
-                    page.Margin(1, Unit.Centimetre);
+                    page.Margin(2, Unit.Centimetre);
                     page.PageColor(Colors.White);
-                    page.DefaultTextStyle(x => x.FontSize(10).FontFamily(Fonts.Verdana));
+                    page.DefaultTextStyle(x => x.FontSize(9).FontFamily(Fonts.Verdana));
 
                     page.Header().Row(row =>
                     {
                         row.RelativeItem().Column(col =>
                         {
-                            col.Item().Text("COMPROBANTE DE FACTURACIÓN").FontSize(20).SemiBold().FontColor(Colors.Blue.Medium);
-                            col.Item().Text($"{data.NumeroComprobante ?? data.NumeroRecibo}").FontSize(14);
+                            col.Item().Text("COMPROBANTE DE FACTURACIÓN").FontSize(18).SemiBold().FontColor(Colors.Blue.Medium);
+                            col.Item().Text($"{data.NumeroComprobante ?? data.NumeroRecibo}").FontSize(13);
                         });
 
                         row.RelativeItem().AlignRight().Column(col =>
                         {
-                            col.Item().Text("SISTEMA SAT HOSPITALARIO").FontSize(12).SemiBold();
-                            col.Item().Text($"Fecha: {data.FechaEmision:dd/MM/yyyy HH:mm}");
+                            col.Item().Text("SISTEMA SAT HOSPITALARIO").FontSize(11).SemiBold();
+                            col.Item().Text($"Fecha: {data.FechaEmision:dd/MM/yyyy HH:mm}").FontSize(8);
                         });
                     });
 
@@ -82,26 +82,25 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                         column.Item().PaddingBottom(5).BorderBottom(1).BorderColor(Colors.Grey.Lighten2).Row(row =>
                         {
                             row.RelativeItem().Column(c => {
-                                c.Item().Text("DATOS DEL PACIENTE").FontSize(9).FontColor(Colors.Grey.Medium);
-                                c.Item().Text(data.PacienteNombre).SemiBold();
-                                c.Item().Text($"C.I./Pasaporte: {data.PacienteCedula}");
+                                c.Item().Text("DATOS DEL PACIENTE").FontSize(8).FontColor(Colors.Grey.Medium);
+                                c.Item().Text(data.PacienteNombre).SemiBold().FontSize(9);
+                                c.Item().Text($"C.I./Pasaporte: {data.PacienteCedula}").FontSize(8);
                             });
                             row.RelativeItem().AlignRight().Column(c => {
-                                c.Item().Text("TIPO DE INGRESO").FontSize(9).FontColor(Colors.Grey.Medium);
-                                c.Item().Text(data.TipoIngreso).SemiBold();
+                                c.Item().Text("TIPO DE INGRESO").FontSize(8).FontColor(Colors.Grey.Medium);
+                                c.Item().Text(data.TipoIngreso).SemiBold().FontSize(9);
                                 c.Item().Text($"Tasa Ref: {data.TasaBcv:N2} Bs/$").FontSize(8);
                             });
                         });
 
-                        // Items Table
+                        // Items Table (UNIDAD capacity up to 999.999.999,99 in 120 pt)
                         column.Item().PaddingTop(10).Table(table =>
                         {
                             table.ColumnsDefinition(columns =>
                             {
-                                columns.ConstantColumn(40);
+                                columns.ConstantColumn(35);
                                 columns.RelativeColumn();
-                                columns.ConstantColumn(130);
-                                columns.ConstantColumn(130);
+                                columns.ConstantColumn(120);
                             });
 
                             table.Header(header =>
@@ -109,48 +108,72 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                                 header.Cell().Element(CellStyle).Text("CANT");
                                 header.Cell().Element(CellStyle).Text("DESCRIPCIÓN");
                                 header.Cell().Element(CellStyle).AlignRight().Text("UNIDAD");
-                                header.Cell().Element(CellStyle).AlignRight().Text("SUBTOTAL");
 
-                                static IContainer CellStyle(IContainer container) => container.DefaultTextStyle(x => x.SemiBold()).PaddingVertical(5).BorderBottom(1).BorderColor(Colors.Black);
+                                static IContainer CellStyle(IContainer container) => container
+                                    .DefaultTextStyle(x => x.SemiBold().FontSize(9))
+                                    .PaddingVertical(4)
+                                    .BorderBottom(1)
+                                    .BorderColor(Colors.Black);
                             });
 
                             foreach (var item in data.Detalles)
                             {
-                                table.Cell().Element(ItemStyle).Text(item.Cantidad.ToString());
-                                table.Cell().Element(ItemStyle).Text(item.Descripcion);
-                                table.Cell().Element(ItemStyle).AlignRight().Text($"$ {item.PrecioUnitario:N2}");
+                                var cantidadStr = item.Cantidad % 1 == 0
+                                    ? item.Cantidad.ToString("0")
+                                    : item.Cantidad.ToString("0.##", CultureInfo.InvariantCulture);
+
+                                var desc = item.Cantidad > 1
+                                    ? $"{item.Descripcion} ({cantidadStr} x ${item.PrecioUnitario:N2})"
+                                    : item.Descripcion;
+
+                                table.Cell().Element(ItemStyle).Text(cantidadStr);
+                                table.Cell().Element(ItemStyle).Text(desc);
                                 table.Cell().Element(ItemStyle).AlignRight().Text($"$ {item.Subtotal:N2}");
 
-                                static IContainer ItemStyle(IContainer container) => container.PaddingVertical(5).BorderBottom(1).BorderColor(Colors.Grey.Lighten3);
+                                static IContainer ItemStyle(IContainer container) => container
+                                    .DefaultTextStyle(x => x.FontSize(9))
+                                    .PaddingVertical(4)
+                                    .BorderBottom(0.5f)
+                                    .BorderColor(Colors.Grey.Lighten3);
                             }
                         });
 
-                        // Payments Section
+                        // Payments & Totals Section (Totals capacity up to 999.999.999.999,99 right-aligned with UNIDAD reference)
                         column.Item().PaddingTop(15).Row(row =>
                         {
-                            row.RelativeItem().Column(c => {
-                                c.Item().PaddingBottom(5).Text("MÉTODOS DE PAGO").FontSize(9).SemiBold().FontColor(Colors.Grey.Medium);
+                            // Left side: MÉTODOS DE PAGO
+                            row.RelativeItem().Column(c =>
+                            {
+                                c.Item().PaddingBottom(5).Text("MÉTODOS DE PAGO").FontSize(8).SemiBold().FontColor(Colors.Grey.Medium);
                                 foreach (var p in data.Pagos)
                                 {
-                                    c.Item().BorderBottom(0.5f).BorderColor(Colors.Grey.Lighten4).PaddingVertical(2).Row(r => {
+                                    c.Item().BorderBottom(0.5f).BorderColor(Colors.Grey.Lighten4).PaddingVertical(2).Row(r =>
+                                    {
                                         r.RelativeItem().Text($"{p.MetodoPago}").FontSize(8);
-                                        r.RelativeItem().AlignRight().Text($"{p.MontoOriginal:N2}").FontSize(8).SemiBold();
+                                        r.ConstantItem(100).AlignRight().Text($"{p.MontoOriginal:N2}").FontSize(8).SemiBold();
                                     });
                                 }
                             });
 
-                            row.ConstantItem(40); // Spacer
+                            // Spacer between payments and totals
+                            row.ConstantItem(15);
 
-                            row.RelativeItem().Column(c => {
-                                c.Item().Row(r => {
-                                    r.RelativeItem().Text("TOTAL USD:").SemiBold();
-                                    r.ConstantItem(130).AlignRight().Text($"$ {data.TotalUSD:N2}").SemiBold();
+                            // Right side: Totales (Width 205 pt: 85 pt labels + 120 pt amounts exactly matching UNIDAD column reference)
+                            row.ConstantItem(205).Column(c =>
+                            {
+                                c.Item().Row(r =>
+                                {
+                                    r.ConstantItem(85).AlignRight().Text("TOTAL USD:").SemiBold().FontSize(9);
+                                    r.ConstantItem(120).AlignRight().Text($"$ {data.TotalUSD:N2}").SemiBold().FontSize(9);
                                 });
-                                c.Item().PaddingTop(10).BorderTop(1).BorderColor(Colors.Grey.Lighten2).PaddingTop(5).Row(r => {
-                                    r.RelativeItem().Text("TOTAL Bs.:").FontSize(13).SemiBold().FontColor(Colors.Blue.Medium);
-                                    r.ConstantItem(130).AlignRight().Text($"{data.TotalBS:N2}").FontSize(13).SemiBold().FontColor(Colors.Blue.Medium);
+
+                                c.Item().PaddingTop(4).BorderTop(1).BorderColor(Colors.Grey.Lighten2).PaddingTop(4).Row(r =>
+                                {
+                                    r.ConstantItem(85).AlignRight().Text("TOTAL Bs.:").SemiBold().FontSize(9).FontColor(Colors.Blue.Medium);
+                                    r.ConstantItem(120).AlignRight().Text($"{data.TotalBS:N2}").SemiBold().FontSize(9).FontColor(Colors.Blue.Medium);
                                 });
-                                c.Item().AlignRight().Text($"Tasa: {data.TasaBcv:N2} Bs/$").FontSize(7).Italic().FontColor(Colors.Grey.Medium);
+
+                                c.Item().PaddingTop(2).AlignRight().Text($"Tasa: {data.TasaBcv:N2} Bs/$").FontSize(7).Italic().FontColor(Colors.Grey.Medium);
                             });
                         });
                     });

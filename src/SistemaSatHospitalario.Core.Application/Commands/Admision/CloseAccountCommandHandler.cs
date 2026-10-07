@@ -153,9 +153,30 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 throw new InvalidOperationException("La cuenta no existe o ya fue procesada.");
             }
 
-            if (totalPagado < totalCuenta)
+            var totalPagadoPrevio = await _context.RecibosFactura
+                .AsNoTracking()
+                .Where(r => r.CuentaServicioId == cuenta.Id && r.Id != recibo.Id && (r.EstadoFiscalNav == null || r.EstadoFiscalNav.Nombre != EstadoConstants.Anulada))
+                .SelectMany(r => r.DetallesPago)
+                .SumAsync(dp => (decimal?)dp.EquivalenteAbonadoBase, cancellationToken) ?? 0m;
+
+            decimal totalPagadoAcumulado = totalPagadoPrevio + totalPagado;
+
+            var arExistente = await _context.CuentasPorCobrar
+                .FirstOrDefaultAsync(c => c.CuentaServicioId == cuenta.Id, cancellationToken);
+
+            if (arExistente != null)
             {
-                ar = new CuentaPorCobrar(cuenta.Id, cuenta.PacienteId, totalCuenta, totalPagado);
+                arExistente.SincronizarMontos(totalCuenta, totalPagadoAcumulado);
+                arExistente.ActualizarMetadataDocumentos(request.QuienAutorizo, request.DoctorProcedimiento, request.InformacionAdicional);
+                if (cuenta.ConvenioId == null)
+                {
+                    arExistente.MarcarComoAuditada(_currentUserService.UserId);
+                }
+                ar = arExistente;
+            }
+            else if (totalPagadoAcumulado < (totalCuenta - 0.005m))
+            {
+                ar = new CuentaPorCobrar(cuenta.Id, cuenta.PacienteId, totalCuenta, totalPagadoAcumulado);
                 ar.ActualizarMetadataDocumentos(request.QuienAutorizo, request.DoctorProcedimiento, request.InformacionAdicional);
                 if (cuenta.ConvenioId == null)
                 {
@@ -172,7 +193,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                          || (d.TipoServicioNav != null && EstadoConstants.EsLaboratorio(d.TipoServicioNav.Nombre)))
                 .ToList();
 
-            bool debeCerrarCuenta = !request.MantenerCuentaAbierta && (totalPagado >= (totalCuenta - 0.01m) || request.CerrarConSaldoPendiente);
+            bool debeCerrarCuenta = !request.MantenerCuentaAbierta && (totalPagadoAcumulado >= (totalCuenta - 0.005m) || request.CerrarConSaldoPendiente);
 
             if (debeCerrarCuenta)
             {

@@ -50,6 +50,7 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
                 await SeedTasaCambioAsync();
                 await NormalizeAuditLogsAsync();
                 await SeedCategoriasInsumoAsync();
+                await ConsolidarCuentasPorCobrarDuplicadasAsync();
                 // Invoca aquí solo los seeds que NO tengas en HasData()
 
                 _logger.LogInformation("Base de datos inicializada correctamente.");
@@ -605,6 +606,48 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
             catch (Exception ex)
             {
                 _logger.LogWarning(ex, "Aviso durante la verificación/siembra de CategoriasInsumo.");
+            }
+        }
+
+        private async Task ConsolidarCuentasPorCobrarDuplicadasAsync()
+        {
+            try
+            {
+                var duplicadas = await _context.CuentasPorCobrar
+                    .GroupBy(c => c.CuentaServicioId)
+                    .Where(g => g.Count() > 1)
+                    .Select(g => g.Key)
+                    .ToListAsync();
+
+                if (duplicadas.Any())
+                {
+                    _logger.LogInformation("Consolidando {Count} grupos de CuentasPorCobrar duplicadas.", duplicadas.Count);
+                    foreach (var cuentaId in duplicadas)
+                    {
+                        var grupo = await _context.CuentasPorCobrar
+                            .Where(c => c.CuentaServicioId == cuentaId)
+                            .OrderByDescending(c => c.FechaCreacion)
+                            .ToListAsync();
+
+                        if (grupo.Count > 1)
+                        {
+                            var principal = grupo.First();
+                            var secundarios = grupo.Skip(1).ToList();
+
+                            decimal totalPagado = grupo.Max(g => g.MontoPagadoBase);
+                            decimal montoTotal = grupo.Max(g => g.MontoTotalBase);
+                            principal.SincronizarMontos(montoTotal, totalPagado);
+
+                            _context.CuentasPorCobrar.RemoveRange(secundarios);
+                        }
+                    }
+                    await _context.SaveChangesAsync();
+                    _logger.LogInformation("Consolidación de CuentasPorCobrar completada con éxito.");
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Aviso durante la consolidación de CuentasPorCobrar duplicadas.");
             }
         }
     }

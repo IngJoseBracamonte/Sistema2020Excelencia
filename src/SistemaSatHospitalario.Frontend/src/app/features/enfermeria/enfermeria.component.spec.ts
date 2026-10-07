@@ -589,6 +589,133 @@ describe('EnfermeriaComponent - Ordenamiento de Pacientes Activos por fecha más
       component.fastChargeQuantity.set(5);
       expect(component.isQuantityExceedingStock()).toBeTrue();
     });
+
+    it('debe clasificar servicio clínico como Servicio y configurar activeStepperMode en servicio', () => {
+      const servicioClinico = {
+        id: 'srv-nebulizacion',
+        codigo: 'SRV-NEB',
+        descripcion: 'NEBULIZACIÓN ADULTO',
+        precioUsd: 15.0,
+        honorarioBase: 5.0,
+        esInventariable: false,
+        permiteFraccionamiento: false,
+        requiereMedico: false,
+        tipo: 'SERVICIO',
+        editorType: 'SERVICIO'
+      } as any;
+
+      component.servicesCatalog.set([servicioClinico]);
+      component.selectCatalogService(servicioClinico);
+
+      expect(component.selectedService()).toEqual(servicioClinico);
+      expect(component.activeStepperMode()).toBe('servicio');
+      expect(component.currentStep()).toBe(2);
+      expect(component.selectedMedicoId()).toBeNull();
+      expect(component.precioFinalCalculado()).toBe(20.0);
+    });
+
+    it('debe permitir agregar un servicio al carrito con médico en null sin generar alerta', () => {
+      const servicioClinico = {
+        id: 'srv-cura',
+        codigo: 'SRV-CUR',
+        descripcion: 'CURACIÓN SIMPLE',
+        precioUsd: 20.0,
+        honorarioBase: 0,
+        esInventariable: false,
+        requiereMedico: false,
+        tipo: 'SERVICIO'
+      } as any;
+
+      component.selectedAccount.set({
+        cuentaId: 'cta-1',
+        pacienteId: 'pac-1',
+        pacienteNombre: 'JUAN PEREZ',
+        tipoIngreso: 'Particular'
+      } as any);
+
+      component.selectedService.set(servicioClinico);
+      component.activeStepperMode.set('servicio');
+      component.selectedMedicoId.set(null);
+      component.cartItems.set([]);
+
+      spyOn(window, 'alert');
+
+      component.addCurrentItemToCart();
+
+      expect(window.alert).not.toHaveBeenCalled();
+      expect(component.cartItems()).toHaveSize(1);
+      expect(component.cartItems()[0].servicioId).toBe('srv-cura');
+      expect(component.cartItems()[0].medicoId).toBeNull();
+      expect(component.cartItems()[0].medicoNombre).toBeNull();
+      expect(component.cartItems()[0].cantidad).toBe(1);
+    });
+
+    it('debe asociar el médico en el carrito si se selecciona un médico para el servicio', () => {
+      const servicioClinico = {
+        id: 'srv-sutura',
+        codigo: 'SRV-SUT',
+        descripcion: 'SUTURA MENOR',
+        precioUsd: 30.0,
+        honorarioBase: 25.0,
+        esInventariable: false,
+        requiereMedico: false,
+        tipo: 'SERVICIO'
+      } as any;
+
+      component.selectedAccount.set({
+        cuentaId: 'cta-1',
+        pacienteId: 'pac-1',
+        pacienteNombre: 'JUAN PEREZ',
+        tipoIngreso: 'Particular'
+      } as any);
+
+      component.medicos.set([
+        { id: 'med-strange', nombre: 'STEPHEN STRANGE', especialidad: 'CARDIOLOGÍA', activo: true, honorarioBase: 30 }
+      ]);
+
+      component.selectedService.set(servicioClinico);
+      component.activeStepperMode.set('servicio');
+      component.selectedMedicoId.set('med-strange');
+      component.cartItems.set([]);
+
+      component.addCurrentItemToCart();
+
+      expect(component.cartItems()).toHaveSize(1);
+      expect(component.cartItems()[0].medicoId).toBe('med-strange');
+      expect(component.cartItems()[0].medicoNombre).toBe('STEPHEN STRANGE');
+    });
+
+    it('debe alertar y bloquear si se intenta agregar una Consulta sin médico tratante', () => {
+      const consultaMedica = {
+        id: 'c-cardio',
+        codigo: 'MED-CAR',
+        descripcion: 'CONSULTA CARDIOLOGÍA',
+        precioUsd: 20.0,
+        honorarioBase: 30.0,
+        requiereMedico: true,
+        tipo: 'CONSULTA'
+      } as any;
+
+      component.selectedAccount.set({
+        cuentaId: 'cta-1',
+        pacienteId: 'pac-1',
+        pacienteNombre: 'JUAN PEREZ',
+        tipoIngreso: 'Particular'
+      } as any);
+
+      component.selectedService.set(consultaMedica);
+      component.activeStepperMode.set('consulta');
+      component.selectedMedicoId.set(null);
+      component.cartItems.set([]);
+
+      spyOn(window, 'alert');
+
+      component.addCurrentItemToCart();
+
+      expect(window.alert).toHaveBeenCalledWith('Por favor, seleccione el médico tratante para la consulta.');
+      expect(component.cartItems()).toHaveSize(0);
+    });
   });
 });
+
 

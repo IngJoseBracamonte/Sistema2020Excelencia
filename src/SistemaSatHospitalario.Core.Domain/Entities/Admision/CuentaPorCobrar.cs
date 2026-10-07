@@ -83,7 +83,25 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
         public void ActualizarMontoTotalAdministrativo(decimal nuevoTotal)
         {
             MontoTotalBase = nuevoTotal;
-            if (MontoPagadoBase >= MontoTotalBase)
+            if (MontoPagadoBase >= (MontoTotalBase - 0.005m))
+            {
+                Estado = EstadoConstants.Cobrada;
+            }
+            else if (MontoPagadoBase > 0)
+            {
+                Estado = EstadoConstants.Parcial;
+            }
+            else
+            {
+                Estado = EstadoConstants.Pendiente;
+            }
+        }
+
+        public void SincronizarMontos(decimal nuevoTotal, decimal nuevoMontoPagado)
+        {
+            MontoTotalBase = nuevoTotal;
+            MontoPagadoBase = nuevoMontoPagado;
+            if (MontoPagadoBase >= (MontoTotalBase - 0.005m))
             {
                 Estado = EstadoConstants.Cobrada;
             }

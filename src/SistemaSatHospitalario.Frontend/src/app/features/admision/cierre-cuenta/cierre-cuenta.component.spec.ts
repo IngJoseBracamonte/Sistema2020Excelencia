@@ -329,5 +329,37 @@ describe('CierreCuentaComponent', () => {
       expect(component.modalErrorMessage()).toBe('Acceso denegado al registrar auditoría');
       expect(component.selectedDetailToEdit()).not.toBeNull();
     });
+
+    it('debe clasificar un servicio clínico como Servicio y permitir médico en null al agregarlo al carro', () => {
+      component.selectAccount(mockAccounts[0]);
+      const mockServicio = {
+        id: 'srv-terapia',
+        codigo: 'SRV-TER',
+        descripcion: 'TERAPIA RESPIRATORIA',
+        precioUsd: 40,
+        honorarioBase: 10,
+        tipo: 'SERVICIO',
+        editorType: 'SERVICIO',
+        esInventariable: false,
+        requiereMedico: false
+      };
+
+      component.servicesCatalog.set([mockServicio as any]);
+      component.selectCatalogService(mockServicio as any);
+
+      expect(component.activeStepperMode()).toBe('servicio');
+      expect(component.selectedMedicoId()).toBeNull();
+      expect(component.precioFinalCalculado()).toBe(50);
+
+      spyOn(window, 'alert');
+      component.cartItems.set([]);
+      component.addCurrentItemToCart();
+
+      expect(window.alert).not.toHaveBeenCalled();
+      expect(component.cartItems()).toHaveSize(1);
+      expect(component.cartItems()[0].servicioId).toBe('srv-terapia');
+      expect(component.cartItems()[0].medicoId).toBeNull();
+    });
   });
 });
+
