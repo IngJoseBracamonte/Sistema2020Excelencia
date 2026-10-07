@@ -1,4 +1,5 @@
 using SistemaSatHospitalario.Core.Domain.Constants;
+using SistemaSatHospitalario.Core.Domain.State;
 
 namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
 {
@@ -11,7 +12,7 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
         public decimal MontoPagadoBase { get; private set; }
 
         // ✅ Propiedad calculada dinámica (Ignorada automáticamente en persistencia)
-        public decimal SaldoPendienteBase => MontoTotalBase - MontoPagadoBase;
+        public decimal SaldoPendienteBase => Math.Max(0m, MontoTotalBase - MontoPagadoBase);
 
         public DateTime FechaCreacion { get; private set; }
         public string Estado { get; private set; } // Pendiente, Parcial, Pagada / Cobrada
@@ -34,6 +35,10 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
 
         public virtual CuentaServicios Cuenta { get; private set; } = null!;
 
+        // --- Patrón State (GoF) ---
+        private ICuentaPorCobrarState? _currentState;
+        public ICuentaPorCobrarState CurrentState => _currentState ??= CuentaPorCobrarStateFactory.GetState(Estado, MontoTotalBase, MontoPagadoBase);
+
         protected CuentaPorCobrar() { }
 
         public CuentaPorCobrar(Guid cuentaId, Guid pacienteId, decimal total, decimal pagado)
@@ -44,23 +49,55 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
             MontoTotalBase = total;
             MontoPagadoBase = pagado;
             FechaCreacion = DateTime.UtcNow;
-            Estado = EstadoConstants.Pendiente;
+            _currentState = CuentaPorCobrarStateFactory.GetState(null, total, pagado);
+            Estado = _currentState.NombreEstado;
             IsAudited = false;
         }
 
-        public void MarcarComoCobrada()
+        // --- Helpers Internos de Estado (invocados por ICuentaPorCobrarState) ---
+        internal void SetEstadoInternal(string nuevoEstado, ICuentaPorCobrarState stateInstance)
         {
-            Estado = EstadoConstants.Cobrada;
-            MontoPagadoBase = MontoTotalBase;
+            Estado = nuevoEstado;
+            _currentState = stateInstance;
         }
 
-        public void MarcarComoAuditada(Guid? usuarioId, string? usuarioNombreAlias = null)
+        internal void SetMontoPagadoInternal(decimal nuevoMontoPagado)
         {
-            if (usuarioId == Guid.Empty) throw new ArgumentException("El ID de usuario no puede ser vacío.", nameof(usuarioId));
+            MontoPagadoBase = nuevoMontoPagado;
+        }
+
+        internal void SetMontoTotalInternal(decimal nuevoTotal)
+        {
+            MontoTotalBase = nuevoTotal;
+        }
+
+        internal void SetAuditoriaInternal(Guid usuarioId, string? usuarioNombreAlias)
+        {
             IsAudited = true;
             UsuarioAuditoriaId = usuarioId;
             UsuarioAuditoria = usuarioNombreAlias;
             FechaAuditoria = DateTime.UtcNow;
+        }
+
+        // --- Métodos de Dominio Encapsulados (State Pattern) ---
+        public void RegistrarAbono(decimal montoAbonoUSD)
+        {
+            CurrentState.RegistrarAbono(this, montoAbonoUSD);
+        }
+
+        public void MarcarComoCobrada()
+        {
+            CurrentState.LiquidarTotal(this);
+        }
+
+        public void MarcarComoAuditada(Guid? usuarioId, string? usuarioNombreAlias = null)
+        {
+            CurrentState.Auditar(this, usuarioId, usuarioNombreAlias);
+        }
+
+        public void Anular(string motivo, Guid? usuarioId)
+        {
+            CurrentState.Anular(this, motivo, usuarioId);
         }
 
         public void MarcarCompromisoGenerado() => CompromisoGenerado = true;
@@ -82,36 +119,24 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
 
         public void ActualizarMontoTotalAdministrativo(decimal nuevoTotal)
         {
-            MontoTotalBase = nuevoTotal;
-            if (MontoPagadoBase >= (MontoTotalBase - 0.005m))
-            {
-                Estado = EstadoConstants.Cobrada;
-            }
-            else if (MontoPagadoBase > 0)
-            {
-                Estado = EstadoConstants.Parcial;
-            }
-            else
-            {
-                Estado = EstadoConstants.Pendiente;
-            }
+            CurrentState.ActualizarMontoTotal(this, nuevoTotal);
         }
 
         public void SincronizarMontos(decimal nuevoTotal, decimal nuevoMontoPagado)
         {
             MontoTotalBase = nuevoTotal;
             MontoPagadoBase = nuevoMontoPagado;
-            if (MontoPagadoBase >= (MontoTotalBase - 0.005m))
+            if (MontoPagadoBase >= (MontoTotalBase - 0.005m) && MontoTotalBase > 0)
             {
-                Estado = EstadoConstants.Cobrada;
+                SetEstadoInternal(EstadoConstants.Cobrada, new CobradaARState());
             }
             else if (MontoPagadoBase > 0)
             {
-                Estado = EstadoConstants.Parcial;
+                SetEstadoInternal(EstadoConstants.Parcial, new ParcialARState());
             }
             else
             {
-                Estado = EstadoConstants.Pendiente;
+                SetEstadoInternal(EstadoConstants.Pendiente, new PendienteARState());
             }
         }
     }
