@@ -1,11 +1,13 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
+import { signal } from '@angular/core';
 import { ReceivablesComponent } from './receivables.component';
 import { ReceivablesService, PendingAR } from '../../../core/services/receivables.service';
 import { FacturacionService } from '../../../core/services/facturacion.service';
 import { SettingsService } from '../../../core/services/settings.service';
 import { CatalogService } from '../../../core/services/catalog.service';
 import { CatalogLookupService } from '../../../core/services/catalog-lookup.service';
+import { SignalrService, ARUpdate } from '../../../core/services/signalr.service';
 import { ActivatedRoute } from '@angular/router';
 
 describe('ReceivablesComponent', () => {
@@ -16,6 +18,7 @@ describe('ReceivablesComponent', () => {
   let settingsServiceSpy: jasmine.SpyObj<SettingsService>;
   let catalogServiceSpy: jasmine.SpyObj<CatalogService>;
   let catalogLookupSpy: jasmine.SpyObj<CatalogLookupService>;
+  let incomingARUpdatesSignal: ReturnType<typeof signal<ARUpdate | null>>;
 
   const mockAR: PendingAR = {
     id: 'ar-julio-522',
@@ -41,6 +44,7 @@ describe('ReceivablesComponent', () => {
     });
     catalogServiceSpy = jasmine.createSpyObj('CatalogService', ['getPaymentMethods']);
     catalogLookupSpy = jasmine.createSpyObj('CatalogLookupService', ['loadMotivosAutorizacion']);
+    incomingARUpdatesSignal = signal<ARUpdate | null>(null);
 
     arServiceSpy.getPending.and.returnValue(of([mockAR]));
     catalogServiceSpy.getPaymentMethods.and.returnValue(of([
@@ -57,6 +61,7 @@ describe('ReceivablesComponent', () => {
         { provide: SettingsService, useValue: settingsServiceSpy },
         { provide: CatalogService, useValue: catalogServiceSpy },
         { provide: CatalogLookupService, useValue: catalogLookupSpy },
+        { provide: SignalrService, useValue: { incomingARUpdates: incomingARUpdatesSignal } },
         { provide: ActivatedRoute, useValue: { queryParams: of({}) } }
       ]
     }).compileComponents();
@@ -120,5 +125,46 @@ describe('ReceivablesComponent', () => {
     expect(component.selectedAR()).toBeNull();
     expect(component.settlementErrorMessage()).toBeNull();
     expect(component.actionMessage()).toContain('LIQUIDACIÓN COMPLETADA');
+  });
+
+  it('debe actualizar reactivamente la lista de cuentas al recibir ReceiveARUpdate vía SignalR', () => {
+    expect(component.receivables()[0].saldoPendiente).toBe(522.00);
+
+    // Simular evento en tiempo real
+    incomingARUpdatesSignal.set({
+      arId: 'ar-julio-522',
+      cuentaId: 'cta-100',
+      montoTotal: 522.00,
+      montoPagado: 300.00,
+      saldoPendiente: 222.00,
+      estado: 'Parcial'
+    });
+    fixture.detectChanges();
+
+    expect(component.receivables()[0].saldoPendiente).toBe(222.00);
+    expect(component.receivables()[0].estado).toBe('Parcial');
+  });
+
+  it('debe bloquear liquidación y alertar si la cuenta abierta en el modal fue saldada en otra terminal', () => {
+    component.abrirCobro(mockAR);
+    expect(component.selectedAR()).toBeTruthy();
+
+    // Simular que otro cajero en otra terminal liquida la cuenta en tiempo real
+    incomingARUpdatesSignal.set({
+      arId: 'ar-julio-522',
+      cuentaId: 'cta-100',
+      montoTotal: 522.00,
+      montoPagado: 522.00,
+      saldoPendiente: 0.00,
+      estado: 'Cobrada'
+    });
+    fixture.detectChanges();
+
+    expect(component.selectedAR()?.saldoPendiente).toBe(0.00);
+    expect(component.settlementErrorMessage()).toContain('saldada en otra terminal');
+
+    // Intentar liquidar de todos modos debe ser rechazado antes de llamar al backend
+    component.liquidar();
+    expect(arServiceSpy.settle).not.toHaveBeenCalled();
   });
 });
