@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.SignalR;
 using SistemaSatHospitalario.Core.Application.Common.Interfaces;
+using SistemaSatHospitalario.Core.Application.DTOs.Admision;
 using SistemaSatHospitalario.Core.Domain.Entities.Common;
 using SistemaSatHospitalario.Infrastructure.Hubs;
 using System;
@@ -83,17 +84,17 @@ namespace SistemaSatHospitalario.Infrastructure.Services
             }
         }
 
-        public async Task BroadcastARBalanceUpdateAsync(Guid arId, Guid cuentaId, decimal montoTotal, decimal montoPagado, decimal saldoPendiente, string estado, Guid? usuarioId, CancellationToken ct = default)
+        public async Task BroadcastARBalanceUpdateAsync(ARBalanceUpdateNotificationDto notification, CancellationToken ct = default)
         {
             var payload = new
             {
-                arId,
-                cuentaId,
-                montoTotal,
-                montoPagado,
-                saldoPendiente,
-                estado,
-                usuarioId,
+                arId = notification.ArId,
+                cuentaId = notification.CuentaId,
+                montoTotal = notification.MontoTotal,
+                montoPagado = notification.MontoPagado,
+                saldoPendiente = notification.SaldoPendiente,
+                estado = notification.Estado,
+                usuarioId = notification.UsuarioId,
                 fechaActualizacion = DateTime.UtcNow
             };
 

@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using SistemaSatHospitalario.Core.Application.Common.Interfaces;
+using SistemaSatHospitalario.Core.Domain.Entities.Admision;
 using SistemaSatHospitalario.Core.Domain.Enums;
 using SistemaSatHospitalario.Core.Domain.Interfaces;
 
@@ -32,55 +33,70 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
         public async Task<bool> Handle(RemoveServicioDeCuentaCommand request, CancellationToken cancellationToken)
         {
             var cuenta = await _repository.ObtenerCuentaPorIdAsync(request.CuentaId, cancellationToken);
-            
             if (cuenta == null)
-                throw new InvalidOperationException("La cuenta especificada no existe.");
-
-            // Buscar el detalle antes de removerlo
-            var detalle = cuenta.Detalles.FirstOrDefault(d => d.Id == request.DetalleId);
-            if (detalle != null)
             {
-                // Guardrail de Anulación: Bloquear si es estudio de Imagenología procesado o con Informe adjunto
-                if (_context != null)
-                {
-                    var orden = await _context.OrdenesImagenes
-                        .FirstOrDefaultAsync(o => o.CuentaId == request.CuentaId && o.Estudio == detalle.Descripcion, cancellationToken);
-
-                    if (orden != null && (orden.Estado == EstadoOrdenImagen.Procesado || !string.IsNullOrEmpty(orden.LinkInforme)))
-                    {
-                        throw new InvalidOperationException("No se puede anular un servicio de imagenología que ya ha sido procesado o cuenta con un informe adjunto.");
-                    }
-                }
-
-                // Liberar citas médicas si aplica
-                if (request.MedicoId.HasValue && request.HoraCita.HasValue)
-                {
-                    await _repository.CancelarCitaMedicaAsync(request.CuentaId, request.MedicoId.Value, request.HoraCita.Value, cancellationToken);
-                }
-
-                // Remover el estudio base y sus detalles de informe vinculados via DetallePadreId
-                var detallesHijos = cuenta.Detalles.Where(d => d.DetallePadreId == request.DetalleId).ToList();
-                foreach (var hijo in detallesHijos)
-                {
-                    cuenta.RemoverServicioPorDetalleId(hijo.Id);
-                }
-
-                cuenta.RemoverServicioPorDetalleId(request.DetalleId);
-
-                // Sincronización reactiva con CuentasPorCobrar si ya existe deuda registrada para esta cuenta
-                if (_context?.CuentasPorCobrar != null)
-                {
-                    var arExistente = await _context.CuentasPorCobrar
-                        .FirstOrDefaultAsync(a => a.CuentaServicioId == cuenta.Id, cancellationToken);
-                    if (arExistente != null)
-                    {
-                        arExistente.ActualizarMontoTotalAdministrativo(cuenta.CalcularTotal());
-                    }
-                }
+                throw new InvalidOperationException("La cuenta especificada no existe.");
             }
+
+            var detalle = cuenta.Detalles.FirstOrDefault(d => d.Id == request.DetalleId);
+            if (detalle == null)
+            {
+                await _repository.GuardarCambiosAsync(cancellationToken);
+                return true;
+            }
+
+            await ValidarRestriccionImagenologiaAsync(request.CuentaId, detalle.Descripcion, cancellationToken);
+            await CancelarCitaMedicaSiAplicaAsync(request, cancellationToken);
+            RemoverDetalleYDependencias(cuenta, request.DetalleId);
+            await SincronizarCuentaPorCobrarAsync(cuenta.Id, cuenta.CalcularTotal(), cancellationToken);
 
             await _repository.GuardarCambiosAsync(cancellationToken);
             return true;
+        }
+
+        private async Task ValidarRestriccionImagenologiaAsync(Guid cuentaId, string descripcionEstudio, CancellationToken cancellationToken)
+        {
+            if (_context == null) return;
+
+            var orden = await _context.OrdenesImagenes
+                .FirstOrDefaultAsync(o => o.CuentaId == cuentaId && o.Estudio == descripcionEstudio, cancellationToken);
+
+            if (orden == null) return;
+
+            bool ordenYaProcesada = orden.Estado == EstadoOrdenImagen.Procesado || !string.IsNullOrEmpty(orden.LinkInforme);
+            if (ordenYaProcesada)
+            {
+                throw new InvalidOperationException("No se puede anular un servicio de imagenología que ya ha sido procesado o cuenta con un informe adjunto.");
+            }
+        }
+
+        private async Task CancelarCitaMedicaSiAplicaAsync(RemoveServicioDeCuentaCommand request, CancellationToken cancellationToken)
+        {
+            if (request.MedicoId.HasValue && request.HoraCita.HasValue)
+            {
+                await _repository.CancelarCitaMedicaAsync(request.CuentaId, request.MedicoId.Value, request.HoraCita.Value, cancellationToken);
+            }
+        }
+
+        private static void RemoverDetalleYDependencias(CuentaServicios cuenta, Guid detalleId)
+        {
+            var detallesHijos = cuenta.Detalles.Where(d => d.DetallePadreId == detalleId).ToList();
+            foreach (var hijo in detallesHijos)
+            {
+                cuenta.RemoverServicioPorDetalleId(hijo.Id);
+            }
+
+            cuenta.RemoverServicioPorDetalleId(detalleId);
+        }
+
+        private async Task SincronizarCuentaPorCobrarAsync(Guid cuentaId, decimal nuevoTotal, CancellationToken cancellationToken)
+        {
+            if (_context?.CuentasPorCobrar == null) return;
+
+            var arExistente = await _context.CuentasPorCobrar
+                .FirstOrDefaultAsync(a => a.CuentaServicioId == cuentaId, cancellationToken);
+
+            arExistente?.ActualizarMontoTotalAdministrativo(nuevoTotal);
         }
     }
 }

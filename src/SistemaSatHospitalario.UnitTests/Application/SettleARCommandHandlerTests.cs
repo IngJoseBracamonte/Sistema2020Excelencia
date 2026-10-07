@@ -8,6 +8,7 @@ using MockQueryable.Moq;
 using Moq;
 using SistemaSatHospitalario.Core.Application.Commands.Admision;
 using SistemaSatHospitalario.Core.Application.Common.Interfaces;
+using SistemaSatHospitalario.Core.Application.DTOs.Admision;
 using SistemaSatHospitalario.Core.Domain.Constants;
 using SistemaSatHospitalario.Core.Domain.Entities.Admision;
 using Xunit;
@@ -356,13 +357,15 @@ namespace SistemaSatHospitalario.UnitTests.Application
             // Assert
             Assert.True(result);
             _mockNotificationService.Verify(n => n.BroadcastARBalanceUpdateAsync(
-                ar.Id,
-                ar.CuentaServicioId,
-                100m,
-                100m,
-                0m,
-                EstadoConstants.Cobrada,
-                _userId,
+                It.Is<ARBalanceUpdateNotificationDto>(dto =>
+                    dto.ArId == ar.Id &&
+                    dto.CuentaId == ar.CuentaServicioId &&
+                    dto.MontoTotal == 100m &&
+                    dto.MontoPagado == 100m &&
+                    dto.SaldoPendiente == 0m &&
+                    dto.Estado == EstadoConstants.Cobrada &&
+                    dto.UsuarioId == _userId
+                ),
                 It.IsAny<CancellationToken>()
             ), Times.Once);
         }

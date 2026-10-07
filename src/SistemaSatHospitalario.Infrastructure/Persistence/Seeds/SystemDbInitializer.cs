@@ -631,7 +631,7 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
 
                         if (grupo.Count > 1)
                         {
-                            var principal = grupo.First();
+                            var principal = grupo[0];
                             var secundarios = grupo.Skip(1).ToList();
 
                             decimal totalPagado = grupo.Max(g => g.MontoPagadoBase);

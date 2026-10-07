@@ -322,8 +322,8 @@
 
     <!-- Modal para Liquidación Premium (V2.5 Glassmorphism) -->
     <div *ngIf="selectedAR()" class="fixed inset-0 z-[120] flex items-center justify-center p-2 sm:p-4 md:p-8">
-        <div (keydown.enter)="selectedAR.set(null)" tabindex="0" role="button" aria-label="Cerrar modal de liquidación" class="absolute inset-0 bg-[#05080f]/90 backdrop-blur-3xl animate-fade-in-slow"
-            (click)="selectedAR.set(null)"></div>
+        <button type="button" aria-label="Cerrar modal de liquidación" class="absolute inset-0 w-full h-full border-0 p-0 bg-[#05080f]/90 backdrop-blur-3xl animate-fade-in-slow cursor-default"
+            (click)="selectedAR.set(null)"></button>
 
         <div
             class="relative bg-surface-card/90 backdrop-blur-2xl rounded-2xl sm:rounded-3xl md:rounded-[3rem] shadow-[0_0_100px_rgba(0,0,0,0.8)] w-full max-w-4xl max-h-[94vh] sm:max-h-[90vh] overflow-hidden border border-white/10 animate-scale-in flex flex-col">
@@ -589,9 +589,9 @@
     <!-- Modal Gestión de Seguros / Compromiso / Garantía (Completamente Responsive) -->
     <div *ngIf="showInsuranceModal()" class="fixed inset-0 z-[200] flex items-center justify-center p-2 sm:p-4 md:p-6 bg-black/85 backdrop-blur-md">
         <!-- Backdrop clickeable para cerrar -->
-        <div (keydown.enter)="showInsuranceModal.set(false)" tabindex="0" role="button" aria-label="Cerrar modal" 
-             class="absolute inset-0 bg-transparent" 
-             (click)="showInsuranceModal.set(false)"></div>
+        <button type="button" aria-label="Cerrar modal" 
+             class="absolute inset-0 w-full h-full border-0 p-0 bg-transparent cursor-default" 
+             (click)="showInsuranceModal.set(false)"></button>
 
         <div class="bg-surface-card border border-white/10 rounded-2xl sm:rounded-3xl md:rounded-[2.5rem] w-full max-w-3xl max-h-[92vh] sm:max-h-[90vh] shadow-2xl relative overflow-hidden animate-scale-in flex flex-col z-10">
             <!-- Glow Decorativo -->

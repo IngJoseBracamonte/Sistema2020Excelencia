@@ -167,3 +167,20 @@ En `receivables.component.ts`:
    - Para conexiones móviles o micro-desconexiones, asociar un `Idempotency-Key` en el encabezado HTTP de liquidación aprovechando el contenedor Redis (`sat-redis:7-alpine`) para descartar reintentos accidentales de doble clic de red en menos de 2 segundos.
 2. **Cierre de Cuentas Administrativas:**
    - La misma transmisión SignalR `ReceiveARUpdate` ya puede ser consumida por `CierreCuentaComponent` para mantener sincronizados los totales de hospitalización y camas.
+
+---
+
+## 6. Remediación de Calidad y Mantenibilidad SonarCloud (PR #83)
+
+| Componente | Issue SonarCloud | Causa Raíz | Solución Aplicada |
+|---|---|---|---|
+| `RemoveServicioDeCuentaCommand.cs` | Complejidad Cognitiva 20 (> 15) | Validaciones inline, bucles de desvinculación y consultas directas | Descomposición en helpers privados (`ValidarRestriccionImagenologiaAsync`, `CancelarCitaMedicaSiAplicaAsync`, `RemoverDetalleYDependencias`, `SincronizarCuentaPorCobrarAsync`). Complejidad de `Handle` reducida a 2. |
+| `GetPendingARQueryHandler.cs` | Complejidad Cognitiva 32 (> 15) | Query masiva con proyecciones anónimas y filtros anidados | Descomposición en métodos fuertemente tipados (`ObtenerCuentasBaseAsync`, `DeduplicarCuentas`, `MapearResultados`, etc.). Complejidad de `Handle` reducida a 1. |
+| `GetPendingARQueryHandler.cs` (L183) | Ternario anidado | Doble operador ternario para calcular estado | Extracción a `DeterminarEstadoEfectivo(saldoPendiente, montoPagadoEfectivo)`. |
+| `GetPendingARQueryHandler.cs` (L188) | `if` colapsable | Condiciones de filtrado anidadas | Unificación con `CumpleFiltroEstado(request.Estado, estadoEfectivo)`. |
+| `PdfGenerationService.cs` (L53) | Complejidad Cognitiva 23 (> 15) | Lambda anidada monolítica de QuestPDF | Descomposición modular (`ComponerEncabezadoRecibo`, `ComponerSeccionPaciente`, `ComponerTablaDetalles`, `ComponerSeccionPagosYTotales`). Complejidad reducida a 0. |
+| `INotificationService.cs` (L12) | Método con 8 parámetros (> 7) | Parámetros individuales de balance | Encapsulado en `ARBalanceUpdateNotificationDto` reduciendo a 2 parámetros (`notification`, `ct`). |
+| `receivables.component.html` (L325, L592) | `role="button"` en elemento `div` | Backdrop accesible con div | Reemplazo con `<button type="button">` accesible según estándar WCAG y regla SonarQube `Web:ButtonInsteadOfRoleButtonCheck`. |
+| `SettleARCommandHandler.cs` (L39) | `Include` seguido de `ThenInclude` redundante | Relación encadenada uno a uno | Combinado en `.Include(a => a.Cuenta.Paciente)`. |
+| `SystemDbInitializer.cs` (L634) | Uso de `First()` en vez de indexador `[0]` | `grupo.First()` sobre `List<T>` | Optimizado a `grupo[0]` para evitar sobrecarga de LINQ. |
+
