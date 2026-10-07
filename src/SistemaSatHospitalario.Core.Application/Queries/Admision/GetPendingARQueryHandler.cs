@@ -5,9 +5,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
-using SistemaSatHospitalario.Core.Application.DTOs.Admision;
-using SistemaSatHospitalario.Core.Application.Queries.Admision;
 using SistemaSatHospitalario.Core.Application.Common.Interfaces;
+using SistemaSatHospitalario.Core.Application.DTOs.Admision;
 using SistemaSatHospitalario.Core.Domain.Constants;
 
 namespace SistemaSatHospitalario.Core.Application.Queries.Admision
@@ -23,12 +22,31 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
 
         public async Task<List<PendingARDto>> Handle(GetPendingARQuery request, CancellationToken cancellationToken)
         {
+            var rawList = await ObtenerCuentasBaseAsync(request, cancellationToken);
+            if (rawList.Count == 0)
+            {
+                return new List<PendingARDto>();
+            }
+
+            var deduplicatedList = DeduplicarCuentas(rawList);
+            var cuentaIds = deduplicatedList.Select(r => r.CuentaId).Distinct().ToList();
+
+            var conceptos = await ObtenerConceptosAsync(cuentaIds, cancellationToken);
+            var recibos = await ObtenerRecibosAsync(cuentaIds, cancellationToken);
+            var reciboIds = recibos.Select(r => r.Id).Distinct().ToList();
+            var pagos = await ObtenerPagosAsync(reciboIds, cancellationToken);
+
+            return MapearResultados(request, deduplicatedList, conceptos, recibos, pagos);
+        }
+
+        private async Task<List<RawARRecord>> ObtenerCuentasBaseAsync(GetPendingARQuery request, CancellationToken cancellationToken)
+        {
             var baseQuery = from ar in _context.CuentasPorCobrar.AsNoTracking()
                             join pac in _context.PacientesAdmision.AsNoTracking() on ar.PacienteId equals pac.Id
                             join cta in _context.CuentasServicios.AsNoTracking() on ar.CuentaServicioId equals cta.Id
                             join conv in _context.SegurosConvenios.AsNoTracking() on cta.ConvenioId equals (int?)conv.Id into convJoin
                             from conv in convJoin.DefaultIfEmpty()
-                            select new
+                            select new RawARRecord
                             {
                                 ArId = ar.Id,
                                 CuentaId = ar.CuentaServicioId,
@@ -68,15 +86,12 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 baseQuery = baseQuery.Where(ar => ar.CompromisoGenerado && ar.SeguroNombre == EstadoConstants.Particular);
             }
 
-            var rawList = await baseQuery.OrderByDescending(ar => ar.FechaEmision).ToListAsync(cancellationToken);
+            return await baseQuery.OrderByDescending(ar => ar.FechaEmision).ToListAsync(cancellationToken);
+        }
 
-            if (!rawList.Any())
-            {
-                return new List<PendingARDto>();
-            }
-
-            // Deduplicación por CuentaServicioId para evitar filas duplicadas por creación repetida previa
-            var deduplicatedList = rawList
+        private static List<ConsolidatedARRecord> DeduplicarCuentas(List<RawARRecord> rawList)
+        {
+            return rawList
                 .GroupBy(r => r.CuentaId)
                 .Select(g =>
                 {
@@ -86,66 +101,84 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     var anyGarantia = g.Any(x => x.GarantiaGenerada);
                     var anyAudited = g.Any(x => x.IsAudited);
 
-                    return new
+                    return new ConsolidatedARRecord
                     {
-                        primary.ArId,
+                        ArId = primary.ArId,
                         CuentaId = g.Key,
-                        primary.PacienteNombre,
-                        primary.PacienteCedula,
-                        primary.TipoIngreso,
-                        primary.SeguroNombre,
-                        primary.MontoTotal,
+                        PacienteNombre = primary.PacienteNombre,
+                        PacienteCedula = primary.PacienteCedula,
+                        TipoIngreso = primary.TipoIngreso,
+                        SeguroNombre = primary.SeguroNombre,
+                        MontoTotal = primary.MontoTotal,
                         MontoPagadoBase = totalPagadoConsolidado,
-                        primary.FechaEmision,
-                        primary.Estado,
+                        FechaEmision = primary.FechaEmision,
+                        Estado = primary.Estado,
                         IsAudited = anyAudited,
-                        primary.QuienAutorizo,
-                        primary.DoctorProcedimiento,
-                        primary.InformacionAdicional,
+                        QuienAutorizo = primary.QuienAutorizo,
+                        DoctorProcedimiento = primary.DoctorProcedimiento,
+                        InformacionAdicional = primary.InformacionAdicional,
                         CompromisoGenerado = anyCompromiso,
                         GarantiaGenerada = anyGarantia,
-                        primary.FechaNacimiento,
-                        primary.TelefonoContact,
-                        primary.ConvenioId
+                        FechaNacimiento = primary.FechaNacimiento,
+                        TelefonoContact = primary.TelefonoContact,
+                        ConvenioId = primary.ConvenioId
                     };
                 })
                 .ToList();
+        }
 
-            var cuentaIds = deduplicatedList.Select(r => r.CuentaId).Distinct().ToList();
-
-            var conceptos = await _context.DetallesServicioCuenta
+        private async Task<List<ConceptoResumen>> ObtenerConceptosAsync(List<Guid> cuentaIds, CancellationToken cancellationToken)
+        {
+            return await _context.DetallesServicioCuenta
                 .AsNoTracking()
                 .Where(d => cuentaIds.Contains(d.CuentaServicioId))
-                .Select(d => new
+                .Select(d => new ConceptoResumen
                 {
-                    d.CuentaServicioId,
-                    d.Descripcion,
+                    CuentaServicioId = d.CuentaServicioId,
+                    Descripcion = d.Descripcion,
                     MontoBase = d.IncluidoEnTarifaBase ? 0m : d.Precio * d.Cantidad
                 })
                 .ToListAsync(cancellationToken);
+        }
 
-            var recibos = await _context.RecibosFactura
+        private async Task<List<ReciboResumen>> ObtenerRecibosAsync(List<Guid> cuentaIds, CancellationToken cancellationToken)
+        {
+            return await _context.RecibosFactura
                 .AsNoTracking()
                 .Where(r => cuentaIds.Contains(r.CuentaServicioId) && (r.EstadoFiscalNav == null || r.EstadoFiscalNav.Nombre != EstadoConstants.Anulada))
-                .Select(r => new { r.Id, r.CuentaServicioId, r.FechaEmision })
+                .Select(r => new ReciboResumen
+                {
+                    Id = r.Id,
+                    CuentaServicioId = r.CuentaServicioId,
+                    FechaEmision = r.FechaEmision
+                })
                 .OrderByDescending(r => r.FechaEmision)
                 .ToListAsync(cancellationToken);
+        }
 
-            var reciboIds = recibos.Select(r => r.Id).Distinct().ToList();
-
-            var pagos = await _context.DetallesPago
+        private async Task<List<PagoResumen>> ObtenerPagosAsync(List<Guid> reciboIds, CancellationToken cancellationToken)
+        {
+            return await _context.DetallesPago
                 .AsNoTracking()
                 .Where(dp => reciboIds.Contains(dp.ReciboFacturaId))
-                .Select(dp => new
+                .Select(dp => new PagoResumen
                 {
-                    dp.ReciboFacturaId,
+                    ReciboFacturaId = dp.ReciboFacturaId,
                     MetodoNombre = dp.MetodoPagoNav != null ? dp.MetodoPagoNav.Nombre : "Pago",
-                    dp.ReferenciaBancaria,
-                    dp.EquivalenteAbonadoBase,
-                    dp.MontoAbonadoMoneda
+                    ReferenciaBancaria = dp.ReferenciaBancaria,
+                    EquivalenteAbonadoBase = dp.EquivalenteAbonadoBase,
+                    MontoAbonadoMoneda = dp.MontoAbonadoMoneda
                 })
                 .ToListAsync(cancellationToken);
+        }
 
+        private static List<PendingARDto> MapearResultados(
+            GetPendingARQuery request,
+            List<ConsolidatedARRecord> deduplicatedList,
+            List<ConceptoResumen> conceptos,
+            List<ReciboResumen> recibos,
+            List<PagoResumen> pagos)
+        {
             var result = new List<PendingARDto>();
 
             foreach (var ar in deduplicatedList)
@@ -169,7 +202,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                                      {
                                          Fecha = r.FechaEmision,
                                          Metodo = dp.MetodoNombre,
-                                         Referencia = dp.ReferenciaBancaria,
+                                         Referencia = dp.ReferenciaBancaria ?? string.Empty,
                                          MontoBase = dp.EquivalenteAbonadoBase,
                                          MontoCambiario = dp.MontoAbonadoMoneda
                                      }).ToList();
@@ -178,17 +211,11 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 decimal montoPagadoEfectivo = Math.Max(ar.MontoPagadoBase, totalPagadoRecibos);
                 decimal saldoPendiente = Math.Max(0m, montoTotalEfectivo - montoPagadoEfectivo);
 
-                string estadoEfectivo = saldoPendiente <= 0.005m 
-                    ? EstadoConstants.Cobrada 
-                    : (montoPagadoEfectivo > 0 ? EstadoConstants.Parcial : EstadoConstants.Pendiente);
+                string estadoEfectivo = DeterminarEstadoEfectivo(saldoPendiente, montoPagadoEfectivo);
 
-                // Aplicar filtro de estado reactivo si fue especificado
-                if (!string.IsNullOrEmpty(request.Estado) && !string.Equals(request.Estado, "Todas", StringComparison.OrdinalIgnoreCase))
+                if (!CumpleFiltroEstado(request.Estado, estadoEfectivo))
                 {
-                    if (!string.Equals(estadoEfectivo, request.Estado, StringComparison.OrdinalIgnoreCase))
-                    {
-                        continue;
-                    }
+                    continue;
                 }
 
                 var ultimoReciboId = recibos.FirstOrDefault(r => r.CuentaServicioId == ar.CuentaId)?.Id;
@@ -213,7 +240,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     CompromisoGenerado = ar.CompromisoGenerado,
                     GarantiaGenerada = ar.GarantiaGenerada,
                     FechaNacimiento = ar.FechaNacimiento,
-                    TelefonoContact = ar.TelefonoContact,
+                    TelefonoContact = ar.TelefonoContact ?? string.Empty,
                     Conceptos = conceptosDeCuenta,
                     Pagos = pagosDeCuenta
                 });
@@ -221,5 +248,99 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
 
             return result;
         }
+
+        private static string DeterminarEstadoEfectivo(decimal saldoPendiente, decimal montoPagadoEfectivo)
+        {
+            if (saldoPendiente <= 0.005m)
+            {
+                return EstadoConstants.Cobrada;
+            }
+
+            if (montoPagadoEfectivo > 0)
+            {
+                return EstadoConstants.Parcial;
+            }
+
+            return EstadoConstants.Pendiente;
+        }
+
+        private static bool CumpleFiltroEstado(string? filtroEstado, string estadoEfectivo)
+        {
+            if (string.IsNullOrEmpty(filtroEstado) || string.Equals(filtroEstado, "Todas", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            return string.Equals(estadoEfectivo, filtroEstado, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    internal sealed class RawARRecord
+    {
+        public Guid ArId { get; init; }
+        public Guid CuentaId { get; init; }
+        public string PacienteNombre { get; init; } = string.Empty;
+        public string PacienteCedula { get; init; } = string.Empty;
+        public string TipoIngreso { get; init; } = string.Empty;
+        public string SeguroNombre { get; init; } = string.Empty;
+        public decimal MontoTotal { get; init; }
+        public decimal MontoPagadoBase { get; init; }
+        public DateTime FechaEmision { get; init; }
+        public string Estado { get; init; } = string.Empty;
+        public bool IsAudited { get; init; }
+        public string? QuienAutorizo { get; init; }
+        public string? DoctorProcedimiento { get; init; }
+        public string? InformacionAdicional { get; init; }
+        public bool CompromisoGenerado { get; init; }
+        public bool GarantiaGenerada { get; init; }
+        public DateTime? FechaNacimiento { get; init; }
+        public string? TelefonoContact { get; init; }
+        public int? ConvenioId { get; init; }
+    }
+
+    internal sealed class ConsolidatedARRecord
+    {
+        public Guid ArId { get; init; }
+        public Guid CuentaId { get; init; }
+        public string PacienteNombre { get; init; } = string.Empty;
+        public string PacienteCedula { get; init; } = string.Empty;
+        public string TipoIngreso { get; init; } = string.Empty;
+        public string SeguroNombre { get; init; } = string.Empty;
+        public decimal MontoTotal { get; init; }
+        public decimal MontoPagadoBase { get; init; }
+        public DateTime FechaEmision { get; init; }
+        public string Estado { get; init; } = string.Empty;
+        public bool IsAudited { get; init; }
+        public string? QuienAutorizo { get; init; }
+        public string? DoctorProcedimiento { get; init; }
+        public string? InformacionAdicional { get; init; }
+        public bool CompromisoGenerado { get; init; }
+        public bool GarantiaGenerada { get; init; }
+        public DateTime? FechaNacimiento { get; init; }
+        public string? TelefonoContact { get; init; }
+        public int? ConvenioId { get; init; }
+    }
+
+    internal sealed class ConceptoResumen
+    {
+        public Guid CuentaServicioId { get; init; }
+        public string Descripcion { get; init; } = string.Empty;
+        public decimal MontoBase { get; init; }
+    }
+
+    internal sealed class ReciboResumen
+    {
+        public Guid Id { get; init; }
+        public Guid CuentaServicioId { get; init; }
+        public DateTime FechaEmision { get; init; }
+    }
+
+    internal sealed class PagoResumen
+    {
+        public Guid ReciboFacturaId { get; init; }
+        public string MetodoNombre { get; init; } = string.Empty;
+        public string? ReferenciaBancaria { get; init; }
+        public decimal EquivalenteAbonadoBase { get; init; }
+        public decimal MontoAbonadoMoneda { get; init; }
     }
 }

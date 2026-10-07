@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using SistemaSatHospitalario.Core.Application.Commands.Admision;
 using SistemaSatHospitalario.Core.Application.Common.Interfaces;
+using SistemaSatHospitalario.Core.Application.DTOs.Admision;
 using SistemaSatHospitalario.Core.Domain.Constants;
 using SistemaSatHospitalario.Core.Domain.Entities.Admision;
 
@@ -36,8 +37,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
         {
             // 1. Carga de la CuentaPorCobrar con seguimiento para atomicidad en SaveChangesAsync
             var ar = await _context.CuentasPorCobrar
-                .Include(a => a.Cuenta)
-                    .ThenInclude(c => c.Paciente)
+                .Include(a => a.Cuenta.Paciente)
                 .FirstOrDefaultAsync(a => a.Id == request.ArId, cancellationToken);
 
             if (ar == null) 
@@ -140,13 +140,15 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             try
             {
                 await _notificationService.BroadcastARBalanceUpdateAsync(
-                    ar.Id,
-                    ar.CuentaServicioId,
-                    ar.MontoTotalBase,
-                    ar.MontoPagadoBase,
-                    ar.SaldoPendienteBase,
-                    ar.Estado,
-                    _currentUserService.UserId,
+                    new ARBalanceUpdateNotificationDto(
+                        ar.Id,
+                        ar.CuentaServicioId,
+                        ar.MontoTotalBase,
+                        ar.MontoPagadoBase,
+                        ar.SaldoPendienteBase,
+                        ar.Estado,
+                        _currentUserService.UserId
+                    ),
                     cancellationToken
                 );
             }
