@@ -27,6 +27,7 @@ import { SettingsService } from '../../../core/services/settings.service';
 import { CatalogService } from '../../../core/services/catalog.service';
 import { CatalogLookupService } from '../../../core/services/catalog-lookup.service';
 import { SignalrService } from '../../../core/services/signalr.service';
+import { extractErrorMessage } from '../../../core/utils/error-handler.util';
 import { Subscription } from 'rxjs';
 
 @Component({
@@ -373,13 +374,7 @@ export class ReceivablesComponent implements OnInit {
       },
       error: (err: any) => {
         this.isSettling.set(false);
-        const serverError = err.error?.message || 
-                            err.error?.error || 
-                            err.error?.detail || 
-                            err.error?.title || 
-                            (typeof err.error === 'string' ? err.error : null) || 
-                            err.message || 
-                            "Error al procesar el cobro.";
+        const serverError = extractErrorMessage(err, "Error al procesar el cobro.");
         this.settlementErrorMessage.set(serverError);
       }
     });

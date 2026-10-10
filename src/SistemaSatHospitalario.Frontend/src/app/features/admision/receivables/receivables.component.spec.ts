@@ -9,6 +9,7 @@ import { CatalogService } from '../../../core/services/catalog.service';
 import { CatalogLookupService } from '../../../core/services/catalog-lookup.service';
 import { SignalrService, ARUpdate } from '../../../core/services/signalr.service';
 import { ActivatedRoute } from '@angular/router';
+import { By } from '@angular/platform-browser';
 
 describe('ReceivablesComponent', () => {
   let component: ReceivablesComponent;
@@ -167,4 +168,76 @@ describe('ReceivablesComponent', () => {
     component.liquidar();
     expect(arServiceSpy.settle).not.toHaveBeenCalled();
   });
+
+  it('debe disparar la liquidación a través del botón en el DOM y prevenir llamadas duplicadas si isSettling es true (Punto Ciego 4)', () => {
+    component.abrirCobro(mockAR);
+    component.pmSelected.set('Efectivo USD');
+    component.amSelected.set(522.00);
+    component.addPayment();
+    fixture.detectChanges();
+
+    arServiceSpy.settle.and.returnValue(of({ success: true }));
+
+    const buttonEl = fixture.debugElement.query(By.css('[data-testid="btn-confirmar-liquidacion"]'));
+    expect(buttonEl).toBeTruthy();
+
+    // Simular clic nativo en el DOM
+    buttonEl.nativeElement.click();
+    expect(arServiceSpy.settle).toHaveBeenCalledTimes(1);
+
+    // Si el estado isSettling es true, clics subsiguientes en el botón deben ser inocuos
+    component.isSettling.set(true);
+    fixture.detectChanges();
+
+    expect(buttonEl.nativeElement.disabled).toBeTrue();
+    component.liquidar();
+    // No debe incrementar la llamada porque isSettling está activo o selectedAR se limpió
+    expect(arServiceSpy.settle).toHaveBeenCalledTimes(1);
+  });
+
+  it('debe extraer el mensaje de "detail" en ProblemDetails estándar RFC 7807 y mostrarlo en el banner sin window.alert (Punto Ciego 3)', () => {
+    spyOn(window, 'alert');
+    component.abrirCobro(mockAR);
+    component.pmSelected.set('Efectivo USD');
+    component.amSelected.set(522.00);
+    component.addPayment();
+
+    arServiceSpy.settle.and.returnValue(throwError(() => ({
+      error: {
+        type: 'https://tools.ietf.org/html/rfc7231#section-6.5.1',
+        title: 'Bad Request',
+        status: 400,
+        detail: 'La tasa de cambio oficial se encuentra desactualizada.'
+      }
+    })));
+
+    component.liquidar();
+
+    expect(window.alert).not.toHaveBeenCalled();
+    expect(component.settlementErrorMessage()).toBe('La tasa de cambio oficial se encuentra desactualizada.');
+  });
+
+  it('debe concatenar y mostrar errores de ValidationProblemDetails cuando el backend responde con diccionario de errores', () => {
+    component.abrirCobro(mockAR);
+    component.pmSelected.set('Efectivo USD');
+    component.amSelected.set(522.00);
+    component.addPayment();
+
+    arServiceSpy.settle.and.returnValue(throwError(() => ({
+      error: {
+        title: 'One or more validation errors occurred.',
+        status: 400,
+        errors: {
+          Monto: ['El monto liquidado no puede exceder el límite diario.'],
+          Caja: ['La caja registradora debe estar en estado abierta.']
+        }
+      }
+    })));
+
+    component.liquidar();
+
+    expect(component.settlementErrorMessage()).toContain('El monto liquidado no puede exceder el límite diario.');
+    expect(component.settlementErrorMessage()).toContain('La caja registradora debe estar en estado abierta.');
+  });
 });
+

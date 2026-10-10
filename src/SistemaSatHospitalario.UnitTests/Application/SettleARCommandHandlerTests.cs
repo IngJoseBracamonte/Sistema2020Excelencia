@@ -369,5 +369,66 @@ namespace SistemaSatHospitalario.UnitTests.Application
                 It.IsAny<CancellationToken>()
             ), Times.Once);
         }
+
+        [Fact]
+        public async Task Handle_Should_Succeed_And_ReturnTrue_When_NotificationServiceThrowsException()
+        {
+            // Arrange (Punto Ciego 2: Aislamiento Bulkhead de Efectos Secundarios)
+            // Si SignalR o el servicio de notificaciones tiene un micro-corte o timeout,
+            // la persistencia contable DEBE prevalecer y no abortar la liquidación.
+            var ar = new CuentaPorCobrar(Guid.NewGuid(), Guid.NewGuid(), 250m, 0m);
+            _mockContext.Setup(c => c.CuentasPorCobrar).Returns(new List<CuentaPorCobrar> { ar }.BuildMockDbSet().Object);
+
+            var tasa = new TasaCambio(1.00m);
+            _mockContext.Setup(c => c.TasaCambio).Returns(new List<TasaCambio> { tasa }.BuildMockDbSet().Object);
+
+            _mockContext.Setup(c => c.RecibosFactura).Returns(new List<ReciboFactura>().BuildMockDbSet().Object);
+            _mockContext.Setup(c => c.CatalogoMetodosPago).Returns(new List<CatalogoMetodoPago>().BuildMockDbSet().Object);
+            _mockContext.Setup(c => c.DetallesPago).Returns(new List<DetallePago>().BuildMockDbSet().Object);
+            _mockContext.Setup(c => c.SaveChangesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(1);
+
+            // Inyectar falla deliberada en SignalR y notificaciones push
+            _mockNotificationService
+                .Setup(n => n.BroadcastARBalanceUpdateAsync(It.IsAny<ARBalanceUpdateNotificationDto>(), It.IsAny<CancellationToken>()))
+                .ThrowsAsync(new System.TimeoutException("Falla simulada de conexión con el Hub SignalR"));
+
+            _mockNotificationService
+                .Setup(n => n.CreatePersistentNotificationAsync(
+                    It.IsAny<string>(),
+                    It.IsAny<string>(),
+                    It.IsAny<string>(),
+                    It.IsAny<System.Guid?>(),
+                    It.IsAny<string>(),
+                    It.IsAny<string>(),
+                    It.IsAny<CancellationToken>()
+                ))
+                .ThrowsAsync(new System.Net.Http.HttpRequestException("Falla simulada de red en notificación persistente"));
+
+            var handler = new SettleARCommandHandler(
+                _mockContext.Object,
+                _mockNotificationService.Object,
+                _mockCurrentUser.Object,
+                _mockLogger.Object
+            );
+
+            var command = new SettleARCommand
+            {
+                ArId = ar.Id,
+                Observaciones = "Liquidación con caída de SignalR",
+                Payments = new List<PaymentItem>
+                {
+                    new PaymentItem { Method = "Efectivo", Amount = 250m, AmountMoneda = 250m, TasaAplicada = 1m }
+                }
+            };
+
+            // Act
+            var result = await handler.Handle(command, CancellationToken.None);
+
+            // Assert
+            Assert.True(result);
+            Assert.Equal(EstadoConstants.Cobrada, ar.Estado);
+            Assert.Equal(0m, ar.SaldoPendienteBase);
+            _mockContext.Verify(c => c.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+        }
     }
 }

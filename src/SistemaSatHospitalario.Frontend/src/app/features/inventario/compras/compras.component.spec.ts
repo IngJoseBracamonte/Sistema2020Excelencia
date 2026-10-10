@@ -373,6 +373,121 @@ describe('ComprasComponent', () => {
     expect(cart[0].totalBs).toBe(2500.00);
   });
 
+  it('debe calcular con precision matematica exacta el subtotal en Bs sin desfase por redondeo bidireccional en USD', () => {
+    // Escenario real: Insumo Macrogoteros (DROCAR): 6 unidades a 6.115,54 Bs = 36.693,24 Bs
+    component.selectedInsumo.set(mockInsumos[0]);
+    component.setCurrencyMode('BS');
+    component.tasaCompra.set(852.41);
+    component.costMode.set('unitario');
+    component.purchaseCost.set(6115.54);
+    component.purchaseQty.set(6);
+
+    // En Bs: 6 * 6115.54 = 36.693,24 Bs exactos (NO 36.696,25 por redondeo previo en USD)
+    expect(component.calculatedUnitCostBs()).toBe(6115.54);
+    expect(component.calculatedTotalCostBs()).toBe(36693.24);
+
+    // En USD: 36693.24 / 852.41 = 43.04639... -> 43.05 USD
+    expect(component.calculatedTotalCost()).toBe(43.05);
+    // Costo unitario USD: 6115.54 / 852.41 = 7.174399... -> 7.1744 USD
+    expect(component.calculatedUnitCost()).toBe(7.1744);
+
+    component.addToCart();
+
+    const cart = component.cart();
+    expect(cart).toHaveSize(1);
+    expect(cart[0].precioCostoBs).toBe(6115.54);
+    expect(cart[0].totalBs).toBe(36693.24);
+    expect(cart[0].precioCostoUSD).toBe(7.1744);
+    expect(cart[0].totalUSD).toBe(43.05);
+  });
+
+  it('debe calcular el costo unitario exacto en Bs cuando se ingresa el Costo Total Renglon en Bolivares', () => {
+    component.selectedInsumo.set(mockInsumos[0]);
+    component.setCurrencyMode('BS');
+    component.tasaCompra.set(852.41);
+    component.costMode.set('total');
+    component.purchaseCost.set(36693.24); // Costo total del renglón en Bs
+    component.purchaseQty.set(6);
+
+    // En Bs: Costo total = 36.693,24, Costo unitario = 36.693,24 / 6 = 6.115,54 Bs
+    expect(component.calculatedTotalCostBs()).toBe(36693.24);
+    expect(component.calculatedUnitCostBs()).toBe(6115.54);
+
+    // En USD
+    expect(component.calculatedTotalCost()).toBe(43.05);
+    expect(component.calculatedUnitCost()).toBe(7.1744);
+  });
+
+  describe('Modalidad de Ingreso por Empaque / Paquete (Conversión Kárdex)', () => {
+    it('debe calcular el total de unidades kardex multiplicando paquetes por unidades por paquete', () => {
+      component.selectedInsumo.set(mockInsumos[0]);
+      component.setQuantityMode('paquete');
+      component.purchasePackages.set(6);
+      component.purchaseUnitsPerPackage.set(25);
+
+      // 6 paquetes * 25 unidades = 150 unidades de kárdex
+      expect(component.totalKardexUnits()).toBe(150);
+    });
+
+    it('debe calcular el costo unitario por unidad kardex y costo por paquete cuando se ingresa el Precio Total del Renglon Sin IVA', () => {
+      // Caso Real: MACROGOTEROS x 25: 6 paquetes de 25 unidades = 150 unidades kárdex. Total sin IVA: 36.693,24 Bs @ Tasa 875.65
+      component.selectedInsumo.set(mockInsumos[0]);
+      component.setQuantityMode('paquete');
+      component.purchasePackages.set(6);
+      component.purchaseUnitsPerPackage.set(25);
+      expect(component.totalKardexUnits()).toBe(150);
+
+      component.costMode.set('total');
+      component.setCurrencyMode('BS');
+      component.tasaCompra.set(875.65);
+      component.purchaseCost.set(36693.24); // Precio Total Renglón Sin IVA
+
+      // En Bolívares
+      expect(component.calculatedTotalCostBs()).toBe(36693.24);
+      // Costo por paquete: 36693.24 / 6 = 6.115,54 Bs
+      expect(component.calculatedCostPerPackageBs()).toBe(6115.54);
+      // Costo por unidad kárdex: 36693.24 / 150 = 244.62 Bs
+      expect(component.calculatedUnitCostBs()).toBe(244.62);
+
+      // En Dólares
+      expect(component.calculatedTotalCost()).toBe(41.90); // 36693.24 / 875.65
+      expect(component.calculatedCostPerPackage()).toBe(6.9840); // 6115.54 / 875.65
+      expect(component.calculatedUnitCost()).toBe(0.2794); // 244.62 / 875.65
+
+      component.addToCart();
+
+      const cart = component.cart();
+      expect(cart).toHaveSize(1);
+      // Al inventario entran 150 unidades individuales
+      expect(cart[0].cantidad).toBe(150);
+      expect(cart[0].precioCostoBs).toBe(244.62);
+      expect(cart[0].totalBs).toBe(36693.24);
+      expect(cart[0].precioCostoUSD).toBe(0.2794);
+      expect(cart[0].totalUSD).toBe(41.90);
+      expect(cart[0].presentacionCompra).toBe('6 paq × 25 unid');
+    });
+
+    it('debe permitir ingresar el costo unitario por paquete y calcular el total del renglon y costo unitario kardex', () => {
+      component.selectedInsumo.set(mockInsumos[0]);
+      component.setQuantityMode('paquete');
+      component.purchasePackages.set(6);
+      component.purchaseUnitsPerPackage.set(25);
+      expect(component.totalKardexUnits()).toBe(150);
+
+      component.costMode.set('unitario'); // Costo por paquete
+      component.setCurrencyMode('BS');
+      component.tasaCompra.set(875.65);
+      component.purchaseCost.set(6115.54); // 6.115,54 Bs por paquete
+
+      expect(component.calculatedCostPerPackageBs()).toBe(6115.54);
+      expect(component.calculatedTotalCostBs()).toBe(36693.24);
+      expect(component.calculatedUnitCostBs()).toBe(244.62);
+      expect(component.calculatedTotalCost()).toBe(41.90);
+      expect(component.calculatedCostPerPackage()).toBe(6.9840);
+      expect(component.calculatedUnitCost()).toBe(0.2794);
+    });
+  });
+
   it('debe conmutar entre moneda USD y BS recalculando purchaseCost de forma tolerante', () => {
     component.currencyMode.set('USD');
     component.tasaCompra.set(50.00);

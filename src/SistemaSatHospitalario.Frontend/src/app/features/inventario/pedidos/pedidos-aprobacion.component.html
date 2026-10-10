@@ -37,12 +37,18 @@
 
   <!-- Navegación por Pestañas: Pendientes vs Historial -->
   <div class="flex items-center gap-2 border-b border-white/5 pb-2">
-    <button (click)="activeTab.set('pendientes')"
+    <button 
+      type="button"
+      data-testid="tab-pendientes"
+      (click)="activeTab.set('pendientes')"
       class="px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 cursor-pointer"
       [ngClass]="activeTab() === 'pendientes' ? 'bg-amber-500 text-black shadow-lg shadow-amber-500/20' : 'bg-surface-card/60 text-slate-400 border border-white/5 hover:text-white'">
       ⏳ Pendientes por Aprobar ({{ filteredPedidos().length }})
     </button>
-    <button (click)="activeTab.set('historial')"
+    <button 
+      type="button"
+      data-testid="tab-historial"
+      (click)="activeTab.set('historial')"
       class="px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 cursor-pointer"
       [ngClass]="activeTab() === 'historial' ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/20' : 'bg-surface-card/60 text-slate-400 border border-white/5 hover:text-white'">
       📜 Historial de Solicitudes ({{ filteredHistorial().length }})
@@ -124,6 +130,7 @@
       <div class="lg:col-span-2 flex items-end">
         <button 
           type="button"
+          data-testid="btn-reset-filters"
           (click)="resetFilters()"
           title="Limpiar Filtros"
           class="w-full bg-white/5 hover:bg-rose-500/20 text-slate-300 hover:text-rose-300 border border-white/10 hover:border-rose-500/30 rounded-xl px-3 py-2 text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all cursor-pointer">
@@ -267,15 +274,19 @@
       <!-- Acciones de Aprobación / Rechazo -->
       <div class="flex justify-end gap-3 pt-3 border-t border-white/5">
         <button 
+          type="button"
+          data-testid="btn-rechazar-pedido"
           (click)="openRechazoModal(ped)"
-          class="px-4 py-2 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-400 text-xs font-black rounded-xl transition-all uppercase tracking-widest">
+          class="px-4 py-2 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-400 text-xs font-black rounded-xl transition-all uppercase tracking-widest cursor-pointer">
           ✕ Rechazar Requisición
         </button>
 
         <button 
+          type="button"
+          data-testid="btn-aprobar-despachar"
           (click)="despachar(ped)"
           [disabled]="isSubmitting()"
-          class="px-6 py-2.5 bg-amber-500 hover:bg-amber-400 text-black text-xs font-black rounded-xl transition-all shadow-lg shadow-amber-500/20 uppercase tracking-widest active:scale-95">
+          class="px-6 py-2.5 bg-amber-500 hover:bg-amber-400 text-black text-xs font-black rounded-xl transition-all shadow-lg shadow-amber-500/20 uppercase tracking-widest active:scale-95 cursor-pointer disabled:opacity-50">
           ✓ Aprobar & Despachar
         </button>
       </div>
@@ -354,9 +365,11 @@
       <!-- Acciones de Recepción -->
       <div *ngIf="ped.estado === 'Despachado'" class="flex justify-end pt-3 border-t border-white/5">
         <button 
+          type="button"
+          data-testid="btn-confirmar-recepcion"
           (click)="confirmarRecepcion(ped)"
           [disabled]="isSubmitting()"
-          class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs rounded-xl uppercase tracking-widest transition-all shadow-lg shadow-emerald-900/30 active:scale-95 flex items-center gap-2 cursor-pointer">
+          class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs rounded-xl uppercase tracking-widest transition-all shadow-lg shadow-emerald-900/30 active:scale-95 flex items-center gap-2 cursor-pointer disabled:opacity-50">
           <lucide-icon [name]="icons.Check" class="w-4 h-4"></lucide-icon>
           <span>📥 Confirmar Recepción & Sumar Stock a {{ ped.sedeSolicitanteNombre }}</span>
         </button>
@@ -376,7 +389,11 @@
         <h3 class="text-xs font-black uppercase text-rose-400 tracking-wider">
           Rechazar Requisición {{ selectedPedidoRechazar()?.correlativo }}
         </h3>
-        <button (click)="showRechazoModal.set(false)" class="text-slate-500 hover:text-white font-black text-lg">×</button>
+        <button 
+          type="button"
+          data-testid="btn-cerrar-modal-rechazo"
+          (click)="showRechazoModal.set(false)" 
+          class="text-slate-500 hover:text-white font-black text-lg cursor-pointer">×</button>
       </div>
 
       <div>
@@ -392,14 +409,18 @@
 
       <div class="flex justify-end gap-2 pt-2">
         <button 
+          type="button"
+          data-testid="btn-cancelar-rechazo"
           (click)="showRechazoModal.set(false)"
-          class="px-4 py-2 bg-white/5 text-slate-400 text-xs font-bold rounded-xl hover:bg-white/10 transition-all">
+          class="px-4 py-2 bg-white/5 text-slate-400 text-xs font-bold rounded-xl hover:bg-white/10 transition-all cursor-pointer">
           Cancelar
         </button>
         <button 
+          type="button"
+          data-testid="btn-confirmar-rechazo"
           (click)="confirmarRechazo()"
           [disabled]="!motivoRechazo().trim()"
-          class="px-5 py-2 bg-rose-600 hover:bg-rose-500 disabled:opacity-40 text-xs font-black text-white rounded-xl transition-all uppercase tracking-widest shadow-lg shadow-rose-900/40">
+          class="px-5 py-2 bg-rose-600 hover:bg-rose-500 disabled:opacity-40 text-xs font-black text-white rounded-xl transition-all uppercase tracking-widest shadow-lg shadow-rose-900/40 cursor-pointer">
           Confirmar Rechazo
         </button>
       </div>
