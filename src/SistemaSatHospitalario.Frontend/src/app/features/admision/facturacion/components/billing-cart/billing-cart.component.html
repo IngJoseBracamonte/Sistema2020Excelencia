@@ -95,7 +95,9 @@
                     </div>
                     <p class="text-[8px] font-black text-slate-500 uppercase tracking-widest px-2 italic">Presione Enter p/ Guardar</p>
                 </div>
-                <button (click)="quitar.emit({index: s._index, isBackend: s._isBackend})" 
+                <button type="button" (click)="quitar.emit({index: s._index, isBackend: s._isBackend})" 
+                    aria-label="Quitar servicio del carrito"
+                    data-testid="btn-carrito-quitar-item"
                     class="p-2.5 text-slate-600 hover:text-rose-500 bg-white/2 hover:bg-rose-500/10 rounded-xl transition-all opacity-0 group-hover:opacity-100 focus:opacity-100"
                     title="Quitar de la cuenta">
                     <lucide-icon name="trash-2" class="w-4 h-4"></lucide-icon>

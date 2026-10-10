@@ -40,6 +40,7 @@ interface CartItem {
   totalBs: number;
   aplicaIva: boolean;
   porcentajeIva: number;
+  presentacionCompra?: string;
   principiosActivosNames?: string[];
 }
 
@@ -89,7 +90,10 @@ export class ComprasComponent implements OnInit {
   public filteredInsumos = signal<Insumo[]>([]);
   public selectedInsumo = signal<Insumo | null>(null);
 
-  // Formulario por renglón (Cantidad Kárdex directa, Costo e IVA)
+  // Formulario por renglón (Modalidad de Cantidad, Costo e IVA)
+  public quantityMode = signal<'paquete' | 'unidad'>('unidad');
+  public purchasePackages = signal<number>(1);
+  public purchaseUnitsPerPackage = signal<number>(1);
   public purchaseQty = signal<number>(1);
   public costMode = signal<'total' | 'unitario'>('total');
   public purchaseCost = signal<number>(0);
@@ -149,40 +153,90 @@ export class ComprasComponent implements OnInit {
     return Math.round(valor * 10000) / 10000;
   }
 
-  public calculatedUnitCost = computed(() => {
-    const qty = Number(this.purchaseQty());
+  public totalKardexUnits = computed<number>(() => {
+    if (this.quantityMode() === 'paquete') {
+      const p = Number(this.purchasePackages());
+      const u = Number(this.purchaseUnitsPerPackage());
+      return (p > 0 && u > 0) ? Math.round(p * u) : 0;
+    }
+    return Number(this.purchaseQty()) > 0 ? Number(this.purchaseQty()) : 0;
+  });
+
+  public calculatedTotalCost = computed<number>(() => {
+    const totalUnits = this.totalKardexUnits();
+    const packages = this.quantityMode() === 'paquete' ? Number(this.purchasePackages()) : 1;
     const cost = Number(this.purchaseCost());
     const tasa = Number(this.tasaCompra()) > 0 ? Number(this.tasaCompra()) : 1;
-    if (qty <= 0) return 0;
+    if (totalUnits <= 0) return 0;
 
     if (this.currencyMode() === 'BS') {
-      const costUSD = cost / tasa;
-      return this.redondearCuatroDecimales(this.costMode() === 'total' ? (costUSD / qty) : costUSD);
+      const totalBs = this.costMode() === 'total' 
+        ? cost 
+        : (this.quantityMode() === 'paquete' ? (packages * cost) : (totalUnits * cost));
+      return this.redondearDosDecimales(totalBs / tasa);
     }
-    return this.redondearCuatroDecimales(this.costMode() === 'total' ? (cost / qty) : cost);
+
+    if (this.costMode() === 'total') {
+      return this.redondearDosDecimales(cost);
+    }
+    if (this.quantityMode() === 'paquete') {
+      return this.redondearDosDecimales(packages * cost);
+    }
+    return this.redondearDosDecimales(totalUnits * cost);
   });
 
-  public calculatedTotalCost = computed(() => {
-    const qty = Number(this.purchaseQty());
+  public calculatedTotalCostBs = computed<number>(() => {
+    const totalUnits = this.totalKardexUnits();
+    const packages = this.quantityMode() === 'paquete' ? Number(this.purchasePackages()) : 1;
     const cost = Number(this.purchaseCost());
     const tasa = Number(this.tasaCompra()) > 0 ? Number(this.tasaCompra()) : 1;
-    if (qty <= 0) return 0;
+    if (totalUnits <= 0) return 0;
 
     if (this.currencyMode() === 'BS') {
-      const costUSD = cost / tasa;
-      return this.redondearDosDecimales(this.costMode() === 'total' ? costUSD : (qty * costUSD));
+      if (this.costMode() === 'total') {
+        return this.redondearDosDecimales(cost);
+      }
+      if (this.quantityMode() === 'paquete') {
+        return this.redondearDosDecimales(packages * cost);
+      }
+      return this.redondearDosDecimales(totalUnits * cost);
     }
-    return this.redondearDosDecimales(this.costMode() === 'total' ? cost : (qty * cost));
-  });
 
-  public calculatedUnitCostBs = computed(() => {
-    const tasa = Number(this.tasaCompra()) > 0 ? Number(this.tasaCompra()) : 1;
-    return this.redondearDosDecimales(this.calculatedUnitCost() * tasa);
-  });
-
-  public calculatedTotalCostBs = computed(() => {
-    const tasa = Number(this.tasaCompra()) > 0 ? Number(this.tasaCompra()) : 1;
     return this.redondearDosDecimales(this.calculatedTotalCost() * tasa);
+  });
+
+  public calculatedUnitCostBs = computed<number>(() => {
+    const totalUnits = this.totalKardexUnits();
+    if (totalUnits <= 0) return 0;
+    return this.redondearDosDecimales(this.calculatedTotalCostBs() / totalUnits);
+  });
+
+  public calculatedUnitCost = computed<number>(() => {
+    const totalUnits = this.totalKardexUnits();
+    const tasa = Number(this.tasaCompra()) > 0 ? Number(this.tasaCompra()) : 1;
+    if (totalUnits <= 0) return 0;
+
+    if (this.currencyMode() === 'BS') {
+      return this.redondearCuatroDecimales(this.calculatedUnitCostBs() / tasa);
+    }
+    return this.redondearCuatroDecimales(this.calculatedTotalCost() / totalUnits);
+  });
+
+  public calculatedCostPerPackageBs = computed<number>(() => {
+    const packages = this.quantityMode() === 'paquete' ? Number(this.purchasePackages()) : 1;
+    if (packages <= 0) return 0;
+    return this.redondearDosDecimales(this.calculatedTotalCostBs() / packages);
+  });
+
+  public calculatedCostPerPackage = computed<number>(() => {
+    const packages = this.quantityMode() === 'paquete' ? Number(this.purchasePackages()) : 1;
+    const tasa = Number(this.tasaCompra()) > 0 ? Number(this.tasaCompra()) : 1;
+    if (packages <= 0) return 0;
+
+    if (this.currencyMode() === 'BS') {
+      return this.redondearCuatroDecimales(this.calculatedCostPerPackageBs() / tasa);
+    }
+    return this.redondearCuatroDecimales(this.calculatedTotalCost() / packages);
   });
 
   // Cálculos Tributarios y Desglose de Factura (SENIAT)
@@ -223,29 +277,42 @@ export class ComprasComponent implements OnInit {
     );
   });
 
-  // Equivalentes en Bolívares (Bs.) según tasa de compra vinculada
-  public totalFacturaBs = computed(() => {
-    return this.redondearDosDecimales(this.totalFacturaUSD() * this.tasaCompra());
-  });
-
+  // Equivalentes en Bolívares (Bs.) acumulados con precisión directa desde cada renglón
   public baseImponibleBs = computed(() => {
-    return this.redondearDosDecimales(this.baseImponibleGravadaUSD() * this.tasaCompra());
+    return this.redondearDosDecimales(
+      this.cart().filter(i => i.aplicaIva).reduce((sum, item) => sum + item.totalBs, 0)
+    );
   });
 
   public baseExentaBs = computed(() => {
-    return this.redondearDosDecimales(this.baseExentaUSD() * this.tasaCompra());
+    return this.redondearDosDecimales(
+      this.cart().filter(i => !i.aplicaIva).reduce((sum, item) => sum + item.totalBs, 0)
+    );
   });
 
   public totalIvaBs = computed(() => {
-    return this.redondearDosDecimales(this.totalIvaUSD() * this.tasaCompra());
+    return this.redondearDosDecimales(
+      this.cart().filter(i => i.aplicaIva).reduce((sum, item) => sum + this.redondearDosDecimales(item.totalBs * (item.porcentajeIva / 100)), 0)
+    );
+  });
+
+  public totalFacturaBs = computed(() => {
+    return this.redondearDosDecimales(
+      this.baseImponibleBs() + this.baseExentaBs() + this.totalIvaBs()
+    );
   });
 
   public montoIvaRetenidoBs = computed(() => {
-    return this.redondearDosDecimales(this.montoIvaRetenidoUSD() * this.tasaCompra());
+    const ivaBs = this.totalIvaBs();
+    const ret = this.retencionIvaPorcentaje();
+    if (ivaBs <= 0 || ret <= 0) return 0;
+    return this.redondearDosDecimales(ivaBs * (ret / 100));
   });
 
   public montoPagarProveedorBs = computed(() => {
-    return this.redondearDosDecimales(this.montoPagarProveedorUSD() * this.tasaCompra());
+    return this.redondearDosDecimales(
+      Math.max(0, this.totalFacturaBs() - this.montoIvaRetenidoBs())
+    );
   });
 
   public ivaNoRetenidoUSD = computed(() => {
@@ -253,7 +320,7 @@ export class ComprasComponent implements OnInit {
   });
 
   public ivaNoRetenidoBs = computed(() => {
-    return this.redondearDosDecimales(this.ivaNoRetenidoUSD() * this.tasaCompra());
+    return this.redondearDosDecimales(Math.max(0, this.totalIvaBs() - this.montoIvaRetenidoBs()));
   });
 
   public cartTotal = computed(() => {
@@ -517,6 +584,23 @@ export class ComprasComponent implements OnInit {
     this.currencyMode.set(mode);
   }
 
+  public setQuantityMode(mode: 'paquete' | 'unidad'): void {
+    this.quantityMode.set(mode);
+    if (mode === 'unidad') {
+      this.purchaseQty.set(this.totalKardexUnits() || 1);
+    }
+  }
+
+  public onPackagesChange(val: any): void {
+    const parsed = this.parseNumeric(val);
+    this.purchasePackages.set(parsed > 0 ? parsed : 1);
+  }
+
+  public onUnitsPerPackageChange(val: any): void {
+    const parsed = this.parseNumeric(val);
+    this.purchaseUnitsPerPackage.set(parsed > 0 ? parsed : 1);
+  }
+
   public onTasaCompraChange(val: any): void {
     const parsed = this.parseNumeric(val);
     this.tasaCompra.set(parsed > 0 ? parsed : 1);
@@ -558,6 +642,9 @@ export class ComprasComponent implements OnInit {
     this.selectedInsumo.set(insumo);
     this.purchaseSearchTerm.set(insumo.nombre);
     this.filteredInsumos.set([]);
+    this.quantityMode.set('paquete');
+    this.purchasePackages.set(1);
+    this.purchaseUnitsPerPackage.set(1);
     this.purchaseQty.set(1);
     this.costMode.set('total');
 
@@ -573,12 +660,13 @@ export class ComprasComponent implements OnInit {
     const item = this.selectedInsumo();
     if (!item) return;
 
-    if (this.purchaseQty() <= 0) {
+    const qty = this.totalKardexUnits();
+    if (qty <= 0) {
       this.showError('La cantidad debe ser mayor a cero.');
       return;
     }
 
-    if (!item.permiteFraccionamiento && !Number.isInteger(Number(this.purchaseQty()))) {
+    if (!item.permiteFraccionamiento && !Number.isInteger(qty)) {
       this.showError(`El insumo '${item.nombre}' es de Dosis Entera y no permite fraccionamiento. Ingrese un valor entero.`);
       return;
     }
@@ -588,13 +676,15 @@ export class ComprasComponent implements OnInit {
       return;
     }
 
-    const qty = Number(this.purchaseQty());
     const unitCost = this.calculatedUnitCost();
     const totalUSD = this.calculatedTotalCost();
     const unitCostBs = this.calculatedUnitCostBs();
     const totalBs = this.calculatedTotalCostBs();
     const aplicaIva = this.purchaseAplicaIva();
     const porcentajeIva = this.purchasePorcentajeIva();
+    const presentacion = this.quantityMode() === 'paquete'
+      ? `${this.purchasePackages()} paq × ${this.purchaseUnitsPerPackage()} unid`
+      : undefined;
 
     const paNames = item.principiosActivos ? item.principiosActivos.map(pa => `${pa.nombre} (${pa.concentracion})`) : [];
 
@@ -609,6 +699,7 @@ export class ComprasComponent implements OnInit {
         updated[existingIndex].totalBs = totalBs;
         updated[existingIndex].aplicaIva = aplicaIva;
         updated[existingIndex].porcentajeIva = porcentajeIva;
+        updated[existingIndex].presentacionCompra = presentacion;
         return updated;
       });
     } else {
@@ -625,6 +716,7 @@ export class ComprasComponent implements OnInit {
           totalBs: totalBs,
           aplicaIva: aplicaIva,
           porcentajeIva: porcentajeIva,
+          presentacionCompra: presentacion,
           principiosActivosNames: paNames
         }
       ]);
@@ -641,6 +733,9 @@ export class ComprasComponent implements OnInit {
     // Reset selección
     this.selectedInsumo.set(null);
     this.purchaseSearchTerm.set('');
+    this.quantityMode.set('paquete');
+    this.purchasePackages.set(1);
+    this.purchaseUnitsPerPackage.set(1);
     this.purchaseQty.set(1);
     this.purchaseCost.set(0);
     this.costMode.set('total');
@@ -682,7 +777,8 @@ export class ComprasComponent implements OnInit {
         cantidad: i.cantidad,
         precioCostoUSD: i.precioCostoUSD,
         aplicaIva: i.aplicaIva,
-        porcentajeIva: i.porcentajeIva
+        porcentajeIva: i.porcentajeIva,
+        presentacionCompra: i.presentacionCompra
       }))
     };
 

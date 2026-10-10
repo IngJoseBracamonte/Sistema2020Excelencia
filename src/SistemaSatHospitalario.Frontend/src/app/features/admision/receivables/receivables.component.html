@@ -557,7 +557,9 @@
                     </div>
                     <!-- BOTÓN FINAL DE LIQUIDACIÓN -->
                     <div class="pt-4">
-                        <button (click)="liquidar()"
+                        <button type="button" (click)="liquidar()"
+                            aria-label="Confirmar liquidación de cuenta"
+                            data-testid="btn-confirmar-liquidacion"
                             [disabled]="isSettling() || payments().length === 0 || requiresChange() || (selectedAR()?.saldoPendiente ?? 0) <= 0.005 || selectedAR()?.estado === 'Cobrada'"
                             class="w-full py-4 rounded-2xl font-black text-[11px] uppercase tracking-[0.2em] shadow-xl transition-all duration-300 active:scale-95 disabled:opacity-50 flex flex-col gap-1 items-center justify-center group overflow-hidden relative"
                             [ngClass]="(remainingBalanceUSD() > 0 || requiresChange() || (selectedAR()?.saldoPendiente ?? 0) <= 0.005) ? 'bg-slate-700/50 text-slate-400 cursor-not-allowed' : 'bg-rose-600 hover:bg-rose-500 text-white shadow-rose-600/30'">

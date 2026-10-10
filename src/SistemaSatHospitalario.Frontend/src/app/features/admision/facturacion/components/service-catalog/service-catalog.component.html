@@ -160,7 +160,9 @@
                                 <p class="text-base font-black text-emerald-400 font-mono tracking-tighter">$ {{ s.displayPriceUsd }}</p>
                                 <p class="text-[9px] font-bold text-slate-400 font-mono tracking-tighter mt-0.5">Bs. {{ calculatePriceBs(s) | currencyBs }}</p>
                             </div>
-                            <button (click)="cargar.emit(s.id)"
+                            <button type="button" (click)="cargar.emit(s.id)"
+                                aria-label="Agregar servicio al carrito"
+                                data-testid="btn-catalogo-agregar-servicio"
                                 class="h-10 w-10 bg-surface-light group-hover/item:bg-primary text-white rounded-xl shadow-lg transition-all transform hover:scale-110 active:scale-95 flex items-center justify-center ring-4 ring-transparent hover:ring-primary/20">
                                 <lucide-icon name="plus" class="w-5 h-5"></lucide-icon>
                             </button>

@@ -456,8 +456,15 @@ admision_quirofano_e2e_log.txt
 requisicion_enfermeria_test_log.txt
 laboratorio_monitoreo_test_log.txt
 
-# Sandbox E2E Tests (Aislados de Producción)
+# Sandbox E2E Tests & Direct DB Integration Tests (Aislados de Producción)
 tests/e2e-sandbox/
+tests/integration/
+src/SistemaSatHospitalario.UnitTests/Integration/
+*IntegrationTests.cs
+*IntegrationDbDirectTests.cs
+*Testcontainers*.cs
+integration_tests_log.txt
+
 
 # Test Execution Results, Artifacts and Reports
 test-results/

@@ -175,7 +175,10 @@
       </div>
 
       <button 
+        type="button"
         (click)="submitDescarte()"
+        aria-label="Confirmar y registrar descarte"
+        data-testid="btn-descarte-confirmar"
         [disabled]="!selectedInsumo() || !motivoDescarte().trim() || isSubmitting()"
         class="w-full py-3.5 bg-rose-600 hover:bg-rose-500 disabled:opacity-40 text-white text-xs font-black uppercase tracking-widest rounded-2xl transition-all shadow-xl shadow-rose-950/40 flex items-center justify-center gap-2">
         <lucide-icon [name]="icons.Trash2" class="w-4 h-4"></lucide-icon>
