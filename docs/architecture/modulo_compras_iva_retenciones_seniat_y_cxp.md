@@ -200,6 +200,16 @@ Siguiendo las mejores prácticas de sistemas ERP hospitalarios y la providencia 
    - Al agregar al carrito (`addToCart`), `cantidad` recibe el total real de unidades ($150$) y `precioCosto` recibe el costo unitario de cada unidad ($0,2794\text{ USD}$ / $244,62\text{ Bs}$).
    - Se genera el metadato descriptivo `presentacionCompra` (`"6 paq × 25 unid"`), el cual se transfiere a la orden de compra y se graba en el `Motivo` del `MovimientoInsumo` en la base de datos moderna, garantizando transparencia contable ante auditorías.
 
+### 3.10 Refactorización de Calidad SonarCloud, Accesibilidad WCAG 2.1 y Reducción de Complejidad Cognitiva (v4.0.20)
+1. **Reducción de Complejidad Cognitiva en `error-handler.util.ts`**:
+   - Descomposición modular de `extractErrorMessage` en funciones atómicas de responsabilidad única (`extractString`, `extractValidationErrors`, `extractFromBodyObject`), disminuyendo la complejidad cognitiva de 51 a < 10 (umbral Sonar: 15).
+   - Eliminación sistemática del import no utilizado `HttpErrorResponse` (`typescript:S1128`).
+2. **Simplificación y Desacople de Expresiones Ternarias en `compras.component.ts`**:
+   - Reemplazo de expresiones condicionales por `Math.max(0, ...)` en `totalKardexUnits`.
+   - Aplanamiento de la lógica de evaluación multidivisa en `calculatedTotalCost`, eliminando operaciones ternarias anidadas en sentencias independientes y legibles.
+3. **Cumplimiento de Accesibilidad Web WCAG 2.5.3 (Label in Name)**:
+   - Sincronización exacta entre el texto visible de los botones y el atributo `aria-label` en `descarte.component.html` ("Confirmar & Registrar Descarte") y en la botonera de navegación dimensional de `historiales.component.html` ("Ingreso de Medicamentos", "Compras", "Aprobación de Pedidos", "Envíos a Sub-Áreas", "Descartes", "Cuentas por Pagar").
+
 ---
 
 ## 4. Matriz de Pruebas y Validación de Calidad

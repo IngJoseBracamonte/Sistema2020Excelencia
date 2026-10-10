@@ -17,7 +17,7 @@
   <!-- SELECTOR DE DIMENSIONES / TABS -->
   <div class="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
     <button type="button" (click)="setTab('ingresos')"
-      aria-label="Ver historial de ingresos de medicamentos"
+      aria-label="Ingreso de Medicamentos"
       data-testid="tab-historial-ingresos"
       class="px-4 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap border"
       [ngClass]="activeTab() === 'ingresos' ? 'bg-indigo-600 text-white border-indigo-500 shadow-lg shadow-indigo-500/20' : 'bg-surface-card text-slate-400 border-white/5 hover:text-white'">
@@ -26,7 +26,7 @@
     </button>
 
     <button type="button" (click)="setTab('compras')"
-      aria-label="Ver historial de compras"
+      aria-label="Compras"
       data-testid="tab-historial-compras"
       class="px-4 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap border"
       [ngClass]="activeTab() === 'compras' ? 'bg-indigo-600 text-white border-indigo-500 shadow-lg shadow-indigo-500/20' : 'bg-surface-card text-slate-400 border-white/5 hover:text-white'">
@@ -35,7 +35,7 @@
     </button>
 
     <button type="button" (click)="setTab('pedidos')"
-      aria-label="Ver historial de aprobación de pedidos"
+      aria-label="Aprobación de Pedidos"
       data-testid="tab-historial-pedidos"
       class="px-4 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap border"
       [ngClass]="activeTab() === 'pedidos' ? 'bg-indigo-600 text-white border-indigo-500 shadow-lg shadow-indigo-500/20' : 'bg-surface-card text-slate-400 border-white/5 hover:text-white'">
@@ -44,7 +44,7 @@
     </button>
 
     <button type="button" (click)="setTab('envios')"
-      aria-label="Ver historial de envíos a sub-áreas"
+      aria-label="Envíos a Sub-Áreas"
       data-testid="tab-historial-envios"
       class="px-4 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap border"
       [ngClass]="activeTab() === 'envios' ? 'bg-indigo-600 text-white border-indigo-500 shadow-lg shadow-indigo-500/20' : 'bg-surface-card text-slate-400 border-white/5 hover:text-white'">
@@ -53,7 +53,7 @@
     </button>
 
     <button type="button" (click)="setTab('descartes')"
-      aria-label="Ver historial de descartes"
+      aria-label="Descartes"
       data-testid="tab-historial-descartes"
       class="px-4 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap border"
       [ngClass]="activeTab() === 'descartes' ? 'bg-indigo-600 text-white border-indigo-500 shadow-lg shadow-indigo-500/20' : 'bg-surface-card text-slate-400 border-white/5 hover:text-white'">
@@ -62,7 +62,7 @@
     </button>
 
     <button type="button" (click)="setTab('cxp')"
-      aria-label="Ver historial de cuentas por pagar"
+      aria-label="Cuentas por Pagar"
       data-testid="tab-historial-cxp"
       class="px-4 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap border"
       [ngClass]="activeTab() === 'cxp' ? 'bg-indigo-600 text-white border-indigo-500 shadow-lg shadow-indigo-500/20' : 'bg-surface-card text-slate-400 border-white/5 hover:text-white'">

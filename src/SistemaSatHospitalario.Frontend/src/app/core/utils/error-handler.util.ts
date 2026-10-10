@@ -1,4 +1,45 @@
-import { HttpErrorResponse } from '@angular/common/http';
+function extractString(value: unknown): string | null {
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    return trimmed.length > 0 ? trimmed : null;
+  }
+  return null;
+}
+
+function extractValidationErrors(errors: unknown): string | null {
+  if (!errors || typeof errors !== 'object') {
+    return null;
+  }
+
+  const messages: string[] = [];
+  for (const val of Object.values(errors as Record<string, unknown>)) {
+    if (Array.isArray(val)) {
+      for (const item of val) {
+        const str = extractString(item);
+        if (str) {
+          messages.push(str);
+        }
+      }
+    } else {
+      const str = extractString(val);
+      if (str) {
+        messages.push(str);
+      }
+    }
+  }
+
+  return messages.length > 0 ? messages.join(' ') : null;
+}
+
+function extractFromBodyObject(body: Record<string, unknown>): string | null {
+  return (
+    extractString(body['detail']) ??
+    extractString(body['message']) ??
+    extractString(body['error']) ??
+    extractValidationErrors(body['errors']) ??
+    extractString(body['title'])
+  );
+}
 
 /**
  * Utilidad universal y resiliente para la extracción de mensajes de error de HTTP y excepciones.
@@ -13,64 +54,25 @@ export function extractErrorMessage(
     return fallbackMessage;
   }
 
-  if (typeof err === 'string') {
-    return err.trim().length > 0 ? err.trim() : fallbackMessage;
+  const directString = extractString(err);
+  if (directString) {
+    return directString;
   }
 
-  const anyErr = err as Record<string, any>;
+  const anyErr = err as Record<string, unknown>;
   const body = anyErr['error'] !== undefined ? anyErr['error'] : anyErr;
 
-  if (typeof body === 'string') {
-    return body.trim().length > 0 ? body.trim() : fallbackMessage;
+  const bodyString = extractString(body);
+  if (bodyString) {
+    return bodyString;
   }
 
   if (body && typeof body === 'object') {
-    // 1. ProblemDetails RFC 7807: 'detail'
-    if (typeof body.detail === 'string' && body.detail.trim().length > 0) {
-      return body.detail.trim();
-    }
-
-    // 2. Propiedad común 'message'
-    if (typeof body.message === 'string' && body.message.trim().length > 0) {
-      return body.message.trim();
-    }
-
-    // 3. Propiedad 'error' si es string
-    if (typeof body.error === 'string' && body.error.trim().length > 0) {
-      return body.error.trim();
-    }
-
-    // 4. ValidationProblemDetails: 'errors' (mapa de campos a arreglo de mensajes)
-    if (body.errors && typeof body.errors === 'object') {
-      const messages: string[] = [];
-      const errorKeys = Object.keys(body.errors);
-      for (const key of errorKeys) {
-        const val = body.errors[key];
-        if (Array.isArray(val)) {
-          for (const item of val) {
-            if (typeof item === 'string' && item.trim().length > 0) {
-              messages.push(item.trim());
-            }
-          }
-        } else if (typeof val === 'string' && val.trim().length > 0) {
-          messages.push(val.trim());
-        }
-      }
-      if (messages.length > 0) {
-        return messages.join(' ');
-      }
-    }
-
-    // 5. 'title' de RFC 7807 como último recurso del cuerpo
-    if (typeof body.title === 'string' && body.title.trim().length > 0) {
-      return body.title.trim();
+    const extractedFromBody = extractFromBodyObject(body as Record<string, unknown>);
+    if (extractedFromBody) {
+      return extractedFromBody;
     }
   }
 
-  // 6. Si el objeto raíz tiene 'message' (ej. Error de JavaScript o HttpErrorResponse)
-  if (typeof anyErr['message'] === 'string' && anyErr['message'].trim().length > 0) {
-    return anyErr['message'].trim();
-  }
-
-  return fallbackMessage;
+  return extractString(anyErr['message']) ?? fallbackMessage;
 }

@@ -48,7 +48,7 @@
       <!-- Área / Sede Origen del Descarte -->
       <div class="space-y-1">
         <span class="text-[10px] font-black uppercase tracking-wider text-slate-400">Área / Sede Origen del Descarte</span>
-        <select aria-label="SelectedSedeId()" 
+        <select aria-label="Área o Sede Origen del Descarte" 
           [ngModel]="selectedSedeId()"
           (ngModelChange)="selectedSedeId.set($event)"
           class="w-full bg-black/40 border border-white/10 rounded-2xl px-4 py-3 text-xs font-bold text-white uppercase outline-none focus:border-rose-500/50 transition-all">
@@ -177,7 +177,7 @@
       <button 
         type="button"
         (click)="submitDescarte()"
-        aria-label="Confirmar y registrar descarte"
+        aria-label="Confirmar & Registrar Descarte"
         data-testid="btn-descarte-confirmar"
         [disabled]="!selectedInsumo() || !motivoDescarte().trim() || isSubmitting()"
         class="w-full py-3.5 bg-rose-600 hover:bg-rose-500 disabled:opacity-40 text-white text-xs font-black uppercase tracking-widest rounded-2xl transition-all shadow-xl shadow-rose-950/40 flex items-center justify-center gap-2">
