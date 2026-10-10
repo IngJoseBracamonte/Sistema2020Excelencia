@@ -155,11 +155,11 @@ export class ComprasComponent implements OnInit {
 
   public totalKardexUnits = computed<number>(() => {
     if (this.quantityMode() === 'paquete') {
-      const p = Number(this.purchasePackages());
-      const u = Number(this.purchaseUnitsPerPackage());
-      return (p > 0 && u > 0) ? Math.round(p * u) : 0;
+      const p = Math.max(0, Number(this.purchasePackages()));
+      const u = Math.max(0, Number(this.purchaseUnitsPerPackage()));
+      return Math.round(p * u);
     }
-    return Number(this.purchaseQty()) > 0 ? Number(this.purchaseQty()) : 0;
+    return Math.max(0, Number(this.purchaseQty()));
   });
 
   public calculatedTotalCost = computed<number>(() => {
@@ -170,10 +170,11 @@ export class ComprasComponent implements OnInit {
     if (totalUnits <= 0) return 0;
 
     if (this.currencyMode() === 'BS') {
-      const totalBs = this.costMode() === 'total' 
-        ? cost 
-        : (this.quantityMode() === 'paquete' ? (packages * cost) : (totalUnits * cost));
-      return this.redondearDosDecimales(totalBs / tasa);
+      if (this.costMode() === 'total') {
+        return this.redondearDosDecimales(cost / tasa);
+      }
+      const factorUnidades = this.quantityMode() === 'paquete' ? packages : totalUnits;
+      return this.redondearDosDecimales((factorUnidades * cost) / tasa);
     }
 
     if (this.costMode() === 'total') {
