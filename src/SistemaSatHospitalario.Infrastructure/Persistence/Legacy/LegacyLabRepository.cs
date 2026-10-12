@@ -78,6 +78,25 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Legacy
                 orden.NumeroDia = count + 1;
                 _logger.LogTrace($"[LEGACY-REPO] Número de Orden asignado para el día: {orden.NumeroDia}");
 
+                // Defensive: Si IDTasa no está asignado o es 0, buscar la tasa más reciente de tasadia para evitar violación de FK
+                if (orden.IDTasa <= 0)
+                {
+                    try
+                    {
+                        var latestTasaId = await connection.ExecuteScalarAsync<int?>(
+                            "SELECT Id FROM tasadia ORDER BY Id DESC LIMIT 1");
+                        if (latestTasaId.HasValue && latestTasaId.Value > 0)
+                        {
+                            orden.IDTasa = latestTasaId.Value;
+                            _logger.LogTrace($"[LEGACY-REPO] IDTasa resuelto defensivamente: {orden.IDTasa}");
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogTrace($"[LEGACY-REPO] No se pudo resolver IDTasa de tasadia: {ex.Message}");
+                    }
+                }
+
                 using var transaction = await connection.BeginTransactionAsync(cancellationToken);
                 try
                 {

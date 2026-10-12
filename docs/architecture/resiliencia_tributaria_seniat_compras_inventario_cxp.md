@@ -80,3 +80,33 @@ El registro de compras ejecuta:
 4. Creación de `OrdenCompraInventario` vinculada con su `DesgloseTributario`.
 
 Todas las entidades se registran en el mismo `SatHospitalarioDbContext` y se confirman con un **único `SaveChangesAsync(ct)`**. Si la inserción financiera o de inventario falla, ninguna entidad es persistida, garantizando consistencia ACID absoluta.
+
+---
+
+## 5. Matriz de Descuentos por Volumen (Caso Real Droguería JOSKAR N° 00072377)
+
+Las droguerías farmacéuticas aplican descuentos globales comerciales a pie de factura (ej. "Descuento Volumen 1.00%"). En la legislación tributaria y normas contables venezolanas, este descuento afecta el valor neto gravable o exento antes de determinar el total de la venta a pagar:
+
+- **Proveedor:** DROGUERÍA JOSKAR C.A. (RIF: J309997807)
+- **Factura:** 00072377 | **N° Control:** 00-00079966
+- **Tasa BCV:** 876.80 Bs/$ | **Retención SENIAT:** 0.00% (100% Exento)
+- **Detalle de Renglones:** 5 ítems de Dosis Entera/Insumos (Azolina, Ceftriaxona, Flumacenil, Haloperidol, Meropenem).
+
+| Concepto Fiscal | Factura Física JOSKAR | SistemaSatHospitalario (Frontend & Backend) | Estado |
+|---|---|---|---|
+| **Sub-Total Bruto (Bs.)** | 375.021,11 Bs. | 375.021,11 Bs. | Exacto (0.00 diff) |
+| **Sub-Total Bruto ($ USD)** | 427,72 $ | 427,72 $ | Exacto (0.00 diff) |
+| **Descuento Volumen 1.00% (Bs.)** | 3.750,21 Bs. | 3.750,21 Bs. | Exacto (0.00 diff) |
+| **Descuento Volumen 1.00% ($ USD)** | 4,29 $ (o 4,28 $ exacto en tasa) | 4,28 $ | Exacto en moneda base |
+| **Monto Total Exento Neto (Bs.)** | 371.270,90 Bs. | 371.270,90 Bs. | Exacto (0.00 diff) |
+| **Monto Total Exento Neto ($ USD)** | 423,44 $ | 423,44 $ | Exacto (0.00 diff) |
+| **Base Imponible 16% ($ USD)** | 0,00 $ | 0,00 $ | Exacto (0.00 diff) |
+| **Impuesto IVA 16% ($ USD)** | 0,00 $ | 0,00 $ | Exacto (0.00 diff) |
+| **Total Factura (Venta) (Bs.)** | 371.270,90 Bs. | 371.270,90 Bs. | Exacto (0.00 diff) |
+| **Total Factura (Venta) ($ USD)** | 423,44 $ | 423,44 $ | Exacto (0.00 diff) |
+| **Saldo Neto Proveedor CxP ($ USD)** | 423,44 $ | 423,44 $ | Exacto (0.00 diff) |
+
+### Reglas de Persistencia:
+1. `OrdenCompraInventario.MontoDescuentoUSD` almacena el descuento comercial concedido por el proveedor.
+2. `MontoExentoUSD` y `MontoBaseImponibleUSD` se almacenan netos del descuento conforme al Libro de Compras SENIAT.
+3. El total de la factura y la cuenta por pagar reflejan el total real neto ($423,44), eliminando cobros indebidos al hospital.

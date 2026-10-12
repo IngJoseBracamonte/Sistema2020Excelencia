@@ -14,6 +14,7 @@ namespace SistemaSatHospitalario.Core.Application.DTOs.Inventario
         public decimal MontoBaseImponibleUSD { get; set; }
         public decimal MontoExentoUSD { get; set; }
         public decimal MontoIvaUSD { get; set; }
+        public decimal MontoDescuentoUSD { get; set; }
         public decimal PorcentajeRetencionIva { get; set; }
         public decimal MontoIvaRetenidoUSD { get; set; }
         public decimal MontoTotalFacturaUSD { get; set; }

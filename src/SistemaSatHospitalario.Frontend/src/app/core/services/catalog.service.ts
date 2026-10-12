@@ -62,6 +62,7 @@ export class CatalogService {
       sugerenciasIds: item.sugerenciasIds ?? [],
       honorariosMedicos: item.honorariosMedicos ?? [],
       activo: item.activo ?? true,
+      mostrarEnCompromiso: item.mostrarEnCompromiso ?? false,
       requiereContraste: item.requiereContraste ?? false,
       protocoloTecnico: item.protocoloTecnico ?? '',
       recetaInsumos: item.recetaInsumos ?? []
@@ -83,6 +84,7 @@ export class CatalogService {
       sugerenciasIds: item.sugerenciasIds ?? [],
       honorariosMedicos: item.honorariosMedicos ?? [],
       activo: item.activo ?? true,
+      mostrarEnCompromiso: item.mostrarEnCompromiso ?? false,
       requiereContraste: item.requiereContraste ?? false,
       protocoloTecnico: item.protocoloTecnico ?? '',
       recetaInsumos: item.recetaInsumos ?? []

@@ -430,6 +430,37 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
                         _logger.LogWarning(ex, "Aviso durante la verificación de PorcentajeRetencionIva en Proveedores.");
                     }
 
+                    try
+                    {
+                        await _context.Database.ExecuteSqlRawAsync(@"
+                            SET @col_mc_serv = (SELECT COUNT(*) FROM information_schema.COLUMNS 
+                                WHERE TABLE_SCHEMA = DATABASE() 
+                                AND TABLE_NAME = 'ServiciosClinicos' 
+                                AND COLUMN_NAME = 'MostrarEnCompromiso');
+                            SET @sql_mc_serv = IF(@col_mc_serv = 0, 
+                                'ALTER TABLE ServiciosClinicos ADD COLUMN MostrarEnCompromiso tinyint(1) NOT NULL DEFAULT 0;', 
+                                'SELECT 1;');
+                            PREPARE stmt_mc_serv FROM @sql_mc_serv;
+                            EXECUTE stmt_mc_serv;
+                            DEALLOCATE PREPARE stmt_mc_serv;
+
+                            SET @col_mc_det = (SELECT COUNT(*) FROM information_schema.COLUMNS 
+                                WHERE TABLE_SCHEMA = DATABASE() 
+                                AND TABLE_NAME = 'DetallesServicioCuenta' 
+                                AND COLUMN_NAME = 'MostrarEnCompromiso');
+                            SET @sql_mc_det = IF(@col_mc_det = 0, 
+                                'ALTER TABLE DetallesServicioCuenta ADD COLUMN MostrarEnCompromiso tinyint(1) NOT NULL DEFAULT 0;', 
+                                'SELECT 1;');
+                            PREPARE stmt_mc_det FROM @sql_mc_det;
+                            EXECUTE stmt_mc_det;
+                            DEALLOCATE PREPARE stmt_mc_det;
+                        ");
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogWarning(ex, "Aviso durante la verificación de MostrarEnCompromiso en ServiciosClinicos y DetallesServicioCuenta.");
+                    }
+
                     await _context.Database.ExecuteSqlRawAsync(@"
                         ALTER TABLE ReservasTemporales 
                             MODIFY COLUMN UsuarioId longtext NULL DEFAULT NULL;

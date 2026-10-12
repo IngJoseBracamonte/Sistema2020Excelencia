@@ -23,16 +23,16 @@ import { AreaClinica } from '../../../../core/services/multi-sede.service';
         </select>
       </div>
 
-      <!-- Opcional: Médico tratante si honorarioBase > 0 -->
-      <div *ngIf="hasHonorario">
-        <label class="text-[10px] uppercase font-black tracking-widest text-slate-400 block mb-1">Médico Responsable (Honorario Configurado)</label>
+      <!-- Opcional: Médico tratante si honorarioBase > 0 o si se desea asignar especialista -->
+      <div>
+        <label class="text-[10px] uppercase font-black tracking-widest text-slate-400 block mb-1">Médico Especialista Responsable (Opcional - Honorario)</label>
         <select 
           id="selectMedicoFastCharge"
           [ngModel]="selectedMedicoId"
-          (ngModelChange)="medicoSelected.emit($event)"
+          (ngModelChange)="onMedicoChange($event)"
           class="w-full bg-slate-950/60 border border-slate-700 rounded-lg py-2 px-3 text-xs text-white focus:outline-none focus:border-indigo-500"
         >
-          <option [value]="null">-- Seleccione Médico --</option>
+          <option [ngValue]="null">-- Sin Médico Asignado (Institucional / Clínica) --</option>
           <option *ngFor="let m of medicos" [value]="m.id">{{ m.nombre | uppercase }} - {{ (m.especialidad || 'GENERAL') | uppercase }}</option>
         </select>
       </div>
@@ -67,4 +67,9 @@ export class StepLabRxPriceComponent {
   @Output() areaSelected = new EventEmitter<string | null>();
   @Output() medicoSelected = new EventEmitter<string | null>();
   @Output() precioChange = new EventEmitter<number>();
+
+  onMedicoChange(val: string | null) {
+    const sanitized = (!val || val === 'null' || val.trim() === '') ? null : val;
+    this.medicoSelected.emit(sanitized);
+  }
 }

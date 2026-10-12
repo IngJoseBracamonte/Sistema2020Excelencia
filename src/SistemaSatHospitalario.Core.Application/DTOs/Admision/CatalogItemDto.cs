@@ -32,6 +32,7 @@ namespace SistemaSatHospitalario.Core.Application.DTOs.Admision
         public List<ServicioInsumoRecetaDto> InsumosReceta { get; set; } = new List<ServicioInsumoRecetaDto>();
         public string? UnidadMedida { get; set; }
         public bool PermiteFraccionamiento { get; set; }
+        public bool MostrarEnCompromiso { get; set; }
         public bool IsConsultation => CategoryId == 1 || (Tipo ?? "").Contains("CONSULT", StringComparison.OrdinalIgnoreCase);
 
         public void CalculatePrices(decimal tasa)

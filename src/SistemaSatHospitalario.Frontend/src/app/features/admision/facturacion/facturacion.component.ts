@@ -1753,7 +1753,13 @@ export class FacturacionComponent {
       cedulaResponsable: respInfo.cedulaResp || 'N/A',
       direccionResponsable: respInfo.direccionResp || 'No especificada',
       telefonoResponsable: respInfo.telefonoResp || 'No especificado',
-      conceptos: this.serviciosCargados().map(s => s.descripcion || s.Descripcion).join(', ') || 'Servicios Clínicos y Hospitalarios',
+      conceptos: (() => {
+        const marcados = this.serviciosCargados().filter(s => s.mostrarEnCompromiso || s.MostrarEnCompromiso);
+        if (marcados.length > 0) {
+          return marcados.map(s => s.descripcion || s.Descripcion).join(', ');
+        }
+        return this.serviciosCargados().map(s => s.descripcion || s.Descripcion).join(', ') || 'Servicios Clínicos y Hospitalarios';
+      })(),
       nombrePaciente: `${pInfo.nombre} ${pInfo.apellidos}`.trim() || 'Paciente',
       edadPaciente: this.calcularEdad(pInfo.fechaNacimiento || ''),
       cedulaPaciente: pInfo.cedula || 'N/A',

@@ -136,7 +136,8 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 {
                     CuentaServicioId = d.CuentaServicioId,
                     Descripcion = d.Descripcion,
-                    MontoBase = d.IncluidoEnTarifaBase ? 0m : d.Precio * d.Cantidad
+                    MontoBase = d.IncluidoEnTarifaBase ? 0m : d.Precio * d.Cantidad,
+                    MostrarEnCompromiso = d.MostrarEnCompromiso
                 })
                 .ToListAsync(cancellationToken);
         }
@@ -188,7 +189,8 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     .Select(c => new ConceptoFacturadoDto
                     {
                         Descripcion = c.Descripcion,
-                        MontoBase = c.MontoBase
+                        MontoBase = c.MontoBase,
+                        MostrarEnCompromiso = c.MostrarEnCompromiso
                     })
                     .ToList();
 
@@ -326,6 +328,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
         public Guid CuentaServicioId { get; init; }
         public string Descripcion { get; init; } = string.Empty;
         public decimal MontoBase { get; init; }
+        public bool MostrarEnCompromiso { get; init; }
     }
 
     internal sealed class ReciboResumen

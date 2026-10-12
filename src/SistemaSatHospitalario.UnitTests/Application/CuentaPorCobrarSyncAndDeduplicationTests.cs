@@ -223,5 +223,62 @@ namespace SistemaSatHospitalario.UnitTests.Application
             Assert.Equal(250m, arExistente.SaldoPendienteBase);
             Assert.Equal(EstadoConstants.Parcial, arExistente.Estado);
         }
+
+        [Fact]
+        public async Task GetPendingARQueryHandler_Should_Project_MostrarEnCompromiso_In_Conceptos()
+        {
+            // Arrange
+            var mockContext = new Mock<IApplicationDbContext>();
+            var pacienteId = Guid.NewGuid();
+            var paciente = new PacienteAdmision("V-99999999", "JULIO GONZALEZ", "04140000000");
+            typeof(PacienteAdmision).GetProperty("Id")!.SetValue(paciente, pacienteId);
+
+            var cuentaId = Guid.NewGuid();
+            var cuenta = new CuentaServicios(pacienteId, "Emergencia");
+            typeof(CuentaServicios).GetProperty("Id")!.SetValue(cuenta, cuentaId);
+
+            var detalle1 = cuenta.AgregarServicio(
+                Guid.NewGuid(),
+                "COMPRESA PARA LAPARATOMIA SUMEDIB",
+                new ServicioItemPrecios(10m, 0m, 1m),
+                new DetalleServicioConfig(TipoServicioTexto: "Insumo", MostrarEnCompromiso: false)
+            );
+            typeof(DetalleServicioCuenta).GetProperty("CuentaServicioId")!.SetValue(detalle1, cuentaId);
+
+            var detalle2 = cuenta.AgregarServicio(
+                Guid.NewGuid(),
+                "CONSULTA CARDIOLOGIA",
+                new ServicioItemPrecios(60m, 0m, 1m),
+                new DetalleServicioConfig(TipoServicioTexto: "Consulta", MostrarEnCompromiso: true)
+            );
+            typeof(DetalleServicioCuenta).GetProperty("CuentaServicioId")!.SetValue(detalle2, cuentaId);
+
+            var ar = new CuentaPorCobrar(cuentaId, pacienteId, 70m, 0m);
+
+            mockContext.Setup(c => c.CuentasPorCobrar).Returns(new List<CuentaPorCobrar> { ar }.BuildMockDbSet().Object);
+            mockContext.Setup(c => c.PacientesAdmision).Returns(new List<PacienteAdmision> { paciente }.BuildMockDbSet().Object);
+            mockContext.Setup(c => c.CuentasServicios).Returns(new List<CuentaServicios> { cuenta }.BuildMockDbSet().Object);
+            mockContext.Setup(c => c.SegurosConvenios).Returns(new List<SeguroConvenio>().BuildMockDbSet().Object);
+            mockContext.Setup(c => c.RecibosFactura).Returns(new List<ReciboFactura>().BuildMockDbSet().Object);
+            mockContext.Setup(c => c.DetallesServicioCuenta).Returns(new List<DetalleServicioCuenta> { detalle1, detalle2 }.BuildMockDbSet().Object);
+            mockContext.Setup(c => c.DetallesPago).Returns(new List<DetallePago>().BuildMockDbSet().Object);
+
+            var handler = new GetPendingARQueryHandler(mockContext.Object);
+            var query = new GetPendingARQuery();
+
+            // Act
+            var result = await handler.Handle(query, CancellationToken.None);
+
+            // Assert
+            Assert.NotNull(result);
+            var pendingAR = Assert.Single(result);
+            Assert.Equal(2, pendingAR.Conceptos.Count);
+
+            var conceptoInsumo = pendingAR.Conceptos.First(c => c.Descripcion.Contains("COMPRESA"));
+            var conceptoConsulta = pendingAR.Conceptos.First(c => c.Descripcion.Contains("CARDIOLOGIA"));
+
+            Assert.False(conceptoInsumo.MostrarEnCompromiso);
+            Assert.True(conceptoConsulta.MostrarEnCompromiso);
+        }
     }
 }

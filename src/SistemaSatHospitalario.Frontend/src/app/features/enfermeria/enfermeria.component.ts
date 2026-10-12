@@ -1372,10 +1372,16 @@ export class EnfermeriaComponent implements OnInit {
   }
 
   public onMedicoSelected(medicoId: string | null): void {
-    this.selectedMedicoId.set(medicoId);
-    if (!medicoId) return;
+    const sanitized = (!medicoId || medicoId === 'null' || medicoId.trim() === '') ? null : medicoId;
+    this.selectedMedicoId.set(sanitized);
+    if (!sanitized) {
+      // Sin médico: mantener el honorario base configurado del servicio o 0
+      const service = this.selectedService();
+      this.customHonorario.set(service?.honorarioBase ?? 0);
+      return;
+    }
 
-    const doctor = this.medicos().find(m => m.id === medicoId);
+    const doctor = this.medicos().find(m => m.id === sanitized);
     if (doctor) {
       const service = this.selectedService();
       const doctorHonorary = doctor.honorarioBase ?? (service?.honorarioBase ?? 0);

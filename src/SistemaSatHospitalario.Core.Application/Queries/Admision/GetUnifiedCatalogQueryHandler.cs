@@ -124,7 +124,8 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     Receta = itemRecetas,
                     InsumosReceta = itemRecetas,
                     UnidadMedida = s.UnidadMedida,
-                    PermiteFraccionamiento = s.PermiteFraccionamiento && !UnidadMedidaConstants.EsUnidadEntera(s.UnidadMedida)
+                    PermiteFraccionamiento = s.PermiteFraccionamiento && !UnidadMedidaConstants.EsUnidadEntera(s.UnidadMedida),
+                    MostrarEnCompromiso = s.MostrarEnCompromiso
                 };
                 item.CalculatePrices(tasa);
                 result.Add(item);

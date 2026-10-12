@@ -188,5 +188,121 @@ namespace SistemaSatHospitalario.UnitTests.Controllers
             Assert.Equal(346.64m, ordenCapturada.SaldoPendienteUSD);
             Assert.Equal("PorPagar", ordenCapturada.Estado);
         }
+
+        private static List<Insumo> CrearInsumosJoskar() => new()
+        {
+            new Insumo("CLEO1512", "AZOLINA", 0, UnidadMedidaEnum.UNIDAD, 6.3609m),
+            new Insumo("CLEO1517", "CEFTRIAXONA", 0, UnidadMedidaEnum.UNIDAD, 1.1592m),
+            new Insumo("CLEO1530", "FLUMACENIL", 0, UnidadMedidaEnum.UNIDAD, 14.5645m),
+            new Insumo("CLEO1536", "HALOPERIDOL", 0, UnidadMedidaEnum.UNIDAD, 1.3910m),
+            new Insumo("CLEO1544", "MEROPENEM 1GR", 0, UnidadMedidaEnum.UNIDAD, 7.4719m)
+        };
+
+        private static RecordPurchaseDto CrearDtoJoskar(List<Insumo> insumos, decimal? descuentoUSD, decimal baseExentaUSD)
+        {
+            return new RecordPurchaseDto
+            {
+                NumeroFactura = "00072377",
+                ProveedorId = Guid.NewGuid(),
+                ProveedorNombre = "DROGUERIA JOSKAR C.A.",
+                TasaCambio = 876.80m,
+                PorcentajeRetencionIva = 0m,
+                BaseImponibleUSD = 0m,
+                BaseExentaUSD = baseExentaUSD,
+                TotalIvaUSD = 0m,
+                TotalFacturaUSD = baseExentaUSD,
+                MontoDescuentoUSD = descuentoUSD,
+                Items = new List<PurchaseItemDto>
+                {
+                    new() { InsumoId = insumos[0].Id, Cantidad = 10, PrecioCostoUSD = 6.3609m, SubtotalUSD = 63.61m, AplicaIva = false, PorcentajeIva = 0m },
+                    new() { InsumoId = insumos[1].Id, Cantidad = 100, PrecioCostoUSD = 1.1592m, SubtotalUSD = 115.92m, AplicaIva = false, PorcentajeIva = 0m },
+                    new() { InsumoId = insumos[2].Id, Cantidad = 10, PrecioCostoUSD = 14.5645m, SubtotalUSD = 145.65m, AplicaIva = false, PorcentajeIva = 0m },
+                    new() { InsumoId = insumos[3].Id, Cantidad = 20, PrecioCostoUSD = 1.3910m, SubtotalUSD = 27.82m, AplicaIva = false, PorcentajeIva = 0m },
+                    new() { InsumoId = insumos[4].Id, Cantidad = 10, PrecioCostoUSD = 7.4719m, SubtotalUSD = 74.72m, AplicaIva = false, PorcentajeIva = 0m }
+                }
+            };
+        }
+
+        private OrdenCompraInventario? ConfigurarMocksYCapturarOrden(List<Insumo> insumos, out Mock<DbSet<OrdenCompraInventario>> mockOrdenes)
+        {
+            var mockInsumosDbSet = CreateMockDbSet(insumos);
+            var mockStockDbSet = CreateMockDbSet(new List<StockSede>());
+            var mockMovimientosDbSet = CreateMockDbSet(new List<MovimientoInsumo>());
+            mockOrdenes = CreateMockDbSet(new List<OrdenCompraInventario>());
+
+            _mockContext.Setup(c => c.Insumos).Returns(mockInsumosDbSet.Object);
+            _mockContext.Setup(c => c.StocksSedes).Returns(mockStockDbSet.Object);
+            _mockContext.Setup(c => c.MovimientosInsumo).Returns(mockMovimientosDbSet.Object);
+            _mockContext.Setup(c => c.OrdenesCompraInventario).Returns(mockOrdenes.Object);
+            return null;
+        }
+
+        [Fact]
+        public async Task RecordPurchase_ConFacturaJoskar00072377ConDescuentoVolumen_PersisteTotalNetoYDescuento()
+        {
+            // Arrange
+            var insumos = CrearInsumosJoskar();
+            ConfigurarMocksYCapturarOrden(insumos, out var mockOrdenes);
+            OrdenCompraInventario? ordenCapturada = null;
+            mockOrdenes.Setup(m => m.Add(It.IsAny<OrdenCompraInventario>()))
+                .Callback<OrdenCompraInventario>(o => ordenCapturada = o);
+
+            // Sub-total 427.72 - Descuento 1% (4.28) = 423.44 USD
+            var dto = CrearDtoJoskar(insumos, descuentoUSD: 4.28m, baseExentaUSD: 423.44m);
+
+            // Act
+            var result = await _controller.RecordPurchase(dto, CancellationToken.None);
+
+            // Assert
+            Assert.IsType<OkObjectResult>(result);
+            Assert.NotNull(ordenCapturada);
+            Assert.Equal("00072377", ordenCapturada.NumeroFactura);
+            Assert.Equal(4.28m, ordenCapturada.MontoDescuentoUSD);
+            Assert.Equal(423.44m, ordenCapturada.MontoExentoUSD);
+            Assert.Equal(0m, ordenCapturada.MontoIvaUSD);
+            Assert.Equal(423.44m, ordenCapturada.MontoTotalFacturaUSD);
+            Assert.Equal(423.44m, ordenCapturada.SaldoPendienteUSD);
+            _mockContext.Verify(c => c.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once());
+        }
+
+        [Fact]
+        public async Task RecordPurchase_SinDescuentoEnviado_NoAlteraTotalesDeLaFactura()
+        {
+            // Arrange
+            var insumos = CrearInsumosJoskar();
+            ConfigurarMocksYCapturarOrden(insumos, out var mockOrdenes);
+            OrdenCompraInventario? ordenCapturada = null;
+            mockOrdenes.Setup(m => m.Add(It.IsAny<OrdenCompraInventario>()))
+                .Callback<OrdenCompraInventario>(o => ordenCapturada = o);
+
+            var dto = CrearDtoJoskar(insumos, descuentoUSD: null, baseExentaUSD: 427.72m);
+
+            // Act
+            var result = await _controller.RecordPurchase(dto, CancellationToken.None);
+
+            // Assert
+            Assert.IsType<OkObjectResult>(result);
+            Assert.NotNull(ordenCapturada);
+            Assert.Equal(0m, ordenCapturada.MontoDescuentoUSD);
+            Assert.Equal(427.72m, ordenCapturada.MontoTotalFacturaUSD);
+        }
+
+        [Fact]
+        public async Task RecordPurchase_ConDescuentoMayorAlSubtotal_RetornaBadRequest()
+        {
+            // Arrange
+            var insumos = CrearInsumosJoskar();
+            ConfigurarMocksYCapturarOrden(insumos, out _);
+            var dto = CrearDtoJoskar(insumos, descuentoUSD: 500m, baseExentaUSD: 427.72m);
+
+            // Act
+            var result = await _controller.RecordPurchase(dto, CancellationToken.None);
+
+            // Assert
+            var badRequest = Assert.IsType<BadRequestObjectResult>(result);
+            Assert.Contains("descuento", badRequest.Value!.ToString(), StringComparison.OrdinalIgnoreCase);
+            _mockContext.Verify(c => c.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never());
+        }
     }
 }
+

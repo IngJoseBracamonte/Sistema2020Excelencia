@@ -39,6 +39,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
         public bool RequiereInventario { get; set; }
         public Guid? ServicioInformeId { get; set; }
         public bool EsServicioInforme { get; set; } = false;
+        public bool MostrarEnCompromiso { get; set; }
         public List<string> SugerenciasIds { get; set; } = new List<string>();
         public List<DoctorHonorarioInputDto> HonorariosMedicos { get; set; } = new List<DoctorHonorarioInputDto>();
         public List<ServicioInsumoRecetaInputDto>? RecetaInsumos { get; set; }
@@ -85,6 +86,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             item.RequiereInventario = request.RequiereInventario;
             item.ServicioInformeId = request.ServicioInformeId;
             item.EsServicioInforme = request.EsServicioInforme || (request.TipoServicioId == TipoServicioConstants.Informe) || string.Equals(safeTipo, "INFORME", StringComparison.OrdinalIgnoreCase);
+            item.MostrarEnCompromiso = request.MostrarEnCompromiso;
 
             if (request.TipoServicioId.HasValue)
             {

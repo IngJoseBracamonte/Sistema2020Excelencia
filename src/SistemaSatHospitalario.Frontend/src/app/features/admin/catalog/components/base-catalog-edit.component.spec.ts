@@ -22,6 +22,18 @@ class TestCatalogEditComponent extends BaseCatalogEditComponent {
   public testExtractErrorMessage(err: unknown, fallback: string): string {
     return this.extractErrorMessage(err, fallback);
   }
+
+  public testResetBaseForm(): void {
+    this.resetBaseForm();
+  }
+
+  public testPopulateForm(item: any): void {
+    this.populateForm(item);
+  }
+
+  public testGetItemPayload(): any {
+    return this.getItemPayload();
+  }
 }
 
 describe('BaseCatalogEditComponent (SonarCloud & TDD Clean Code)', () => {
@@ -127,6 +139,31 @@ describe('BaseCatalogEditComponent (SonarCloud & TDD Clean Code)', () => {
 
     it('debería extraer err.message si existe a nivel de raíz', () => {
       expect(component.testExtractErrorMessage({ message: 'Http failure response' }, 'Fallback')).toBe('Http failure response');
+    });
+  });
+
+  describe('mostrarEnCompromiso Signal & Lifecycle', () => {
+    it('debería inicializar y resetear mostrarEnCompromiso a false por defecto', () => {
+      component.mostrarEnCompromiso.set(true);
+      component.testResetBaseForm();
+      expect(component.mostrarEnCompromiso()).toBeFalse();
+    });
+
+    it('debería cargar mostrarEnCompromiso desde el item en populateForm', () => {
+      component.testPopulateForm({
+        id: '123',
+        descripcion: 'Consulta Médica',
+        codigo: 'CONS-001',
+        precioUsd: 50,
+        mostrarEnCompromiso: true
+      });
+      expect(component.mostrarEnCompromiso()).toBeTrue();
+    });
+
+    it('debería incluir mostrarEnCompromiso en getItemPayload', () => {
+      component.mostrarEnCompromiso.set(true);
+      const payload = component.testGetItemPayload();
+      expect(payload.mostrarEnCompromiso).toBeTrue();
     });
   });
 });

@@ -30,7 +30,8 @@ import {
   FlaskConical,
   Pill,
   Syringe,
-  RotateCcw
+  RotateCcw,
+  FileText
 } from 'lucide-angular';
 import { EditCirugiaComponent } from './components/edit-cirugia.component';
 import { EditConsultaComponent } from './components/edit-consulta.component';
@@ -166,7 +167,7 @@ export class CatalogManagementComponent implements OnInit {
   readonly icons = {
     Package, Search, Plus, Edit, Trash2, Database, Stethoscope, Scan, X, Check, Clock,
     ArrowUpDown, ArrowUp, ArrowDown, Filter, List, SlidersHorizontal, Building2,
-    ChevronDown, Scissors, FlaskConical, Pill, Syringe, RotateCcw
+    ChevronDown, Scissors, FlaskConical, Pill, Syringe, RotateCcw, FileText
   };
 
   // ── Computed Signal: Filtrado y ordenamiento reactivo declarativo ──────────

@@ -29,6 +29,11 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
         public virtual ServicioClinico? ServicioInforme { get; set; }
         public bool EsServicioInforme { get; set; } = false;
 
+        /// <summary>
+        /// Determina si el ítem aparecerá listado en el reporte de Compromiso de Pago (inactivo por defecto).
+        /// </summary>
+        public bool MostrarEnCompromiso { get; set; } = false;
+
         // Auditoría Soft Delete
         public string? DesactivadoPorUsuarioId { get; set; }
         public DateTime? FechaDesactivacion { get; set; }

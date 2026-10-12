@@ -10,7 +10,8 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
         Guid? DetallePadreId = null,
         Guid? UsuarioCargaId = null,
         string? LegacyMappingId = null,
-        string? TipoServicioTexto = null
+        string? TipoServicioTexto = null,
+        bool? MostrarEnCompromiso = null
     );
 
     public class DetalleServicioCuenta
@@ -39,6 +40,7 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
 
         public bool IncluidoEnTarifaBase { get; private set; }
         public decimal PrecioCatalogoHistorico { get; private set; }
+        public bool MostrarEnCompromiso { get; private set; }
         public virtual CuentaServicios CuentaServicio { get; private set; }
         public virtual AreaClinica? AreaClinica { get; private set; }
         [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(TipoServicioId))]
@@ -94,6 +96,7 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
             Realizado = false;
             AreaClinicaId = config.AreaClinicaId;
             DetallePadreId = config.DetallePadreId;
+            MostrarEnCompromiso = config.MostrarEnCompromiso ?? false;
         }
 
         public void AsignarDetallePadre(Guid detallePadreId)

@@ -241,5 +241,51 @@ public class OrdenCompraInventarioIvaRetencionTests
         Assert.Equal(346.64m, orden.SaldoPendienteUSD);
         Assert.Equal("PorPagar", orden.Estado);
     }
+
+    [Fact]
+    public void FacturaRealJoskar00072377_ConDescuentoVolumen_PersisteDescuentoYTotalNeto()
+    {
+        // Factura Droguería JOSKAR N° 00072377 (exenta de IVA):
+        // Sub-total: 427.72 USD (375,021.11 Bs.) - Descuento Volumen 1%: 4.28 USD (3,750.21 Bs.)
+        // Monto neto exento: 423.44 USD (371,270.90 Bs.) - Tasa BCV: 876.80 Bs/$
+        var orden = new OrdenCompraInventario(
+            numeroFactura: "00072377",
+            fechaEmision: new DateTime(2026, 10, 12),
+            desglose: new DesgloseTributario(
+                MontoBaseImponibleUSD: 0.00m,
+                MontoExentoUSD: 423.44m,
+                MontoIvaUSD: 0.00m,
+                PorcentajeRetencionIva: 0.00m,
+                MontoDescuentoUSD: 4.28m),
+            proveedorId: Guid.NewGuid(),
+            tasaCambio: 876.80m);
+
+        Assert.Equal(4.28m, orden.MontoDescuentoUSD);
+        Assert.Equal(423.44m, orden.MontoTotalFacturaUSD);
+        Assert.Equal(423.44m, orden.MontoTotalUSD);
+        Assert.Equal(423.44m, orden.SaldoPendienteUSD);
+    }
+
+    [Fact]
+    public void Constructor_SinDescuento_MantieneDescuentoEnCero()
+    {
+        var orden = new OrdenCompraInventario(
+            "FAC-SIN-DESC",
+            DateTime.Now,
+            new DesgloseTributario(100.00m, 0.00m, 16.00m, 75.00m));
+
+        Assert.Equal(0m, orden.MontoDescuentoUSD);
+        Assert.Equal(116.00m, orden.MontoTotalFacturaUSD);
+    }
+
+    [Fact]
+    public void Constructor_ConDescuentoNegativo_LanzaArgumentOutOfRangeException()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => new OrdenCompraInventario(
+            "FAC-DESC-NEG",
+            DateTime.Now,
+            new DesgloseTributario(100.00m, 0.00m, 0.00m, 0.00m, -1.00m)));
+    }
 }
+
 

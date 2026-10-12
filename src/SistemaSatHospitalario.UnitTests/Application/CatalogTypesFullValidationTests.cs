@@ -269,5 +269,91 @@ namespace SistemaSatHospitalario.UnitTests.Application
 
             Assert.Contains("CIR-02", ex.Message, StringComparison.OrdinalIgnoreCase);
         }
+
+        [Fact]
+        public void ServicioClinico_DefaultMostrarEnCompromiso_DeberiaSerFalse_YPermitirModificacion()
+        {
+            // Arrange & Act
+            var servicio = new ServicioClinico("SRV-001", "Servicio Test", 50m, "SERVICIO");
+
+            // Assert
+            Assert.False(servicio.MostrarEnCompromiso);
+
+            // Act 2
+            servicio.MostrarEnCompromiso = true;
+
+            // Assert 2
+            Assert.True(servicio.MostrarEnCompromiso);
+        }
+
+        [Fact]
+        public async Task CreateCatalogItemCommandHandler_DeberiaGuardarMostrarEnCompromiso()
+        {
+            // Arrange
+            var mockContext = new Mock<IApplicationDbContext>();
+            var mockCurrentUser = new Mock<ICurrentUserService>();
+            mockCurrentUser.Setup(u => u.UserId).Returns(Guid.NewGuid());
+
+            var serviciosList = new List<ServicioClinico>().BuildMockDbSet();
+            mockContext.Setup(c => c.ServiciosClinicos).Returns(serviciosList.Object);
+            mockContext.Setup(c => c.SaveChangesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(1);
+
+            var handler = new CreateCatalogItemCommandHandler(mockContext.Object, mockCurrentUser.Object);
+            var command = new CreateCatalogItemCommand
+            {
+                Codigo = "MED-0099",
+                Descripcion = "Insumo Especial Reportable",
+                PrecioUsd = 25m,
+                Tipo = "MEDICAMENTO",
+                Activo = true,
+                MostrarEnCompromiso = true
+            };
+
+            // Act
+            var resultId = await handler.Handle(command, CancellationToken.None);
+
+            // Assert
+            Assert.NotEqual(Guid.Empty, resultId);
+            mockContext.Verify(c => c.ServiciosClinicos.AddAsync(It.Is<ServicioClinico>(s => s.MostrarEnCompromiso == true), It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        [Fact]
+        public async Task UpdateCatalogItemCommandHandler_DeberiaActualizarMostrarEnCompromiso()
+        {
+            // Arrange
+            var mockContext = new Mock<IApplicationDbContext>();
+            var mockCurrentUser = new Mock<ICurrentUserService>();
+            mockCurrentUser.Setup(u => u.UserId).Returns(Guid.NewGuid());
+
+            var itemToEdit = new ServicioClinico("SRV-01", "Servicio Base", 100m, "SERVICIO")
+            {
+                MostrarEnCompromiso = false
+            };
+            var serviciosList = new List<ServicioClinico> { itemToEdit }.BuildMockDbSet();
+            var honorariosList = new List<HonorarioMedicoServicio>().BuildMockDbSet();
+            mockContext.Setup(c => c.ServiciosClinicos).Returns(serviciosList.Object);
+            mockContext.Setup(c => c.HonorariosMedicosServicios).Returns(honorariosList.Object);
+            mockContext.Setup(c => c.SaveChangesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(1);
+
+            var handler = new UpdateCatalogItemCommandHandler(mockContext.Object, mockCurrentUser.Object);
+            var command = new UpdateCatalogItemCommand
+            {
+                Id = itemToEdit.Id,
+                Codigo = "SRV-01",
+                Descripcion = "Servicio Base Actualizado",
+                PrecioUsd = 100m,
+                Tipo = "SERVICIO",
+                Activo = true,
+                MostrarEnCompromiso = true
+            };
+
+            // Act
+            var success = await handler.Handle(command, CancellationToken.None);
+
+            // Assert
+            Assert.True(success);
+            Assert.True(itemToEdit.MostrarEnCompromiso);
+        }
     }
 }
+

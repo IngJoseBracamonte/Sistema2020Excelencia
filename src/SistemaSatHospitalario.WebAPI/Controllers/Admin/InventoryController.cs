@@ -959,15 +959,30 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
             }
 
             // Cálculo y Desglose Tributario (SENIAT)
+            var descuento = dto.MontoDescuentoUSD.HasValue && dto.MontoDescuentoUSD.Value > 0 ? dto.MontoDescuentoUSD.Value : 0m;
+            if (descuento < 0)
+            {
+                return BadRequest(new { Message = "El monto de descuento no puede ser negativo." });
+            }
+
+            var subtotalBruto = totalBaseImponibleUSD + totalExentoUSD;
+            if (descuento > subtotalBruto)
+            {
+                return BadRequest(new { Message = "El monto de descuento no puede ser superior al subtotal de la compra." });
+            }
+
             decimal totalMontoIvaUSD;
             if (dto.BaseImponibleUSD.HasValue && dto.TotalIvaUSD.HasValue && dto.TotalFacturaUSD.HasValue)
             {
-                // Validación defensiva de centavos por tasa con totales proyectados en el cliente
-                if (Math.Abs(dto.BaseImponibleUSD.Value - totalBaseImponibleUSD) <= 0.05m)
+                // Validación defensiva de centavos por tasa con totales proyectados en el cliente (considerando descuento)
+                if (Math.Abs(dto.BaseImponibleUSD.Value - totalBaseImponibleUSD) <= 0.05m ||
+                    Math.Abs(dto.BaseImponibleUSD.Value - (totalBaseImponibleUSD - descuento)) <= 0.05m)
                 {
                     totalBaseImponibleUSD = dto.BaseImponibleUSD.Value;
                 }
-                if (dto.BaseExentaUSD.HasValue && Math.Abs(dto.BaseExentaUSD.Value - totalExentoUSD) <= 0.05m)
+                if (dto.BaseExentaUSD.HasValue && (
+                    Math.Abs(dto.BaseExentaUSD.Value - totalExentoUSD) <= 0.05m ||
+                    Math.Abs(dto.BaseExentaUSD.Value - (totalExentoUSD - descuento)) <= 0.05m))
                 {
                     totalExentoUSD = dto.BaseExentaUSD.Value;
                 }
@@ -975,6 +990,24 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
             }
             else
             {
+                if (descuento > 0)
+                {
+                    if (totalBaseImponibleUSD == 0m)
+                    {
+                        totalExentoUSD = Math.Max(0m, totalExentoUSD - descuento);
+                    }
+                    else if (totalExentoUSD == 0m)
+                    {
+                        totalBaseImponibleUSD = Math.Max(0m, totalBaseImponibleUSD - descuento);
+                    }
+                    else
+                    {
+                        var ratioExento = subtotalBruto > 0 ? (totalExentoUSD / subtotalBruto) : 0m;
+                        totalExentoUSD = Math.Round(totalExentoUSD - (descuento * ratioExento), 2, MidpointRounding.AwayFromZero);
+                        totalBaseImponibleUSD = Math.Round(totalBaseImponibleUSD - (descuento * (1m - ratioExento)), 2, MidpointRounding.AwayFromZero);
+                    }
+                }
+
                 // Agrupación de IVA por alícuota con redondeo AwayFromZero
                 var itemsGravados = dto.Items.Where(i => i.AplicaIva).ToList();
                 var porcentajes = itemsGravados.Select(i => i.PorcentajeIva >= 0 ? i.PorcentajeIva : 16.00m).Distinct().ToList();
@@ -991,7 +1024,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
 
             var numFact = !string.IsNullOrWhiteSpace(numFacturaClean) ? numFacturaClean : $"FAC-{DateTime.Now:yyyyMMddHHmmss}";
             var retencion = dto.PorcentajeRetencionIva ?? 75.00m; // Default estándar SENIAT 75%
-            var desglose = new DesgloseTributario(totalBaseImponibleUSD, totalExentoUSD, totalMontoIvaUSD, retencion);
+            var desglose = new DesgloseTributario(totalBaseImponibleUSD, totalExentoUSD, totalMontoIvaUSD, retencion, descuento);
 
             var totalFacturaUSD = Math.Round(totalBaseImponibleUSD + totalExentoUSD + totalMontoIvaUSD, 2, MidpointRounding.AwayFromZero);
             var totalFacturaBs = Math.Round(totalFacturaUSD * tasa, 2, MidpointRounding.AwayFromZero);
@@ -999,7 +1032,8 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
             var netoPagarUSD = Math.Round(totalFacturaUSD - montoRetenidoUSD, 2, MidpointRounding.AwayFromZero);
             var netoPagarBs = Math.Round(netoPagarUSD * tasa, 2, MidpointRounding.AwayFromZero);
 
-            var obs = $"Ingreso de compra registrado por {_currentUserService.UserId}. Retención IVA: {retencion}%. Tasa vinculada: {tasa:N4} Bs/$. Total Factura: Bs. {totalFacturaBs:N2} (${totalFacturaUSD:N2} USD). Neto por pagar: Bs. {netoPagarBs:N2} (${netoPagarUSD:N2} USD).";
+            var descDesc = descuento > 0 ? $" Descuento volumen: ${descuento:N2} USD." : "";
+            var obs = $"Ingreso de compra registrado por {_currentUserService.UserId}.{descDesc} Retención IVA: {retencion}%. Tasa vinculada: {tasa:N4} Bs/$. Total Factura: Bs. {totalFacturaBs:N2} (${totalFacturaUSD:N2} USD). Neto por pagar: Bs. {netoPagarBs:N2} (${netoPagarUSD:N2} USD).";
 
             var ordenCompra = new OrdenCompraInventario(
                 numFact,
@@ -1286,6 +1320,8 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
         public decimal? BaseExentaUSD { get; set; }
         public decimal? TotalIvaUSD { get; set; }
         public decimal? TotalFacturaUSD { get; set; }
+        public decimal? MontoDescuentoUSD { get; set; }
+        public decimal? PorcentajeDescuento { get; set; }
         public List<PurchaseItemDto> Items { get; set; } = new();
     }
 
