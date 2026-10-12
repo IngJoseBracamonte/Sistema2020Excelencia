@@ -616,5 +616,200 @@ describe('ComprasComponent', () => {
       expect(component.showPaymentModal()).toBeFalse();
     });
   });
+
+  describe('Factura Real DROCAR 00019988 (Validación Tributaria Exacta SENIAT)', () => {
+    it('debe calcular con precision matematica exacta los 11 renglones de la Factura DROCAR sin desfase de centavos', () => {
+      // Configurar Proveedor DROCAR con Retención 75% SENIAT
+      component.selectProveedor({
+        id: 'prov-drocar',
+        rif: 'V15057787',
+        razonSocial: 'ANGULO REPRESENTACIONES / DROCAR, FP',
+        porcentajeRetencionIva: 75.00
+      });
+      component.tasaCompra.set(875.65);
+      component.numeroFacturaInput.set('00019988');
+
+      // 11 Renglones de la Factura DROCAR:
+      // 1. MACRO1: 6 paquetes x 25 unid = 150 unid. Total Bs: 36.693,24 (Exento)
+      // 2. BRECOR: 20 unid. Total Bs: 9.173,20 (16%)
+      // 3. ALCOHGAL: 3 unid. Total Bs: 48.414,72 (Exento)
+      // 4. OBTU: 1 paquete x 100 unid = 100 unid. Total Bs: 7.219,74 (Exento)
+      // 5. TUENDO6: 10 unid. Total Bs: 11.126,90 (Exento)
+      // 6. TUENDO8: 10 unid. Total Bs: 12.740,80 (Exento)
+      // 7. VICRY30: 24 unid. Total Bs: 35.062,56 (16%)
+      // 8. VICRY3.0RB: 24 unid. Total Bs: 48.312,72 (16%)
+      // 9. SUTU0: 24 unid. Total Bs: 36.693,12 (16%)
+      // 10. BOMINF100: 3 unid. Total Bs: 39.292,35 (16%)
+      // 11. CECUIOD: 20 unid. Total Bs: 12.061,20 (Exento)
+      component.cart.set([
+        {
+          insumoId: 'ins-1',
+          codigo: 'MACRO1',
+          nombre: 'MACROGOTERO X 25 (E)',
+          cantidad: 150,
+          precioCostoUSD: 0.2794,
+          totalUSD: 41.90,
+          precioCostoBs: 244.62,
+          totalBs: 36693.24,
+          aplicaIva: false,
+          porcentajeIva: 0,
+          presentacionCompra: '6 paq × 25 unid'
+        },
+        {
+          insumoId: 'ins-2',
+          codigo: 'BRECOR',
+          nombre: 'BOLSA RECOLECTORA DE ORINA 2000 ML (BAJO)',
+          cantidad: 20,
+          precioCostoUSD: 0.5238,
+          totalUSD: 10.48,
+          precioCostoBs: 458.66,
+          totalBs: 9173.20,
+          aplicaIva: true,
+          porcentajeIva: 16
+        },
+        {
+          insumoId: 'ins-3',
+          codigo: 'ALCOHGAL',
+          nombre: 'ALCOHOL DE GALON AL 70% (E)',
+          cantidad: 3,
+          precioCostoUSD: 18.43,
+          totalUSD: 55.29,
+          precioCostoBs: 16138.24,
+          totalBs: 48414.72,
+          aplicaIva: false,
+          porcentajeIva: 0
+        },
+        {
+          insumoId: 'ins-4',
+          codigo: 'OBTU',
+          nombre: 'OBTURADOR X 100 (AMARILLO)',
+          cantidad: 100,
+          precioCostoUSD: 0.0825,
+          totalUSD: 8.25,
+          precioCostoBs: 72.20,
+          totalBs: 7219.74,
+          aplicaIva: false,
+          porcentajeIva: 0,
+          presentacionCompra: '1 paq × 100 unid'
+        },
+        {
+          insumoId: 'ins-5',
+          codigo: 'TUENDO6',
+          nombre: 'TUBO ENDOTRAQUEAL CON BALON # 6 (E)',
+          cantidad: 10,
+          precioCostoUSD: 1.2707,
+          totalUSD: 12.71,
+          precioCostoBs: 1112.69,
+          totalBs: 11126.90,
+          aplicaIva: false,
+          porcentajeIva: 0
+        },
+        {
+          insumoId: 'ins-6',
+          codigo: 'TUENDO8',
+          nombre: 'TUBO ENDOTRAQUEAL CON BALON # 8 (E)',
+          cantidad: 10,
+          precioCostoUSD: 1.4550,
+          totalUSD: 14.55,
+          precioCostoBs: 1274.08,
+          totalBs: 12740.80,
+          aplicaIva: false,
+          porcentajeIva: 0
+        },
+        {
+          insumoId: 'ins-7',
+          codigo: 'VICRY30',
+          nombre: 'SUTURA VICRYL 3.0 SH 316 SH 26MM 28" 70 CM',
+          cantidad: 24,
+          precioCostoUSD: 1.6684,
+          totalUSD: 40.04,
+          precioCostoBs: 1460.94,
+          totalBs: 35062.56,
+          aplicaIva: true,
+          porcentajeIva: 16
+        },
+        {
+          insumoId: 'ins-8',
+          codigo: 'VICRY3.0RB',
+          nombre: 'SUTURA VICRYL 3.0 RB1 J305 KAREMAX',
+          cantidad: 24,
+          precioCostoUSD: 2.2989,
+          totalUSD: 55.17,
+          precioCostoBs: 2013.03,
+          totalBs: 48312.72,
+          aplicaIva: true,
+          porcentajeIva: 16
+        },
+        {
+          insumoId: 'ins-9',
+          codigo: 'SUTU0',
+          nombre: 'SUTURA SUTUPACK 0 SA86 KAREMAX',
+          cantidad: 24,
+          precioCostoUSD: 1.7460,
+          totalUSD: 41.90,
+          precioCostoBs: 1528.88,
+          totalBs: 36693.12,
+          aplicaIva: true,
+          porcentajeIva: 16
+        },
+        {
+          insumoId: 'ins-10',
+          codigo: 'BOMINF100',
+          nombre: 'BOMBA DE INFUSION ELASTOMERICA 100ML VALVE',
+          cantidad: 3,
+          precioCostoUSD: 14.9574,
+          totalUSD: 44.87,
+          precioCostoBs: 13097.45,
+          totalBs: 39292.35,
+          aplicaIva: true,
+          porcentajeIva: 16
+        },
+        {
+          insumoId: 'ins-11',
+          codigo: 'CECUIOD',
+          nombre: 'CEPILLO QUIRURGICO SOLUCION IODADA 7,5% (E)',
+          cantidad: 20,
+          precioCostoUSD: 0.6887,
+          totalUSD: 13.77,
+          precioCostoBs: 603.06,
+          totalBs: 12061.20,
+          aplicaIva: false,
+          porcentajeIva: 0
+        }
+      ]);
+
+      // Aserciones en Bolívares (deben ser 100% idénticas a la factura física)
+      expect(component.baseExentaBs()).toBe(128256.60);
+      expect(component.baseImponibleBs()).toBe(168533.95);
+      expect(component.totalIvaBs()).toBe(26965.43);
+      expect(component.totalFacturaBs()).toBe(323755.98);
+
+      // Aserciones en Dólares (USD base del sistema)
+      expect(component.baseExentaUSD()).toBe(146.47);
+      expect(component.baseImponibleGravadaUSD()).toBe(192.47);
+      expect(component.totalIvaUSD()).toBe(30.79);
+      expect(component.totalFacturaUSD()).toBe(369.73);
+
+      // Retención 75% SENIAT y Saldo Neto
+      expect(component.montoIvaRetenidoUSD()).toBe(23.09);
+      expect(component.montoPagarProveedorUSD()).toBe(346.64);
+
+      // Envío de la compra al backend
+      component.submitPurchase();
+
+      expect(mockInventoryService.recordPurchase).toHaveBeenCalledWith(
+        jasmine.objectContaining({
+          numeroFactura: '00019988',
+          tasaCambio: 875.65,
+          porcentajeRetencionIva: 75.00,
+          baseImponibleUSD: 192.47,
+          baseExentaUSD: 146.47,
+          totalIvaUSD: 30.79,
+          totalFacturaUSD: 369.73
+        })
+      );
+    });
+  });
 });
+
 

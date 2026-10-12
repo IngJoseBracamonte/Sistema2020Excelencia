@@ -201,5 +201,45 @@ public class OrdenCompraInventarioIvaRetencionTests
         Assert.Equal(15960.00m, orden.MontoTotalFacturaBs);
         Assert.Equal(15240.00m, orden.MontoTotalBs);
     }
+
+    [Fact]
+    public void FacturaRealDrocar00019988_CalculaExactamenteTotalesRetencionYBolivaresSinDesfase()
+    {
+        // Factura DROCAR N° 00019988:
+        // Base 16%: 192.47 USD (168,533.95 Bs.)
+        // Exento: 146.47 USD (128,256.60 Bs.)
+        // IVA 16%: 30.79 USD (26,965.43 Bs.)
+        // Total Factura: 369.73 USD (323,755.98 Bs.)
+        // Tasa BCV: 875.65 Bs/$
+        // Retención SENIAT 75%: 23.09 USD
+        // Neto Proveedor: 346.64 USD
+        decimal tasa = 875.65m;
+        var desglose = new DesgloseTributario(
+            MontoBaseImponibleUSD: 192.47m,
+            MontoExentoUSD: 146.47m,
+            MontoIvaUSD: 30.79m,
+            PorcentajeRetencionIva: 75.00m
+        );
+
+        var orden = new OrdenCompraInventario(
+            numeroFactura: "00019988",
+            fechaEmision: new DateTime(2026, 10, 9),
+            desglose: desglose,
+            proveedorId: Guid.NewGuid(),
+            observaciones: "Factura Droguería DROCAR N° 00019988",
+            tasaCambio: tasa
+        );
+
+        Assert.Equal("00019988", orden.NumeroFactura);
+        Assert.Equal(192.47m, orden.MontoBaseImponibleUSD);
+        Assert.Equal(146.47m, orden.MontoExentoUSD);
+        Assert.Equal(30.79m, orden.MontoIvaUSD);
+        Assert.Equal(75.00m, orden.PorcentajeRetencionIva);
+        Assert.Equal(369.73m, orden.MontoTotalFacturaUSD);
+        Assert.Equal(23.09m, orden.MontoIvaRetenidoUSD);
+        Assert.Equal(346.64m, orden.MontoTotalUSD);
+        Assert.Equal(346.64m, orden.SaldoPendienteUSD);
+        Assert.Equal("PorPagar", orden.Estado);
+    }
 }
 

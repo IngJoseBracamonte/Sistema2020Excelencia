@@ -240,44 +240,6 @@ export class ComprasComponent implements OnInit {
     return this.redondearCuatroDecimales(this.calculatedTotalCost() / packages);
   });
 
-  // Cálculos Tributarios y Desglose de Factura (SENIAT)
-  public baseImponibleGravadaUSD = computed(() => {
-    return this.redondearDosDecimales(
-      this.cart().filter(i => i.aplicaIva).reduce((sum, item) => sum + item.totalUSD, 0)
-    );
-  });
-
-  public baseExentaUSD = computed(() => {
-    return this.redondearDosDecimales(
-      this.cart().filter(i => !i.aplicaIva).reduce((sum, item) => sum + item.totalUSD, 0)
-    );
-  });
-
-  public totalIvaUSD = computed(() => {
-    return this.redondearDosDecimales(
-      this.cart().filter(i => i.aplicaIva).reduce((sum, item) => sum + (item.totalUSD * (item.porcentajeIva / 100)), 0)
-    );
-  });
-
-  public totalFacturaUSD = computed(() => {
-    return this.redondearDosDecimales(
-      this.baseImponibleGravadaUSD() + this.baseExentaUSD() + this.totalIvaUSD()
-    );
-  });
-
-  public montoIvaRetenidoUSD = computed(() => {
-    const iva = this.totalIvaUSD();
-    const ret = this.retencionIvaPorcentaje();
-    if (iva <= 0 || ret <= 0) return 0;
-    return this.redondearDosDecimales(iva * (ret / 100));
-  });
-
-  public montoPagarProveedorUSD = computed(() => {
-    return this.redondearDosDecimales(
-      Math.max(0, this.totalFacturaUSD() - this.montoIvaRetenidoUSD())
-    );
-  });
-
   // Equivalentes en Bolívares (Bs.) acumulados con precisión directa desde cada renglón
   public baseImponibleBs = computed(() => {
     return this.redondearDosDecimales(
@@ -292,9 +254,16 @@ export class ComprasComponent implements OnInit {
   });
 
   public totalIvaBs = computed(() => {
-    return this.redondearDosDecimales(
-      this.cart().filter(i => i.aplicaIva).reduce((sum, item) => sum + this.redondearDosDecimales(item.totalBs * (item.porcentajeIva / 100)), 0)
-    );
+    const gravados = this.cart().filter(i => i.aplicaIva);
+    if (gravados.length === 0) return 0;
+    // Cálculo tributario SENIAT por alícuota sobre base imponible
+    const porcentajes = Array.from(new Set(gravados.map(i => i.porcentajeIva)));
+    let total = 0;
+    for (const pct of porcentajes) {
+      const baseAlicuota = gravados.filter(i => i.porcentajeIva === pct).reduce((sum, item) => sum + item.totalBs, 0);
+      total += this.redondearDosDecimales(baseAlicuota * (pct / 100));
+    }
+    return this.redondearDosDecimales(total);
   });
 
   public totalFacturaBs = computed(() => {
@@ -316,12 +285,71 @@ export class ComprasComponent implements OnInit {
     );
   });
 
-  public ivaNoRetenidoUSD = computed(() => {
-    return this.redondearDosDecimales(Math.max(0, this.totalIvaUSD() - this.montoIvaRetenidoUSD()));
-  });
-
   public ivaNoRetenidoBs = computed(() => {
     return this.redondearDosDecimales(Math.max(0, this.totalIvaBs() - this.montoIvaRetenidoBs()));
+  });
+
+  // Cálculos Tributarios y Desglose de Factura (SENIAT) en USD (Moneda Base del Sistema)
+  public baseImponibleGravadaUSD = computed(() => {
+    const tasa = this.tasaCompra() > 0 ? this.tasaCompra() : 1;
+    const tieneItemsBs = this.cart().some(i => i.totalBs > 0);
+    if (tieneItemsBs && tasa > 1) {
+      return this.redondearDosDecimales(this.baseImponibleBs() / tasa);
+    }
+    return this.redondearDosDecimales(
+      this.cart().filter(i => i.aplicaIva).reduce((sum, item) => sum + item.totalUSD, 0)
+    );
+  });
+
+  public baseExentaUSD = computed(() => {
+    const tasa = this.tasaCompra() > 0 ? this.tasaCompra() : 1;
+    const tieneItemsBs = this.cart().some(i => i.totalBs > 0);
+    if (tieneItemsBs && tasa > 1) {
+      return this.redondearDosDecimales(this.baseExentaBs() / tasa);
+    }
+    return this.redondearDosDecimales(
+      this.cart().filter(i => !i.aplicaIva).reduce((sum, item) => sum + item.totalUSD, 0)
+    );
+  });
+
+  public totalIvaUSD = computed(() => {
+    const tasa = this.tasaCompra() > 0 ? this.tasaCompra() : 1;
+    const tieneItemsBs = this.cart().some(i => i.totalBs > 0);
+    if (tieneItemsBs && tasa > 1) {
+      return this.redondearDosDecimales(this.totalIvaBs() / tasa);
+    }
+    const gravados = this.cart().filter(i => i.aplicaIva);
+    if (gravados.length === 0) return 0;
+    const porcentajes = Array.from(new Set(gravados.map(i => i.porcentajeIva)));
+    let total = 0;
+    for (const pct of porcentajes) {
+      const baseAlicuotaUSD = gravados.filter(i => i.porcentajeIva === pct).reduce((sum, item) => sum + item.totalUSD, 0);
+      total += this.redondearDosDecimales(baseAlicuotaUSD * (pct / 100));
+    }
+    return this.redondearDosDecimales(total);
+  });
+
+  public totalFacturaUSD = computed(() => {
+    return this.redondearDosDecimales(
+      this.baseImponibleGravadaUSD() + this.baseExentaUSD() + this.totalIvaUSD()
+    );
+  });
+
+  public montoIvaRetenidoUSD = computed(() => {
+    const iva = this.totalIvaUSD();
+    const ret = this.retencionIvaPorcentaje();
+    if (iva <= 0 || ret <= 0) return 0;
+    return this.redondearDosDecimales(iva * (ret / 100));
+  });
+
+  public montoPagarProveedorUSD = computed(() => {
+    return this.redondearDosDecimales(
+      Math.max(0, this.totalFacturaUSD() - this.montoIvaRetenidoUSD())
+    );
+  });
+
+  public ivaNoRetenidoUSD = computed(() => {
+    return this.redondearDosDecimales(Math.max(0, this.totalIvaUSD() - this.montoIvaRetenidoUSD()));
   });
 
   public cartTotal = computed(() => {
@@ -773,10 +801,16 @@ export class ComprasComponent implements OnInit {
       numeroFactura: this.numeroFacturaInput().trim() || undefined,
       tasaCambio: this.tasaCompra(),
       porcentajeRetencionIva: this.totalIvaUSD() > 0 ? this.retencionIvaPorcentaje() : 0,
+      baseImponibleUSD: this.baseImponibleGravadaUSD(),
+      baseExentaUSD: this.baseExentaUSD(),
+      totalIvaUSD: this.totalIvaUSD(),
+      totalFacturaUSD: this.totalFacturaUSD(),
       items: this.cart().map(i => ({
         insumoId: i.insumoId,
         cantidad: i.cantidad,
         precioCostoUSD: i.precioCostoUSD,
+        subtotalUSD: i.totalUSD,
+        subtotalBs: i.totalBs,
         aplicaIva: i.aplicaIva,
         porcentajeIva: i.porcentajeIva,
         presentacionCompra: i.presentacionCompra
