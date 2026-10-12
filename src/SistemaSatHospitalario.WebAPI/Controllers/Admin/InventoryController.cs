@@ -870,11 +870,29 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
                 return BadRequest(new { Message = "No hay ítems en la compra." });
             }
 
+            // Anti-duplicidad: Validar que no exista ya una factura registrada para el mismo proveedor
+            var numFacturaClean = dto.NumeroFactura?.Trim();
+            if (!string.IsNullOrWhiteSpace(numFacturaClean))
+            {
+                var queryExistente = _context.OrdenesCompraInventario
+                    .Where(o => o.NumeroFactura.ToLower() == numFacturaClean.ToLower());
+
+                if (dto.ProveedorId.HasValue)
+                {
+                    queryExistente = queryExistente.Where(o => o.ProveedorId == dto.ProveedorId.Value);
+                }
+
+                if (await queryExistente.AnyAsync(ct))
+                {
+                    return BadRequest(new { Message = $"Ya existe una factura registrada con el número '{numFacturaClean}' para este proveedor." });
+                }
+            }
+
             var principalSedeId = SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.SedeId_Principal;
+            var tasa = (dto.TasaCambio.HasValue && dto.TasaCambio.Value > 0) ? dto.TasaCambio.Value : 1m;
 
             decimal totalBaseImponibleUSD = 0m;
             decimal totalExentoUSD = 0m;
-            decimal totalMontoIvaUSD = 0m;
 
             foreach (var item in dto.Items)
             {
@@ -891,18 +909,20 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
                     return BadRequest(new { Message = $"La cantidad a ingresar para el insumo '{insumo.Nombre}' debe ser mayor a 0." });
                 }
 
-                var subtotalItem = Math.Round(item.Cantidad * item.PrecioCostoUSD, 2);
+                // Subtotal exacto del ítem (respetando subtotal enviado por cliente o calculando con AwayFromZero)
+                var subtotalItem = item.SubtotalUSD.HasValue && item.SubtotalUSD.Value > 0
+                    ? item.SubtotalUSD.Value
+                    : Math.Round(item.Cantidad * item.PrecioCostoUSD, 2, MidpointRounding.AwayFromZero);
+
                 decimal pctIva = 0m;
                 if (item.AplicaIva)
                 {
                     pctIva = item.PorcentajeIva >= 0 ? item.PorcentajeIva : 16.00m;
                 }
-                var ivaItem = Math.Round(subtotalItem * (pctIva / 100m), 2);
 
                 if (pctIva > 0)
                 {
                     totalBaseImponibleUSD += subtotalItem;
-                    totalMontoIvaUSD += ivaItem;
                 }
                 else
                 {
@@ -924,8 +944,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
 
                 var descPres = !string.IsNullOrWhiteSpace(item.PresentacionCompra) ? $" [Pres: {item.PresentacionCompra.Trim()}]" : "";
                 var descIva = pctIva > 0 ? $" [IVA {pctIva:0.##}%]" : " [Exento]";
-                var tasa = (dto.TasaCambio.HasValue && dto.TasaCambio.Value > 0) ? dto.TasaCambio.Value : 1m;
-                var costoUnitBs = Math.Round(item.PrecioCostoUSD * tasa, 2);
+                var costoUnitBs = Math.Round(item.PrecioCostoUSD * tasa, 2, MidpointRounding.AwayFromZero);
                 var descTasa = tasa > 1m ? $" (Bs. {costoUnitBs:N2} @ Tasa: {tasa:N4} Bs/$)" : "";
                 var itemMedidaEnum = (UnidadMedidaEnum)(insumo.UnidadMedidaNav != null ? insumo.UnidadMedidaNav.Id : insumo.UnidadMedidaId);
                 var mov = new MovimientoInsumo(
@@ -939,41 +958,61 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
                 _context.MovimientosInsumo.Add(mov);
             }
 
-            // 1. Guardar cambios del ingreso de inventario (Stock, Movimientos, Insumos)
+            // Cálculo y Desglose Tributario (SENIAT)
+            decimal totalMontoIvaUSD;
+            if (dto.BaseImponibleUSD.HasValue && dto.TotalIvaUSD.HasValue && dto.TotalFacturaUSD.HasValue)
+            {
+                // Validación defensiva de centavos por tasa con totales proyectados en el cliente
+                if (Math.Abs(dto.BaseImponibleUSD.Value - totalBaseImponibleUSD) <= 0.05m)
+                {
+                    totalBaseImponibleUSD = dto.BaseImponibleUSD.Value;
+                }
+                if (dto.BaseExentaUSD.HasValue && Math.Abs(dto.BaseExentaUSD.Value - totalExentoUSD) <= 0.05m)
+                {
+                    totalExentoUSD = dto.BaseExentaUSD.Value;
+                }
+                totalMontoIvaUSD = dto.TotalIvaUSD.Value;
+            }
+            else
+            {
+                // Agrupación de IVA por alícuota con redondeo AwayFromZero
+                var itemsGravados = dto.Items.Where(i => i.AplicaIva).ToList();
+                var porcentajes = itemsGravados.Select(i => i.PorcentajeIva >= 0 ? i.PorcentajeIva : 16.00m).Distinct().ToList();
+                decimal ivaAcumulado = 0m;
+                foreach (var pct in porcentajes)
+                {
+                    var baseAlicuota = itemsGravados
+                        .Where(i => (i.PorcentajeIva >= 0 ? i.PorcentajeIva : 16.00m) == pct)
+                        .Sum(i => i.SubtotalUSD ?? Math.Round(i.Cantidad * i.PrecioCostoUSD, 2, MidpointRounding.AwayFromZero));
+                    ivaAcumulado += Math.Round(baseAlicuota * (pct / 100m), 2, MidpointRounding.AwayFromZero);
+                }
+                totalMontoIvaUSD = ivaAcumulado;
+            }
+
+            var numFact = !string.IsNullOrWhiteSpace(numFacturaClean) ? numFacturaClean : $"FAC-{DateTime.Now:yyyyMMddHHmmss}";
+            var retencion = dto.PorcentajeRetencionIva ?? 75.00m; // Default estándar SENIAT 75%
+            var desglose = new DesgloseTributario(totalBaseImponibleUSD, totalExentoUSD, totalMontoIvaUSD, retencion);
+
+            var totalFacturaUSD = Math.Round(totalBaseImponibleUSD + totalExentoUSD + totalMontoIvaUSD, 2, MidpointRounding.AwayFromZero);
+            var totalFacturaBs = Math.Round(totalFacturaUSD * tasa, 2, MidpointRounding.AwayFromZero);
+            var montoRetenidoUSD = Math.Round(totalMontoIvaUSD * (retencion / 100m), 2, MidpointRounding.AwayFromZero);
+            var netoPagarUSD = Math.Round(totalFacturaUSD - montoRetenidoUSD, 2, MidpointRounding.AwayFromZero);
+            var netoPagarBs = Math.Round(netoPagarUSD * tasa, 2, MidpointRounding.AwayFromZero);
+
+            var obs = $"Ingreso de compra registrado por {_currentUserService.UserId}. Retención IVA: {retencion}%. Tasa vinculada: {tasa:N4} Bs/$. Total Factura: Bs. {totalFacturaBs:N2} (${totalFacturaUSD:N2} USD). Neto por pagar: Bs. {netoPagarBs:N2} (${netoPagarUSD:N2} USD).";
+
+            var ordenCompra = new OrdenCompraInventario(
+                numFact,
+                DateTime.Now,
+                desglose,
+                dto.ProveedorId,
+                obs,
+                tasaCambio: tasa
+            );
+            _context.OrdenesCompraInventario.Add(ordenCompra);
+
+            // Persistencia Atómica Única: Stock, Movimientos de Insumo y Cuenta por Pagar confirmados juntos
             await _context.SaveChangesAsync(ct);
-
-            // 2. Registrar automáticamente la Cuenta por Pagar / Orden de Compra de manera defensiva con IVA y Retención
-            try
-            {
-                var numFact = !string.IsNullOrWhiteSpace(dto.NumeroFactura) ? dto.NumeroFactura.Trim() : $"FAC-{DateTime.Now:yyyyMMddHHmmss}";
-                var retencion = dto.PorcentajeRetencionIva ?? 75.00m; // Default estándar SENIAT 75%
-                var montoIvaUSD = totalMontoIvaUSD;
-                var tasa = (dto.TasaCambio.HasValue && dto.TasaCambio.Value > 0) ? dto.TasaCambio.Value : 1m;
-
-                var desglose = new DesgloseTributario(totalBaseImponibleUSD, totalExentoUSD, montoIvaUSD, retencion);
-                var totalFacturaUSD = Math.Round(totalBaseImponibleUSD + totalExentoUSD + montoIvaUSD, 2);
-                var totalFacturaBs = Math.Round(totalFacturaUSD * tasa, 2);
-                var montoRetenidoUSD = Math.Round(montoIvaUSD * (retencion / 100m), 2);
-                var netoPagarUSD = Math.Round(totalFacturaUSD - montoRetenidoUSD, 2);
-                var netoPagarBs = Math.Round(netoPagarUSD * tasa, 2);
-
-                var obs = $"Ingreso de compra registrado por {_currentUserService.UserId}. Retención IVA: {retencion}%. Tasa vinculada: {tasa:N4} Bs/$. Total Factura: Bs. {totalFacturaBs:N2} (${totalFacturaUSD:N2} USD). Neto por pagar: Bs. {netoPagarBs:N2} (${netoPagarUSD:N2} USD).";
-
-                var ordenCompra = new OrdenCompraInventario(
-                    numFact,
-                    DateTime.Now,
-                    desglose,
-                    dto.ProveedorId,
-                    obs,
-                    tasaCambio: tasa
-                );
-                _context.OrdenesCompraInventario.Add(ordenCompra);
-                await _context.SaveChangesAsync(ct);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "No se pudo registrar la Orden de Compra en Cuentas por Pagar.");
-            }
 
             return Ok(new { Success = true });
         }
@@ -1243,6 +1282,10 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
         public string? NumeroFactura { get; set; }
         public decimal? TasaCambio { get; set; }
         public decimal? PorcentajeRetencionIva { get; set; } = 75.00m;
+        public decimal? BaseImponibleUSD { get; set; }
+        public decimal? BaseExentaUSD { get; set; }
+        public decimal? TotalIvaUSD { get; set; }
+        public decimal? TotalFacturaUSD { get; set; }
         public List<PurchaseItemDto> Items { get; set; } = new();
     }
 
@@ -1251,6 +1294,8 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
         public Guid InsumoId { get; set; }
         public decimal Cantidad { get; set; }
         public decimal PrecioCostoUSD { get; set; }
+        public decimal? SubtotalUSD { get; set; }
+        public decimal? SubtotalBs { get; set; }
         public bool AplicaIva { get; set; } = true;
         public decimal PorcentajeIva { get; set; } = 16.00m;
         public string? PresentacionCompra { get; set; }
