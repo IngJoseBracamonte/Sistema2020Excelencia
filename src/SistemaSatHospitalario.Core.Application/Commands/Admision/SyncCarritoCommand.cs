@@ -430,7 +430,8 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                         new DetalleServicioConfig(
                             UsuarioCargaId: _currentUserService.UserId,
                             LegacyMappingId: legacyId,
-                            TipoServicioTexto: item.TipoServicio
+                            TipoServicioTexto: item.TipoServicio,
+                            MostrarEnCompromiso: baseService?.MostrarEnCompromiso ?? false
                         ));
 
                     if (_context.DetallesServicioCuenta != null)

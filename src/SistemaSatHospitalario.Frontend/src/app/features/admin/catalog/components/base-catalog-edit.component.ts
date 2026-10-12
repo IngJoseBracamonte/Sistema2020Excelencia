@@ -62,6 +62,7 @@ export abstract class BaseCatalogEditComponent {
   public readonly precioBaseUsd = signal<number>(0);
   public readonly honorarioBase = signal<number>(0);
   public readonly activo = signal<boolean>(true);
+  public readonly mostrarEnCompromiso = signal<boolean>(false);
 
   protected abstract readonly catalogType: CatalogEditorType;
 
@@ -93,6 +94,7 @@ export abstract class BaseCatalogEditComponent {
     this.precioBaseUsd.set(0);
     this.honorarioBase.set(0);
     this.activo.set(true);
+    this.mostrarEnCompromiso.set(false);
     this.errorMessage.set(null);
     this.successMessage.set(null);
     this.currentItem.set(null);
@@ -107,6 +109,7 @@ export abstract class BaseCatalogEditComponent {
     this.precioBaseUsd.set(item.precioBaseUsd ?? item.precioUsd ?? 0);
     this.honorarioBase.set(item.honorarioBase || 0);
     this.activo.set(item.activo ?? true);
+    this.mostrarEnCompromiso.set(item.mostrarEnCompromiso ?? false);
 
     if (item.honorariosMedicos?.length) {
       this.honorariosMedicos.set(item.honorariosMedicos.map((h: any) => ({
@@ -240,6 +243,7 @@ export abstract class BaseCatalogEditComponent {
       honorarioBase: this.honorarioBase(),
       tipo: this.catalogType,
       activo: this.activo(),
+      mostrarEnCompromiso: this.mostrarEnCompromiso(),
       honorariosMedicos: this.honorariosMedicos().map(h => ({
         medicoId: h.medicoId,
         honorario: h.honorarioUsd

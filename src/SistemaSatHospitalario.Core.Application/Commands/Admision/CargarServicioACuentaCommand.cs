@@ -328,7 +328,8 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                     AreaClinicaId: effectiveAreaClinicaId,
                     UsuarioCargaId: _currentUserService.UserId,
                     LegacyMappingId: legacyId,
-                    TipoServicioTexto: tipoServicioEfectivo
+                    TipoServicioTexto: tipoServicioEfectivo,
+                    MostrarEnCompromiso: baseService?.MostrarEnCompromiso ?? false
                 ));
 
             if (_context.DetallesServicioCuenta != null)

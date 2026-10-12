@@ -81,6 +81,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Inventario
                         MontoBaseImponibleUSD = o.MontoBaseImponibleUSD,
                         MontoExentoUSD = o.MontoExentoUSD,
                         MontoIvaUSD = o.MontoIvaUSD,
+                        MontoDescuentoUSD = o.MontoDescuentoUSD,
                         PorcentajeRetencionIva = o.PorcentajeRetencionIva,
                         MontoIvaRetenidoUSD = o.MontoIvaRetenidoUSD,
                         MontoTotalFacturaUSD = o.MontoTotalFacturaUSD,

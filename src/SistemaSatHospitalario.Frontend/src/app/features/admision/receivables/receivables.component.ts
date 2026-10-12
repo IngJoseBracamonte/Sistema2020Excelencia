@@ -21,7 +21,7 @@ import {
   FileText,
   ShieldCheck
 } from 'lucide-angular';
-import { ReceivablesService, PendingAR, SettleARRequest, PaymentItemDto } from '../../../core/services/receivables.service';
+import { ReceivablesService, PendingAR, SettleARRequest, PaymentItemDto, ConceptoFacturadoDto } from '../../../core/services/receivables.service';
 import { FacturacionService } from '../../../core/services/facturacion.service';
 import { SettingsService } from '../../../core/services/settings.service';
 import { CatalogService } from '../../../core/services/catalog.service';
@@ -400,7 +400,7 @@ export class ReceivablesComponent implements OnInit {
       cedulaResponsable: ar.pacienteCedula,
       direccionResponsable: 'No especificada',
       telefonoResponsable: 'No especificado',
-      conceptos: ar.conceptos?.map(c => c.descripcion).join(', ') || 'Servicios Médicos Hospitalarios',
+      conceptos: this.obtenerConceptosCompromiso(ar.conceptos),
       nombrePaciente: ar.pacienteNombre,
       edadPaciente: 0,
       cedulaPaciente: ar.pacienteCedula,
@@ -516,6 +516,17 @@ export class ReceivablesComponent implements OnInit {
     return age;
   }
 
+  private obtenerConceptosCompromiso(conceptos?: ConceptoFacturadoDto[]): string {
+    if (!conceptos || conceptos.length === 0) {
+      return 'Servicios Médicos Hospitalarios';
+    }
+    const marcados = conceptos.filter(c => c.mostrarEnCompromiso);
+    if (marcados.length > 0) {
+      return marcados.map(c => c.descripcion).join(', ');
+    }
+    return conceptos.map(c => c.descripcion).join(', ');
+  }
+
   reimprimirCompromiso(ar: PendingAR) {
     if (ar.tipoIngreso === 'Seguro' || (ar.seguroNombre && ar.seguroNombre !== 'Particular')) {
       this.reimprimirConformidad(ar);
@@ -525,7 +536,7 @@ export class ReceivablesComponent implements OnInit {
     this.isGenerating.set(true);
     this.facturacionService.getGarantiasItems(ar.id).subscribe({
       next: (items: any[]) => {
-        const conceptosStr = ar.conceptos?.map((c: any) => c.descripcion).join(', ') || 'Servicios Médicos Hospitalarios';
+        const conceptosStr = this.obtenerConceptosCompromiso(ar.conceptos);
         const totalItemsVal = items?.reduce((acc: number, curr: any) => acc + (curr.valorEstimado || 0), 0) || 0;
         const descItemsVal = items?.map((i: any) => i.descripcion).join(', ') || '';
 

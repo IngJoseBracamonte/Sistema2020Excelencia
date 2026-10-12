@@ -6,6 +6,7 @@ import { environment } from '../../../environments/environment';
 export interface ConceptoFacturadoDto {
   descripcion: string;
   montoBase: number;
+  mostrarEnCompromiso?: boolean;
 }
 
 export interface PaymentHistoryDto {

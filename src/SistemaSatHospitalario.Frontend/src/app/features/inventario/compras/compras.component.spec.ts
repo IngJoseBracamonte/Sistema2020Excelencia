@@ -809,6 +809,111 @@ describe('ComprasComponent', () => {
         })
       );
     });
+
+    it('debe calcular exactamente la Factura Real Drogueria JOSKAR 00072377 con Descuento Volumen 1%', () => {
+      component.tasaCompra.set(876.80);
+      component.numeroFacturaInput.set('00072377');
+      component.cart.set([
+        {
+          insumoId: 'j-1',
+          codigo: 'CLEO1512',
+          nombre: 'AZOLINA',
+          cantidad: 10,
+          precioCostoUSD: 6.3609,
+          totalUSD: 63.61,
+          precioCostoBs: 5577.35,
+          totalBs: 55773.54,
+          aplicaIva: false,
+          porcentajeIva: 0
+        },
+        {
+          insumoId: 'j-2',
+          codigo: 'CLEO1517',
+          nombre: 'CEFTRIAXONA',
+          cantidad: 100,
+          precioCostoUSD: 1.1592,
+          totalUSD: 115.92,
+          precioCostoBs: 1016.39,
+          totalBs: 101639.39,
+          aplicaIva: false,
+          porcentajeIva: 0
+        },
+        {
+          insumoId: 'j-3',
+          codigo: 'CLEO1530',
+          nombre: 'FLUMACENIL',
+          cantidad: 10,
+          precioCostoUSD: 14.5645,
+          totalUSD: 145.65,
+          precioCostoBs: 12770.17,
+          totalBs: 127701.72,
+          aplicaIva: false,
+          porcentajeIva: 0
+        },
+        {
+          insumoId: 'j-4',
+          codigo: 'CLEO1536',
+          nombre: 'HALOPERIDOL',
+          cantidad: 20,
+          precioCostoUSD: 1.3910,
+          totalUSD: 27.82,
+          precioCostoBs: 1219.66,
+          totalBs: 24393.13,
+          aplicaIva: false,
+          porcentajeIva: 0
+        },
+        {
+          insumoId: 'j-5',
+          codigo: 'CLEO1544',
+          nombre: 'MEROPENEM 1GR',
+          cantidad: 10,
+          precioCostoUSD: 7.4719,
+          totalUSD: 74.72,
+          precioCostoBs: 6551.33,
+          totalBs: 65513.33,
+          aplicaIva: false,
+          porcentajeIva: 0
+        }
+      ]);
+
+      // Sub-Total Bruto antes de descuento
+      expect(component.subtotalBrutoUSD()).toBe(427.72);
+      expect(component.subtotalBrutoBs()).toBe(375021.11);
+
+      // Aplicar Descuento Volumen 1.00%
+      component.onDescuentoPorcentajeChange(1.00);
+
+      // Aserciones en Bolívares (Exactamente como en la factura física de JOSKAR)
+      expect(component.montoDescuentoBs()).toBe(3750.21);
+      expect(component.baseExentaBs()).toBe(371270.90);
+      expect(component.totalIvaBs()).toBe(0.00);
+      expect(component.totalFacturaBs()).toBe(371270.90);
+      expect(component.montoPagarProveedorBs()).toBe(371270.90);
+
+      // Aserciones en Dólares (USD base del sistema)
+      expect(component.montoDescuentoUSD()).toBe(4.28);
+      expect(component.baseExentaUSD()).toBe(423.44);
+      expect(component.totalIvaUSD()).toBe(0.00);
+      expect(component.totalFacturaUSD()).toBe(423.44);
+      expect(component.montoPagarProveedorUSD()).toBe(423.44);
+
+      // Envío de la compra al backend
+      component.submitPurchase();
+
+      expect(mockInventoryService.recordPurchase).toHaveBeenCalledWith(
+        jasmine.objectContaining({
+          numeroFactura: '00072377',
+          tasaCambio: 876.80,
+          porcentajeRetencionIva: 0.00,
+          baseImponibleUSD: 0.00,
+          baseExentaUSD: 423.44,
+          totalIvaUSD: 0.00,
+          totalFacturaUSD: 423.44,
+          montoDescuentoUSD: 4.28,
+          porcentajeDescuento: 1.00
+        })
+      );
+    });
   });
 });
 

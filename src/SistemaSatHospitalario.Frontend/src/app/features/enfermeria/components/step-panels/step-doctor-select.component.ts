@@ -12,16 +12,16 @@ import { AreaClinica } from '../../../../core/services/multi-sede.service';
     <div class="space-y-4">
       <div>
         <label for="selectMedicoFastCharge" class="text-[10px] uppercase font-black tracking-widest text-slate-400 block mb-1">
-          {{ isDoctorRequired ? 'Médico Tratante (Obligatorio)' : 'Médico Tratante (Opcional)' }}
+          {{ isDoctorRequired ? 'Médico Tratante (Obligatorio)' : 'Médico Tratante (Opcional - Para Asignación de Honorario)' }}
         </label>
         <select 
           id="selectMedicoFastCharge"
           aria-label="Médico Tratante"
           [ngModel]="selectedMedicoId"
-          (ngModelChange)="medicoSelected.emit($event)"
+          (ngModelChange)="onMedicoChange($event)"
           class="w-full bg-slate-950/60 border border-slate-700 rounded-lg py-2 px-3 text-xs text-white focus:outline-none focus:border-indigo-500"
         >
-          <option [value]="null">-- Seleccione Médico --</option>
+          <option [ngValue]="null">-- Sin Médico Asignado (Institucional / Clínica) --</option>
           <option *ngFor="let m of medicos" [value]="m.id">{{ m.nombre | uppercase }} - {{ m.especialidad | uppercase }}</option>
         </select>
       </div>
@@ -89,4 +89,9 @@ export class StepDoctorSelectComponent {
   @Output() areaSelected = new EventEmitter<string | null>();
   @Output() precioChange = new EventEmitter<number>();
   @Output() honorarioChange = new EventEmitter<number>();
+
+  onMedicoChange(val: string | null) {
+    const sanitized = (!val || val === 'null' || val.trim() === '') ? null : val;
+    this.medicoSelected.emit(sanitized);
+  }
 }

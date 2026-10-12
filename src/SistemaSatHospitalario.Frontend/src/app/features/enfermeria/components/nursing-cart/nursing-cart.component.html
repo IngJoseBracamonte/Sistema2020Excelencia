@@ -70,10 +70,11 @@
         </div>
       </div>
 
-      <div *ngIf="item.medicoNombre || item.sedeNombre || item.areaClinicaNombre" class="mt-1 flex flex-col gap-0.5 text-[8px] text-slate-500 uppercase font-semibold">
-        <span *ngIf="item.medicoNombre">🩺 Dr. {{ item.medicoNombre }}</span>
-        <span *ngIf="item.sedeNombre">🏢 Sede: {{ item.sedeNombre }}</span>
-        <span *ngIf="!item.sedeNombre && item.areaClinicaNombre">🏢 Area: {{ item.areaClinicaNombre }}</span>
+      <div class="mt-1 flex flex-col gap-0.5 text-[8px] uppercase font-semibold">
+        <span *ngIf="item.medicoNombre" class="text-indigo-300 font-bold">🩺 Dr. {{ item.medicoNombre }}</span>
+        <span *ngIf="!item.medicoNombre && item.classification !== 'Medicamento'" class="text-slate-500 italic">🏛️ Sin Médico (Institucional)</span>
+        <span *ngIf="item.sedeNombre" class="text-slate-500">🏢 Sede: {{ item.sedeNombre }}</span>
+        <span *ngIf="!item.sedeNombre && item.areaClinicaNombre" class="text-slate-500">🏢 Area: {{ item.areaClinicaNombre }}</span>
       </div>
     </div>
   </div>

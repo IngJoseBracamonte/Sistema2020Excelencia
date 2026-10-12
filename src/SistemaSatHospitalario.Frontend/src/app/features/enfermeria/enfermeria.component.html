@@ -1030,6 +1030,7 @@
                             [areasClinicas]="sedesOperativas()" [selectedAreaClinicaId]="selectedSedeId()"
                             [medicos]="medicosFiltrados()" [selectedMedicoId]="selectedMedicoId()"
                             [customPrecio]="customPrecio()" [precioFinalCalculado]="precioFinalCalculado()"
+                            [hasHonorario]="(selectedService()?.honorarioBase ?? 0) > 0"
                             (areaSelected)="onSedeSelected($event)" (medicoSelected)="onMedicoSelected($event)"
                             (precioChange)="customPrecio.set($event)"></app-step-lab-rx-price>
 

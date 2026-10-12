@@ -187,6 +187,8 @@ export interface RecordPurchase {
   baseExentaUSD?: number;
   totalIvaUSD?: number;
   totalFacturaUSD?: number;
+  montoDescuentoUSD?: number;
+  porcentajeDescuento?: number;
   items: PurchaseItem[];
 }
 

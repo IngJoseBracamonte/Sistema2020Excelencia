@@ -564,26 +564,48 @@
             <span class="text-[10px] font-mono text-cyan-300">Tasa Vinculada: {{ tasaCompra() | number:'1.2-4' }} Bs/$</span>
           </div>
 
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
             <div class="bg-white/5 p-2 rounded-xl border border-white/5">
-              <span class="text-[9px] font-bold text-slate-400 block uppercase">Base Gravada</span>
-              <span class="font-black text-white">$ {{ baseImponibleGravadaUSD() | number:'1.2-2' }}</span>
-              <span class="text-[8px] text-slate-400 block font-mono">Bs. {{ baseImponibleBs() | number:'1.2-2' }}</span>
+              <span class="text-[9px] font-bold text-slate-400 block uppercase">Sub-Total Bruto</span>
+              <span class="font-black text-slate-200">$ {{ subtotalBrutoUSD() | number:'1.2-2' }}</span>
+              <span class="text-[8px] text-slate-400 block font-mono">Bs. {{ subtotalBrutoBs() | number:'1.2-2' }}</span>
             </div>
             <div class="bg-white/5 p-2 rounded-xl border border-white/5">
-              <span class="text-[9px] font-bold text-slate-400 block uppercase">Base Exenta</span>
+              <div class="flex items-center justify-between">
+                <span class="text-[9px] font-bold text-amber-400 block uppercase">Desc. Vol. (%)</span>
+                <span *ngIf="descuentoPorcentaje() > 0" class="text-[8px] font-mono text-amber-300 font-bold">-{{ descuentoPorcentaje() }}%</span>
+              </div>
+              <div class="flex items-center gap-1 mt-0.5">
+                <input 
+                  type="number" 
+                  step="0.01" 
+                  min="0" 
+                  max="100"
+                  [ngModel]="descuentoPorcentaje()" 
+                  (ngModelChange)="onDescuentoPorcentajeChange($event)"
+                  aria-label="Porcentaje de Descuento por Volumen"
+                  class="w-14 bg-black/60 border border-white/10 rounded px-1.5 py-0.5 text-xs text-amber-300 font-mono font-bold focus:border-amber-400 focus:outline-none" 
+                  placeholder="0" />
+                <span class="text-[10px] text-slate-400 font-mono">%</span>
+              </div>
+              <div class="text-[8px] text-amber-400/80 font-mono mt-0.5">
+                -${{ montoDescuentoUSD() | number:'1.2-2' }} (Bs. {{ montoDescuentoBs() | number:'1.2-2' }})
+              </div>
+            </div>
+            <div class="bg-white/5 p-2 rounded-xl border border-white/5">
+              <span class="text-[9px] font-bold text-slate-400 block uppercase">Base Exenta Neta</span>
               <span class="font-black text-white">$ {{ baseExentaUSD() | number:'1.2-2' }}</span>
               <span class="text-[8px] text-slate-400 block font-mono">Bs. {{ baseExentaBs() | number:'1.2-2' }}</span>
             </div>
             <div class="bg-white/5 p-2 rounded-xl border border-white/5">
-              <span class="text-[9px] font-bold text-slate-400 block uppercase">Impuesto IVA</span>
-              <span class="font-black text-cyan-400">$ {{ totalIvaUSD() | number:'1.2-2' }}</span>
-              <span class="text-[8px] text-slate-400 block font-mono">Bs. {{ totalIvaBs() | number:'1.2-2' }}</span>
+              <span class="text-[9px] font-bold text-slate-400 block uppercase">Base Gravada / IVA</span>
+              <span class="font-black text-white">$ {{ baseImponibleGravadaUSD() | number:'1.2-2' }}</span>
+              <span class="text-[8px] text-cyan-400 block font-mono">IVA: ${{ totalIvaUSD() | number:'1.2-2' }}</span>
             </div>
-            <div class="bg-white/5 p-2 rounded-xl border border-white/5">
-              <span class="text-[9px] font-bold text-slate-400 block uppercase">Total Factura (Venta)</span>
-              <span class="font-black text-white">$ {{ totalFacturaUSD() | number:'1.2-2' }}</span>
-              <span class="text-[8px] text-slate-400 block font-mono">Bs. {{ totalFacturaBs() | number:'1.2-2' }}</span>
+            <div class="bg-emerald-500/10 p-2 rounded-xl border border-emerald-500/20 col-span-2 sm:col-span-1">
+              <span class="text-[9px] font-bold text-emerald-400 block uppercase">Total Factura (Venta)</span>
+              <span class="font-black text-emerald-300 text-sm">$ {{ totalFacturaUSD() | number:'1.2-2' }}</span>
+              <span class="text-[8px] text-emerald-400/80 block font-mono">Bs. {{ totalFacturaBs() | number:'1.2-2' }}</span>
             </div>
           </div>
 

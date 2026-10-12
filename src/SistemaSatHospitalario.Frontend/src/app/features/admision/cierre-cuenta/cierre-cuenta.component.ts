@@ -1639,9 +1639,15 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
   }
 
   public onMedicoSelected(medicoId: string | null): void {
-    this.selectedMedicoId.set(medicoId);
-    if (!medicoId) return;
-    const doctor = this.medicos().find(m => m.id === medicoId);
+    const sanitized = (!medicoId || medicoId === 'null' || medicoId.trim() === '') ? null : medicoId;
+    this.selectedMedicoId.set(sanitized);
+    if (!sanitized) {
+      // Sin médico: mantener el honorario base configurado del servicio o 0
+      const service = this.selectedService();
+      this.customHonorario.set(service?.honorarioBase ?? 0);
+      return;
+    }
+    const doctor = this.medicos().find(m => m.id === sanitized);
     if (doctor) {
       const service = this.selectedService();
       const doctorHonorary = doctor.honorarioBase ?? (service?.honorarioBase ?? 0);
@@ -1814,9 +1820,9 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
         honorario: item.honorario,
         cantidad: item.cantidad,
         tipoServicio: item.classification === ITEM_CLASSIFICATIONS.CONSULTA ? 'Medico' : item.classification,
-        medicoId: item.medicoId,
-        horaCita: item.medicoId ? new Date().toISOString() : undefined,
-        areaClinicaId: item.areaClinicaId,
+        medicoId: item.medicoId || null,
+        horaCita: item.medicoId ? new Date().toISOString() : null,
+        areaClinicaId: item.areaClinicaId || null,
         usuarioCarga: this.authService.currentUser()?.username || 'admin'
       }))
     };

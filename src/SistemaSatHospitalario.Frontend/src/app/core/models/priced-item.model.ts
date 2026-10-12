@@ -24,6 +24,7 @@ export abstract class BasePricedItem {
   sugerenciasIds?: string[];
   honorariosMedicos?: { medicoId: string; medicoNombre?: string; honorario: number }[];
   recetaInsumos?: { insumoId: string; cantidad: number; unidadMedidaConsumo: string }[];
+  mostrarEnCompromiso?: boolean;
 
   // Campos generales de precio base
   precioBaseUsd?: number;
@@ -81,6 +82,7 @@ export abstract class BasePricedItem {
   get ProtocoloTecnico(): string | undefined { return this.protocoloTecnico; }
   get RequiereInforme(): boolean | undefined { return this.requiereInforme; }
   get MedicoInterpreteId(): string | undefined { return this.medicoInterpreteId; }
+  get MostrarEnCompromiso(): boolean | undefined { return this.mostrarEnCompromiso; }
 
   constructor(data: any) {
     if (!data) data = {};
@@ -96,6 +98,7 @@ export abstract class BasePricedItem {
     this.categoryId = data.categoryId ?? data.CategoryId ?? 0;
     this.esLegacy = data.esLegacy ?? data.EsLegacy ?? false;
     this.activo = data.activo ?? data.Activo ?? true;
+    this.mostrarEnCompromiso = data.mostrarEnCompromiso ?? data.MostrarEnCompromiso ?? false;
     this.honorarioBase = data.honorarioBase ?? data.HonorarioBase ?? 0;
     this.requiereInventario = data.requiereInventario ?? data.RequiereInventario ?? false;
     this.servicioInformeId = data.servicioInformeId ?? data.ServicioInformeId;

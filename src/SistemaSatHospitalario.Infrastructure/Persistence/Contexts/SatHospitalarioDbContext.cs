@@ -2513,6 +2513,7 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Contexts
                 entity.Property(o => o.MontoBaseImponibleUSD).IsRequired().HasPrecision(18, 2).HasDefaultValue(0m);
                 entity.Property(o => o.MontoExentoUSD).IsRequired().HasPrecision(18, 2).HasDefaultValue(0m);
                 entity.Property(o => o.MontoIvaUSD).IsRequired().HasPrecision(18, 2).HasDefaultValue(0m);
+                entity.Property(o => o.MontoDescuentoUSD).IsRequired().HasPrecision(18, 2).HasDefaultValue(0m);
                 entity.Property(o => o.PorcentajeRetencionIva).IsRequired().HasPrecision(5, 2).HasDefaultValue(0m);
                 entity.Property(o => o.MontoIvaRetenidoUSD).IsRequired().HasPrecision(18, 2).HasDefaultValue(0m);
                 entity.Property(o => o.MontoTotalFacturaUSD).IsRequired().HasPrecision(18, 2).HasDefaultValue(0m);

@@ -24,6 +24,7 @@ export interface CatalogItemPayload {
   sugerenciasIds: string[];
   requiereInventario: boolean;
   recetaInsumos: { insumoId: string; cantidad: number; unidadMedidaConsumo: string }[];
+  mostrarEnCompromiso?: boolean;
   [key: string]: any;
 }
 
@@ -36,6 +37,7 @@ export function formatAndSanitizeCatalogItem(raw: {
   honorarioBase?: number;
   tipo?: string;
   activo?: boolean;
+  mostrarEnCompromiso?: boolean;
   honorariosMedicos?: any[];
   sugerenciasIds?: string[];
   bomLines?: any[];
@@ -50,6 +52,7 @@ export function formatAndSanitizeCatalogItem(raw: {
     honorarioBase: Math.max(0, Number(raw.honorarioBase ?? 0) || 0),
     tipo: (raw.tipo as CatalogEditorType) || defaultTipo,
     activo: raw.activo ?? true,
+    mostrarEnCompromiso: Boolean(raw.mostrarEnCompromiso),
     honorariosMedicos: (raw.honorariosMedicos || []).map((h: any) => ({
       medicoId: h.medicoId,
       honorario: Math.max(0, Number(h.honorario ?? h.honorarioUsd ?? 0) || 0)

@@ -103,6 +103,9 @@ export class ComprasComponent implements OnInit {
   // Retención de IVA (SENIAT): 0% (Completo), 75% (General SENIAT), 100% (Total SENIAT)
   public retencionIvaPorcentaje = signal<number>(75);
   
+  // Descuento por Volumen (%)
+  public descuentoPorcentaje = signal<number>(0);
+
   // Carrito de Compras
   public cart = signal<CartItem[]>([]);
   public isSubmitting = signal<boolean>(false);
@@ -240,28 +243,63 @@ export class ComprasComponent implements OnInit {
     return this.redondearCuatroDecimales(this.calculatedTotalCost() / packages);
   });
 
-  // Equivalentes en Bolívares (Bs.) acumulados con precisión directa desde cada renglón
-  public baseImponibleBs = computed(() => {
+  // Subtotales brutos sin descuento
+  public subtotalBrutoUSD = computed(() => {
     return this.redondearDosDecimales(
-      this.cart().filter(i => i.aplicaIva).reduce((sum, item) => sum + item.totalBs, 0)
+      this.cart().reduce((sum, item) => sum + item.totalUSD, 0)
     );
   });
 
-  public baseExentaBs = computed(() => {
+  public subtotalBrutoBs = computed(() => {
     return this.redondearDosDecimales(
-      this.cart().filter(i => !i.aplicaIva).reduce((sum, item) => sum + item.totalBs, 0)
+      this.cart().reduce((sum, item) => sum + item.totalBs, 0)
     );
+  });
+
+  public montoDescuentoBs = computed(() => {
+    const pct = this.descuentoPorcentaje();
+    if (pct <= 0) return 0;
+    return this.redondearDosDecimales(this.subtotalBrutoBs() * (pct / 100));
+  });
+
+  public montoDescuentoUSD = computed(() => {
+    const pct = this.descuentoPorcentaje();
+    if (pct <= 0) return 0;
+    const tasa = this.tasaCompra() > 0 ? this.tasaCompra() : 1;
+    const tieneItemsBs = this.cart().some(i => i.totalBs > 0);
+    if (tieneItemsBs && tasa > 1) {
+      return this.redondearDosDecimales(this.montoDescuentoBs() / tasa);
+    }
+    return this.redondearDosDecimales(this.subtotalBrutoUSD() * (pct / 100));
+  });
+
+  // Equivalentes en Bolívares (Bs.) acumulados con precisión directa desde cada renglón
+  public baseImponibleBs = computed(() => {
+    const raw = this.cart().filter(i => i.aplicaIva).reduce((sum, item) => sum + item.totalBs, 0);
+    const subtotal = this.subtotalBrutoBs();
+    if (subtotal <= 0 || this.descuentoPorcentaje() <= 0) return this.redondearDosDecimales(raw);
+    const descGravado = this.montoDescuentoBs() * (raw / subtotal);
+    return this.redondearDosDecimales(Math.max(0, raw - descGravado));
+  });
+
+  public baseExentaBs = computed(() => {
+    const raw = this.cart().filter(i => !i.aplicaIva).reduce((sum, item) => sum + item.totalBs, 0);
+    const subtotal = this.subtotalBrutoBs();
+    if (subtotal <= 0 || this.descuentoPorcentaje() <= 0) return this.redondearDosDecimales(raw);
+    const descExento = this.montoDescuentoBs() * (raw / subtotal);
+    return this.redondearDosDecimales(Math.max(0, raw - descExento));
   });
 
   public totalIvaBs = computed(() => {
     const gravados = this.cart().filter(i => i.aplicaIva);
     if (gravados.length === 0) return 0;
-    // Cálculo tributario SENIAT por alícuota sobre base imponible
+    // Cálculo tributario SENIAT por alícuota sobre base imponible neta
     const porcentajes = Array.from(new Set(gravados.map(i => i.porcentajeIva)));
     let total = 0;
     for (const pct of porcentajes) {
       const baseAlicuota = gravados.filter(i => i.porcentajeIva === pct).reduce((sum, item) => sum + item.totalBs, 0);
-      total += this.redondearDosDecimales(baseAlicuota * (pct / 100));
+      const ratio = this.subtotalBrutoBs() > 0 && this.descuentoPorcentaje() > 0 ? (1 - (this.descuentoPorcentaje() / 100)) : 1;
+      total += this.redondearDosDecimales((baseAlicuota * ratio) * (pct / 100));
     }
     return this.redondearDosDecimales(total);
   });
@@ -296,9 +334,11 @@ export class ComprasComponent implements OnInit {
     if (tieneItemsBs && tasa > 1) {
       return this.redondearDosDecimales(this.baseImponibleBs() / tasa);
     }
-    return this.redondearDosDecimales(
-      this.cart().filter(i => i.aplicaIva).reduce((sum, item) => sum + item.totalUSD, 0)
-    );
+    const raw = this.cart().filter(i => i.aplicaIva).reduce((sum, item) => sum + item.totalUSD, 0);
+    const subtotal = this.subtotalBrutoUSD();
+    if (subtotal <= 0 || this.descuentoPorcentaje() <= 0) return this.redondearDosDecimales(raw);
+    const descGravado = this.montoDescuentoUSD() * (raw / subtotal);
+    return this.redondearDosDecimales(Math.max(0, raw - descGravado));
   });
 
   public baseExentaUSD = computed(() => {
@@ -307,9 +347,11 @@ export class ComprasComponent implements OnInit {
     if (tieneItemsBs && tasa > 1) {
       return this.redondearDosDecimales(this.baseExentaBs() / tasa);
     }
-    return this.redondearDosDecimales(
-      this.cart().filter(i => !i.aplicaIva).reduce((sum, item) => sum + item.totalUSD, 0)
-    );
+    const raw = this.cart().filter(i => !i.aplicaIva).reduce((sum, item) => sum + item.totalUSD, 0);
+    const subtotal = this.subtotalBrutoUSD();
+    if (subtotal <= 0 || this.descuentoPorcentaje() <= 0) return this.redondearDosDecimales(raw);
+    const descExento = this.montoDescuentoUSD() * (raw / subtotal);
+    return this.redondearDosDecimales(Math.max(0, raw - descExento));
   });
 
   public totalIvaUSD = computed(() => {
@@ -787,6 +829,11 @@ export class ComprasComponent implements OnInit {
     }
   }
 
+  public onDescuentoPorcentajeChange(val: any): void {
+    const parsed = this.parseNumeric(val);
+    this.descuentoPorcentaje.set(Math.max(0, Math.min(100, parsed)));
+  }
+
   submitPurchase() {
     if (this.cart().length === 0) {
       this.showError('El carrito de recepción de compras está vacío.');
@@ -805,6 +852,8 @@ export class ComprasComponent implements OnInit {
       baseExentaUSD: this.baseExentaUSD(),
       totalIvaUSD: this.totalIvaUSD(),
       totalFacturaUSD: this.totalFacturaUSD(),
+      montoDescuentoUSD: this.montoDescuentoUSD(),
+      porcentajeDescuento: this.descuentoPorcentaje(),
       items: this.cart().map(i => ({
         insumoId: i.insumoId,
         cantidad: i.cantidad,
@@ -824,6 +873,7 @@ export class ComprasComponent implements OnInit {
         this.clearSelectedProveedor();
         this.numeroFacturaInput.set('');
         this.retencionIvaPorcentaje.set(75);
+        this.descuentoPorcentaje.set(0);
         this.isSubmitting.set(false);
         this.loadInsumos();
         this.cargarOrdenes();

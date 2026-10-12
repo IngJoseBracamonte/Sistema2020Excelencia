@@ -61,14 +61,18 @@
                 <span class="block text-xs font-medium text-slate-400 mb-1.5">Honorario Radiólogo USD</span>
                 <input aria-label="0.00" type="number" step="0.01" min="0" [ngModel]="honorarioBase()" (ngModelChange)="honorarioBase.set($event)" class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-slate-100 placeholder-slate-500 focus:border-violet-500 focus:ring-1 focus:ring-violet-500 transition" placeholder="0.00" />
               </div>
-              <div class="flex items-end gap-6 md:col-span-2">
+              <div class="flex items-end gap-6 md:col-span-2 flex-wrap">
                 <div class="flex items-center gap-2">
-                  <input aria-label="Activo()" type="checkbox" id="activo-tomo" [ngModel]="activo()" (ngModelChange)="activo.set($event)" class="w-4 h-4 rounded border-slate-600 text-violet-500 focus:ring-violet-500 bg-slate-900 border-slate-700" />
+                  <input aria-label="Activo" type="checkbox" id="activo-tomo" [ngModel]="activo()" (ngModelChange)="activo.set($event)" class="w-4 h-4 rounded border-slate-600 text-violet-500 focus:ring-violet-500 bg-slate-900 border-slate-700" />
                   <label for="activo-tomo" class="text-sm text-slate-300 cursor-pointer">Activo</label>
                 </div>
                 <div class="flex items-center gap-2">
                   <input aria-label="RequiereContraste()" type="checkbox" id="contraste-tomo" [ngModel]="requiereContraste()" (ngModelChange)="requiereContraste.set($event)" class="w-4 h-4 rounded border-slate-600 text-violet-500 focus:ring-violet-500 bg-slate-900 border-slate-700" />
                   <label for="contraste-tomo" class="text-sm text-slate-300 cursor-pointer">Requiere Contraste</label>
+                </div>
+                <div class="flex items-center gap-2">
+                  <input aria-label="Mostrar en Compromiso de Pago (Reporte Legal)" type="checkbox" id="mostrar-compromiso-tomo" [ngModel]="mostrarEnCompromiso()" (ngModelChange)="mostrarEnCompromiso.set($event)" class="w-4 h-4 rounded border-slate-600 text-violet-500 focus:ring-violet-500 bg-slate-900 border-slate-700" />
+                  <label for="mostrar-compromiso-tomo" class="text-sm text-slate-300 cursor-pointer">Mostrar en Compromiso de Pago (Reporte Legal)</label>
                 </div>
               </div>
             </div>

@@ -20,6 +20,7 @@ public class OrdenCompraInventario
     public decimal MontoBaseImponibleUSD { get; private set; }
     public decimal MontoExentoUSD { get; private set; }
     public decimal MontoIvaUSD { get; private set; }
+    public decimal MontoDescuentoUSD { get; private set; }
     public decimal PorcentajeRetencionIva { get; private set; } // 0, 75 o 100
     public decimal MontoIvaRetenidoUSD { get; private set; }
     public decimal MontoTotalFacturaUSD { get; private set; }
@@ -55,6 +56,7 @@ public class OrdenCompraInventario
         MontoBaseImponibleUSD = MontoTotalFacturaUSD;
         MontoExentoUSD = 0m;
         MontoIvaUSD = 0m;
+        MontoDescuentoUSD = 0m;
         PorcentajeRetencionIva = 0m;
         MontoIvaRetenidoUSD = 0m;
         MontoTotalUSD = MontoTotalFacturaUSD;
@@ -77,6 +79,7 @@ public class OrdenCompraInventario
         if (desglose.MontoBaseImponibleUSD < 0) throw new ArgumentOutOfRangeException(nameof(desglose), "La base imponible no puede ser negativa.");
         if (desglose.MontoExentoUSD < 0) throw new ArgumentOutOfRangeException(nameof(desglose), "El monto exento no puede ser negativo.");
         if (desglose.MontoIvaUSD < 0) throw new ArgumentOutOfRangeException(nameof(desglose), "El monto de IVA no puede ser negativo.");
+        if (desglose.MontoDescuentoUSD < 0) throw new ArgumentOutOfRangeException(nameof(desglose), "El monto de descuento no puede ser negativo.");
         if (desglose.PorcentajeRetencionIva < 0 || desglose.PorcentajeRetencionIva > 100) 
             throw new ArgumentOutOfRangeException(nameof(desglose), "El porcentaje de retención debe estar entre 0 y 100.");
 
@@ -91,6 +94,7 @@ public class OrdenCompraInventario
         MontoBaseImponibleUSD = Math.Round(desglose.MontoBaseImponibleUSD, 2);
         MontoExentoUSD = Math.Round(desglose.MontoExentoUSD, 2);
         MontoIvaUSD = Math.Round(desglose.MontoIvaUSD, 2);
+        MontoDescuentoUSD = Math.Round(desglose.MontoDescuentoUSD, 2);
         PorcentajeRetencionIva = Math.Round(desglose.PorcentajeRetencionIva, 2);
         MontoIvaRetenidoUSD = Math.Round(MontoIvaUSD * (PorcentajeRetencionIva / 100m), 2);
         MontoTotalFacturaUSD = totalFactura;
@@ -152,5 +156,6 @@ public record DesgloseTributario(
     decimal MontoBaseImponibleUSD,
     decimal MontoExentoUSD,
     decimal MontoIvaUSD,
-    decimal PorcentajeRetencionIva
+    decimal PorcentajeRetencionIva,
+    decimal MontoDescuentoUSD = 0m
 );

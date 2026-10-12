@@ -27,8 +27,10 @@ import { LucideAngularModule, Sparkles, CheckCircle } from 'lucide-angular';
             <span class="font-bold text-indigo-400">{{ quantity }} {{ unitLabel }}</span>
           </ng-container>
 
-          <span *ngIf="medicoNombre" class="text-slate-500">Médico Tratante:</span>
-          <span *ngIf="medicoNombre" class="font-bold text-slate-200 truncate">{{ medicoNombre }}</span>
+          <span class="text-slate-500">Médico Responsable:</span>
+          <span class="font-bold truncate" [ngClass]="medicoNombre ? 'text-slate-200' : 'text-slate-400 italic'">
+            {{ medicoNombre ? ('Dr. ' + medicoNombre) : 'Sin Médico (Institucional / Clínica)' }}
+          </span>
 
           <span *ngIf="areaClinicaNombre" class="text-slate-500">Área Destino:</span>
           <span *ngIf="areaClinicaNombre" class="font-bold text-slate-200 truncate">{{ areaClinicaNombre }}</span>

@@ -193,6 +193,12 @@
                                     class="px-2 py-0.5 bg-rose-500/10 border border-rose-500/30 text-rose-400 text-[8px] font-black rounded-lg uppercase tracking-widest">
                                     DESACTIVADO
                                 </span>
+                                <span *ngIf="s.mostrarEnCompromiso"
+                                    title="Incluido en reporte legal de Compromiso de Pago"
+                                    class="px-2 py-0.5 bg-blue-500/10 border border-blue-500/30 text-blue-400 text-[8px] font-black rounded-lg uppercase tracking-widest inline-flex items-center gap-1">
+                                    <lucide-icon [img]="icons.FileText" class="w-2.5 h-2.5"></lucide-icon>
+                                    COMPROMISO
+                                </span>
                             </div>
                         </td>
 
