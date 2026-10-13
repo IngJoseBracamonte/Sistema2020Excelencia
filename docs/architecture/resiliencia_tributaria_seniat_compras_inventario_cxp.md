@@ -106,7 +106,14 @@ Las droguerías farmacéuticas aplican descuentos globales comerciales a pie de 
 | **Total Factura (Venta) ($ USD)** | 423,44 $ | 423,44 $ | Exacto (0.00 diff) |
 | **Saldo Neto Proveedor CxP ($ USD)** | 423,44 $ | 423,44 $ | Exacto (0.00 diff) |
 
-### Reglas de Persistencia:
+### Reglas de Persistencia y Modalidades de Descuento:
 1. `OrdenCompraInventario.MontoDescuentoUSD` almacena el descuento comercial concedido por el proveedor.
 2. `MontoExentoUSD` y `MontoBaseImponibleUSD` se almacenan netos del descuento conforme al Libro de Compras SENIAT.
 3. El total de la factura y la cuenta por pagar reflejan el total real neto ($423,44), eliminando cobros indebidos al hospital.
+
+### Modalidades de Entrada Soportadas en Frontend:
+- **📊 Modo Porcentaje (`%`):** Calcula automáticamente el equivalente exacto en Bs. y USD ($) sobre el subtotal bruto.
+- **🇻🇪 Modo Monto en Bolívares (`Bs.`):** Permite ingresar directamente el monto de descuento impreso en la factura en Bs. (ej. 3.750,21 Bs.), deduciéndolo de la base exenta/imponible y convirtiéndolo a USD por tasa vinculada.
+- **💵 Modo Monto en Dólares (`$ USD`):** Permite ingresar el monto exacto en USD (ej. $4,28 o $4,29) garantizando correspondencia con el renglón impreso en la factura física de la droguería.
+- **🏷️ Descuento por Renglón Opcional:** En el formulario de incorporación de insumos se incluye un campo opcional `% Desc. Renglón` que descuenta del costo unitario / total el porcentaje comercial (DC, PP, DP) sobre el PVP antes de agregarlo al carrito.
+
