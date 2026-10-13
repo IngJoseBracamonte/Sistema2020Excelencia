@@ -170,4 +170,52 @@ describe('BillingCartComponent', () => {
       expect(component.tempHonorary()).toBe(0);
     });
   });
+
+  describe('Regla Clínica: Condicionalidad de Requiere Informe', () => {
+    it('NO debe marcar itemRequiereInforme si el informe médico especializado no está en el carrito/cuenta', () => {
+      const rxItem = {
+        _index: 0,
+        _isBackend: false,
+        descripcion: 'RADIOGRAFÍA TÓRAX',
+        tipoServicioId: 3,
+        isImagingStudy: true,
+        requiereInforme: false
+      };
+      expect(component.hasInformeInCart()).toBeFalse();
+      expect(component.itemRequiereInforme(rxItem)).toBeFalse();
+    });
+
+    it('SÍ debe marcar itemRequiereInforme si el informe médico especializado fue ingresado al carrito/cuenta', () => {
+      const rxItem = {
+        _index: 0,
+        _isBackend: false,
+        descripcion: 'RADIOGRAFÍA TÓRAX',
+        tipoServicioId: 3,
+        isImagingStudy: true,
+        requiereInforme: true
+      };
+      const informeItem = {
+        _index: 1,
+        _isBackend: false,
+        descripcion: 'INFORME MÉDICO ESPECIALIZADO',
+        tipoServicioId: 6,
+        esServicioInforme: true
+      };
+      mockBillingFacade.serviciosCargados.set([rxItem, informeItem]);
+      expect(component.hasInformeInCart()).toBeTrue();
+      expect(component.itemRequiereInforme(rxItem)).toBeTrue();
+    });
+
+    it('NUNCA debe marcar itemRequiereInforme para el propio informe médico', () => {
+      const informeItem = {
+        _index: 0,
+        _isBackend: false,
+        descripcion: 'INFORME MÉDICO ESPECIALIZADO',
+        tipoServicioId: 6,
+        esServicioInforme: true
+      };
+      mockBillingFacade.serviciosCargados.set([informeItem]);
+      expect(component.itemRequiereInforme(informeItem)).toBeFalse();
+    });
+  });
 });

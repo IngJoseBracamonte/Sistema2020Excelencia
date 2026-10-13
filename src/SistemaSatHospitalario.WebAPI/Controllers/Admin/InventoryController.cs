@@ -947,13 +947,16 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
                 var costoUnitBs = Math.Round(item.PrecioCostoUSD * tasa, 2, MidpointRounding.AwayFromZero);
                 var descTasa = tasa > 1m ? $" (Bs. {costoUnitBs:N2} @ Tasa: {tasa:N4} Bs/$)" : "";
                 var itemMedidaEnum = (UnidadMedidaEnum)(insumo.UnidadMedidaNav != null ? insumo.UnidadMedidaNav.Id : insumo.UnidadMedidaId);
+                var currentUserId = (_currentUserService.UserId.HasValue && _currentUserService.UserId.Value != Guid.Empty)
+                    ? _currentUserService.UserId
+                    : null;
                 var mov = new MovimientoInsumo(
                     item.InsumoId,
                     principalSedeId,
                     TipoMovimientoInsumo.Ingreso,
                     new MovimientoCantidades(item.Cantidad, itemMedidaEnum),
                     $"Compra de insumos registrada a costo unitario ${item.PrecioCostoUSD} USD{descTasa}.{descPres}{descIva} Prov: {dto.ProveedorNombre ?? "General"}",
-                    _currentUserService.UserId
+                    currentUserId
                 );
                 _context.MovimientosInsumo.Add(mov);
             }
@@ -1035,20 +1038,77 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
             var descDesc = descuento > 0 ? $" Descuento volumen: ${descuento:N2} USD." : "";
             var obs = $"Ingreso de compra registrado por {_currentUserService.UserId}.{descDesc} Retención IVA: {retencion}%. Tasa vinculada: {tasa:N4} Bs/$. Total Factura: Bs. {totalFacturaBs:N2} (${totalFacturaUSD:N2} USD). Neto por pagar: Bs. {netoPagarBs:N2} (${netoPagarUSD:N2} USD).";
 
+            Guid? proveedorIdValido = null;
+            if (dto.ProveedorId.HasValue && dto.ProveedorId.Value != Guid.Empty)
+            {
+                try
+                {
+                    if (_context.Proveedores != null && await _context.Proveedores.AnyAsync(p => p.Id == dto.ProveedorId.Value, ct))
+                    {
+                        proveedorIdValido = dto.ProveedorId.Value;
+                    }
+                    else if (_context.Proveedores == null)
+                    {
+                        proveedorIdValido = dto.ProveedorId.Value;
+                    }
+                }
+                catch
+                {
+                    proveedorIdValido = dto.ProveedorId.Value;
+                }
+            }
+
             var ordenCompra = new OrdenCompraInventario(
                 numFact,
                 DateTime.Now,
                 desglose,
-                dto.ProveedorId,
+                proveedorIdValido,
                 obs,
                 tasaCambio: tasa
             );
             _context.OrdenesCompraInventario.Add(ordenCompra);
 
-            // Persistencia Atómica Única: Stock, Movimientos de Insumo y Cuenta por Pagar confirmados juntos
-            await _context.SaveChangesAsync(ct);
+            // Persistencia Atómica Única con resiliencia ante bases de datos sin migración de columna MontoDescuentoUSD
+            try
+            {
+                await EnsureMontoDescuentoColumnAsync(ct);
+                await _context.SaveChangesAsync(ct);
+            }
+            catch (DbUpdateException ex) when (ex.InnerException?.Message.Contains("MontoDescuentoUSD", StringComparison.OrdinalIgnoreCase) == true)
+            {
+                _logger.LogWarning(ex, "Columna MontoDescuentoUSD ausente en BD MySQL. Aplicando remediación DDL automática...");
+                _montoDescuentoColumnEnsured = false;
+                await EnsureMontoDescuentoColumnAsync(ct);
+                await _context.SaveChangesAsync(ct);
+            }
 
             return Ok(new { Success = true });
+        }
+
+        private static bool _montoDescuentoColumnEnsured = false;
+        private async Task EnsureMontoDescuentoColumnAsync(CancellationToken ct)
+        {
+            if (_montoDescuentoColumnEnsured) return;
+            try
+            {
+                await _context.Database.ExecuteSqlRawAsync(@"
+                    SET @col_desc_orden = (SELECT COUNT(*) FROM information_schema.COLUMNS 
+                        WHERE TABLE_SCHEMA = DATABASE() 
+                        AND TABLE_NAME = 'OrdenesCompraInventario' 
+                        AND COLUMN_NAME = 'MontoDescuentoUSD');
+                    SET @sql_desc_orden = IF(@col_desc_orden = 0, 
+                        'ALTER TABLE OrdenesCompraInventario ADD COLUMN MontoDescuentoUSD decimal(18,2) NOT NULL DEFAULT 0.00;', 
+                        'SELECT 1;');
+                    PREPARE stmt_desc_orden FROM @sql_desc_orden;
+                    EXECUTE stmt_desc_orden;
+                    DEALLOCATE PREPARE stmt_desc_orden;
+                ", ct);
+                _montoDescuentoColumnEnsured = true;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Aviso durante la verificación resiliente de MontoDescuentoUSD en OrdenesCompraInventario.");
+            }
         }
 
         [HttpGet("proveedores")]

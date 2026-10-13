@@ -4,7 +4,7 @@ import { LucideAngularModule, User, Edit3, Check, X, ShieldCheck, Slash, Trash2,
 import { FormsModule } from '@angular/forms';
 import { BillingFacadeService } from '../../../../../core/services/billing-facade.service';
 import { CurrencyBsPipe } from '../../../../../shared/pipes/currency-bs.pipe';
-import { esEstudioTecnico } from '../../../../../core/utils/servicio-informe.resolver';
+import { esEstudioTecnico, esServicioInforme, hayInformeEnCuenta } from '../../../../../core/utils/servicio-informe.resolver';
 
 import { formatHoraRango } from '../../../../../core/utils/date-time.util';
 import { resolveItemPriceBs, resolveItemPriceUsd } from '../../../../../core/utils/currency.util';
@@ -75,6 +75,21 @@ export class BillingCartComponent {
       return !!s.isImagingStudy;
     }
     return esEstudioTecnico(s.tipoServicioId, s.servicioInformeId);
+  }
+
+  public hasInformeInCart = computed(() => {
+    return hayInformeEnCuenta(this.serviciosCargados());
+  });
+
+  public itemRequiereInforme(s: any): boolean {
+    if (esServicioInforme(s)) {
+      return false;
+    }
+    // Regla Clínica: El requiere informe es SOLO si ingresan el Informe Médico Especializado
+    if (!this.hasInformeInCart()) {
+      return false;
+    }
+    return !!s.requiereInforme || this.isImagingStudyItem(s);
   }
 
   public getItemBasePriceUsd(s: any): number {

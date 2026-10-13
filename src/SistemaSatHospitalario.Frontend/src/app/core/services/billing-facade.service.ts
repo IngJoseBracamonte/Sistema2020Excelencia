@@ -284,8 +284,8 @@ export class BillingFacadeService {
         // Sanitización anti-NaN/Infinity: si el resultado no es un número finito, usar 0
         const normalizedPrice = Number.isFinite(rawPrice) ? rawPrice : 0;
 
-        const { isImaging, reqInforme, interprete } = resolverDetallesInformeServicio(s, informeItem?.medicoId || s.medicoId);
-        const resolvedReqInf = s.requiereInforme ?? (isImaging && hasInformeInCart ? true : reqInforme);
+        const { isImaging, reqInforme, interprete } = resolverDetallesInformeServicio(s, informeItem?.medicoId || s.medicoId, hasInformeInCart);
+        const resolvedReqInf = isImaging ? hasInformeInCart : (s.requiereInforme ?? reqInforme);
         const resolvedInterprete = s.medicoInterpreteId || (isImaging && informeItem?.medicoId ? informeItem.medicoId : interprete);
 
         return {

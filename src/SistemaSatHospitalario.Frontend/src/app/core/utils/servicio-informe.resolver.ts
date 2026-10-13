@@ -29,6 +29,14 @@ export function permiteRepeticionEnCarrito(s: { tipoServicioId?: number; esServi
   return esServicioInforme(s);
 }
 
+/**
+ * Verifica si en un conjunto de servicios existe al menos uno clasificado como Informe Médico Especializado.
+ */
+export function hayInformeEnCuenta(items?: Array<{ tipoServicioId?: number; esServicioInforme?: boolean; tipo?: string; codigo?: string; descripcion?: string }>): boolean {
+  if (!items || items.length === 0) return false;
+  return items.some(it => esServicioInforme(it));
+}
+
 export interface ServicioInformeResoluble {
   tipoServicioId?: number;
   servicioInformeId?: string;
@@ -39,17 +47,23 @@ export interface ServicioInformeResoluble {
 
 /**
  * Resuelve los flags y parámetros de informe según la clasificación relacional TipoServicioEnum.
+ * Regla Clínica: Los estudios de imagenología (RX/Tomo) SOLO requieren informe si se ingresa el Informe Médico Especializado a la cuenta.
  */
 export function resolverDetallesInformeServicio(
   s: ServicioInformeResoluble,
-  medicoSeleccionadoId?: string | null
+  medicoSeleccionadoId?: string | null,
+  tieneInformeEnCuenta: boolean = false
 ): { isImaging: boolean; reqInforme: boolean | undefined; interprete: string | undefined } {
   const isImaging = esEstudioTecnico(s.tipoServicioId, s.servicioInformeId);
   const esInforme = s.tipoServicioId === TipoServicioEnum.Informe || !!s.esServicioInforme;
 
   let reqInforme = s.requiereInforme;
-  if (reqInforme === undefined && (isImaging || s.servicioInformeId || esInforme)) {
-    reqInforme = true;
+  if (reqInforme === undefined) {
+    if (esInforme) {
+      reqInforme = true;
+    } else if (isImaging) {
+      reqInforme = tieneInformeEnCuenta;
+    }
   }
 
   let interprete = s.medicoInterpreteId;

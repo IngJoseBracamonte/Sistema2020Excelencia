@@ -26,7 +26,7 @@
                              <lucide-icon name="file-text" class="w-2.5 h-2.5 mr-1.5 opacity-70"></lucide-icon>
                              <span>Informe Médico</span>
                         </div>
-                        <div *ngIf="!s.esServicioInforme && (s.requiereInforme || isImagingStudyItem(s))" class="text-[8px] text-amber-400 font-bold uppercase tracking-[0.1em] flex items-center bg-amber-500/10 px-2 py-0.5 rounded-md border border-amber-500/20">
+                        <div *ngIf="itemRequiereInforme(s)" class="text-[8px] text-amber-400 font-bold uppercase tracking-[0.1em] flex items-center bg-amber-500/10 px-2 py-0.5 rounded-md border border-amber-500/20">
                              <lucide-icon name="file-text" class="w-2.5 h-2.5 mr-1.5 opacity-70"></lucide-icon>
                              <span>Requiere Informe</span>
                         </div>

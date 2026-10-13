@@ -39,6 +39,7 @@ namespace SistemaSatHospitalario.UnitTests.Controllers
             _mockCatalogLookup = new Mock<ICatalogLookupService>();
 
             _mockUserService.Setup(u => u.UserId).Returns(Guid.NewGuid());
+            _mockContext.Setup(c => c.Proveedores).Returns(new List<Proveedor>().BuildMockDbSet().Object);
 
             _controller = new InventoryController(
                 _mockContext.Object,

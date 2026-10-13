@@ -1164,6 +1164,9 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
                     b.Property<Guid?>("MedicoResponsableId")
                         .HasColumnType("char(36)");
 
+                    b.Property<bool>("MostrarEnCompromiso")
+                        .HasColumnType("tinyint(1)");
+
                     b.Property<decimal>("Precio")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
@@ -2463,6 +2466,12 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
                         .HasColumnType("decimal(18,2)")
                         .HasDefaultValue(0m);
 
+                    b.Property<decimal>("MontoDescuentoUSD")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasDefaultValue(0m);
+
                     b.Property<decimal>("MontoExentoUSD")
                         .ValueGeneratedOnAdd()
                         .HasPrecision(18, 2)
@@ -3291,6 +3300,9 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("varchar(50)");
 
+                    b.Property<bool>("MostrarEnCompromiso")
+                        .HasColumnType("tinyint(1)");
+
                     b.Property<bool>("PermiteFraccionamiento")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("tinyint(1)")
@@ -3835,7 +3847,7 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
                             Id = 1,
                             Activo = true,
                             Codigo = "UNIDAD",
-                            EsFraccionable = true,
+                            EsFraccionable = false,
                             Nombre = "Unidad",
                             Simbolo = "UND"
                         },
