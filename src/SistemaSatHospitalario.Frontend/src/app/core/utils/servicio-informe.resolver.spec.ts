@@ -1,5 +1,5 @@
 import { TipoServicioEnum } from '../models/tipo-servicio.enum';
-import { resolverDetallesInformeServicio, esEstudioTecnico, permiteRepeticionEnCarrito } from './servicio-informe.resolver';
+import { resolverDetallesInformeServicio, esEstudioTecnico, permiteRepeticionEnCarrito, hayInformeEnCuenta } from './servicio-informe.resolver';
 
 describe('ServicioInformeResolver Tests (TDD First)', () => {
   it('debe clasificar RX (3) y TOMO (4) como estudios técnicos de imagenología', () => {
@@ -19,16 +19,42 @@ describe('ServicioInformeResolver Tests (TDD First)', () => {
     expect(esEstudioTecnico(TipoServicioEnum.Medico, 'INF-001')).toBeTrue();
   });
 
-  it('debe resolver requiereInforme como true para RX o TOMO cuando se configuran como estudios', () => {
+  it('debe resolver requiereInforme como false para RX o TOMO cuando NO hay informe médico en la cuenta', () => {
     const rxItem = { tipoServicioId: TipoServicioEnum.RX };
-    const resultadoRx = resolverDetallesInformeServicio(rxItem);
-    expect(resultadoRx.isImaging).toBeTrue();
-    expect(resultadoRx.reqInforme).toBeTrue();
+    const resultadoRxSinInforme = resolverDetallesInformeServicio(rxItem, null, false);
+    expect(resultadoRxSinInforme.isImaging).toBeTrue();
+    expect(resultadoRxSinInforme.reqInforme).toBeFalse();
 
     const tomoItem = { tipoServicioId: TipoServicioEnum.Tomo };
-    const resultadoTomo = resolverDetallesInformeServicio(tomoItem);
-    expect(resultadoTomo.isImaging).toBeTrue();
-    expect(resultadoTomo.reqInforme).toBeTrue();
+    const resultadoTomoSinInforme = resolverDetallesInformeServicio(tomoItem, null, false);
+    expect(resultadoTomoSinInforme.isImaging).toBeTrue();
+    expect(resultadoTomoSinInforme.reqInforme).toBeFalse();
+  });
+
+  it('debe resolver requiereInforme como true para RX o TOMO cuando SÍ hay informe médico especializado en la cuenta', () => {
+    const rxItem = { tipoServicioId: TipoServicioEnum.RX };
+    const resultadoRxConInforme = resolverDetallesInformeServicio(rxItem, null, true);
+    expect(resultadoRxConInforme.isImaging).toBeTrue();
+    expect(resultadoRxConInforme.reqInforme).toBeTrue();
+
+    const tomoItem = { tipoServicioId: TipoServicioEnum.Tomo };
+    const resultadoTomoConInforme = resolverDetallesInformeServicio(tomoItem, null, true);
+    expect(resultadoTomoConInforme.isImaging).toBeTrue();
+    expect(resultadoTomoConInforme.reqInforme).toBeTrue();
+  });
+
+  it('debe detectar correctamente si hayInformeEnCuenta en una lista de servicios', () => {
+    const listaSinInforme = [
+      { tipoServicioId: TipoServicioEnum.RX, descripcion: 'RADIOGRAFÍA TÓRAX' },
+      { tipoServicioId: TipoServicioEnum.Medico, descripcion: 'CONSULTA CARDIOLOGIA' }
+    ];
+    expect(hayInformeEnCuenta(listaSinInforme)).toBeFalse();
+
+    const listaConInforme = [
+      { tipoServicioId: TipoServicioEnum.RX, descripcion: 'RADIOGRAFÍA TÓRAX' },
+      { tipoServicioId: TipoServicioEnum.Informe, descripcion: 'INFORME MÉDICO ESPECIALIZADO', esServicioInforme: true }
+    ];
+    expect(hayInformeEnCuenta(listaConInforme)).toBeTrue();
   });
 
   it('debe resolver requiereInforme como undefined para procedimientos médicos directos como ECO', () => {

@@ -174,6 +174,11 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
                     "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'Proveedores' AND COLUMN_NAME = 'PorcentajeRetencionIva';",
                     "20260928180607_AddPorcentajeRetencionIvaToProveedor");
 
+                // Conciliación MostrarEnCompromiso y MontoDescuentoUSD (20261013181342_AddMostrarEnCompromisoAndMontoDescuento)
+                await SyncMigrationIfItemExistsAsync(
+                    "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'OrdenesCompraInventario' AND COLUMN_NAME = 'MontoDescuentoUSD';",
+                    "20261013181342_AddMostrarEnCompromisoAndMontoDescuento");
+
                 _logger.LogInformation("✅ Política de sesión y conciliación de migraciones base ejecutadas correctamente.");
             }
             catch (Exception ex)
@@ -428,6 +433,27 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
                     catch (Exception ex)
                     {
                         _logger.LogWarning(ex, "Aviso durante la verificación de PorcentajeRetencionIva en Proveedores.");
+                    }
+
+                    try
+                    {
+                        await _context.Database.ExecuteSqlRawAsync(@"
+                            SET @col_desc_orden = (SELECT COUNT(*) FROM information_schema.COLUMNS 
+                                WHERE TABLE_SCHEMA = DATABASE() 
+                                AND TABLE_NAME = 'OrdenesCompraInventario' 
+                                AND COLUMN_NAME = 'MontoDescuentoUSD');
+                            SET @sql_desc_orden = IF(@col_desc_orden = 0, 
+                                'ALTER TABLE OrdenesCompraInventario ADD COLUMN MontoDescuentoUSD decimal(18,2) NOT NULL DEFAULT 0.00;', 
+                                'SELECT 1;');
+                            PREPARE stmt_desc_orden FROM @sql_desc_orden;
+                            EXECUTE stmt_desc_orden;
+                            DEALLOCATE PREPARE stmt_desc_orden;
+                            INSERT IGNORE INTO `__EFMigrationsHistory` (`MigrationId`, `ProductVersion`) VALUES ('20261013175500_AddMontoDescuentoToOrdenCompraInventario', '9.0.2');
+                        ");
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogWarning(ex, "Aviso durante la verificación de MontoDescuentoUSD en OrdenesCompraInventario.");
                     }
 
                     try

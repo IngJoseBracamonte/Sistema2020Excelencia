@@ -27,7 +27,7 @@ import { PrintService } from '../../../core/services/print.service';
 import { ConveniosService } from '../../../core/services/convenios.service';
 import { SettingsService } from '../../../core/services/settings.service';
 import { generateSecureUuid } from '../../../core/utils/secure-id';
-import { resolverDetallesInformeServicio, esEstudioTecnico, permiteRepeticionEnCarrito } from '../../../core/utils/servicio-informe.resolver';
+import { resolverDetallesInformeServicio, esEstudioTecnico, permiteRepeticionEnCarrito, hayInformeEnCuenta, esServicioInforme } from '../../../core/utils/servicio-informe.resolver';
 import { TipoServicioEnum } from '../../../core/models/tipo-servicio.enum';
 import { TIPO_INGRESO, esTipoIngresoAcumulativo } from '../../../core/constants/tipo-ingreso.constants';
 import { ACCIONES_CIERRE, AccionCierreType } from '../../../core/constants/billing-action.constants';
@@ -1206,7 +1206,8 @@ export class FacturacionComponent {
     }
 
     const { finalDescripcion, finalHonorary, finalPrecio, doctorHonorary } = this.calculateServicePricing(s, esConsulta);
-    const { reqInforme, interprete } = resolverDetallesInformeServicio(s, this.selectedMedicoId());
+    const hasInformeEnCuentaActual = hayInformeEnCuenta(this.serviciosCargados());
+    const { reqInforme, interprete } = resolverDetallesInformeServicio(s, this.selectedMedicoId(), hasInformeEnCuentaActual);
 
     const pId = this.pacienteId();
     if (pId === null) {
@@ -1355,6 +1356,23 @@ export class FacturacionComponent {
       this.isLoading.set(false);
       this.activeSuggestions.set([]);
       this.selectedSuggestions.set({});
+
+      // Si ahora hay informe en la cuenta, sincronizar estudios técnicos de imagenología a requiereInforme: true
+      const hasInforme = hayInformeEnCuenta(this.serviciosCargados());
+      if (hasInforme) {
+        this.serviciosEnBackend.update(items => items.map(it => {
+          if (esEstudioTecnico(it.tipoServicioId, it.servicioInformeId)) {
+            return new CatalogItem({ ...it, requiereInforme: true });
+          }
+          return it;
+        }));
+        this.carritoLocal.update(items => items.map(it => {
+          if (esEstudioTecnico(it.tipoServicioId, it.servicioInformeId)) {
+            return new CatalogItem({ ...it, requiereInforme: true });
+          }
+          return it;
+        }));
+      }
     }
   }
 

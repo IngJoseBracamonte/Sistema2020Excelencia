@@ -186,5 +186,78 @@ namespace SistemaSatHospitalario.UnitTests.Application
                 doctorId
             ), Times.Once);
         }
+
+        [Fact]
+        public async Task Handle_Should_Set_RequiereInforme_False_When_RX_Has_NO_ReportDetail_In_Account()
+        {
+            // Arrange
+            var mockContext = new Mock<IApplicationDbContext>();
+            var mockBillingRepo = new Mock<IBillingRepository>();
+            var mockLegacyRepo = new Mock<ILegacyLabRepository>();
+            var mockCajaRepo = new Mock<ICajaAdministrativaRepository>();
+            var mockCurrentUser = new Mock<ICurrentUserService>();
+            var mockLogger = new Mock<ILegacyErrorReportingService>();
+            var mockOrdenExterna = new Mock<IOrdenExternaService>();
+
+            mockCurrentUser.Setup(u => u.UserId).Returns(Guid.NewGuid());
+
+            var pacienteId = Guid.NewGuid();
+            var paciente = new PacienteAdmision("V-12345678", "JUAN PEREZ", "04141234567");
+            var pacientesDbSet = new List<PacienteAdmision> { paciente }.BuildMockDbSet();
+            mockContext.Setup(c => c.PacientesAdmision).Returns(pacientesDbSet.Object);
+
+            var cuenta = new CuentaServicios(pacienteId, "Particular");
+
+            // Solo detalle de RX sin informe en la cuenta
+            var rxServiceId = Guid.NewGuid();
+            var rxDetail = cuenta.AgregarServicio(rxServiceId, "RX TORAX AP", new ServicioItemPrecios(30.0m, 0m, 1m), new DetalleServicioConfig(TipoServicioTexto: EstadoConstants.RX, UsuarioCargaId: Guid.NewGuid()));
+            rxDetail.LimpiarMedicoResponsable();
+
+            var cuentasList = new List<CuentaServicios> { cuenta };
+            var cuentasDbSet = cuentasList.BuildMockDbSet();
+            mockContext.Setup(c => c.CuentasServicios).Returns(cuentasDbSet.Object);
+
+            var metodoEfectivo = new CatalogoMetodoPago("Efectivo USD", "EFECTIVO_USD", 1);
+            var metodosDbSet = new List<CatalogoMetodoPago> { metodoEfectivo }.BuildMockDbSet();
+            mockContext.Setup(c => c.CatalogoMetodosPago).Returns(metodosDbSet.Object);
+
+            mockContext.Setup(c => c.RecibosFactura).Returns(new List<ReciboFactura>().BuildMockDbSet().Object);
+            mockContext.Setup(c => c.CuentasPorCobrar).Returns(new List<CuentaPorCobrar>().BuildMockDbSet().Object);
+            mockContext.Setup(c => c.SaveChangesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(1);
+
+            var handler = new CloseAccountCommandHandler(
+                mockContext.Object,
+                mockLegacyRepo.Object,
+                mockCajaRepo.Object,
+                mockBillingRepo.Object,
+                mockLogger.Object,
+                mockOrdenExterna.Object,
+                mockCurrentUser.Object
+            );
+
+            var command = new CloseAccountCommand
+            {
+                CuentaId = cuenta.Id,
+                TasaCambio = 850m,
+                UsuarioCajero = "admin",
+                UsuarioId = Guid.NewGuid().ToString(),
+                CerrarConSaldoPendiente = true,
+                Pagos = new List<DetallePagoDto>()
+            };
+
+            // Act
+            var result = await handler.Handle(command, CancellationToken.None);
+
+            // Assert: EnviarOrdenRXAsync debe haber recibido requiereInforme = false y medicoInterpreteId = null
+            mockOrdenExterna.Verify(o => o.EnviarOrdenRXAsync(
+                cuenta.Id,
+                pacienteId,
+                "RX TORAX AP",
+                It.IsAny<string>(),
+                It.IsAny<CancellationToken>(),
+                false,
+                null
+            ), Times.Once);
+        }
     }
 }

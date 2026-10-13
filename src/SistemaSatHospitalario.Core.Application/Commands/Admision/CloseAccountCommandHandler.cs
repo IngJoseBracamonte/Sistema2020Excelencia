@@ -413,7 +413,6 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             {
                 // Vinculación Inteligente de Informe (DB-Driven):
                 // 1. Consultar el catálogo para verificar si el estudio tiene ServicioInformeId o es informe
-                bool configuradoConInforme = false;
                 Guid? servicioInformeId = null;
                 if (item.ServicioId != Guid.Empty && _context.ServiciosClinicos != null)
                 {
@@ -422,7 +421,6 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                     if (catalogoSvc != null)
                     {
                         servicioInformeId = catalogoSvc.ServicioInformeId;
-                        configuradoConInforme = catalogoSvc.ServicioInformeId.HasValue || catalogoSvc.EsServicioInforme;
                     }
                 }
 
@@ -433,7 +431,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                     || d.TipoServicioId == TipoServicioConstants.Informe
                     || (d.TipoServicioNav != null && d.TipoServicioNav.Nombre == TipoServicioConstants.InformeString));
 
-                bool tieneInformeVinculado = configuradoConInforme || informeDetail != null;
+                bool tieneInformeVinculado = informeDetail != null;
                 bool requiereInforme = item.MedicoResponsableId.HasValue || tieneInformeVinculado;
 
                 // El médico intérprete se toma del detalle del estudio o del informe asociado
