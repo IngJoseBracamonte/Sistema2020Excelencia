@@ -914,6 +914,180 @@ describe('ComprasComponent', () => {
         })
       );
     });
+
+    it('debe permitir aplicar Descuento Global ingresando directamente el Monto en Bolivares (Bs. 3750.21)', () => {
+      component.tasaCompra.set(876.80);
+      component.numeroFacturaInput.set('00072377');
+      component.cart.set([
+        {
+          insumoId: 'j-1',
+          codigo: 'CLEO1512',
+          nombre: 'AZOLINA',
+          cantidad: 10,
+          precioCostoUSD: 6.3609,
+          totalUSD: 63.61,
+          precioCostoBs: 5577.35,
+          totalBs: 55773.54,
+          aplicaIva: false,
+          porcentajeIva: 0
+        },
+        {
+          insumoId: 'j-2',
+          codigo: 'CLEO1517',
+          nombre: 'CEFTRIAXONA',
+          cantidad: 100,
+          precioCostoUSD: 1.1592,
+          totalUSD: 115.92,
+          precioCostoBs: 1016.39,
+          totalBs: 101639.39,
+          aplicaIva: false,
+          porcentajeIva: 0
+        },
+        {
+          insumoId: 'j-3',
+          codigo: 'CLEO1530',
+          nombre: 'FLUMACENIL',
+          cantidad: 10,
+          precioCostoUSD: 14.5645,
+          totalUSD: 145.65,
+          precioCostoBs: 12770.17,
+          totalBs: 127701.72,
+          aplicaIva: false,
+          porcentajeIva: 0
+        },
+        {
+          insumoId: 'j-4',
+          codigo: 'CLEO1536',
+          nombre: 'HALOPERIDOL',
+          cantidad: 20,
+          precioCostoUSD: 1.3910,
+          totalUSD: 27.82,
+          precioCostoBs: 1219.66,
+          totalBs: 24393.13,
+          aplicaIva: false,
+          porcentajeIva: 0
+        },
+        {
+          insumoId: 'j-5',
+          codigo: 'CLEO1544',
+          nombre: 'MEROPENEM 1GR',
+          cantidad: 10,
+          precioCostoUSD: 7.4719,
+          totalUSD: 74.72,
+          precioCostoBs: 6551.33,
+          totalBs: 65513.33,
+          aplicaIva: false,
+          porcentajeIva: 0
+        }
+      ]);
+
+      // Cambiar a modalidad monto en Bolivares e ingresar 3.750,21 Bs.
+      component.setDescuentoModo('montoBs');
+      component.onDescuentoMontoChange(3750.21);
+
+      expect(component.descuentoModo()).toBe('montoBs');
+      expect(component.montoDescuentoBs()).toBe(3750.21);
+      expect(component.baseExentaBs()).toBe(371270.90);
+      expect(component.totalFacturaBs()).toBe(371270.90);
+
+      // Verificacion en Dolares (USD base)
+      expect(component.montoDescuentoUSD()).toBe(4.28);
+      expect(component.baseExentaUSD()).toBe(423.44);
+      expect(component.totalFacturaUSD()).toBe(423.44);
+    });
+
+    it('debe permitir aplicar Descuento Global ingresando directamente el Monto en Dolares ($4.28)', () => {
+      component.tasaCompra.set(876.80);
+      component.numeroFacturaInput.set('00072377');
+      component.cart.set([
+        {
+          insumoId: 'j-1',
+          codigo: 'CLEO1512',
+          nombre: 'AZOLINA',
+          cantidad: 10,
+          precioCostoUSD: 6.3609,
+          totalUSD: 63.61,
+          precioCostoBs: 5577.35,
+          totalBs: 55773.54,
+          aplicaIva: false,
+          porcentajeIva: 0
+        },
+        {
+          insumoId: 'j-2',
+          codigo: 'CLEO1517',
+          nombre: 'CEFTRIAXONA',
+          cantidad: 100,
+          precioCostoUSD: 1.1592,
+          totalUSD: 115.92,
+          precioCostoBs: 1016.39,
+          totalBs: 101639.39,
+          aplicaIva: false,
+          porcentajeIva: 0
+        },
+        {
+          insumoId: 'j-3',
+          codigo: 'CLEO1530',
+          nombre: 'FLUMACENIL',
+          cantidad: 10,
+          precioCostoUSD: 14.5645,
+          totalUSD: 145.65,
+          precioCostoBs: 12770.17,
+          totalBs: 127701.72,
+          aplicaIva: false,
+          porcentajeIva: 0
+        },
+        {
+          insumoId: 'j-4',
+          codigo: 'CLEO1536',
+          nombre: 'HALOPERIDOL',
+          cantidad: 20,
+          precioCostoUSD: 1.3910,
+          totalUSD: 27.82,
+          precioCostoBs: 1219.66,
+          totalBs: 24393.13,
+          aplicaIva: false,
+          porcentajeIva: 0
+        },
+        {
+          insumoId: 'j-5',
+          codigo: 'CLEO1544',
+          nombre: 'MEROPENEM 1GR',
+          cantidad: 10,
+          precioCostoUSD: 7.4719,
+          totalUSD: 74.72,
+          precioCostoBs: 6551.33,
+          totalBs: 65513.33,
+          aplicaIva: false,
+          porcentajeIva: 0
+        }
+      ]);
+
+      // Cambiar a modalidad monto en Dolares e ingresar $4.28
+      component.setDescuentoModo('montoUSD');
+      component.onDescuentoMontoChange(4.28);
+
+      expect(component.descuentoModo()).toBe('montoUSD');
+      expect(component.montoDescuentoUSD()).toBe(4.28);
+      expect(component.baseExentaUSD()).toBe(423.44);
+      expect(component.totalFacturaUSD()).toBe(423.44);
+    });
+
+    it('debe aplicar descuento en renglon individual al calcular el costo si se especifica', () => {
+      component.selectedInsumo.set(mockInsumos[0]);
+      component.tasaCompra.set(100.00);
+      component.currencyMode.set('USD');
+      component.quantityMode.set('unidad');
+      component.purchaseQty.set(10);
+      component.costMode.set('unitario');
+      component.purchaseCost.set(10.00); // 10 USD c/u => 100 USD sin descuento
+
+      // Aplicar 10% de descuento en el renglon
+      component.onPurchaseDescuentoRenglonChange(10);
+
+      // 10 u * (10 USD * 0.90) = 90 USD
+      expect(component.calculatedTotalCost()).toBe(90.00);
+      expect(component.calculatedUnitCost()).toBe(9.00);
+    });
   });
 });
 
