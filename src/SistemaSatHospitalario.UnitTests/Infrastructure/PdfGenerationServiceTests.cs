@@ -117,5 +117,42 @@ namespace SistemaSatHospitalario.UnitTests.Infrastructure
             Directory.CreateDirectory(scratchDir);
             File.WriteAllBytes(Path.Combine(scratchDir, "recibo_julio_gonzalez_service.pdf"), pdfBytes);
         }
+
+        [Fact]
+        public void GenerarReciboPdf_ReciboHospitalizacionJulioGonzalez_TotalmenteEnBs()
+        {
+            var service = new PdfGenerationService();
+            var dto = new ReciboPdfDto
+            {
+                NumeroRecibo = "REC-20261013-f2c09994",
+                NumeroComprobante = "131026-02",
+                FechaEmision = new DateTime(2026, 10, 13, 15, 29, 0),
+                PacienteNombre = "JULIO GONZALEZ",
+                PacienteCedula = "27655085",
+                TipoIngreso = "Hospitalización",
+                TotalUSD = 570.00m,
+                TasaBcv = 852.41m,
+                TotalBS = 485873.70m,
+                Detalles = new List<ReciboDetallePdfDto>
+                {
+                    new() { Descripcion = "COMPRESA PARA LAPARATOMIA SUMEDIB", Cantidad = 1.0000m, PrecioUnitario = 10.00m, Subtotal = 10.00m },
+                    new() { Descripcion = "Cargo por Traslado / Estancia Hospitalización (Área de Hospitalización - 24h)", Cantidad = 1.0000m, PrecioUnitario = 450.00m, Subtotal = 450.00m },
+                    new() { Descripcion = "Ingreso - Emergencia (Box Emergencia 1)", Cantidad = 1.0000m, PrecioUnitario = 60.00m, Subtotal = 60.00m },
+                    new() { Descripcion = "CONSULTA CARDIOLOGIA", Cantidad = 1.0000m, PrecioUnitario = 50.00m, Subtotal = 50.00m }
+                },
+                Pagos = new List<PagoDetallePdfDto>
+                {
+                    new() { MetodoPago = "EFECTIVO (BS)", MontoOriginal = 485873.70m, EquivalenteBase = 570.00m }
+                }
+            };
+
+            var pdfBytes = service.GenerarReciboPdf(dto);
+            Assert.NotNull(pdfBytes);
+            Assert.NotEmpty(pdfBytes);
+
+            var scratchDir = @"C:\Users\J_Bra\.gemini\antigravity-ide\brain\10baf212-836b-4ec5-8fd5-ef16adc6bdf6\scratch";
+            Directory.CreateDirectory(scratchDir);
+            File.WriteAllBytes(Path.Combine(scratchDir, "recibo_hospitalizacion_julio_gonzalez_bs.pdf"), pdfBytes);
+        }
     }
 }
