@@ -185,7 +185,7 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
 
                 // Conciliación MostrarEnCompromiso y MontoDescuentoUSD (20261013181342_AddMostrarEnCompromisoAndMontoDescuento)
                 await SyncMigrationIfItemExistsAsync(
-                    "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'OrdenesCompraInventario' AND COLUMN_NAME = 'MontoDescuentoUSD';",
+                    "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND ((TABLE_NAME = 'ServiciosClinicos' AND COLUMN_NAME = 'MostrarEnCompromiso') OR (TABLE_NAME = 'OrdenesCompraInventario' AND COLUMN_NAME = 'MontoDescuentoUSD'));",
                     "20261013181342_AddMostrarEnCompromisoAndMontoDescuento");
 
                 _logger.LogInformation("✅ Política de sesión y conciliación de migraciones base ejecutadas correctamente.");
@@ -212,7 +212,7 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
             "ALTER TABLE ServiciosClinicos MODIFY COLUMN TipoServicio longtext NULL DEFAULT NULL, MODIFY COLUMN Activo tinyint(1) NOT NULL DEFAULT 1, MODIFY COLUMN Category int NOT NULL DEFAULT 0;",
             "ALTER TABLE MovimientosInsumo MODIFY COLUMN UnidadMedidaOriginal varchar(20) NULL DEFAULT NULL, MODIFY COLUMN Usuario varchar(100) NULL DEFAULT NULL;",
             "ALTER TABLE TriagesEnfermeria MODIFY COLUMN UsuarioRegistro varchar(100) NULL DEFAULT NULL;",
-            "ALTER TABLE ValoracionesFisicas MODIFY COLUMN UsuarioRegistro varchar(100) NULL DEFAULT NULL, MODIFY COLUMN Alergias longtext NULL DEFAULT NULL, MODIFY COLUMN AccesosVenosos longtext NULL DEFAULT NULL, MODIFY COLUMN Pertenencias longtext NULL DEFAULT NULL, MODIFY COLUMN AntecedentesMedicos longtext NULL DEFAULT NULL;",
+            "ALTER TABLE ValoracionesFisicas MODIFY COLUMN GlasgowTotal int NULL DEFAULT NULL, MODIFY COLUMN UsuarioRegistro varchar(100) NULL DEFAULT NULL, MODIFY COLUMN Alergias longtext NULL DEFAULT NULL, MODIFY COLUMN AccesosVenosos longtext NULL DEFAULT NULL, MODIFY COLUMN Pertenencias longtext NULL DEFAULT NULL, MODIFY COLUMN AntecedentesMedicos longtext NULL DEFAULT NULL;",
             "ALTER TABLE AuditLogs MODIFY COLUMN UserId longtext NULL DEFAULT NULL;",
             "ALTER TABLE DocumentLogs MODIFY COLUMN UserId varchar(100) NULL DEFAULT NULL, MODIFY COLUMN UserName varchar(200) NULL DEFAULT NULL;",
             "ALTER TABLE AuditLogsPrecios MODIFY COLUMN UsuarioOperador varchar(100) NULL DEFAULT NULL, MODIFY COLUMN AutorizadoPor varchar(100) NULL DEFAULT NULL;",

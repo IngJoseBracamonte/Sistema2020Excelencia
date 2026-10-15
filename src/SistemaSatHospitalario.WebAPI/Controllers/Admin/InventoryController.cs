@@ -1035,6 +1035,11 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
             var desglose = new DesgloseTributario(totalBaseImponibleUSD, totalExentoUSD, totalMontoIvaUSD, retencion, descuento);
 
             var totalFacturaUSD = Math.Round(totalBaseImponibleUSD + totalExentoUSD + totalMontoIvaUSD, 2, MidpointRounding.AwayFromZero);
+            if (totalFacturaUSD <= 0)
+            {
+                return BadRequest(new { Message = "El monto total de la factura o compra debe ser mayor a cero. Verifique los precios de los insumos." });
+            }
+
             var totalFacturaBs = Math.Round(totalFacturaUSD * tasa, 2, MidpointRounding.AwayFromZero);
             var montoRetenidoUSD = Math.Round(totalMontoIvaUSD * (retencion / 100m), 2, MidpointRounding.AwayFromZero);
             var netoPagarUSD = Math.Round(totalFacturaUSD - montoRetenidoUSD, 2, MidpointRounding.AwayFromZero);

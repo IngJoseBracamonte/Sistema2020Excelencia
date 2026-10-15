@@ -34,6 +34,13 @@ import { Insumo } from '../../../core/models/inventory.model';
                       Pabellón Alquilado
                     </span>
                   }
+                  <span class="text-xs font-mono font-bold text-sky-300 bg-sky-500/10 px-2.5 py-0.5 rounded-lg border border-sky-500/20 flex items-center gap-1.5">
+                    <lucide-icon name="calendar" class="w-3.5 h-3.5 text-sky-400"></lucide-icon>
+                    <span>{{ paciente()!.fechaHoraProgramada | date:'dd/MM/yyyy' }}</span>
+                    <span class="text-sky-500/50">|</span>
+                    <lucide-icon name="clock" class="w-3.5 h-3.5 text-sky-400"></lucide-icon>
+                    <span>{{ paciente()!.fechaHoraProgramada | date:'shortTime' }}</span>
+                  </span>
                 </div>
                 <h3 class="text-base font-bold text-white leading-tight truncate">{{ paciente()!.descripcionCirugia }}</h3>
                 <p class="text-xs text-gray-400">

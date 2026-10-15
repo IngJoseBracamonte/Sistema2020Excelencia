@@ -272,6 +272,37 @@ describe('EnfermeriaComponent - Médico Tratante en Ingreso', () => {
       expect(err.toLowerCase()).not.toContain('médico tratante');
     }
   });
+
+  it('debe permitir procesarIngreso con nuevo paciente indicando solo cedula y nombre sin bloquear por apellidos o fecha de nacimiento', () => {
+    component.nursingAreaFilter.set('Emergencia');
+    component.showNewPatientForm.set(true);
+    component.newPatientData = {
+      cedula: 'V-99887766',
+      nombre: 'MARIA',
+      apellidos: '',
+      correo: '',
+      tipoCorreo: '@gmail.com',
+      fechaNacimiento: '',
+      celular: '',
+      sexo: 'F',
+      codigoCelular: '0414',
+      telefono: '',
+      codigoTelefono: '0274',
+      direccion: ''
+    };
+
+    mockPatientService.createPatient.and.returnValue(of({
+      id: 'pac-new-1',
+      cedula: 'V-99887766',
+      nombre: 'MARIA'
+    }));
+
+    component.procesarIngreso();
+
+    expect(component.errorMessage()).toBeNull();
+    expect(mockPatientService.createPatient).toHaveBeenCalled();
+    expect(component.ingresoStep()).toBe(2);
+  });
 });
 
 describe('EnfermeriaComponent - Ordenamiento de Pacientes Activos por fecha más reciente primero', () => {

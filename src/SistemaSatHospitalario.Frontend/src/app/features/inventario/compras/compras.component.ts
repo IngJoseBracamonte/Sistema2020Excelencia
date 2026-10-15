@@ -759,12 +759,16 @@ export class ComprasComponent implements OnInit {
       return;
     }
 
-    if (this.purchaseCost() < 0) {
-      this.showError('El costo no puede ser negativo.');
+    if (this.purchaseCost() <= 0) {
+      this.showError('El costo del insumo debe ser mayor a cero.');
       return;
     }
 
     const unitCost = this.calculatedUnitCost();
+    if (unitCost <= 0) {
+      this.showError('El costo unitario calculado debe ser mayor a cero.');
+      return;
+    }
     const totalUSD = this.calculatedTotalCost();
     const unitCostBs = this.calculatedUnitCostBs();
     const totalBs = this.calculatedTotalCostBs();
@@ -903,6 +907,11 @@ export class ComprasComponent implements OnInit {
   submitPurchase() {
     if (this.cart().length === 0) {
       this.showError('El carrito de recepción de compras está vacío.');
+      return;
+    }
+
+    if (this.totalFacturaUSD() <= 0) {
+      this.showError('El monto total de la factura de compra debe ser mayor a cero.');
       return;
     }
 
