@@ -10,11 +10,13 @@ import { PrintService } from '../../../core/services/print.service';
 import { ConveniosService } from '../../../core/services/convenios.service';
 import { SettingsService } from '../../../core/services/settings.service';
 import { environment } from '../../../../environments/environment';
+import { parseNumeric as parseNumericUtil } from '../../../core/utils/currency.util';
 import { Subscription } from 'rxjs';
 import { HttpClient } from '@angular/common/http';
 import { MedicoService, Medico } from '../../../core/services/medico.service';
 import { MultiSedeService, AreaClinica } from '../../../core/services/multi-sede.service';
 import { CatalogService } from '../../../core/services/catalog.service';
+import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 // Wizard components shared with Enfermeria
 import { DynamicStepperComponent } from '../../enfermeria/components/dynamic-stepper/dynamic-stepper.component';
 import { NursingCartComponent } from '../../enfermeria/components/nursing-cart/nursing-cart.component';
@@ -68,7 +70,8 @@ import {
     StepDoctorSelectComponent,
     StepLabRxPriceComponent,
     StepQuantityComponent,
-    StepConfirmComponent
+    StepConfirmComponent,
+    PageHeaderComponent
   ],
   templateUrl: './cierre-cuenta.component.html',
   styleUrl: './cierre-cuenta.component.css'
@@ -996,11 +999,7 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
   }
 
   public parseNumeric(value: any, defaultValue: number = 0): number {
-    if (value === null || value === undefined) return defaultValue;
-    if (typeof value === 'number') return Number.isNaN(value) ? defaultValue : value;
-    const str = String(value).trim().replace(',', '.');
-    const parsed = Number.parseFloat(str);
-    return Number.isNaN(parsed) ? defaultValue : parsed;
+    return parseNumericUtil(value, defaultValue);
   }
 
   public guardarEdicionDetalle() {

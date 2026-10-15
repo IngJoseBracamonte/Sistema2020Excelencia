@@ -90,6 +90,12 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
             {
                 var editorType = ResolveEditorType(s.TipoServicio, false);
                 var itemRecetas = recetasDict.ContainsKey(s.Id) ? recetasDict[s.Id] : new List<ServicioInsumoRecetaDto>();
+                var honorariosDtoList = s.HonorariosMedicos.Select(hm => new DoctorHonorarioDto
+                {
+                    MedicoId = hm.MedicoId,
+                    MedicoNombre = hm.Medico?.Nombre ?? "Desconocido",
+                    Honorario = hm.MontoHonorario
+                }).ToList();
 
                 var item = new CatalogItemDto
                 {
@@ -109,18 +115,8 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     ServicioInformeId = s.ServicioInformeId,
                     EsServicioInforme = s.EsServicioInforme || s.TipoServicioId == TipoServicioConstants.Informe,
                     SugerenciasIds = s.Sugerencias.Select(sg => sg.ServicioSugeridoId.ToString()).ToList(),
-                    HonorariosMedicos = s.HonorariosMedicos.Select(hm => new DoctorHonorarioDto
-                    {
-                        MedicoId = hm.MedicoId,
-                        MedicoNombre = hm.Medico?.Nombre ?? "Desconocido",
-                        Honorario = hm.MontoHonorario
-                    }).ToList(),
-                    HonorariosEspecificos = s.HonorariosMedicos.Select(hm => new DoctorHonorarioDto
-                    {
-                        MedicoId = hm.MedicoId,
-                        MedicoNombre = hm.Medico?.Nombre ?? "Desconocido",
-                        Honorario = hm.MontoHonorario
-                    }).ToList(),
+                    HonorariosMedicos = honorariosDtoList,
+                    HonorariosEspecificos = honorariosDtoList,
                     Receta = itemRecetas,
                     InsumosReceta = itemRecetas,
                     UnidadMedida = s.UnidadMedida,

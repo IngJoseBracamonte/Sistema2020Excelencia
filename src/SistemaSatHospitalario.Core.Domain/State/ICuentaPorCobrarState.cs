@@ -62,16 +62,7 @@ namespace SistemaSatHospitalario.Core.Domain.State
             }
         }
 
-        public abstract void RegistrarAbono(CuentaPorCobrar cuenta, decimal montoAbonoUSD);
-        public abstract void LiquidarTotal(CuentaPorCobrar cuenta);
-        public abstract void Anular(CuentaPorCobrar cuenta, string motivo, Guid? usuarioId);
-    }
-
-    public class PendienteARState : BaseCuentaPorCobrarState
-    {
-        public override string NombreEstado => EstadoConstants.Pendiente;
-
-        public override void RegistrarAbono(CuentaPorCobrar cuenta, decimal montoAbonoUSD)
+        protected void AplicarAbonoGeneral(CuentaPorCobrar cuenta, decimal montoAbonoUSD)
         {
             if (montoAbonoUSD <= 0)
                 throw new ArgumentException("El monto a abonar debe ser estrictamente mayor a cero.", nameof(montoAbonoUSD));
@@ -96,11 +87,24 @@ namespace SistemaSatHospitalario.Core.Domain.State
             }
         }
 
-        public override void LiquidarTotal(CuentaPorCobrar cuenta)
+        protected static void LiquidarTotalGeneral(CuentaPorCobrar cuenta)
         {
             cuenta.SetMontoPagadoInternal(cuenta.MontoTotalBase);
             cuenta.SetEstadoInternal(EstadoConstants.Cobrada, new CobradaARState());
         }
+
+        public abstract void RegistrarAbono(CuentaPorCobrar cuenta, decimal montoAbonoUSD);
+        public abstract void LiquidarTotal(CuentaPorCobrar cuenta);
+        public abstract void Anular(CuentaPorCobrar cuenta, string motivo, Guid? usuarioId);
+    }
+
+    public class PendienteARState : BaseCuentaPorCobrarState
+    {
+        public override string NombreEstado => EstadoConstants.Pendiente;
+
+        public override void RegistrarAbono(CuentaPorCobrar cuenta, decimal montoAbonoUSD) => AplicarAbonoGeneral(cuenta, montoAbonoUSD);
+
+        public override void LiquidarTotal(CuentaPorCobrar cuenta) => LiquidarTotalGeneral(cuenta);
 
         public override void Anular(CuentaPorCobrar cuenta, string motivo, Guid? usuarioId)
         {
@@ -116,36 +120,9 @@ namespace SistemaSatHospitalario.Core.Domain.State
     {
         public override string NombreEstado => EstadoConstants.Parcial;
 
-        public override void RegistrarAbono(CuentaPorCobrar cuenta, decimal montoAbonoUSD)
-        {
-            if (montoAbonoUSD <= 0)
-                throw new ArgumentException("El monto a abonar debe ser estrictamente mayor a cero.", nameof(montoAbonoUSD));
+        public override void RegistrarAbono(CuentaPorCobrar cuenta, decimal montoAbonoUSD) => AplicarAbonoGeneral(cuenta, montoAbonoUSD);
 
-            decimal saldoRestante = cuenta.SaldoPendienteBase;
-            if (montoAbonoUSD > (saldoRestante + ToleranciaCentavosUSD))
-            {
-                throw new InvalidOperationException($"El monto del abono ($ {montoAbonoUSD:N2}) supera el saldo pendiente de la cuenta ($ {saldoRestante:N2}).");
-            }
-
-            decimal nuevoPagado = cuenta.MontoPagadoBase + montoAbonoUSD;
-
-            if (nuevoPagado >= (cuenta.MontoTotalBase - ToleranciaCentavosUSD))
-            {
-                cuenta.SetMontoPagadoInternal(cuenta.MontoTotalBase);
-                cuenta.SetEstadoInternal(EstadoConstants.Cobrada, new CobradaARState());
-            }
-            else
-            {
-                cuenta.SetMontoPagadoInternal(nuevoPagado);
-                cuenta.SetEstadoInternal(EstadoConstants.Parcial, this);
-            }
-        }
-
-        public override void LiquidarTotal(CuentaPorCobrar cuenta)
-        {
-            cuenta.SetMontoPagadoInternal(cuenta.MontoTotalBase);
-            cuenta.SetEstadoInternal(EstadoConstants.Cobrada, new CobradaARState());
-        }
+        public override void LiquidarTotal(CuentaPorCobrar cuenta) => LiquidarTotalGeneral(cuenta);
 
         public override void Anular(CuentaPorCobrar cuenta, string motivo, Guid? usuarioId)
         {

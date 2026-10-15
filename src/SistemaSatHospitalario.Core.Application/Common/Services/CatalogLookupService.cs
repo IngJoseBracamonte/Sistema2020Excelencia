@@ -54,100 +54,74 @@ namespace SistemaSatHospitalario.Core.Application.Common.Services
             }) ?? Array.Empty<UnidadMedidaDto>();
         }
 
-        public async Task<IReadOnlyList<EstadoCitaMedicaDto>> GetEstadosCitaAsync(CancellationToken ct = default)
+        private async Task<IReadOnlyList<TDto>> GetCachedCatalogAsync<TEntity, TDto>(
+            string cacheKey,
+            IQueryable<TEntity> source,
+            Func<IQueryable<TEntity>, IQueryable<TDto>> projection,
+            CancellationToken ct)
+            where TEntity : class
         {
-            return await _cache.GetOrCreateAsync(KeyEstadosCita, async entry =>
+            return await _cache.GetOrCreateAsync(cacheKey, async entry =>
             {
                 entry.SlidingExpiration = SlidingExpiration;
                 entry.AbsoluteExpirationRelativeToNow = AbsoluteExpiration;
 
-                return (IReadOnlyList<EstadoCitaMedicaDto>)(await _context.EstadosCitaMedica
-                    .AsNoTracking()
-                    .Where(e => e.Activo)
-                    .OrderBy(e => e.Id)
-                    .Select(e => new EstadoCitaMedicaDto(e.Id, e.Codigo, e.Nombre))
-                    .ToListAsync(ct));
-            }) ?? Array.Empty<EstadoCitaMedicaDto>();
+                return (IReadOnlyList<TDto>)(await projection(source.AsNoTracking()).ToListAsync(ct));
+            }) ?? Array.Empty<TDto>();
         }
 
-        public async Task<IReadOnlyList<EstadoCajaDto>> GetEstadosCajaAsync(CancellationToken ct = default)
+        public Task<IReadOnlyList<EstadoCitaMedicaDto>> GetEstadosCitaAsync(CancellationToken ct = default)
         {
-            return await _cache.GetOrCreateAsync(KeyEstadosCaja, async entry =>
-            {
-                entry.SlidingExpiration = SlidingExpiration;
-                entry.AbsoluteExpirationRelativeToNow = AbsoluteExpiration;
-
-                return (IReadOnlyList<EstadoCajaDto>)(await _context.EstadosCaja
-                    .AsNoTracking()
-                    .Where(e => e.Activo)
-                    .OrderBy(e => e.Id)
-                    .Select(e => new EstadoCajaDto(e.Id, e.Codigo, e.Nombre))
-                    .ToListAsync(ct));
-            }) ?? Array.Empty<EstadoCajaDto>();
+            return GetCachedCatalogAsync(
+                KeyEstadosCita,
+                _context.EstadosCitaMedica,
+                q => q.Where(e => e.Activo).OrderBy(e => e.Id).Select(e => new EstadoCitaMedicaDto(e.Id, e.Codigo, e.Nombre)),
+                ct);
         }
 
-        public async Task<IReadOnlyList<EstadoCuentaDto>> GetEstadosCuentaAsync(CancellationToken ct = default)
+        public Task<IReadOnlyList<EstadoCajaDto>> GetEstadosCajaAsync(CancellationToken ct = default)
         {
-            return await _cache.GetOrCreateAsync(KeyEstadosCuenta, async entry =>
-            {
-                entry.SlidingExpiration = SlidingExpiration;
-                entry.AbsoluteExpirationRelativeToNow = AbsoluteExpiration;
-
-                return (IReadOnlyList<EstadoCuentaDto>)(await _context.EstadosCuenta
-                    .AsNoTracking()
-                    .Where(e => e.Activo)
-                    .OrderBy(e => e.Id)
-                    .Select(e => new EstadoCuentaDto(e.Id, e.Codigo, e.Nombre))
-                    .ToListAsync(ct));
-            }) ?? Array.Empty<EstadoCuentaDto>();
+            return GetCachedCatalogAsync(
+                KeyEstadosCaja,
+                _context.EstadosCaja,
+                q => q.Where(e => e.Activo).OrderBy(e => e.Id).Select(e => new EstadoCajaDto(e.Id, e.Codigo, e.Nombre)),
+                ct);
         }
 
-        public async Task<IReadOnlyList<TipoIngresoDto>> GetTiposIngresoAsync(CancellationToken ct = default)
+        public Task<IReadOnlyList<EstadoCuentaDto>> GetEstadosCuentaAsync(CancellationToken ct = default)
         {
-            return await _cache.GetOrCreateAsync(KeyTiposIngreso, async entry =>
-            {
-                entry.SlidingExpiration = SlidingExpiration;
-                entry.AbsoluteExpirationRelativeToNow = AbsoluteExpiration;
-
-                return (IReadOnlyList<TipoIngresoDto>)(await _context.TiposIngreso
-                    .AsNoTracking()
-                    .Where(t => t.Activo)
-                    .OrderBy(t => t.Id)
-                    .Select(t => new TipoIngresoDto(t.Id, t.Codigo, t.Nombre))
-                    .ToListAsync(ct));
-            }) ?? Array.Empty<TipoIngresoDto>();
+            return GetCachedCatalogAsync(
+                KeyEstadosCuenta,
+                _context.EstadosCuenta,
+                q => q.Where(e => e.Activo).OrderBy(e => e.Id).Select(e => new EstadoCuentaDto(e.Id, e.Codigo, e.Nombre)),
+                ct);
         }
 
-        public async Task<IReadOnlyList<EstadoFiscalDto>> GetEstadosFiscalesAsync(CancellationToken ct = default)
+        public Task<IReadOnlyList<TipoIngresoDto>> GetTiposIngresoAsync(CancellationToken ct = default)
         {
-            return await _cache.GetOrCreateAsync(KeyEstadosFiscales, async entry =>
-            {
-                entry.SlidingExpiration = SlidingExpiration;
-                entry.AbsoluteExpirationRelativeToNow = AbsoluteExpiration;
-
-                return (IReadOnlyList<EstadoFiscalDto>)(await _context.EstadosFiscales
-                    .AsNoTracking()
-                    .Where(e => e.Activo)
-                    .OrderBy(e => e.Id)
-                    .Select(e => new EstadoFiscalDto(e.Id, e.Codigo, e.Nombre))
-                    .ToListAsync(ct));
-            }) ?? Array.Empty<EstadoFiscalDto>();
+            return GetCachedCatalogAsync(
+                KeyTiposIngreso,
+                _context.TiposIngreso,
+                q => q.Where(t => t.Activo).OrderBy(t => t.Id).Select(t => new TipoIngresoDto(t.Id, t.Codigo, t.Nombre)),
+                ct);
         }
 
-        public async Task<IReadOnlyList<MotivoAutorizacionDto>> GetMotivosAutorizacionAsync(CancellationToken ct = default)
+        public Task<IReadOnlyList<EstadoFiscalDto>> GetEstadosFiscalesAsync(CancellationToken ct = default)
         {
-            return await _cache.GetOrCreateAsync(KeyMotivosAutorizacion, async entry =>
-            {
-                entry.SlidingExpiration = SlidingExpiration;
-                entry.AbsoluteExpirationRelativeToNow = AbsoluteExpiration;
+            return GetCachedCatalogAsync(
+                KeyEstadosFiscales,
+                _context.EstadosFiscales,
+                q => q.Where(e => e.Activo).OrderBy(e => e.Id).Select(e => new EstadoFiscalDto(e.Id, e.Codigo, e.Nombre)),
+                ct);
+        }
 
-                return (IReadOnlyList<MotivoAutorizacionDto>)(await _context.MotivosAutorizacion
-                    .AsNoTracking()
-                    .Where(m => m.Activo)
-                    .OrderBy(m => m.Id)
-                    .Select(m => new MotivoAutorizacionDto(m.Id, m.Nombre))
-                    .ToListAsync(ct));
-            }) ?? Array.Empty<MotivoAutorizacionDto>();
+        public Task<IReadOnlyList<MotivoAutorizacionDto>> GetMotivosAutorizacionAsync(CancellationToken ct = default)
+        {
+            return GetCachedCatalogAsync(
+                KeyMotivosAutorizacion,
+                _context.MotivosAutorizacion,
+                q => q.Where(m => m.Activo).OrderBy(m => m.Id).Select(m => new MotivoAutorizacionDto(m.Id, m.Nombre)),
+                ct);
         }
 
         public async Task<IReadOnlyList<CategoriaInsumoDto>> GetCategoriasInsumoAsync(CancellationToken ct = default)

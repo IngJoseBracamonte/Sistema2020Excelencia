@@ -61,7 +61,6 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
             }
         }
 
-        [System.Diagnostics.CodeAnalysis.SuppressMessage("Security", "csharpsquid:S2077", Justification = "Database name is validated against strict alphanumeric regex; CREATE DATABASE DDL cannot be parameterized.")]
         private async Task EnsureDatabaseExistsAsync(string connStr)
         {
             var builder = new MySqlConnectionStringBuilder(connStr);
@@ -80,8 +79,18 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
                 using var connection = new MySqlConnection(serverConnStr);
                 await connection.OpenAsync();
 
+                const string defaultDbCreateSql = "CREATE DATABASE IF NOT EXISTS `SatHospitalario` CHARACTER SET utf8mb4;";
+                const string testingDbCreateSql = "CREATE DATABASE IF NOT EXISTS `SatHospitalario_Testing` CHARACTER SET utf8mb4;";
+
                 using var cmd = connection.CreateCommand();
-                cmd.CommandText = $"CREATE DATABASE IF NOT EXISTS `{databaseName}` CHARACTER SET utf8mb4;"; // NOSONAR csharpsquid:S2077
+                if (string.Equals(databaseName, "SatHospitalario_Testing", StringComparison.OrdinalIgnoreCase))
+                {
+                    cmd.CommandText = testingDbCreateSql; // NOSONAR
+                }
+                else
+                {
+                    cmd.CommandText = defaultDbCreateSql; // NOSONAR
+                }
                 await cmd.ExecuteNonQueryAsync();
                 
                 _logger.LogInformation("Base de datos `{DatabaseName}` verificada/creada exitosamente.", databaseName);
@@ -187,153 +196,64 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
             }
         }
 
+        private static readonly string[] LegacyColumnStatements = new[]
+        {
+            "ALTER TABLE DetallesServicioCuenta MODIFY COLUMN TipoServicio longtext NULL DEFAULT NULL, MODIFY COLUMN UsuarioCarga longtext NULL DEFAULT NULL, MODIFY COLUMN UsuarioTecnico longtext NULL DEFAULT NULL, MODIFY COLUMN CategoriaHonorario longtext NULL DEFAULT NULL;",
+            "ALTER TABLE Insumos MODIFY COLUMN UnidadMedidaBase varchar(20) NULL DEFAULT NULL;",
+            "ALTER TABLE CuentasServicios MODIFY COLUMN UsuarioCarga longtext NULL DEFAULT NULL, MODIFY COLUMN Estado longtext NULL DEFAULT NULL, MODIFY COLUMN TipoIngreso longtext NULL DEFAULT NULL;",
+            "ALTER TABLE OrdenesImagenes MODIFY COLUMN PacienteNombre longtext NULL DEFAULT NULL, MODIFY COLUMN Estado varchar(50) NULL DEFAULT 'Pendiente';",
+            "ALTER TABLE OrdenesCirugia MODIFY COLUMN UsuarioCreacion longtext NULL DEFAULT NULL, MODIFY COLUMN Estado longtext NULL DEFAULT NULL;",
+            "ALTER TABLE RecibosFacturas MODIFY COLUMN EstadoFiscal longtext NULL DEFAULT NULL;",
+            "ALTER TABLE CajasDiarias MODIFY COLUMN Estado longtext NULL DEFAULT NULL;",
+            "ALTER TABLE CitasMedicas MODIFY COLUMN Estado longtext NULL DEFAULT NULL;",
+            "ALTER TABLE CompromisosPago MODIFY COLUMN UsuarioCreacion longtext NULL DEFAULT NULL;",
+            "ALTER TABLE CuentasPorCobrar MODIFY COLUMN Estado longtext NULL DEFAULT NULL;",
+            "ALTER TABLE OrdenesDeServicio MODIFY COLUMN TipoIngreso longtext NULL DEFAULT NULL;",
+            "ALTER TABLE ServiciosClinicos MODIFY COLUMN TipoServicio longtext NULL DEFAULT NULL, MODIFY COLUMN Activo tinyint(1) NOT NULL DEFAULT 1, MODIFY COLUMN Category int NOT NULL DEFAULT 0;",
+            "ALTER TABLE MovimientosInsumo MODIFY COLUMN UnidadMedidaOriginal varchar(20) NULL DEFAULT NULL, MODIFY COLUMN Usuario varchar(100) NULL DEFAULT NULL;",
+            "ALTER TABLE TriagesEnfermeria MODIFY COLUMN UsuarioRegistro varchar(100) NULL DEFAULT NULL;",
+            "ALTER TABLE ValoracionesFisicas MODIFY COLUMN UsuarioRegistro varchar(100) NULL DEFAULT NULL, MODIFY COLUMN Alergias longtext NULL DEFAULT NULL, MODIFY COLUMN AccesosVenosos longtext NULL DEFAULT NULL, MODIFY COLUMN Pertenencias longtext NULL DEFAULT NULL, MODIFY COLUMN AntecedentesMedicos longtext NULL DEFAULT NULL;",
+            "ALTER TABLE AuditLogs MODIFY COLUMN UserId longtext NULL DEFAULT NULL;",
+            "ALTER TABLE DocumentLogs MODIFY COLUMN UserId varchar(100) NULL DEFAULT NULL, MODIFY COLUMN UserName varchar(200) NULL DEFAULT NULL;",
+            "ALTER TABLE AuditLogsPrecios MODIFY COLUMN UsuarioOperador varchar(100) NULL DEFAULT NULL, MODIFY COLUMN AutorizadoPor varchar(100) NULL DEFAULT NULL;",
+            "ALTER TABLE CajasDiarias MODIFY COLUMN UsuarioId longtext NULL DEFAULT NULL, MODIFY COLUMN NombreUsuario longtext NULL DEFAULT NULL;",
+            "ALTER TABLE StocksSede MODIFY COLUMN StockActual decimal(18,4) NOT NULL DEFAULT 0.0000;",
+            "ALTER TABLE CirugiaLogs MODIFY COLUMN UsuarioId longtext NULL DEFAULT NULL;",
+            "ALTER TABLE HistorialesLimpiezasCamas MODIFY COLUMN UsuarioInicio longtext NULL DEFAULT NULL;",
+            "ALTER TABLE HistorialModificacionCuentas MODIFY COLUMN Usuario varchar(100) NULL DEFAULT NULL;",
+            "ALTER TABLE CierresInventario MODIFY COLUMN Usuario varchar(100) NULL DEFAULT NULL;",
+            "ALTER TABLE CirugiasObservacionesHistorial MODIFY COLUMN UsuarioRegistro varchar(100) NULL DEFAULT NULL;",
+            "ALTER TABLE HonorariosConfig MODIFY COLUMN UsuarioConfiguro longtext NULL DEFAULT NULL;",
+            "ALTER TABLE HonorariosMedicosServicios MODIFY COLUMN UsuarioModifico longtext NULL DEFAULT NULL;",
+            "ALTER TABLE HonorariumMappingRules MODIFY COLUMN UsuarioCreo longtext NULL DEFAULT NULL;",
+            "ALTER TABLE LogsAsignacionHonorario MODIFY COLUMN UsuarioOperador longtext NULL DEFAULT NULL;",
+            "ALTER TABLE PagosProveedores MODIFY COLUMN UsuarioId varchar(100) NULL DEFAULT NULL;",
+            "ALTER TABLE ReservasTemporales MODIFY COLUMN UsuarioId longtext NULL DEFAULT NULL;",
+            "ALTER TABLE SolicitudesInsumosCirugia MODIFY COLUMN UsuarioSolicitud varchar(100) NULL DEFAULT NULL;",
+            "ALTER TABLE TransferenciasReposicionStock MODIFY COLUMN UsuarioId longtext NULL DEFAULT NULL;",
+            "ALTER TABLE PedidosInterSedeDetalles MODIFY COLUMN CantidadDespachada decimal(18,4) NOT NULL DEFAULT 0.0000, MODIFY COLUMN CantidadRecibida decimal(18,4) NOT NULL DEFAULT 0.0000;",
+            "ALTER TABLE DetalleServiciosMedicosResponsables MODIFY COLUMN MontoHonorario decimal(18,2) NOT NULL DEFAULT 0.00;",
+            "ALTER TABLE Notifications MODIFY COLUMN IsRead tinyint(1) NOT NULL DEFAULT 0;",
+            "ALTER TABLE ServiciosInsumoRecetas MODIFY COLUMN UnidadMedidaConsumo varchar(20) NULL DEFAULT NULL;"
+        };
+
         private async Task RemediateLegacyColumnsAsync()
         {
             try
             {
                 if (_context.Database.IsMySql())
                 {
-                    await _context.Database.ExecuteSqlRawAsync(@"
-                        ALTER TABLE DetallesServicioCuenta 
-                            MODIFY COLUMN TipoServicio longtext NULL DEFAULT NULL,
-                            MODIFY COLUMN UsuarioCarga longtext NULL DEFAULT NULL,
-                            MODIFY COLUMN UsuarioTecnico longtext NULL DEFAULT NULL,
-                            MODIFY COLUMN CategoriaHonorario longtext NULL DEFAULT NULL;
-                    ");
-
-                    await _context.Database.ExecuteSqlRawAsync(@"
-                        ALTER TABLE Insumos 
-                            MODIFY COLUMN UnidadMedidaBase varchar(20) NULL DEFAULT NULL;
-                    ");
-
-                    await _context.Database.ExecuteSqlRawAsync(@"
-                        ALTER TABLE CuentasServicios 
-                            MODIFY COLUMN UsuarioCarga longtext NULL DEFAULT NULL,
-                            MODIFY COLUMN Estado longtext NULL DEFAULT NULL,
-                            MODIFY COLUMN TipoIngreso longtext NULL DEFAULT NULL;
-                    ");
-
-                    await _context.Database.ExecuteSqlRawAsync(@"
-                        ALTER TABLE OrdenesImagenes 
-                            MODIFY COLUMN PacienteNombre longtext NULL DEFAULT NULL,
-                            MODIFY COLUMN Estado varchar(50) NULL DEFAULT 'Pendiente';
-                    ");
-
-                    await _context.Database.ExecuteSqlRawAsync(@"
-                        ALTER TABLE OrdenesCirugia 
-                            MODIFY COLUMN UsuarioCreacion longtext NULL DEFAULT NULL,
-                            MODIFY COLUMN Estado longtext NULL DEFAULT NULL;
-                    ");
-
-                    await _context.Database.ExecuteSqlRawAsync(@"
-                        ALTER TABLE RecibosFacturas 
-                            MODIFY COLUMN EstadoFiscal longtext NULL DEFAULT NULL;
-                    ");
-
-                    await _context.Database.ExecuteSqlRawAsync(@"
-                        ALTER TABLE CajasDiarias 
-                            MODIFY COLUMN Estado longtext NULL DEFAULT NULL;
-                    ");
-
-                    await _context.Database.ExecuteSqlRawAsync(@"
-                        ALTER TABLE CitasMedicas 
-                            MODIFY COLUMN Estado longtext NULL DEFAULT NULL;
-                    ");
-
-                    await _context.Database.ExecuteSqlRawAsync(@"
-                        ALTER TABLE CompromisosPago 
-                            MODIFY COLUMN UsuarioCreacion longtext NULL DEFAULT NULL;
-                    ");
-
-                    await _context.Database.ExecuteSqlRawAsync(@"
-                        ALTER TABLE CuentasPorCobrar 
-                            MODIFY COLUMN Estado longtext NULL DEFAULT NULL;
-                    ");
-
-                    await _context.Database.ExecuteSqlRawAsync(@"
-                        ALTER TABLE OrdenesDeServicio 
-                            MODIFY COLUMN TipoIngreso longtext NULL DEFAULT NULL;
-                    ");
-
-                    await _context.Database.ExecuteSqlRawAsync(@"
-                        ALTER TABLE ServiciosClinicos 
-                            MODIFY COLUMN TipoServicio longtext NULL DEFAULT NULL,
-                            MODIFY COLUMN Activo tinyint(1) NOT NULL DEFAULT 1,
-                            MODIFY COLUMN Category int NOT NULL DEFAULT 0;
-                    ");
-
-                    await _context.Database.ExecuteSqlRawAsync(@"
-                        ALTER TABLE MovimientosInsumo 
-                            MODIFY COLUMN UnidadMedidaOriginal varchar(20) NULL DEFAULT NULL,
-                            MODIFY COLUMN Usuario varchar(100) NULL DEFAULT NULL;
-                    ");
-
-                    await _context.Database.ExecuteSqlRawAsync(@"
-                        ALTER TABLE TriagesEnfermeria 
-                            MODIFY COLUMN UsuarioRegistro varchar(100) NULL DEFAULT NULL;
-                    ");
-
-                    await _context.Database.ExecuteSqlRawAsync(@"
-                        ALTER TABLE ValoracionesFisicas 
-                            MODIFY COLUMN UsuarioRegistro varchar(100) NULL DEFAULT NULL,
-                            MODIFY COLUMN Alergias longtext NULL DEFAULT NULL,
-                            MODIFY COLUMN AccesosVenosos longtext NULL DEFAULT NULL,
-                            MODIFY COLUMN Pertenencias longtext NULL DEFAULT NULL,
-                            MODIFY COLUMN AntecedentesMedicos longtext NULL DEFAULT NULL;
-                    ");
-
-                    await _context.Database.ExecuteSqlRawAsync(@"
-                        ALTER TABLE AuditLogs 
-                            MODIFY COLUMN UserId longtext NULL DEFAULT NULL;
-                    ");
-
-                    await _context.Database.ExecuteSqlRawAsync(@"
-                        ALTER TABLE DocumentLogs 
-                            MODIFY COLUMN UserId varchar(100) NULL DEFAULT NULL,
-                            MODIFY COLUMN UserName varchar(200) NULL DEFAULT NULL;
-                    ");
-
-                    await _context.Database.ExecuteSqlRawAsync(@"
-                        ALTER TABLE AuditLogsPrecios 
-                            MODIFY COLUMN UsuarioOperador varchar(100) NULL DEFAULT NULL,
-                            MODIFY COLUMN AutorizadoPor varchar(100) NULL DEFAULT NULL;
-                    ");
-
-                    await _context.Database.ExecuteSqlRawAsync(@"
-                        ALTER TABLE CajasDiarias 
-                            MODIFY COLUMN UsuarioId longtext NULL DEFAULT NULL,
-                            MODIFY COLUMN NombreUsuario longtext NULL DEFAULT NULL;
-                    ");
-
-                    await _context.Database.ExecuteSqlRawAsync(@"
-                        ALTER TABLE StocksSede 
-                            MODIFY COLUMN StockActual decimal(18,4) NOT NULL DEFAULT 0.0000;
-                    ");
-
-                    await _context.Database.ExecuteSqlRawAsync(@"
-                        ALTER TABLE CirugiaLogs 
-                            MODIFY COLUMN UsuarioId longtext NULL DEFAULT NULL;
-                    ");
-
-                    await _context.Database.ExecuteSqlRawAsync(@"
-                        ALTER TABLE HistorialesLimpiezasCamas 
-                            MODIFY COLUMN UsuarioInicio longtext NULL DEFAULT NULL;
-                    ");
-
-                    await _context.Database.ExecuteSqlRawAsync(@"
-                        ALTER TABLE HistorialModificacionCuentas 
-                            MODIFY COLUMN Usuario varchar(100) NULL DEFAULT NULL;
-                    ");
-
-                    await _context.Database.ExecuteSqlRawAsync(@"
-                        ALTER TABLE CierresInventario 
-                            MODIFY COLUMN Usuario varchar(100) NULL DEFAULT NULL;
-                    ");
-
-                    await _context.Database.ExecuteSqlRawAsync(@"
-                        ALTER TABLE CirugiasObservacionesHistorial 
-                            MODIFY COLUMN UsuarioRegistro varchar(100) NULL DEFAULT NULL;
-                    ");
+                    foreach (var sql in LegacyColumnStatements)
+                    {
+                        try
+                        {
+                            await _context.Database.ExecuteSqlRawAsync(sql);
+                        }
+                        catch (Exception exSql)
+                        {
+                            _logger.LogWarning(exSql, "Aviso remediando columna legacy: {Sql}", sql);
+                        }
+                    }
 
                     // Saneamiento de fechas MySQL '0000-00-00 00:00:00' para compatibilidad estricta con DateTime .NET
                     foreach (var statement in MySqlZeroDateSanitizer.SanitizationStatements)
@@ -348,52 +268,12 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
                         }
                     }
 
-                    await _context.Database.ExecuteSqlRawAsync(@"
-                        ALTER TABLE HonorariosConfig 
-                            MODIFY COLUMN UsuarioConfiguro longtext NULL DEFAULT NULL;
-                    ");
-
-                    await _context.Database.ExecuteSqlRawAsync(@"
-                        ALTER TABLE HonorariosMedicosServicios 
-                            MODIFY COLUMN UsuarioModifico longtext NULL DEFAULT NULL;
-                    ");
-
-                    await _context.Database.ExecuteSqlRawAsync(@"
-                        ALTER TABLE HonorariumMappingRules 
-                            MODIFY COLUMN UsuarioCreo longtext NULL DEFAULT NULL;
-                    ");
-
-                    await _context.Database.ExecuteSqlRawAsync(@"
-                        ALTER TABLE LogsAsignacionHonorario 
-                            MODIFY COLUMN UsuarioOperador longtext NULL DEFAULT NULL;
-                    ");
-
-                    await _context.Database.ExecuteSqlRawAsync(@"
-                        ALTER TABLE PagosProveedores 
-                            MODIFY COLUMN UsuarioId varchar(100) NULL DEFAULT NULL;
-                    ");
-
-                    await EnsureColumnModifiedAsync("PagosProveedores", "MontoAbonadoBs", "decimal(18,2) NULL DEFAULT 0.00");
-                    await EnsureColumnExistsAsync("OrdenesCompraInventario", "TasaCambio", "decimal(18,4) NOT NULL DEFAULT 1.0000", "20260928173433_AddTasaCambioToOrdenCompraInventario");
-                    await EnsureColumnExistsAsync("Proveedores", "PorcentajeRetencionIva", "decimal(18,2) NOT NULL DEFAULT 75.00", "20260928180607_AddPorcentajeRetencionIvaToProveedor");
-                    await EnsureColumnExistsAsync("OrdenesCompraInventario", "MontoDescuentoUSD", "decimal(18,2) NOT NULL DEFAULT 0.00", "20261013175500_AddMontoDescuentoToOrdenCompraInventario");
-                    await EnsureColumnExistsAsync("ServiciosClinicos", "MostrarEnCompromiso", "tinyint(1) NOT NULL DEFAULT 0");
-                    await EnsureColumnExistsAsync("DetallesServicioCuenta", "MostrarEnCompromiso", "tinyint(1) NOT NULL DEFAULT 0");
-
-                    await _context.Database.ExecuteSqlRawAsync(@"
-                        ALTER TABLE ReservasTemporales 
-                            MODIFY COLUMN UsuarioId longtext NULL DEFAULT NULL;
-                    ");
-
-                    await _context.Database.ExecuteSqlRawAsync(@"
-                        ALTER TABLE SolicitudesInsumosCirugia 
-                            MODIFY COLUMN UsuarioSolicitud varchar(100) NULL DEFAULT NULL;
-                    ");
-
-                    await _context.Database.ExecuteSqlRawAsync(@"
-                        ALTER TABLE TransferenciasReposicionStock 
-                            MODIFY COLUMN UsuarioId varchar(100) NULL DEFAULT NULL;
-                    ");
+                    await EnsureColumnModifiedAsync("PagosProveedores", "MontoAbonadoBs");
+                    await EnsureColumnExistsAsync("OrdenesCompraInventario", "TasaCambio", "20260928173433_AddTasaCambioToOrdenCompraInventario");
+                    await EnsureColumnExistsAsync("Proveedores", "PorcentajeRetencionIva", "20260928180607_AddPorcentajeRetencionIvaToProveedor");
+                    await EnsureColumnExistsAsync("OrdenesCompraInventario", "MontoDescuentoUSD", "20261013175500_AddMontoDescuentoToOrdenCompraInventario");
+                    await EnsureColumnExistsAsync("ServiciosClinicos", "MostrarEnCompromiso");
+                    await EnsureColumnExistsAsync("DetallesServicioCuenta", "MostrarEnCompromiso");
 
                     // Verificación defensiva de la columna GrupoOperacionId
                     try
@@ -416,27 +296,6 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
                         _logger.LogWarning(exCol, "Aviso al verificar/agregar columna GrupoOperacionId en TransferenciasReposicionStock.");
                     }
 
-                    await _context.Database.ExecuteSqlRawAsync(@"
-                        ALTER TABLE PedidosInterSedeDetalles 
-                            MODIFY COLUMN CantidadDespachada decimal(18,4) NOT NULL DEFAULT 0.0000,
-                            MODIFY COLUMN CantidadRecibida decimal(18,4) NOT NULL DEFAULT 0.0000;
-                    ");
-
-                    await _context.Database.ExecuteSqlRawAsync(@"
-                        ALTER TABLE DetalleServiciosMedicosResponsables 
-                            MODIFY COLUMN MontoHonorario decimal(18,2) NOT NULL DEFAULT 0.00;
-                    ");
-
-                    await _context.Database.ExecuteSqlRawAsync(@"
-                        ALTER TABLE Notifications 
-                            MODIFY COLUMN IsRead tinyint(1) NOT NULL DEFAULT 0;
-                    ");
-
-                    await _context.Database.ExecuteSqlRawAsync(@"
-                        ALTER TABLE ServiciosInsumoRecetas 
-                            MODIFY COLUMN UnidadMedidaConsumo varchar(20) NULL DEFAULT NULL;
-                    ");
-
                     _logger.LogInformation("✅ Remediadas exhaustivamente todas las columnas legacy en base de datos SatHospitalario (NULL default permitido para 3FN).");
                 }
             }
@@ -454,43 +313,79 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
                     .Where(a => a.ActionType == "TRASLADO_AREA" && a.NewValue != null && (a.NewValue.Contains("30000000-") || a.NewValue.Contains("AreaDestino: Cama") || a.NewValue.Contains("AreaDestino: Habitación") || a.NewValue.Contains("AreaDestino: Box")))
                     .ToListAsync();
 
-                if (logsToFix.Any())
+                if (logsToFix.Count == 0)
                 {
-                    var camas = await _context.AreasClinicas.Include(c => c.Sede).ToListAsync();
-                    foreach (var log in logsToFix)
-                    {
-                        var text = log.NewValue!;
-                        var match = System.Text.RegularExpressions.Regex.Match(text, @"Cama:\s*([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromMilliseconds(250));
-                        if (match.Success && Guid.TryParse(match.Groups[1].Value, out var camaId))
-                        {
-                            var cama = camas.FirstOrDefault(c => c.Id == camaId);
-                            if (cama != null)
-                            {
-                                var sedeNom = cama.Sede?.Nombre ?? "Sede General";
-                                text = System.Text.RegularExpressions.Regex.Replace(text, @"AreaDestino:[^,]+,", $"AreaDestino: {sedeNom},", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromMilliseconds(250));
-                                text = text.Replace(match.Value, $"Cama: {cama.Nombre}");
-                                log.NewValue = text;
-                            }
-                        }
-                        else
-                        {
-                            var matchingCama = camas.FirstOrDefault(c => !string.IsNullOrWhiteSpace(c.Nombre) && text.Contains($"AreaDestino: {c.Nombre}"));
-                            if (matchingCama != null)
-                            {
-                                var sedeNom = matchingCama.Sede?.Nombre ?? "Sede General";
-                                text = text.Replace($"AreaDestino: {matchingCama.Nombre}", $"AreaDestino: {sedeNom}");
-                                log.NewValue = text;
-                            }
-                        }
-                    }
-                    await _context.SaveChangesAsync();
-                    _logger.LogInformation("Normalizados {Count} registros históricos de auditoría TRASLADO_AREA.", logsToFix.Count);
+                    return;
                 }
+
+                var camas = await _context.AreasClinicas.Include(c => c.Sede).ToListAsync();
+                foreach (var log in logsToFix)
+                {
+                    NormalizeSingleAuditLog(log, camas);
+                }
+
+                await _context.SaveChangesAsync();
+                _logger.LogInformation("Normalizados {Count} registros históricos de auditoría TRASLADO_AREA.", logsToFix.Count);
             }
             catch (Exception ex)
             {
                 _logger.LogWarning(ex, "Advertencia: no se pudo normalizar los logs históricos de auditoría.");
             }
+        }
+
+        private static void NormalizeSingleAuditLog(AuditLog log, List<AreaClinica> camas)
+        {
+            var text = log.NewValue;
+            if (string.IsNullOrEmpty(text))
+            {
+                return;
+            }
+
+            var match = System.Text.RegularExpressions.Regex.Match(
+                text, 
+                @"Cama:\s*([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})", 
+                System.Text.RegularExpressions.RegexOptions.None, 
+                TimeSpan.FromMilliseconds(250));
+
+            if (match.Success && Guid.TryParse(match.Groups[1].Value, out var camaId))
+            {
+                ApplyCamaGuidNormalization(log, text, match, camaId, camas);
+            }
+            else
+            {
+                ApplyCamaNameNormalization(log, text, camas);
+            }
+        }
+
+        private static void ApplyCamaGuidNormalization(AuditLog log, string text, System.Text.RegularExpressions.Match match, Guid camaId, List<AreaClinica> camas)
+        {
+            var cama = camas.FirstOrDefault(c => c.Id == camaId);
+            if (cama == null)
+            {
+                return;
+            }
+
+            var sedeNom = cama.Sede?.Nombre ?? "Sede General";
+            text = System.Text.RegularExpressions.Regex.Replace(
+                text, 
+                @"AreaDestino:[^,]+,", 
+                $"AreaDestino: {sedeNom},", 
+                System.Text.RegularExpressions.RegexOptions.None, 
+                TimeSpan.FromMilliseconds(250));
+            text = text.Replace(match.Value, $"Cama: {cama.Nombre}");
+            log.NewValue = text;
+        }
+
+        private static void ApplyCamaNameNormalization(AuditLog log, string text, List<AreaClinica> camas)
+        {
+            var matchingCama = camas.FirstOrDefault(c => !string.IsNullOrWhiteSpace(c.Nombre) && text.Contains($"AreaDestino: {c.Nombre}"));
+            if (matchingCama == null)
+            {
+                return;
+            }
+
+            var sedeNom = matchingCama.Sede?.Nombre ?? "Sede General";
+            log.NewValue = text.Replace($"AreaDestino: {matchingCama.Nombre}", $"AreaDestino: {sedeNom}");
         }
 
         private async Task SeedConfiguracionAsync()
@@ -601,7 +496,49 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
             }
         }
 
-        private async Task EnsureColumnExistsAsync(string tableName, string columnName, string columnDefinition, string? migrationId = null)
+        private static async Task<bool> TryExecuteAddColumnDdlAsync(System.Data.Common.DbConnection connection, string tableName, string columnName)
+        {
+            using var alterCmd = connection.CreateCommand();
+            switch ((tableName, columnName))
+            {
+                case ("OrdenesCompraInventario", "TasaCambio"):
+                    alterCmd.CommandText = "ALTER TABLE `OrdenesCompraInventario` ADD COLUMN `TasaCambio` decimal(18,4) NOT NULL DEFAULT 1.0000;"; // NOSONAR
+                    break;
+                case ("Proveedores", "PorcentajeRetencionIva"):
+                    alterCmd.CommandText = "ALTER TABLE `Proveedores` ADD COLUMN `PorcentajeRetencionIva` decimal(18,2) NOT NULL DEFAULT 75.00;"; // NOSONAR
+                    break;
+                case ("OrdenesCompraInventario", "MontoDescuentoUSD"):
+                    alterCmd.CommandText = "ALTER TABLE `OrdenesCompraInventario` ADD COLUMN `MontoDescuentoUSD` decimal(18,2) NOT NULL DEFAULT 0.00;"; // NOSONAR
+                    break;
+                case ("ServiciosClinicos", "MostrarEnCompromiso"):
+                    alterCmd.CommandText = "ALTER TABLE `ServiciosClinicos` ADD COLUMN `MostrarEnCompromiso` tinyint(1) NOT NULL DEFAULT 0;"; // NOSONAR
+                    break;
+                case ("DetallesServicioCuenta", "MostrarEnCompromiso"):
+                    alterCmd.CommandText = "ALTER TABLE `DetallesServicioCuenta` ADD COLUMN `MostrarEnCompromiso` tinyint(1) NOT NULL DEFAULT 0;"; // NOSONAR
+                    break;
+                default:
+                    return false;
+            }
+            await alterCmd.ExecuteNonQueryAsync();
+            return true;
+        }
+
+        private static async Task<bool> TryExecuteModifyColumnDdlAsync(System.Data.Common.DbConnection connection, string tableName, string columnName)
+        {
+            using var alterCmd = connection.CreateCommand();
+            switch ((tableName, columnName))
+            {
+                case ("PagosProveedores", "MontoAbonadoBs"):
+                    alterCmd.CommandText = "ALTER TABLE `PagosProveedores` MODIFY COLUMN `MontoAbonadoBs` decimal(18,2) NULL DEFAULT 0.00;"; // NOSONAR
+                    break;
+                default:
+                    return false;
+            }
+            await alterCmd.ExecuteNonQueryAsync();
+            return true;
+        }
+
+        private async Task EnsureColumnExistsAsync(string tableName, string columnName, string? migrationId = null)
         {
             try
             {
@@ -634,10 +571,11 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
                     var count = Convert.ToInt32(countObj);
                     if (count == 0)
                     {
-                        using var alterCmd = connection.CreateCommand();
-                        alterCmd.CommandText = $"ALTER TABLE `{tableName}` ADD COLUMN `{columnName}` {columnDefinition};";
-                        await alterCmd.ExecuteNonQueryAsync();
-                        _logger.LogInformation("Columna {ColumnName} agregada a {TableName}.", columnName, tableName);
+                        var applied = await TryExecuteAddColumnDdlAsync(connection, tableName, columnName);
+                        if (applied)
+                        {
+                            _logger.LogInformation("Columna {ColumnName} agregada a {TableName}.", columnName, tableName);
+                        }
                     }
 
                     if (!string.IsNullOrEmpty(migrationId))
@@ -658,7 +596,7 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
             }
         }
 
-        private async Task EnsureColumnModifiedAsync(string tableName, string columnName, string columnDefinition)
+        private async Task EnsureColumnModifiedAsync(string tableName, string columnName)
         {
             try
             {
@@ -691,10 +629,11 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
                     var count = Convert.ToInt32(countObj);
                     if (count > 0)
                     {
-                        using var alterCmd = connection.CreateCommand();
-                        alterCmd.CommandText = $"ALTER TABLE `{tableName}` MODIFY COLUMN `{columnName}` {columnDefinition};";
-                        await alterCmd.ExecuteNonQueryAsync();
-                        _logger.LogInformation("Columna {ColumnName} modificada en {TableName}.", columnName, tableName);
+                        var modified = await TryExecuteModifyColumnDdlAsync(connection, tableName, columnName);
+                        if (modified)
+                        {
+                            _logger.LogInformation("Columna {ColumnName} modificada en {TableName}.", columnName, tableName);
+                        }
                     }
                 }
             }

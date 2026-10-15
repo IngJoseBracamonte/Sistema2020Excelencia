@@ -1,4 +1,4 @@
-﻿# ══════════════════════════════════════════════════════════════════════════════
+# ══════════════════════════════════════════════════════════════════════════════
 # Dockerfile.dev — Sistema Sat Hospitalario WebAPI (.NET 9)
 # Entorno de Desarrollo Local con Live Reload (dotnet watch)
 # ══════════════════════════════════════════════════════════════════════════════
@@ -12,7 +12,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl tzdata lib
     && rm -rf /var/lib/apt/lists/*
 
 ENV TZ=America/Caracas
-ARG APP_ENVIRONMENT=Development
+ARG APP_ENVIRONMENT=Production
 ENV ASPNETCORE_ENVIRONMENT=${APP_ENVIRONMENT}
 ENV ASPNETCORE_HTTP_PORTS=8080
 ENV DOTNET_USE_POLLING_FILE_WATCHER=1

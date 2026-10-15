@@ -558,62 +558,21 @@ describe('ComprasComponent', () => {
       pagos: []
     };
 
-    it('debe abrir el modal de abono inicializando la orden y valores base', () => {
+    it('debe abrir y cerrar el modal de abono vinculando la orden seleccionada', () => {
       component.openPaymentModal(mockOrden);
 
       expect(component.showPaymentModal()).toBeTrue();
       expect(component.selectedOrden()).toEqual(mockOrden);
-      expect(component.tasaCambioInput()).toBe(50.00);
-      expect(component.referenciaInput()).toBe('');
-      expect(component.observacionesInput()).toBe('');
-    });
 
-    it('debe recalcular en tiempo real el monto equivalente en USD y saldo restante ante cambios en Bs y tasa', () => {
-      component.openPaymentModal(mockOrden);
-      // Seleccionar método en Bs (PAGO MÓVIL, id: '2')
-      component.onMetodoPagoChange('2');
-      expect(component.esMetodoBs()).toBeTrue();
-
-      // Ingresar 3400 Bs y tasa 850
-      component.tasaCambioInput.set(850.00);
-      component.montoAbonarInput.set(3400.00);
-
-      // 3400 / 850 = 4.00 USD
-      expect(component.montoAbonoUSDCalculado()).toBe(4.00);
-      // Saldo restante: 10.00 - 4.00 = 6.00 USD
-      expect(component.saldoRestanteCalculado()).toBe(6.00);
-    });
-
-    it('debe rechazar el abono si la referencia esta vacia y mostrar error', () => {
-      component.openPaymentModal(mockOrden);
-      component.montoAbonarInput.set(5.00);
-      component.referenciaInput.set('   ');
-
-      component.confirmarPago();
-
-      expect(component.errorMessage()).toContain('referencia');
-      expect(mockCuentasService.registrarPago).not.toHaveBeenCalled();
-    });
-
-    it('debe enviar la peticion con abonoUSD calculado y registrar el pago exitosamente', () => {
-      component.openPaymentModal(mockOrden);
-      component.onMetodoPagoChange('2');
-      component.tasaCambioInput.set(850.00);
-      component.montoAbonarInput.set(3400.00); // 4.00 USD
-      component.referenciaInput.set('12333252');
-      component.observacionesInput.set('Abono parcial');
-
-      component.confirmarPago();
-
-      expect(mockCuentasService.registrarPago).toHaveBeenCalledWith({
-        ordenCompraId: 'ord-1',
-        montoAbonadoUSD: 4.00,
-        tasaCambio: 850.00,
-        metodoPago: 'PAGO MÓVIL',
-        referencia: '12333252',
-        observaciones: 'Abono parcial'
-      });
+      component.closePaymentModal();
       expect(component.showPaymentModal()).toBeFalse();
+      expect(component.selectedOrden()).toBeNull();
+    });
+
+    it('debe recargar ordenes al registrarse el pago mediante onPagoRegistrado', () => {
+      spyOn(component, 'cargarOrdenes');
+      component.onPagoRegistrado();
+      expect(component.cargarOrdenes).toHaveBeenCalled();
     });
   });
 

@@ -92,54 +92,27 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 .OrderBy(o => o.FechaHoraProgramada)
                 .ToListAsync(cancellationToken);
 
-            return items.Select(o =>
+            return items.Select(o => new CirugiaCalendarioItemDto
             {
-                var areaNombre = o.CuentaServicio?.AreaClinica?.Nombre ?? "Sin Asignar";
-                var camaNombre = o.CuentaServicio?.CamaRetenida != null
-                    ? o.CuentaServicio.CamaRetenida.Nombre
-                    : (o.CuentaServicio?.SubAreaClinica ?? "Sin Cama");
-                var ubicacionFormateada = o.CuentaServicio?.CamaRetenida != null
-                    ? $"{areaNombre} - {o.CuentaServicio.CamaRetenida.Nombre}"
-                    : (o.CuentaServicio?.SubAreaClinica ?? areaNombre);
-                var convenioId = o.CuentaServicio?.ConvenioId;
-                var tieneConvenio = convenioId.HasValue && convenioId.Value > 0;
-
-                return new CirugiaCalendarioItemDto
-                {
-                    Id = o.Id,
-                    CuentaServicioId = o.CuentaServicioId,
-                    PacienteId = o.PacienteId,
-                    PacienteNombre = o.Paciente?.NombreCorto ?? "Sin Nombre",
-                    PacienteCedula = o.Paciente?.CedulaPasaporte ?? string.Empty,
-                    Ubicacion = new UbicacionPacienteDto
-                    {
-                        AreaClinicaId = o.CuentaServicio?.AreaClinicaId,
-                        AreaClinicaNombre = areaNombre,
-                        CamaId = o.CuentaServicio?.CamaRetenidaId,
-                        CamaNombre = camaNombre,
-                        CamaCodigo = o.CuentaServicio?.CamaRetenida?.Codigo ?? string.Empty,
-                        DescripcionCompleta = ubicacionFormateada
-                    },
-                    IngresoCobertura = new TipoIngresoCoberturaDto
-                    {
-                        Tipo = o.CuentaServicio?.TipoIngresoNav?.Nombre ?? "Hospitalizacion",
-                        ConvenioId = convenioId,
-                        ConvenioNombre = o.CuentaServicio?.Convenio?.Nombre,
-                        EsAsegurado = tieneConvenio
-                    },
-                    DescripcionCirugia = o.DescripcionCirugia,
-                    SalaQuirofano = o.SalaQuirofano,
-                    ModalidadAnestesia = o.ModalidadAnestesia,
-                    EsAlquilado = o.EsAlquilado,
-                    PrecioDerechoSalaUsd = o.PrecioDerechoSalaUsd,
-                    PrecioBaseUsd = o.PrecioBaseUsd,
-                    MedicoId = o.MedicoId,
-                    MedicoNombre = o.Medico?.Nombre ?? "Sin Asignar",
-                    FechaHoraProgramada = o.FechaHoraProgramada,
-                    Estado = o.Estado,
-                    TotalRequisitos = o.Requisitos?.Count ?? 0,
-                    RequisitosCumplidos = o.Requisitos?.Count(r => r.Cumplido) ?? 0
-                };
+                Id = o.Id,
+                CuentaServicioId = o.CuentaServicioId,
+                PacienteId = o.PacienteId,
+                PacienteNombre = o.Paciente?.NombreCorto ?? "Sin Nombre",
+                PacienteCedula = o.Paciente?.CedulaPasaporte ?? string.Empty,
+                Ubicacion = o.CuentaServicio.MapearUbicacion(),
+                IngresoCobertura = o.CuentaServicio.MapearIngresoCobertura(),
+                DescripcionCirugia = o.DescripcionCirugia,
+                SalaQuirofano = o.SalaQuirofano,
+                ModalidadAnestesia = o.ModalidadAnestesia,
+                EsAlquilado = o.EsAlquilado,
+                PrecioDerechoSalaUsd = o.PrecioDerechoSalaUsd,
+                PrecioBaseUsd = o.PrecioBaseUsd,
+                MedicoId = o.MedicoId,
+                MedicoNombre = o.Medico?.Nombre ?? "Sin Asignar",
+                FechaHoraProgramada = o.FechaHoraProgramada,
+                Estado = o.Estado,
+                TotalRequisitos = o.Requisitos?.Count ?? 0,
+                RequisitosCumplidos = o.Requisitos?.Count(r => r.Cumplido) ?? 0
             }).ToList();
         }
     }

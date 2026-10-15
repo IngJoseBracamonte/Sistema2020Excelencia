@@ -25,6 +25,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { CatalogService } from '../../../core/services/catalog.service';
 import { CatalogLookupService } from '../../../core/services/catalog-lookup.service';
 import { SettingsService } from '../../../core/services/settings.service';
+import { triggerFileDownload } from '../../../core/utils/file-download.util';
 import { Subscription } from 'rxjs';
 
 @Component({
@@ -305,13 +306,8 @@ export class CajasComponent implements OnInit, OnDestroy {
     
     this.cajaService.exportExcelCashClosing(userId, dateStr, true).subscribe({
       next: (blob) => {
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
         const label = userId || 'Global';
-        a.download = `Auditoria_Caja_${label}_${dateStr}.xlsx`;
-        a.click();
-        window.URL.revokeObjectURL(url);
+        triggerFileDownload(blob, `Auditoria_Caja_${label}_${dateStr}.xlsx`);
         this.isLoading.set(false);
       },
       error: () => {
@@ -330,12 +326,7 @@ export class CajasComponent implements OnInit, OnDestroy {
     
     this.cajaService.exportExcelCashClosing(user.username, dateStr, false).subscribe({
       next: (blob) => {
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `Cierre_Caja_${user.username}_${dateStr}.xlsx`;
-        a.click();
-        window.URL.revokeObjectURL(url);
+        triggerFileDownload(blob, `Cierre_Caja_${user.username}_${dateStr}.xlsx`);
         this.isLoading.set(false);
       },
       error: () => {

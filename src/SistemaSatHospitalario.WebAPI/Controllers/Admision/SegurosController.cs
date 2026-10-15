@@ -30,6 +30,50 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
         }
 
 
+        private static List<Guid> ObtenerCxcIds(CompromisoPagoDto dto)
+        {
+            var cxcIds = dto.CuentasPorCobrarIds ?? new List<Guid>();
+            if (dto.CuentaPorCobrarId.HasValue && !cxcIds.Contains(dto.CuentaPorCobrarId.Value))
+            {
+                cxcIds.Add(dto.CuentaPorCobrarId.Value);
+            }
+            return cxcIds;
+        }
+
+        private async Task ProcesarCuentasDocumentoAsync(
+            CompromisoPagoDto dto,
+            string tipoDocumento,
+            Func<CuentaPorCobrar, Task>? accionPorCuenta = null)
+        {
+            var cxcIds = ObtenerCxcIds(dto);
+            foreach (var id in cxcIds)
+            {
+                var cxc = await _context.CuentasPorCobrar.FindAsync(id);
+                if (cxc != null)
+                {
+                    if (accionPorCuenta != null)
+                    {
+                        await accionPorCuenta(cxc);
+                    }
+
+                    var log = new DocumentLog(
+                        tipoDocumento,
+                        cxc.Id.ToString(),
+                        "Generación",
+                        _currentUserService.UserId,
+                        _currentUserService.UserName,
+                        $"{tipoDocumento} para {dto.NombrePaciente}");
+
+                    _context.DocumentLogs.Add(log);
+                }
+            }
+
+            if (cxcIds.Count > 0)
+            {
+                await _context.SaveChangesAsync(default);
+            }
+        }
+
         [HttpPost("compromiso-pago")]
         public async Task<IActionResult> GenerarCompromisoPago([FromBody] CompromisoPagoDto dto)
         {
@@ -55,49 +99,20 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
             var config = await _context.ConfiguracionGeneral.FirstOrDefaultAsync();
             var logoBase64 = config?.LogoBase64;
 
-            var cxcIds = dto.CuentasPorCobrarIds ?? new List<Guid>();
-            if (dto.CuentaPorCobrarId.HasValue && !cxcIds.Contains(dto.CuentaPorCobrarId.Value))
+            await ProcesarCuentasDocumentoAsync(dto, "Compromiso de Pago", async cxc =>
             {
-                cxcIds.Add(dto.CuentaPorCobrarId.Value);
-            }
-
-            foreach (var id in cxcIds)
-            {
-                var cxc = await _context.CuentasPorCobrar.FindAsync(id);
-                if (cxc != null)
+                cxc.MarcarCompromisoGenerado();
+                if (dto.AnexarGarantia)
                 {
-                    cxc.MarcarCompromisoGenerado();
-                    if (dto.AnexarGarantia)
-                    {
-                        cxc.MarcarGarantiaGenerada();
-                    }
-
-                    // [V12.8] Persistir ítems de garantía prendaria
-                    await PersistirGarantiasItemsAsync(id, dto.GarantiasItems);
-                    
-                    // Registrar Auditoría
-                    var log = new DocumentLog(
-                        "Compromiso de Pago", 
-                        cxc.Id.ToString(), 
-                        "Generación", 
-                        _currentUserService.UserId, 
-                        _currentUserService.UserName,
-                        $"Generado para {dto.NombrePaciente}");
-                    
-                    _context.DocumentLogs.Add(log);
+                    cxc.MarcarGarantiaGenerada();
                 }
-            }
-
-            if (cxcIds.Count > 0)
-            {
-                await _context.SaveChangesAsync(default);
-            }
+                await PersistirGarantiasItemsAsync(cxc.Id, dto.GarantiasItems);
+            });
 
             // [V12.8] Si hay ítems, calcular MontoGarantia agregado para el PDF
             SincronizarMontoGarantiaDesdeItems(dto);
 
             var pdfBytes = _pdfService.GenerarCompromisoPagoPdf(dto, logoBase64);
-            
             return File(pdfBytes, "application/pdf", $"Compromiso_Pago_{dto.CedulaResponsable}.pdf");
         }
 
@@ -107,47 +122,18 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
             var config = await _context.ConfiguracionGeneral.FirstOrDefaultAsync();
             var logoBase64 = config?.LogoBase64;
 
-            var cxcIds = dto.CuentasPorCobrarIds ?? new List<Guid>();
-            if (dto.CuentaPorCobrarId.HasValue && !cxcIds.Contains(dto.CuentaPorCobrarId.Value))
+            await ProcesarCuentasDocumentoAsync(dto, "Conformidad de Servicios", async cxc =>
             {
-                cxcIds.Add(dto.CuentaPorCobrarId.Value);
-            }
-
-            foreach (var id in cxcIds)
-            {
-                var cxc = await _context.CuentasPorCobrar.FindAsync(id);
-                if (cxc != null)
+                cxc.MarcarCompromisoGenerado();
+                var recibo = await _context.RecibosFactura
+                    .FirstOrDefaultAsync(r => r.CuentaServicioId == cxc.CuentaServicioId);
+                if (recibo != null && string.IsNullOrEmpty(dto.NroFactura))
                 {
-                    cxc.MarcarCompromisoGenerado();
-
-                    // Buscar recibo de factura asociado
-                    var recibo = await _context.RecibosFactura
-                        .FirstOrDefaultAsync(r => r.CuentaServicioId == cxc.CuentaServicioId);
-                    if (recibo != null && string.IsNullOrEmpty(dto.NroFactura))
-                    {
-                        dto.NroFactura = recibo.NumeroRecibo;
-                    }
-
-                    // Registrar Auditoría
-                    var log = new DocumentLog(
-                        "Conformidad de Servicios", 
-                        cxc.Id.ToString(), 
-                        "Generación", 
-                        _currentUserService.UserId, 
-                        _currentUserService.UserName,
-                        $"Conformidad generada para {dto.NombrePaciente}");
-                    
-                    _context.DocumentLogs.Add(log);
+                    dto.NroFactura = recibo.NumeroRecibo;
                 }
-            }
-
-            if (cxcIds.Count > 0)
-            {
-                await _context.SaveChangesAsync(default);
-            }
+            });
 
             var pdfBytes = _pdfService.GenerarConformidadServiciosPdf(dto, logoBase64);
-            
             return File(pdfBytes, "application/pdf", $"Conformidad_{dto.CedulaPaciente}.pdf");
         }
 
@@ -157,43 +143,16 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
             var config = await _context.ConfiguracionGeneral.FirstOrDefaultAsync();
             var logoBase64 = config?.LogoBase64;
 
-            var cxcIds = dto.CuentasPorCobrarIds ?? new List<Guid>();
-            if (dto.CuentaPorCobrarId.HasValue && !cxcIds.Contains(dto.CuentaPorCobrarId.Value))
+            await ProcesarCuentasDocumentoAsync(dto, "Garantía de Pago", async cxc =>
             {
-                cxcIds.Add(dto.CuentaPorCobrarId.Value);
-            }
-
-            foreach (var id in cxcIds)
-            {
-                var cxc = await _context.CuentasPorCobrar.FindAsync(id);
-                if (cxc != null)
-                {
-                    cxc.MarcarGarantiaGenerada();
-                    // [V12.8] Persistir ítems de garantía prendaria
-                    await PersistirGarantiasItemsAsync(id, dto.GarantiasItems);
-
-                    var log = new DocumentLog(
-                        "Garantía de Pago", 
-                        id.ToString(), 
-                        "Generación", 
-                        _currentUserService.UserId, 
-                        _currentUserService.UserName,
-                        $"Garantía para {dto.NombrePaciente}");
-                    
-                    _context.DocumentLogs.Add(log);
-                }
-            }
-
-            if (cxcIds.Count > 0)
-            {
-                await _context.SaveChangesAsync(default);
-            }
+                cxc.MarcarGarantiaGenerada();
+                await PersistirGarantiasItemsAsync(cxc.Id, dto.GarantiasItems);
+            });
 
             // [V12.8] Sincronizar monto total desde ítems
             SincronizarMontoGarantiaDesdeItems(dto);
 
             var pdfBytes = _pdfService.GenerarGarantiaPdf(dto, logoBase64);
-            
             return File(pdfBytes, "application/pdf", $"Garantia_{dto.CedulaResponsable}.pdf");
         }
 

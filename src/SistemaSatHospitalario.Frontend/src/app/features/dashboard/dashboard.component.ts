@@ -7,6 +7,7 @@ import { DashboardService, BusinessInsights } from '../../core/services/dashboar
 import { CajaService, DailyClosingReport } from '../../core/services/caja.service';
 import { SettingsService } from '../../core/services/settings.service';
 import { Subscription } from 'rxjs';
+import { triggerFileDownload } from '../../core/utils/file-download.util';
 import {
   NgApexchartsModule,
   ApexAxisChartSeries,
@@ -309,26 +310,23 @@ export class DashboardComponent implements OnInit, OnDestroy {
     };
   }
 
-  toggleRecaudacion() {
-    if (this.animatingRecaudacion()) return;
-    this.animatingRecaudacion.set(true);
+  private toggleCurrencyWithAnimation(animatingSignal: any, displaySignal: any) {
+    if (animatingSignal()) return;
+    animatingSignal.set(true);
     setTimeout(() => {
-      this.displayUsdRecaudacion.update(curr => !curr);
+      displaySignal.update((curr: boolean) => !curr);
     }, 300);
     setTimeout(() => {
-      this.animatingRecaudacion.set(false);
+      animatingSignal.set(false);
     }, 600);
   }
 
+  toggleRecaudacion() {
+    this.toggleCurrencyWithAnimation(this.animatingRecaudacion, this.displayUsdRecaudacion);
+  }
+
   toggleSaldo() {
-    if (this.animatingSaldo()) return;
-    this.animatingSaldo.set(true);
-    setTimeout(() => {
-      this.displayUsdSaldo.update(curr => !curr);
-    }, 300);
-    setTimeout(() => {
-      this.animatingSaldo.set(false);
-    }, 600);
+    this.toggleCurrencyWithAnimation(this.animatingSaldo, this.displayUsdSaldo);
   }
 
   generarCierreTurno() {
@@ -361,12 +359,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
     
     this.cajaService.exportExcelCashClosing(user.username, dateStr, false).subscribe({
       next: (blob) => {
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `Cierre_Caja_${user.username}_${dateStr}.xlsx`;
-        a.click();
-        window.URL.revokeObjectURL(url);
+        triggerFileDownload(blob, `Cierre_Caja_${user.username}_${dateStr}.xlsx`);
         this.isLoading.set(false);
       },
       error: () => {

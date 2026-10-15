@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { InventoryService } from '../../../core/services/inventory.service';
 import { CatalogLookupService } from '../../../core/services/catalog-lookup.service';
 import { Insumo, PrincipioActivo, CategoriaInsumo, CreateInsumo, UpdateInsumo } from '../../../core/models/inventory.model';
+import { filterInsumo } from '../../../core/utils/insumo-filter.util';
 import { 
   LucideAngularModule, 
   Package, 
@@ -119,17 +120,12 @@ export class CatalogoComponent implements OnInit {
 
   public filteredInsumos = computed(() => {
     const list = this.insumos();
-    const query = this.searchQuery().toLowerCase().trim();
+    const query = this.searchQuery().trim();
     const showHidden = this.showInactive();
 
     return list.filter(i => {
       if (!showHidden && i.isDeleted) return false;
-
-      if (!query) return true;
-      return i.nombre.toLowerCase().includes(query) ||
-        i.codigo.toLowerCase().includes(query) ||
-        (i.categoria?.toLowerCase().includes(query)) ||
-        (i.principiosActivos?.some(pa => (pa.nombre || '').toLowerCase().includes(query)));
+      return filterInsumo(i, query);
     });
   });
 

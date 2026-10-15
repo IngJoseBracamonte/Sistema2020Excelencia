@@ -62,3 +62,14 @@ export function resolveItemPriceUsd(
   const usd = item.precioUsd ?? item.PrecioUsd ?? 0;
   return Number.isFinite(usd) ? usd.toFixed(decimals) : (0).toFixed(decimals);
 }
+
+/**
+ * Sanitiza y parsea un valor numérico tolerante a comas o puntos decimales.
+ */
+export function parseNumeric(value: any, defaultValue: number = 0): number {
+  if (value === null || value === undefined) return defaultValue;
+  if (typeof value === 'number') return Number.isNaN(value) ? defaultValue : value;
+  const str = String(value).trim().replace(',', '.');
+  const parsed = Number.parseFloat(str);
+  return Number.isNaN(parsed) ? defaultValue : parsed;
+}

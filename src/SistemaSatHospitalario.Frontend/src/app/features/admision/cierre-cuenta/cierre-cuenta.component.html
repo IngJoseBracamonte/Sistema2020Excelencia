@@ -1,23 +1,11 @@
 <div class="space-y-4 sm:space-y-6 animate-fade-in p-2 sm:p-4 lg:p-6 relative z-10">
     <!-- HEADER GENERAL DE SECCIÓN -->
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between bg-surface-card backdrop-blur-3xl p-4 sm:p-5 rounded-2xl sm:rounded-[2rem] border border-white/5 relative overflow-hidden shadow-2xl gap-4">
-        <div class="absolute top-0 right-0 w-64 h-64 bg-primary/5 rounded-full -z-10 blur-3xl"></div>
-        <div class="flex items-center space-x-3 sm:space-x-6 min-w-0">
-            <div class="h-10 w-10 sm:h-12 sm:w-12 bg-primary/10 text-primary border border-primary/20 rounded-xl flex items-center justify-center shadow-lg shadow-primary/5 shrink-0">
-                <lucide-icon [name]="selectedAccount() ? icons.Activity : icons.FileText" class="w-5 h-5 sm:w-6 sm:h-6"></lucide-icon>
-            </div>
-            <div class="min-w-0">
-                <h1 class="text-lg sm:text-2xl font-black text-white tracking-tighter uppercase truncate">
-                    {{ selectedAccount() ? 'Cierre de Cuenta' : ('Pacientes Activos - ' + type()) }}
-                </h1>
-                <p class="text-[8px] sm:text-[9px] font-black text-slate-500 uppercase tracking-widest mt-0.5 italic truncate">
-                    {{ selectedAccount() ? 'Revisión final y emisión de orden de egreso de episodio de atención' : (type() === 'Emergencia' || type() === 'Hospitalizacion' ? 'Monitoreo y administración clínica de pacientes en ' + (type() === 'Emergencia' ? 'urgencias' : 'hospitalización') : 'Seleccione un registro para gestionar el cierre de cuenta') }}
-                </p>
-            </div>
-        </div>
-
-        <!-- Tasa de Cambio Section (Solo visible si no es Emergencia o es Cajero) -->
-        <div *ngIf="(type() !== 'Emergencia' && type() !== 'Hospitalizacion') || canCollectAndClose()" class="flex items-center justify-between sm:justify-end space-x-3 sm:space-x-4 w-full sm:w-auto bg-black/30 p-3 sm:p-4 rounded-xl sm:rounded-[2rem] border border-white/5 backdrop-blur-xl shrink-0">
+    <app-page-header
+        [title]="selectedAccount() ? 'Cierre de Cuenta' : ('Pacientes Activos - ' + type())"
+        [subtitle]="selectedAccount() ? 'Revisión final y emisión de orden de egreso de episodio de atención' : (type() === 'Emergencia' || type() === 'Hospitalizacion' ? 'Monitoreo y administración clínica de pacientes en ' + (type() === 'Emergencia' ? 'urgencias' : 'hospitalización') : 'Seleccione un registro para gestionar el cierre de cuenta')"
+        iconBgClass="bg-primary/10 text-primary border-primary/20 shadow-primary/5">
+        <lucide-icon header-icon [name]="selectedAccount() ? icons.Activity : icons.FileText" class="w-5 h-5 sm:w-6 sm:h-6"></lucide-icon>
+        <div header-actions *ngIf="(type() !== 'Emergencia' && type() !== 'Hospitalizacion') || canCollectAndClose()" class="flex items-center justify-between sm:justify-end space-x-3 sm:space-x-4 w-full sm:w-auto bg-black/30 p-3 sm:p-4 rounded-xl sm:rounded-[2rem] border border-white/5 backdrop-blur-xl shrink-0">
              <div class="text-right">
                 <p *ngIf="!editandoTasa()" class="text-lg sm:text-xl font-black text-primary font-mono tracking-tighter">Bs. {{ tasaCambioDia() | number:'1.2-2' }}</p>
                 <div *ngIf="editandoTasa()" class="flex items-center space-x-2 mt-1">
@@ -36,7 +24,7 @@
                 <lucide-icon [name]="icons.RefreshCcw" class="w-5 h-5 sm:w-6 sm:h-6"></lucide-icon>
              </button>
         </div>
-    </div>
+    </app-page-header>
 
     <!-- NOTIFICACIONES TOASTS -->
     <div class="fixed top-8 right-8 z-[110] space-y-4 max-w-sm pointer-events-none">

@@ -1,6 +1,7 @@
 import { Component, inject, signal, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Observable } from 'rxjs';
 
 import { 
   LucideAngularModule, 
@@ -19,6 +20,7 @@ import {
 import { ExpedienteService, ExpedienteFacturacionRow } from '../../../core/services/expediente.service';
 import { FacturacionService } from '../../../core/services/facturacion.service';
 import { TIPO_INGRESO } from '../../../core/constants/tipo-ingreso.constants';
+import { openBlobInNewTab } from '../../../core/utils/file-download.util';
 
 @Component({
   selector: 'app-expediente-facturacion',
@@ -83,80 +85,8 @@ export class ExpedienteFacturacionComponent implements OnInit {
     return age;
   }
 
-  reimprimirCompromiso(row: ExpedienteFacturacionRow) {
-    const esSeguro = row.tipoIngreso === TIPO_INGRESO.SEGURO || 
-      (row.seguroNombre && row.seguroNombre.toUpperCase() !== TIPO_INGRESO.PARTICULAR.toUpperCase());
-    const esPdvsa = row.seguroNombre?.toUpperCase().includes('PDVSA'); // Pendiente flag canónico del API
-    if (esSeguro || esPdvsa || !row.cuentaPorCobrarId) {
-      this.reimprimirConformidad(row);
-      return;
-    }
-
-    this.isGeneratingPdf.set(true);
-    this.facturacionService.getGarantiasItems(row.cuentaPorCobrarId).subscribe({
-      next: (items: any[]) => {
-        const filteredItems = (items || []).filter((i: any) => i.descripcion && i.descripcion.trim() !== '');
-        const totalItemsVal = filteredItems.reduce((acc: number, curr: any) => acc + (curr.valorEstimado || 0), 0) || 0;
-        const descItemsVal = filteredItems.map((i: any) => i.descripcion).join(', ') || '';
-
-        const dto = {
-          cuentaPorCobrarId: row.cuentaPorCobrarId,
-          nombreResponsable: row.pacienteNombre,
-          relacionResponsable: 'Titular',
-          cedulaResponsable: row.pacienteCedula,
-          direccionResponsable: 'No especificada',
-          telefonoResponsable: row.pacienteTelefono,
-          conceptos: row.estudio,
-          nombrePaciente: row.pacienteNombre,
-          edadPaciente: this.calcularEdad(row.fechaNacimiento),
-          cedulaPaciente: row.pacienteCedula,
-          direccionPaciente: 'No especificada',
-          telefonoPaciente: row.pacienteTelefono,
-          montoTotal: row.montoUSD,
-          diasLiquidar: 21,
-          cuotas: 1,
-          quienAutorizo: row.quienAutorizo || 'No especificado',
-          doctorProcedimiento: row.doctorProcedimiento || 'No especificado',
-          informacionAdicional: row.informacionAdicional || '',
-          esPagoCompletado: row.metodoPago !== 'CRÉDITO' && row.metodoPago !== 'CREDITO',
-          fechaCompromiso: row.fecha,
-          fechaVencimiento: new Date(new Date(row.fecha).getTime() + (21 * 24 * 60 * 60 * 1000)).toISOString(),
-          anexarGarantia: filteredItems.length > 0,
-          garantiasItems: filteredItems,
-          montoGarantia: totalItemsVal,
-          descripcionGarantia: descItemsVal,
-          nombreFiador: '',
-          cedulaFiador: '',
-          telefonoFiador: '',
-          direccionFiador: ''
-        };
-
-        this.facturacionService.generarCompromisoPdf(dto).subscribe({
-          next: (blob) => {
-            const url = window.URL.createObjectURL(blob);
-            window.open(url, '_blank');
-            this.isGeneratingPdf.set(false);
-          },
-          error: (err) => {
-            console.error(err);
-            alert('Error al generar compromiso de pago');
-            this.isGeneratingPdf.set(false);
-          }
-        });
-      },
-      error: (err) => {
-        console.error(err);
-        this.isGeneratingPdf.set(false);
-        alert('Error al cargar ítems de garantía');
-      }
-    });
-  }
-
-  reimprimirConformidad(row: ExpedienteFacturacionRow) {
-    if (!row.cuentaPorCobrarId) return;
-    this.isGeneratingPdf.set(true);
-
-    const dto = {
+  private buildBaseDto(row: ExpedienteFacturacionRow) {
+    return {
       cuentaPorCobrarId: row.cuentaPorCobrarId,
       nombreResponsable: row.pacienteNombre,
       relacionResponsable: 'Titular',
@@ -179,79 +109,86 @@ export class ExpedienteFacturacionComponent implements OnInit {
       fechaCompromiso: row.fecha,
       fechaVencimiento: new Date(new Date(row.fecha).getTime() + (21 * 24 * 60 * 60 * 1000)).toISOString()
     };
+  }
 
-    this.facturacionService.generarConformidadPdf(dto).subscribe({
+  private handlePdfResponse(pdf$: Observable<Blob>, errorMsg: string) {
+    pdf$.subscribe({
       next: (blob) => {
-        const url = window.URL.createObjectURL(blob);
-        window.open(url, '_blank');
+        openBlobInNewTab(blob);
         this.isGeneratingPdf.set(false);
       },
       error: (err) => {
         console.error(err);
-        alert('Error al generar conformidad de servicios');
+        alert(errorMsg);
         this.isGeneratingPdf.set(false);
       }
     });
   }
 
-  reimprimirGarantia(row: ExpedienteFacturacionRow) {
-    if (!row.cuentaPorCobrarId) return;
-    this.isGeneratingPdf.set(true);
-    this.facturacionService.getGarantiasItems(row.cuentaPorCobrarId).subscribe({
+  private withGarantias(cuentaPorCobrarId: string, action: (filteredItems: any[], totalItemsVal: number, descItemsVal: string) => void) {
+    this.facturacionService.getGarantiasItems(cuentaPorCobrarId).subscribe({
       next: (items: any[]) => {
         const filteredItems = (items || []).filter((i: any) => i.descripcion && i.descripcion.trim() !== '');
         const totalItemsVal = filteredItems.reduce((acc: number, curr: any) => acc + (curr.valorEstimado || 0), 0) || 0;
         const descItemsVal = filteredItems.map((i: any) => i.descripcion).join(', ') || '';
-
-        const dto = {
-          cuentaPorCobrarId: row.cuentaPorCobrarId,
-          nombreResponsable: row.pacienteNombre,
-          relacionResponsable: 'Titular',
-          cedulaResponsable: row.pacienteCedula,
-          direccionResponsable: 'No especificada',
-          telefonoResponsable: row.pacienteTelefono,
-          conceptos: row.estudio,
-          nombrePaciente: row.pacienteNombre,
-          edadPaciente: this.calcularEdad(row.fechaNacimiento),
-          cedulaPaciente: row.pacienteCedula,
-          direccionPaciente: 'No especificada',
-          telefonoPaciente: row.pacienteTelefono,
-          montoTotal: row.montoUSD,
-          diasLiquidar: 21,
-          cuotas: 1,
-          quienAutorizo: row.quienAutorizo || 'No especificado',
-          doctorProcedimiento: row.doctorProcedimiento || 'No especificado',
-          informacionAdicional: row.informacionAdicional || '',
-          esPagoCompletado: row.metodoPago !== 'CRÉDITO' && row.metodoPago !== 'CREDITO',
-          fechaCompromiso: row.fecha,
-          fechaVencimiento: new Date(new Date(row.fecha).getTime() + (21 * 24 * 60 * 60 * 1000)).toISOString(),
-          garantiasItems: filteredItems,
-          montoGarantia: totalItemsVal,
-          descripcionGarantia: descItemsVal,
-          nombreFiador: '',
-          cedulaFiador: '',
-          telefonoFiador: '',
-          direccionFiador: ''
-        };
-
-        this.facturacionService.generarGarantiaPdf(dto).subscribe({
-          next: (blob) => {
-            const url = window.URL.createObjectURL(blob);
-            window.open(url, '_blank');
-            this.isGeneratingPdf.set(false);
-          },
-          error: (err) => {
-            console.error(err);
-            alert('Error al generar garantía de pago');
-            this.isGeneratingPdf.set(false);
-          }
-        });
+        action(filteredItems, totalItemsVal, descItemsVal);
       },
       error: (err) => {
         console.error(err);
         this.isGeneratingPdf.set(false);
         alert('Error al cargar ítems de garantía');
       }
+    });
+  }
+
+  reimprimirCompromiso(row: ExpedienteFacturacionRow) {
+    const esSeguro = row.tipoIngreso === TIPO_INGRESO.SEGURO || 
+      (row.seguroNombre && row.seguroNombre.toUpperCase() !== TIPO_INGRESO.PARTICULAR.toUpperCase());
+    const esPdvsa = row.seguroNombre?.toUpperCase().includes('PDVSA');
+    if (esSeguro || esPdvsa || !row.cuentaPorCobrarId) {
+      this.reimprimirConformidad(row);
+      return;
+    }
+
+    this.isGeneratingPdf.set(true);
+    this.withGarantias(row.cuentaPorCobrarId, (filteredItems, totalItemsVal, descItemsVal) => {
+      const dto = {
+        ...this.buildBaseDto(row),
+        anexarGarantia: filteredItems.length > 0,
+        garantiasItems: filteredItems,
+        montoGarantia: totalItemsVal,
+        descripcionGarantia: descItemsVal,
+        nombreFiador: '',
+        cedulaFiador: '',
+        telefonoFiador: '',
+        direccionFiador: ''
+      };
+      this.handlePdfResponse(this.facturacionService.generarCompromisoPdf(dto), 'Error al generar compromiso de pago');
+    });
+  }
+
+  reimprimirConformidad(row: ExpedienteFacturacionRow) {
+    if (!row.cuentaPorCobrarId) return;
+    this.isGeneratingPdf.set(true);
+    const dto = this.buildBaseDto(row);
+    this.handlePdfResponse(this.facturacionService.generarConformidadPdf(dto), 'Error al generar conformidad de servicios');
+  }
+
+  reimprimirGarantia(row: ExpedienteFacturacionRow) {
+    if (!row.cuentaPorCobrarId) return;
+    this.isGeneratingPdf.set(true);
+    this.withGarantias(row.cuentaPorCobrarId, (filteredItems, totalItemsVal, descItemsVal) => {
+      const dto = {
+        ...this.buildBaseDto(row),
+        garantiasItems: filteredItems,
+        montoGarantia: totalItemsVal,
+        descripcionGarantia: descItemsVal,
+        nombreFiador: '',
+        cedulaFiador: '',
+        telefonoFiador: '',
+        direccionFiador: ''
+      };
+      this.handlePdfResponse(this.facturacionService.generarGarantiaPdf(dto), 'Error al generar garantía de pago');
     });
   }
 }

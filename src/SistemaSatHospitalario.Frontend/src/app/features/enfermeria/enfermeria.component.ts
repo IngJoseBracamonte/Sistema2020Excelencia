@@ -13,6 +13,8 @@ import { StepConfirmComponent } from './components/step-panels/step-confirm.comp
 import { TrasladosDestinoComponent } from './components/traslados-destino/traslados-destino.component';
 import { PedidosInterSedeComponent } from '../admin/inventory/pedidos-inter-sede.component';
 import { StockLocalAreaComponent } from './components/stock-local-area/stock-local-area.component';
+import { ActionToastComponent } from '../../shared/components/action-toast/action-toast.component';
+import { ModalAltaMedicaComponent } from './components/modal-alta-medica/modal-alta-medica.component';
 import { AuthService } from '../../core/services/auth.service';
 import { environment } from '../../../environments/environment';
 import { MedicoService, Medico } from '../../core/services/medico.service';
@@ -213,7 +215,9 @@ export const DEFAULT_TRIAGE = {
     StepConfirmComponent,
     TrasladosDestinoComponent,
     PedidosInterSedeComponent,
-    StockLocalAreaComponent
+    StockLocalAreaComponent,
+    ActionToastComponent,
+    ModalAltaMedicaComponent
   ],
   templateUrl: './enfermeria.component.html',
   styleUrls: ['./enfermeria.component.css']
@@ -1318,6 +1322,12 @@ export class EnfermeriaComponent implements OnInit {
     this.confirmadoEnfermeriaSinSolvencia.set(true);
     this.showSolvenciaModal.set(false);
     this.showAltaModal.set(true);
+  }
+
+  public onConfirmarAltaPaciente(datos: { tipo: number; observaciones: string }): void {
+    this.tipoAltaSeleccionada.set(datos.tipo);
+    this.observacionesAlta.set(datos.observaciones);
+    this.procesarAltaPaciente();
   }
 
   public procesarAltaPaciente(): void {

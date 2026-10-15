@@ -227,81 +227,17 @@ namespace SistemaSatHospitalario.Infrastructure.Services
             {
                 container.Page(page =>
                 {
-                    page.Size(PageSizes.A4);
-                    page.Margin(1.5f, Unit.Centimetre);
-                    page.PageColor(Colors.White);
-                    page.DefaultTextStyle(x => x.FontSize(10).FontFamily(Fonts.Arial).FontColor(Colors.Grey.Darken4));
-
-                    page.Header().Row(row =>
-                    {
-                        row.RelativeItem().Column(col =>
-                        {
-                            var imageBytes = TryGetLogoBytes(logoBase64);
-                            if (imageBytes != null)
-                            {
-                                col.Item().Height(50).Image(imageBytes);
-                            }
-                        });
-
-                        row.RelativeItem().AlignRight().Column(col =>
-                        {
-                            col.Item().Text(ClinicaNombre).FontSize(10).Bold().FontColor(Colors.Blue.Darken4);
-                            col.Item().Text(ClinicaRif).FontSize(8).Bold();
-                            col.Item().Text(ClinicaDireccion).FontSize(7).FontColor(Colors.Grey.Medium);
-                        });
-                    });
+                    ConfigurarPaginaBase(page);
+                    page.Header().Row(row => ComponerHeaderClinica(row, logoBase64));
 
                     page.Content().PaddingVertical(15).Column(column =>
                     {
-                        column.Item().PaddingBottom(15).Column(c =>
-                        {
-                            c.Item().LineHorizontal(1).LineColor(Colors.Blue.Darken4);
-                            c.Item().PaddingVertical(5).Text(text =>
-                            {
-                                text.AlignCenter();
-                                text.Span(data.EsPagoCompletado ? "COMPROBANTE DE PAGO" : "COMPROMISO DE PAGO")
-                                    .FontSize(14)
-                                    .Bold()
-                                    .FontColor(Colors.Blue.Darken4);
-                            });
-                            c.Item().LineHorizontal(1).LineColor(Colors.Blue.Darken4);
-                        });
+                        var titulo = data.EsPagoCompletado ? "COMPROBANTE DE PAGO" : "COMPROMISO DE PAGO";
+                        ComponerTituloDocumento(column, titulo);
 
                         bool esMismoPaciente = (data.NombreResponsable ?? "").Trim().Equals((data.NombrePaciente ?? "").Trim(), StringComparison.OrdinalIgnoreCase);
 
-                        column.Item().PaddingBottom(15).Table(table =>
-                        {
-                            table.ColumnsDefinition(columns =>
-                            {
-                                columns.ConstantColumn(120);
-                                columns.RelativeColumn();
-                                columns.ConstantColumn(120);
-                                columns.RelativeColumn();
-                            });
-
-                            table.Cell().Element(LabelStyle).Text("Nombre Responsable:");
-                            table.Cell().Element(ValueStyle).Text(data.NombreResponsable ?? "No especificado");
-                            table.Cell().Element(LabelStyle).Text("C.I. / RIF:");
-                            table.Cell().Element(ValueStyle).Text(data.CedulaResponsable ?? "N/A");
-
-                            table.Cell().Element(LabelStyle).Text("Teléfono:");
-                            table.Cell().Element(ValueStyle).Text(data.TelefonoResponsable ?? "No especificado");
-                            table.Cell().Element(LabelStyle).Text("Dirección Domicilio:");
-                            table.Cell().Element(ValueStyle).Text(data.DireccionResponsable ?? "No especificada");
-
-                            table.Cell().Element(LabelStyle).Text("Nombre Paciente:");
-                            table.Cell().Element(ValueStyle).Text(data.NombrePaciente ?? "No especificado");
-                            table.Cell().Element(LabelStyle).Text("C.I. Paciente:");
-                            table.Cell().Element(ValueStyle).Text(data.CedulaPaciente ?? "N/A");
-
-                            table.Cell().Element(LabelStyle).Text("Carácter:");
-                            table.Cell().Element(ValueStyle).Text(esMismoPaciente ? "Titular (El Paciente)" : $"Familiar Responsable ({data.RelacionResponsable ?? "Garante"})");
-                            table.Cell().Element(LabelStyle).Text("Edad / Teléfono Paciente:");
-                            table.Cell().Element(ValueStyle).Text($"{data.EdadPaciente} años / {data.TelefonoPaciente ?? "N/A"}");
-
-                            static IContainer LabelStyle(IContainer container) => container.Border(0.5f).BorderColor(Colors.Grey.Lighten2).Background(Colors.Grey.Lighten4).Padding(5).DefaultTextStyle(x => x.Bold().FontSize(8));
-                            static IContainer ValueStyle(IContainer container) => container.Border(0.5f).BorderColor(Colors.Grey.Lighten2).Padding(5).DefaultTextStyle(x => x.FontSize(8));
-                        });
+                        ComponerTablaDatosSujetos(column, data, esGarante: false, esMismoPaciente: esMismoPaciente);
 
                         column.Item().PaddingBottom(10).DefaultTextStyle(x => x.FontSize(9.5f)).Text(text =>
                         {
@@ -410,41 +346,7 @@ namespace SistemaSatHospitalario.Infrastructure.Services
 
                                         if (validItems.Count > 0)
                                         {
-                                            pc.Item().PaddingTop(5).Table(table =>
-                                            {
-                                                table.ColumnsDefinition(columns =>
-                                                {
-                                                    columns.ConstantColumn(25);
-                                                    columns.RelativeColumn();
-                                                    columns.ConstantColumn(130);
-                                                });
-
-                                                table.Header(header =>
-                                                {
-                                                    header.Cell().Element(HeaderStyle).AlignCenter().Text("Nº");
-                                                    header.Cell().Element(HeaderStyle).Text("Descripción del Bien");
-                                                    header.Cell().Element(HeaderStyle).AlignRight().Text("Valor Estimado");
-
-                                                    static IContainer HeaderStyle(IContainer container) => container.Border(0.5f).BorderColor(Colors.Grey.Medium).Background(Colors.Grey.Lighten3).Padding(3).DefaultTextStyle(x => x.Bold().FontSize(8));
-                                                });
-
-                                                int idx = 1;
-                                                foreach (var item in validItems)
-                                                {
-                                                    table.Cell().Element(CellStyle).AlignCenter().Text(idx++.ToString());
-                                                    table.Cell().Element(CellStyle).Text(item.Descripcion);
-                                                    table.Cell().Element(CellStyle).AlignRight().Text($"$ {item.ValorEstimado:N2}");
-
-                                                    static IContainer CellStyle(IContainer container) => container.Border(0.5f).BorderColor(Colors.Grey.Lighten2).Padding(3).DefaultTextStyle(x => x.FontSize(8));
-                                                }
-
-                                                // Total Row
-                                                table.Cell().Element(CellStyleTotal).Text("");
-                                                table.Cell().Element(CellStyleTotal).AlignRight().Text("TOTAL:").Bold();
-                                                table.Cell().Element(CellStyleTotal).AlignRight().Text($"$ {validItems.Sum(i => i.ValorEstimado):N2}").Bold();
-
-                                                static IContainer CellStyleTotal(IContainer container) => container.Border(0.5f).BorderColor(Colors.Grey.Lighten2).Padding(3).DefaultTextStyle(x => x.FontSize(8));
-                                            });
+                                            ComponerTablaPrendas(pc, validItems);
                                         }
                                         else if (data.MontoGarantia > 0 && !string.IsNullOrEmpty(data.DescripcionGarantia))
                                         {
@@ -541,260 +443,14 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                             });
                         }
 
-                        column.Item().PaddingTop(30).Row(row =>
-                        {
-                            row.RelativeItem().Column(c =>
-                            {
-                                c.Item().LineHorizontal(1).LineColor(Colors.Grey.Darken1);
-                                c.Item().PaddingTop(5).AlignCenter().Text(data.EsPagoCompletado ? "CLIENTE / PAGADOR" : "EL DEUDOR / RESPONSABLE").FontSize(9).Bold();
-                                c.Item().AlignCenter().Text($"{data.NombreResponsable}").FontSize(8);
-                                c.Item().AlignCenter().Text($"C.I: {data.CedulaResponsable}").FontSize(8);
-                                
-                                c.Item().PaddingTop(15).Row(r =>
-                                {
-                                    r.RelativeItem().Column(b =>
-                                    {
-                                        b.Item().Width(45).Height(45).Border(0.5f).BorderColor(Colors.Grey.Darken1).Background(Colors.Grey.Lighten5);
-                                        b.Item().Width(45).AlignCenter().Text("Firma / Inicial").FontSize(6).FontColor(Colors.Grey.Medium);
-                                    });
-                                    r.RelativeItem().Column(b =>
-                                    {
-                                        b.Item().Width(45).Height(45).Border(0.5f).BorderColor(Colors.Grey.Darken1).Background(Colors.Grey.Lighten5);
-                                        b.Item().Width(45).AlignCenter().Text("Pulgar Derecho").FontSize(6).FontColor(Colors.Grey.Medium);
-                                    });
-                                });
-                            });
-
-                            row.ConstantItem(40);
-
-                            row.RelativeItem().Column(c =>
-                            {
-                                c.Item().LineHorizontal(1).LineColor(Colors.Grey.Darken1);
-                                c.Item().PaddingTop(5).AlignCenter().Text("POR LA CLÍNICA").FontSize(9).Bold();
-                                c.Item().AlignCenter().Text("Firma Autorizada y Sello").FontSize(8);
-                                c.Item().AlignCenter().Text("CENTRO DIAGNÓSTICO CLÍNICO LA EXCELENCIA").FontSize(8).FontColor(Colors.Grey.Medium);
-                            });
-                        });
-
-                        column.Item().PaddingTop(15).Text("[   ] Se adjunta copia de la Cédula de Identidad del Deudor.").FontSize(8).FontColor(Colors.Grey.Medium);
+                        var rolIzquierdo = data.EsPagoCompletado ? "CLIENTE / PAGADOR" : "EL DEUDOR / RESPONSABLE";
+                        ComponerFirmasYHuellas(column, rolIzquierdo, data.NombreResponsable ?? "", data.CedulaResponsable ?? "", incluirCopiaCedula: true);
                     });
                 });
 
                 if (data.AnexarGarantia)
                 {
-                    container.Page(page =>
-                    {
-                        page.Size(PageSizes.A4);
-                        page.Margin(1.5f, Unit.Centimetre);
-                        page.PageColor(Colors.White);
-                        page.DefaultTextStyle(x => x.FontSize(10).FontFamily(Fonts.Arial).FontColor(Colors.Grey.Darken4));
-
-                        page.Header().Row(row =>
-                        {
-                            row.RelativeItem().Column(col =>
-                            {
-                                var imageBytes = TryGetLogoBytes(logoBase64);
-                                if (imageBytes != null)
-                                {
-                                    col.Item().Height(50).Image(imageBytes);
-                                }
-                            });
-
-                            row.RelativeItem().AlignRight().Column(col =>
-                            {
-                                col.Item().Text(ClinicaNombre).FontSize(10).Bold().FontColor(Colors.Blue.Darken4);
-                                col.Item().Text(ClinicaRif).FontSize(8).Bold();
-                                col.Item().Text(ClinicaDireccion).FontSize(7).FontColor(Colors.Grey.Medium);
-                            });
-                        });
-
-                        page.Content().PaddingVertical(15).Column(column =>
-                        {
-                            column.Item().PaddingBottom(15).Column(c =>
-                            {
-                                c.Item().LineHorizontal(1).LineColor(Colors.Blue.Darken4);
-                                c.Item().PaddingVertical(5).Text(text =>
-                                {
-                                    text.AlignCenter();
-                                    text.Span("GARANTÍA DE PAGO")
-                                        .FontSize(14)
-                                        .Bold()
-                                        .FontColor(Colors.Blue.Darken4);
-                                });
-                                c.Item().LineHorizontal(1).LineColor(Colors.Blue.Darken4);
-                            });
-
-                            bool esMismoPaciente = data.NombreResponsable.Trim().Equals(data.NombrePaciente.Trim(), StringComparison.OrdinalIgnoreCase);
-
-                            column.Item().PaddingBottom(15).Table(table =>
-                            {
-                                table.ColumnsDefinition(columns =>
-                                {
-                                    columns.ConstantColumn(120);
-                                    columns.RelativeColumn();
-                                    columns.ConstantColumn(120);
-                                    columns.RelativeColumn();
-                                });
-
-                                table.Cell().Element(LabelStyle).Text("Nombre Garante / Fiador:");
-                                table.Cell().Element(ValueStyle).Text(!string.IsNullOrWhiteSpace(data.NombreFiador) ? data.NombreFiador : data.NombreResponsable);
-                                table.Cell().Element(LabelStyle).Text("C.I. / RIF:");
-                                table.Cell().Element(ValueStyle).Text(!string.IsNullOrWhiteSpace(data.CedulaFiador) ? data.CedulaFiador : data.CedulaResponsable);
-
-                                table.Cell().Element(LabelStyle).Text("Teléfono:");
-                                table.Cell().Element(ValueStyle).Text(!string.IsNullOrWhiteSpace(data.TelefonoFiador) ? data.TelefonoFiador : data.TelefonoResponsable);
-                                table.Cell().Element(LabelStyle).Text("Dirección Domicilio:");
-                                table.Cell().Element(ValueStyle).Text(!string.IsNullOrWhiteSpace(data.DireccionFiador) ? data.DireccionFiador : data.DireccionResponsable);
-
-                                table.Cell().Element(LabelStyle).Text("Nombre Paciente:");
-                                table.Cell().Element(ValueStyle).Text(data.NombrePaciente ?? "No especificado");
-                                table.Cell().Element(LabelStyle).Text("C.I. Paciente:");
-                                table.Cell().Element(ValueStyle).Text(data.CedulaPaciente ?? "N/A");
-
-                                table.Cell().Element(LabelStyle).Text("Relación con Paciente:");
-                                table.Cell().Element(ValueStyle).Text(esMismoPaciente ? "Titular (El Paciente)" : (data.RelacionResponsable ?? "Familiar"));
-                                table.Cell().Element(LabelStyle).Text("Edad / Teléfono Paciente:");
-                                table.Cell().Element(ValueStyle).Text($"{data.EdadPaciente} años / {data.TelefonoPaciente ?? "N/A"}");
-
-                                static IContainer LabelStyle(IContainer container) => container.Border(0.5f).BorderColor(Colors.Grey.Lighten2).Background(Colors.Grey.Lighten4).Padding(5).DefaultTextStyle(x => x.Bold().FontSize(8));
-                                static IContainer ValueStyle(IContainer container) => container.Border(0.5f).BorderColor(Colors.Grey.Lighten2).Padding(5).DefaultTextStyle(x => x.FontSize(8));
-                            });
-
-                            var vencimiento = data.FechaCompromiso.AddDays(21);
-
-                            column.Item().PaddingBottom(12).DefaultTextStyle(x => x.FontSize(9.5f)).Text(text =>
-                            {
-                                text.Justify();
-                                text.Span("En la ciudad de Barinas, Yo ");
-                                text.Span($"{(!string.IsNullOrWhiteSpace(data.NombreFiador) ? data.NombreFiador : data.NombreResponsable)}").Bold();
-                                text.Span(ObtenerRolGarante(data.NombreFiador, esMismoPaciente, data.RelacionResponsable));
-                                text.Span(", titular de la cédula de identidad ");
-                                text.Span($"{(!string.IsNullOrWhiteSpace(data.CedulaFiador) ? data.CedulaFiador : data.CedulaResponsable)}").Bold();
-                                text.Span(", en mi condición de Garante, declaro mediante el presente documento que garantizo la totalidad de los gastos médicos y servicios hospitalarios realizados a ");
-                                text.Span($"{data.NombrePaciente}").Bold();
-                                text.Span(", titular de la cédula de identidad ");
-                                text.Span($"{data.CedulaPaciente}").Bold();
-                                text.Span(".");
-                            });
-
-                            column.Item().PaddingBottom(12).DefaultTextStyle(x => x.FontSize(9.5f)).Text(text =>
-                            {
-                                text.Justify();
-                                text.Span("Esta garantía respalda la cuenta del paciente por un monto referencial de ");
-text.Span($"${data.MontoTotal:N2}").Bold();
-                                text.Span(", comprometiéndome a cubrir cualquier excedente o diferencia no amparada por la empresa aseguradora o convenio en un lapso no mayor a ");
-                                text.Span("21 días continuos").Bold();
-                                text.Span(", fijando como fecha tope el día ");
-                                text.Span($"{vencimiento:dd/MM/yyyy}").Bold();
-                                text.Span(".");
-                            });
-
-                            var validItems = data.GarantiasItems?.Where(i => !string.IsNullOrWhiteSpace(i.Descripcion)).ToList() ?? new List<GarantiaItemDto>();
-                            if (validItems.Count > 0 || data.MontoGarantia > 0)
-                            {
-                                column.Item().PaddingBottom(12).Column(pc =>
-                                {
-                                    pc.Item().PaddingBottom(5).DefaultTextStyle(x => x.FontSize(9.5f).Bold().FontColor(Colors.Blue.Darken4)).Text("RESPALDO FÍSICO DE LA GARANTÍA:");
-                                    pc.Item().PaddingBottom(5).DefaultTextStyle(x => x.FontSize(9)).Text("Como respaldo físico de esta garantía, se hace entrega/registro de los bienes detallados a continuación (Regulado por el Art. 1.837 del Código Civil. El/los objetos se devolverán inmediatamente al saldar la deuda):");
-
-                                    if (validItems.Count > 0)
-                                    {
-                                        pc.Item().Table(table =>
-                                        {
-                                            table.ColumnsDefinition(columns =>
-                                            {
-                                                columns.ConstantColumn(25);
-                                                columns.RelativeColumn();
-                                                columns.ConstantColumn(130);
-                                            });
-
-                                            table.Header(header =>
-                                            {
-                                                header.Cell().Element(HeaderStyle).AlignCenter().Text("Nº");
-                                                header.Cell().Element(HeaderStyle).Text("Descripción del Bien");
-                                                header.Cell().Element(HeaderStyle).AlignRight().Text("Valor Estimado");
-
-                                                static IContainer HeaderStyle(IContainer container) => container.Border(0.5f).BorderColor(Colors.Grey.Medium).Background(Colors.Grey.Lighten3).Padding(3).DefaultTextStyle(x => x.Bold().FontSize(8));
-                                            });
-
-                                            int idx = 1;
-                                            foreach (var item in validItems)
-                                            {
-                                                table.Cell().Element(CellStyle).AlignCenter().Text(idx++.ToString());
-                                                table.Cell().Element(CellStyle).Text(item.Descripcion);
-                                                table.Cell().Element(CellStyle).AlignRight().Text($"$ {item.ValorEstimado:N2}");
-
-                                                static IContainer CellStyle(IContainer container) => container.Border(0.5f).BorderColor(Colors.Grey.Lighten2).Padding(3).DefaultTextStyle(x => x.FontSize(8));
-                                            }
-
-                                            table.Cell().Element(CellStyleTotal).Text("");
-                                            table.Cell().Element(CellStyleTotal).AlignRight().Text("TOTAL:").Bold();
-                                            table.Cell().Element(CellStyleTotal).AlignRight().Text($"$ {validItems.Sum(i => i.ValorEstimado):N2}").Bold();
-
-                                            static IContainer CellStyleTotal(IContainer container) => container.Border(0.5f).BorderColor(Colors.Grey.Lighten2).Padding(3).DefaultTextStyle(x => x.FontSize(8));
-                                        });
-                                    }
-                                    else
-                                    {
-                                        pc.Item().Background(Colors.Grey.Lighten5).Border(0.5f).BorderColor(Colors.Grey.Lighten2).Padding(8).Text(text =>
-                                        {
-                                            text.Justify();
-                                            text.Span("Bien: ").Bold();
-                                            text.Span($"{data.DescripcionGarantia ?? "Bien mueble/inmueble"}").Bold();
-                                            text.Span(" con un valor estimado de ");
-                                            text.Span($"${data.MontoGarantia:N2}").Bold();
-                                            text.Span(".");
-                                        });
-                                    }
-                                });
-                            }
-
-                            column.Item().PaddingBottom(15).DefaultTextStyle(x => x.FontSize(9.5f)).Text(text =>
-                            {
-                                text.Justify();
-                                text.Span("Acepto que este documento sirve como título ejecutivo y respaldo legal de la deuda contraída con el ");
-                                text.Span("CENTRO DIAGNÓSTICO CLÍNICO LA EXCELENCIA, C.A.").Bold();
-                                text.Span(".");
-                            });
-
-                            column.Item().PaddingBottom(20).Text("Sin otro particular, firmo conforme:").FontSize(9.5f);
-
-                            column.Item().PaddingTop(30).Row(row =>
-                            {
-                                row.RelativeItem().Column(c =>
-                                {
-                                    c.Item().LineHorizontal(1).LineColor(Colors.Grey.Darken1);
-                                    c.Item().PaddingTop(5).AlignCenter().Text("EL GARANTE").FontSize(9).Bold();
-                                    c.Item().AlignCenter().Text($"{(!string.IsNullOrWhiteSpace(data.NombreFiador) ? data.NombreFiador : data.NombreResponsable)}").FontSize(8);
-                                    c.Item().AlignCenter().Text($"C.I: {(!string.IsNullOrWhiteSpace(data.CedulaFiador) ? data.CedulaFiador : data.CedulaResponsable)}").FontSize(8);
-
-                                    c.Item().PaddingTop(15).Row(r =>
-                                    {
-                                        r.RelativeItem().Column(b =>
-                                        {
-                                            b.Item().Width(45).Height(45).Border(0.5f).BorderColor(Colors.Grey.Darken1).Background(Colors.Grey.Lighten5);
-                                            b.Item().Width(45).AlignCenter().Text("Firma / Inicial").FontSize(6).FontColor(Colors.Grey.Medium);
-                                        });
-                                        r.RelativeItem().Column(b =>
-                                        {
-                                            b.Item().Width(45).Height(45).Border(0.5f).BorderColor(Colors.Grey.Darken1).Background(Colors.Grey.Lighten5);
-                                            b.Item().Width(45).AlignCenter().Text("Pulgar Derecho").FontSize(6).FontColor(Colors.Grey.Medium);
-                                        });
-                                    });
-                                });
-
-                                row.ConstantItem(40);
-
-                                row.RelativeItem().Column(c =>
-                                {
-                                    c.Item().LineHorizontal(1).LineColor(Colors.Grey.Darken1);
-                                    c.Item().PaddingTop(5).AlignCenter().Text("POR LA CLÍNICA").FontSize(9).Bold();
-                                    c.Item().AlignCenter().Text("Firma Autorizada y Sello").FontSize(8);
-                                    c.Item().AlignCenter().Text("CENTRO DIAGNÓSTICO CLÍNICO LA EXCELENCIA").FontSize(8).FontColor(Colors.Grey.Medium);
-                                });
-                            });
-                        });
-                    });
+                    container.Page(page => ConfigurarPaginaGarantia(page, data, logoBase64));
                 }
             }).GeneratePdf();
 
@@ -805,223 +461,276 @@ text.Span($"${data.MontoTotal:N2}").Bold();
         {
             var document = Document.Create(container =>
             {
-                container.Page(page =>
-                {
-                    page.Size(PageSizes.A4);
-                    page.Margin(1.5f, Unit.Centimetre);
-                    page.PageColor(Colors.White);
-                    page.DefaultTextStyle(x => x.FontSize(10).FontFamily(Fonts.Arial).FontColor(Colors.Grey.Darken4));
-
-                    page.Header().Row(row =>
-                    {
-                        row.RelativeItem().Column(col =>
-                        {
-                            var imageBytes = TryGetLogoBytes(logoBase64);
-                            if (imageBytes != null)
-                            {
-                                col.Item().Height(50).Image(imageBytes);
-                            }
-                        });
-
-                        row.RelativeItem().AlignRight().Column(col =>
-                        {
-                            col.Item().Text(ClinicaNombre).FontSize(10).Bold().FontColor(Colors.Blue.Darken4);
-                            col.Item().Text(ClinicaRif).FontSize(8).Bold();
-                            col.Item().Text(ClinicaDireccion).FontSize(7).FontColor(Colors.Grey.Medium);
-                        });
-                    });
-
-                    page.Content().PaddingVertical(15).Column(column =>
-                    {
-                        column.Item().PaddingBottom(15).Column(c =>
-                        {
-                            c.Item().LineHorizontal(1).LineColor(Colors.Blue.Darken4);
-                            c.Item().PaddingVertical(5).Text(text =>
-                            {
-                                text.AlignCenter();
-                                text.Span("GARANTÍA DE PAGO")
-                                    .FontSize(14)
-                                    .Bold()
-                                    .FontColor(Colors.Blue.Darken4);
-                            });
-                            c.Item().LineHorizontal(1).LineColor(Colors.Blue.Darken4);
-                        });
-
-                        bool esMismoPaciente = (data.NombreResponsable ?? "").Trim().Equals((data.NombrePaciente ?? "").Trim(), StringComparison.OrdinalIgnoreCase);
-
-                        column.Item().PaddingBottom(15).Table(table =>
-                        {
-                            table.ColumnsDefinition(columns =>
-                            {
-                                columns.ConstantColumn(120);
-                                columns.RelativeColumn();
-                                columns.ConstantColumn(120);
-                                columns.RelativeColumn();
-                            });
-
-                            table.Cell().Element(LabelStyle).Text("Nombre Garante / Fiador:");
-                            table.Cell().Element(ValueStyle).Text(!string.IsNullOrWhiteSpace(data.NombreFiador) ? data.NombreFiador : data.NombreResponsable);
-                            table.Cell().Element(LabelStyle).Text("C.I. / RIF:");
-                            table.Cell().Element(ValueStyle).Text(!string.IsNullOrWhiteSpace(data.CedulaFiador) ? data.CedulaFiador : data.CedulaResponsable);
-
-                            table.Cell().Element(LabelStyle).Text("Teléfono:");
-                            table.Cell().Element(ValueStyle).Text(!string.IsNullOrWhiteSpace(data.TelefonoFiador) ? data.TelefonoFiador : data.TelefonoResponsable);
-                            table.Cell().Element(LabelStyle).Text("Dirección Domicilio:");
-                            table.Cell().Element(ValueStyle).Text(!string.IsNullOrWhiteSpace(data.DireccionFiador) ? data.DireccionFiador : data.DireccionResponsable);
-
-                            table.Cell().Element(LabelStyle).Text("Nombre Paciente:");
-                            table.Cell().Element(ValueStyle).Text(data.NombrePaciente ?? "No especificado");
-                            table.Cell().Element(LabelStyle).Text("C.I. Paciente:");
-                            table.Cell().Element(ValueStyle).Text(data.CedulaPaciente ?? "N/A");
-
-                            table.Cell().Element(LabelStyle).Text("Relación con Paciente:");
-                            table.Cell().Element(ValueStyle).Text(esMismoPaciente ? "Titular (El Paciente)" : (data.RelacionResponsable ?? "Familiar"));
-                            table.Cell().Element(LabelStyle).Text("Edad / Teléfono Paciente:");
-                            table.Cell().Element(ValueStyle).Text($"{data.EdadPaciente} años / {data.TelefonoPaciente ?? "N/A"}");
-
-                            static IContainer LabelStyle(IContainer container) => container.Border(0.5f).BorderColor(Colors.Grey.Lighten2).Background(Colors.Grey.Lighten4).Padding(5).DefaultTextStyle(x => x.Bold().FontSize(8));
-                            static IContainer ValueStyle(IContainer container) => container.Border(0.5f).BorderColor(Colors.Grey.Lighten2).Padding(5).DefaultTextStyle(x => x.FontSize(8));
-                        });
-
-                        var vencimiento = data.FechaCompromiso.AddDays(21);
-
-                        column.Item().PaddingBottom(12).DefaultTextStyle(x => x.FontSize(9.5f)).Text(text =>
-                        {
-                            text.Justify();
-                            text.Span("En la ciudad de Barinas, Yo ");
-                            text.Span($"{(!string.IsNullOrWhiteSpace(data.NombreFiador) ? data.NombreFiador : data.NombreResponsable)}").Bold();
-                            text.Span(ObtenerRolGarante(data.NombreFiador, esMismoPaciente, data.RelacionResponsable));
-                            text.Span(", titular de la cédula de identidad ");
-                            text.Span($"{(!string.IsNullOrWhiteSpace(data.CedulaFiador) ? data.CedulaFiador : data.CedulaResponsable)}").Bold();
-                            text.Span(", en mi condición de Garante, declaro mediante el presente documento que garantizo la totalidad de los gastos médicos y servicios hospitalarios realizados a ");
-                            text.Span($"{data.NombrePaciente}").Bold();
-                            text.Span(", titular de la cédula de identidad ");
-                            text.Span($"{data.CedulaPaciente}").Bold();
-                            text.Span(".");
-                        });
-
-                        column.Item().PaddingBottom(12).DefaultTextStyle(x => x.FontSize(9.5f)).Text(text =>
-                        {
-                            text.Justify();
-                            text.Span("Esta garantía respalda la cuenta del paciente por un monto referencial de ");
-                            text.Span($"${data.MontoTotal:N2}").Bold();
-                            text.Span(", comprometiéndome a cubrir cualquier excedente o diferencia no amparada por la empresa aseguradora o convenio en un lapso no mayor a ");
-                            text.Span("21 días continuos").Bold();
-                            text.Span(", fijando como fecha tope el día ");
-                            text.Span($"{vencimiento:dd/MM/yyyy}").Bold();
-                            text.Span(".");
-                        });
-
-                         var validItems = data.GarantiasItems?.Where(i => !string.IsNullOrWhiteSpace(i.Descripcion)).ToList() ?? new List<GarantiaItemDto>();
-                         if (validItems.Count > 0 || data.MontoGarantia > 0)
-                         {
-                             column.Item().PaddingBottom(12).Column(pc =>
-                             {
-                                 pc.Item().PaddingBottom(5).DefaultTextStyle(x => x.FontSize(9.5f).Bold().FontColor(Colors.Blue.Darken4)).Text("RESPALDO FÍSICO DE LA GARANTÍA:");
-                                 pc.Item().PaddingBottom(5).DefaultTextStyle(x => x.FontSize(9)).Text("Como respaldo físico de esta garantía, se hace entrega/registro de los bienes detallados a continuación (Regulado por el Art. 1.837 del Código Civil. El/los objetos se devolverán inmediatamente al saldar la deuda):");
-
-                                 if (validItems.Count > 0)
-                                 {
-                                     pc.Item().Table(table =>
-                                     {
-                                         table.ColumnsDefinition(columns =>
-                                         {
-                                             columns.ConstantColumn(25);
-                                             columns.RelativeColumn();
-                                             columns.ConstantColumn(130);
-                                         });
-
-                                         table.Header(header =>
-                                         {
-                                             header.Cell().Element(HeaderStyle).AlignCenter().Text("Nº");
-                                             header.Cell().Element(HeaderStyle).Text("Descripción del Bien");
-                                             header.Cell().Element(HeaderStyle).AlignRight().Text("Valor Estimado");
-
-                                             static IContainer HeaderStyle(IContainer container) => container.Border(0.5f).BorderColor(Colors.Grey.Medium).Background(Colors.Grey.Lighten3).Padding(3).DefaultTextStyle(x => x.Bold().FontSize(8));
-                                         });
-
-                                         int idx = 1;
-                                         foreach (var item in validItems)
-                                         {
-                                             table.Cell().Element(CellStyle).AlignCenter().Text(idx++.ToString());
-                                             table.Cell().Element(CellStyle).Text(item.Descripcion);
-                                             table.Cell().Element(CellStyle).AlignRight().Text($"$ {item.ValorEstimado:N2}");
-
-                                             static IContainer CellStyle(IContainer container) => container.Border(0.5f).BorderColor(Colors.Grey.Lighten2).Padding(3).DefaultTextStyle(x => x.FontSize(8));
-                                         }
-
-                                         // Total Row
-                                         table.Cell().Element(CellStyleTotal).Text("");
-                                         table.Cell().Element(CellStyleTotal).AlignRight().Text("TOTAL:").Bold();
-                                         table.Cell().Element(CellStyleTotal).AlignRight().Text($"$ {validItems.Sum(i => i.ValorEstimado):N2}").Bold();
-
-                                         static IContainer CellStyleTotal(IContainer container) => container.Border(0.5f).BorderColor(Colors.Grey.Lighten2).Padding(3).DefaultTextStyle(x => x.FontSize(8));
-                                     });
-                                 }
-                                 else
-                                 {
-                                     pc.Item().Background(Colors.Grey.Lighten5).Border(0.5f).BorderColor(Colors.Grey.Lighten2).Padding(8).Text(text =>
-                                     {
-                                         text.Justify();
-                                         text.Span("Bien: ").Bold();
-                                         text.Span($"{data.DescripcionGarantia ?? "Bien mueble/inmueble"}").Bold();
-                                         text.Span(" con un valor estimado de ");
-                                         text.Span($"${data.MontoGarantia:N2}").Bold();
-                                         text.Span(".");
-                                     });
-                                 }
-                             });
-                         }
-
-                        column.Item().PaddingBottom(15).DefaultTextStyle(x => x.FontSize(9.5f)).Text(text =>
-                        {
-                            text.Justify();
-                            text.Span("Acepto que este documento sirve como título ejecutivo y respaldo legal de la deuda contraída con el ");
-                            text.Span("CENTRO DIAGNÓSTICO CLÍNICO LA EXCELENCIA, C.A.").Bold();
-                            text.Span(".");
-                        });
-
-                        column.Item().PaddingBottom(20).Text("Sin otro particular, firmo conforme:").FontSize(9.5f);
-
-                        column.Item().PaddingTop(30).Row(row =>
-                        {
-                            row.RelativeItem().Column(c =>
-                            {
-                                c.Item().LineHorizontal(1).LineColor(Colors.Grey.Darken1);
-                                c.Item().PaddingTop(5).AlignCenter().Text("EL GARANTE").FontSize(9).Bold();
-                                c.Item().AlignCenter().Text($"{(!string.IsNullOrWhiteSpace(data.NombreFiador) ? data.NombreFiador : data.NombreResponsable)}").FontSize(8);
-                                c.Item().AlignCenter().Text($"C.I: {(!string.IsNullOrWhiteSpace(data.CedulaFiador) ? data.CedulaFiador : data.CedulaResponsable)}").FontSize(8);
-
-                                c.Item().PaddingTop(15).Row(r =>
-                                {
-                                    r.RelativeItem().Column(b =>
-                                    {
-                                        b.Item().Width(45).Height(45).Border(0.5f).BorderColor(Colors.Grey.Darken1).Background(Colors.Grey.Lighten5);
-                                        b.Item().Width(45).AlignCenter().Text("Firma / Inicial").FontSize(6).FontColor(Colors.Grey.Medium);
-                                    });
-                                    r.RelativeItem().Column(b =>
-                                    {
-                                        b.Item().Width(45).Height(45).Border(0.5f).BorderColor(Colors.Grey.Darken1).Background(Colors.Grey.Lighten5);
-                                        b.Item().Width(45).AlignCenter().Text("Pulgar Derecho").FontSize(6).FontColor(Colors.Grey.Medium);
-                                    });
-                                });
-                            });
-
-                            row.ConstantItem(40);
-
-                            row.RelativeItem().Column(c =>
-                            {
-                                c.Item().LineHorizontal(1).LineColor(Colors.Grey.Darken1);
-                                c.Item().PaddingTop(5).AlignCenter().Text("POR LA CLÍNICA").FontSize(9).Bold();
-                                c.Item().AlignCenter().Text("Firma Autorizada y Sello").FontSize(8);
-                                c.Item().AlignCenter().Text("CENTRO DIAGNÓSTICO CLÍNICO LA EXCELENCIA").FontSize(8).FontColor(Colors.Grey.Medium);
-                            });
-                        });
-                    });
-                });
+                container.Page(page => ConfigurarPaginaGarantia(page, data, logoBase64));
             }).GeneratePdf();
 
             return document;
+        }
+
+        private static void ConfigurarPaginaBase(PageDescriptor page)
+        {
+            page.Size(PageSizes.A4);
+            page.Margin(1.5f, Unit.Centimetre);
+            page.PageColor(Colors.White);
+            page.DefaultTextStyle(x => x.FontSize(10).FontFamily(Fonts.Arial).FontColor(Colors.Grey.Darken4));
+        }
+
+        private static void ComponerHeaderClinica(RowDescriptor row, string? logoBase64, float logoHeight = 50)
+        {
+            row.RelativeItem().Column(col =>
+            {
+                var imageBytes = TryGetLogoBytes(logoBase64);
+                if (imageBytes != null)
+                {
+                    col.Item().Height(logoHeight).Image(imageBytes);
+                }
+            });
+
+            row.RelativeItem().AlignRight().Column(col =>
+            {
+                col.Item().Text(ClinicaNombre).FontSize(10).Bold().FontColor(Colors.Blue.Darken4);
+                col.Item().Text(ClinicaRif).FontSize(8).Bold();
+                col.Item().Text(ClinicaDireccion).FontSize(7).FontColor(Colors.Grey.Medium);
+            });
+        }
+
+        private static void ComponerTituloDocumento(ColumnDescriptor column, string titulo)
+        {
+            column.Item().PaddingBottom(15).Column(c =>
+            {
+                c.Item().LineHorizontal(1).LineColor(Colors.Blue.Darken4);
+                c.Item().PaddingVertical(5).Text(text =>
+                {
+                    text.AlignCenter();
+                    text.Span(titulo).FontSize(14).Bold().FontColor(Colors.Blue.Darken4);
+                });
+                c.Item().LineHorizontal(1).LineColor(Colors.Blue.Darken4);
+            });
+        }
+
+        private static void ComponerTablaDatosSujetos(ColumnDescriptor column, CompromisoPagoDto data, bool esGarante, bool esMismoPaciente)
+        {
+            column.Item().PaddingBottom(15).Table(table =>
+            {
+                table.ColumnsDefinition(columns =>
+                {
+                    columns.ConstantColumn(120);
+                    columns.RelativeColumn();
+                    columns.ConstantColumn(120);
+                    columns.RelativeColumn();
+                });
+
+                var labelNombre = esGarante ? "Nombre Garante / Fiador:" : "Nombre Responsable:";
+                var valNombre = esGarante 
+                    ? (!string.IsNullOrWhiteSpace(data.NombreFiador) ? data.NombreFiador : data.NombreResponsable)
+                    : (data.NombreResponsable ?? "No especificado");
+
+                var valCedula = esGarante 
+                    ? (!string.IsNullOrWhiteSpace(data.CedulaFiador) ? data.CedulaFiador : data.CedulaResponsable)
+                    : (data.CedulaResponsable ?? "N/A");
+
+                var valTelefono = esGarante 
+                    ? (!string.IsNullOrWhiteSpace(data.TelefonoFiador) ? data.TelefonoFiador : data.TelefonoResponsable)
+                    : (data.TelefonoResponsable ?? "No especificado");
+
+                var valDireccion = esGarante 
+                    ? (!string.IsNullOrWhiteSpace(data.DireccionFiador) ? data.DireccionFiador : data.DireccionResponsable)
+                    : (data.DireccionResponsable ?? "No especificada");
+
+                table.Cell().Element(LabelStyle).Text(labelNombre);
+                table.Cell().Element(ValueStyle).Text(valNombre ?? "No especificado");
+                table.Cell().Element(LabelStyle).Text("C.I. / RIF:");
+                table.Cell().Element(ValueStyle).Text(valCedula ?? "N/A");
+
+                table.Cell().Element(LabelStyle).Text("Teléfono:");
+                table.Cell().Element(ValueStyle).Text(valTelefono ?? "No especificado");
+                table.Cell().Element(LabelStyle).Text("Dirección Domicilio:");
+                table.Cell().Element(ValueStyle).Text(valDireccion ?? "No especificada");
+
+                table.Cell().Element(LabelStyle).Text("Nombre Paciente:");
+                table.Cell().Element(ValueStyle).Text(data.NombrePaciente ?? "No especificado");
+                table.Cell().Element(LabelStyle).Text("C.I. Paciente:");
+                table.Cell().Element(ValueStyle).Text(data.CedulaPaciente ?? "N/A");
+
+                var labelRelacion = esGarante ? "Relación con Paciente:" : "Carácter:";
+                var valRelacion = esGarante
+                    ? (esMismoPaciente ? "Titular (El Paciente)" : (data.RelacionResponsable ?? "Familiar"))
+                    : (esMismoPaciente ? "Titular (El Paciente)" : $"Familiar Responsable ({data.RelacionResponsable ?? "Garante"})");
+
+                table.Cell().Element(LabelStyle).Text(labelRelacion);
+                table.Cell().Element(ValueStyle).Text(valRelacion);
+                table.Cell().Element(LabelStyle).Text("Edad / Teléfono Paciente:");
+                table.Cell().Element(ValueStyle).Text($"{data.EdadPaciente} años / {data.TelefonoPaciente ?? "N/A"}");
+
+                static IContainer LabelStyle(IContainer container) => container.Border(0.5f).BorderColor(Colors.Grey.Lighten2).Background(Colors.Grey.Lighten4).Padding(5).DefaultTextStyle(x => x.Bold().FontSize(8));
+                static IContainer ValueStyle(IContainer container) => container.Border(0.5f).BorderColor(Colors.Grey.Lighten2).Padding(5).DefaultTextStyle(x => x.FontSize(8));
+            });
+        }
+
+        private static void ComponerTablaPrendas(ColumnDescriptor column, List<GarantiaItemDto> items)
+        {
+            column.Item().PaddingTop(5).Table(table =>
+            {
+                table.ColumnsDefinition(columns =>
+                {
+                    columns.ConstantColumn(25);
+                    columns.RelativeColumn();
+                    columns.ConstantColumn(130);
+                });
+
+                table.Header(header =>
+                {
+                    header.Cell().Element(HeaderStyle).AlignCenter().Text("Nº");
+                    header.Cell().Element(HeaderStyle).Text("Descripción del Bien");
+                    header.Cell().Element(HeaderStyle).AlignRight().Text("Valor Estimado");
+
+                    static IContainer HeaderStyle(IContainer container) => container.Border(0.5f).BorderColor(Colors.Grey.Medium).Background(Colors.Grey.Lighten3).Padding(3).DefaultTextStyle(x => x.Bold().FontSize(8));
+                });
+
+                int idx = 1;
+                foreach (var item in items)
+                {
+                    table.Cell().Element(CellStyle).AlignCenter().Text(idx++.ToString());
+                    table.Cell().Element(CellStyle).Text(item.Descripcion);
+                    table.Cell().Element(CellStyle).AlignRight().Text($"$ {item.ValorEstimado:N2}");
+
+                    static IContainer CellStyle(IContainer container) => container.Border(0.5f).BorderColor(Colors.Grey.Lighten2).Padding(3).DefaultTextStyle(x => x.FontSize(8));
+                }
+
+                table.Cell().Element(CellStyleTotal).Text("");
+                table.Cell().Element(CellStyleTotal).AlignRight().Text("TOTAL:").Bold();
+                table.Cell().Element(CellStyleTotal).AlignRight().Text($"$ {items.Sum(i => i.ValorEstimado):N2}").Bold();
+
+                static IContainer CellStyleTotal(IContainer container) => container.Border(0.5f).BorderColor(Colors.Grey.Lighten2).Padding(3).DefaultTextStyle(x => x.FontSize(8));
+            });
+        }
+
+        private static void ComponerFirmasYHuellas(ColumnDescriptor column, string rolIzquierdo, string nombreIzquierdo, string cedulaIzquierdo, bool incluirCopiaCedula = false)
+        {
+            column.Item().PaddingTop(30).Row(row =>
+            {
+                row.RelativeItem().Column(c =>
+                {
+                    c.Item().LineHorizontal(1).LineColor(Colors.Grey.Darken1);
+                    c.Item().PaddingTop(5).AlignCenter().Text(rolIzquierdo).FontSize(9).Bold();
+                    c.Item().AlignCenter().Text(nombreIzquierdo).FontSize(8);
+                    c.Item().AlignCenter().Text($"C.I: {cedulaIzquierdo}").FontSize(8);
+                    
+                    c.Item().PaddingTop(15).Row(r =>
+                    {
+                        r.RelativeItem().Column(b =>
+                        {
+                            b.Item().Width(45).Height(45).Border(0.5f).BorderColor(Colors.Grey.Darken1).Background(Colors.Grey.Lighten5);
+                            b.Item().Width(45).AlignCenter().Text("Firma / Inicial").FontSize(6).FontColor(Colors.Grey.Medium);
+                        });
+                        r.RelativeItem().Column(b =>
+                        {
+                            b.Item().Width(45).Height(45).Border(0.5f).BorderColor(Colors.Grey.Darken1).Background(Colors.Grey.Lighten5);
+                            b.Item().Width(45).AlignCenter().Text("Pulgar Derecho").FontSize(6).FontColor(Colors.Grey.Medium);
+                        });
+                    });
+                });
+
+                row.ConstantItem(40);
+
+                row.RelativeItem().Column(c =>
+                {
+                    c.Item().LineHorizontal(1).LineColor(Colors.Grey.Darken1);
+                    c.Item().PaddingTop(5).AlignCenter().Text("POR LA CLÍNICA").FontSize(9).Bold();
+                    c.Item().AlignCenter().Text("Firma Autorizada y Sello").FontSize(8);
+                    c.Item().AlignCenter().Text(ClinicaNombre).FontSize(8).FontColor(Colors.Grey.Medium);
+                });
+            });
+
+            if (incluirCopiaCedula)
+            {
+                column.Item().PaddingTop(15).Text("[   ] Se adjunta copia de la Cédula de Identidad del Deudor.").FontSize(8).FontColor(Colors.Grey.Medium);
+            }
+        }
+
+        private static void ConfigurarPaginaGarantia(PageDescriptor page, CompromisoPagoDto data, string? logoBase64)
+        {
+            ConfigurarPaginaBase(page);
+            page.Header().Row(row => ComponerHeaderClinica(row, logoBase64));
+
+            page.Content().PaddingVertical(15).Column(column =>
+            {
+                ComponerTituloDocumento(column, "GARANTÍA DE PAGO");
+
+                bool esMismoPaciente = (data.NombreResponsable ?? "").Trim().Equals((data.NombrePaciente ?? "").Trim(), StringComparison.OrdinalIgnoreCase);
+
+                ComponerTablaDatosSujetos(column, data, esGarante: true, esMismoPaciente: esMismoPaciente);
+
+                var vencimiento = data.FechaCompromiso.AddDays(21);
+                var nombreGarante = !string.IsNullOrWhiteSpace(data.NombreFiador) ? data.NombreFiador : data.NombreResponsable;
+                var cedulaGarante = !string.IsNullOrWhiteSpace(data.CedulaFiador) ? data.CedulaFiador : data.CedulaResponsable;
+
+                column.Item().PaddingBottom(12).DefaultTextStyle(x => x.FontSize(9.5f)).Text(text =>
+                {
+                    text.Justify();
+                    text.Span("En la ciudad de Barinas, Yo ");
+                    text.Span($"{nombreGarante}").Bold();
+                    text.Span(ObtenerRolGarante(data.NombreFiador, esMismoPaciente, data.RelacionResponsable));
+                    text.Span(", titular de la cédula de identidad ");
+                    text.Span($"{cedulaGarante}").Bold();
+                    text.Span(", en mi condición de Garante, declaro mediante el presente documento que garantizo la totalidad de los gastos médicos y servicios hospitalarios realizados a ");
+                    text.Span($"{data.NombrePaciente}").Bold();
+                    text.Span(", titular de la cédula de identidad ");
+                    text.Span($"{data.CedulaPaciente}").Bold();
+                    text.Span(".");
+                });
+
+                column.Item().PaddingBottom(12).DefaultTextStyle(x => x.FontSize(9.5f)).Text(text =>
+                {
+                    text.Justify();
+                    text.Span("Esta garantía respalda la cuenta del paciente por un monto referencial de ");
+                    text.Span($"${data.MontoTotal:N2}").Bold();
+                    text.Span(", comprometiéndome a cubrir cualquier excedente o diferencia no amparada por la empresa aseguradora o convenio en un lapso no mayor a ");
+                    text.Span("21 días continuos").Bold();
+                    text.Span(", fijando como fecha tope el día ");
+                    text.Span($"{vencimiento:dd/MM/yyyy}").Bold();
+                    text.Span(".");
+                });
+
+                var validItems = data.GarantiasItems?.Where(i => !string.IsNullOrWhiteSpace(i.Descripcion)).ToList() ?? new List<GarantiaItemDto>();
+                if (validItems.Count > 0 || data.MontoGarantia > 0)
+                {
+                    column.Item().PaddingBottom(12).Column(pc =>
+                    {
+                        pc.Item().PaddingBottom(5).DefaultTextStyle(x => x.FontSize(9.5f).Bold().FontColor(Colors.Blue.Darken4)).Text("RESPALDO FÍSICO DE LA GARANTÍA:");
+                        pc.Item().PaddingBottom(5).DefaultTextStyle(x => x.FontSize(9)).Text("Como respaldo físico de esta garantía, se hace entrega/registro de los bienes detallados a continuación (Regulado por el Art. 1.837 del Código Civil. El/los objetos se devolverán inmediatamente al saldar la deuda):");
+
+                        if (validItems.Count > 0)
+                        {
+                            ComponerTablaPrendas(pc, validItems);
+                        }
+                        else
+                        {
+                            pc.Item().Background(Colors.Grey.Lighten5).Border(0.5f).BorderColor(Colors.Grey.Lighten2).Padding(8).Text(text =>
+                            {
+                                text.Justify();
+                                text.Span("Bien: ").Bold();
+                                text.Span($"{data.DescripcionGarantia ?? "Bien mueble/inmueble"}").Bold();
+                                text.Span(" con un valor estimado de ");
+                                text.Span($"${data.MontoGarantia:N2}").Bold();
+                                text.Span(".");
+                            });
+                        }
+                    });
+                }
+
+                column.Item().PaddingBottom(15).DefaultTextStyle(x => x.FontSize(9.5f)).Text(text =>
+                {
+                    text.Justify();
+                    text.Span("Acepto que este documento sirve como título ejecutivo y respaldo legal de la deuda contraída con el ");
+                    text.Span(ClinicaNombre).Bold();
+                    text.Span(".");
+                });
+
+                column.Item().PaddingBottom(20).Text("Sin otro particular, firmo conforme:").FontSize(9.5f);
+
+                ComponerFirmasYHuellas(column, "EL GARANTE", nombreGarante ?? "", cedulaGarante ?? "");
+            });
         }
 
         public byte[] GenerarConformidadServiciosPdf(CompromisoPagoDto data, string? logoBase64)
@@ -1035,40 +744,11 @@ text.Span($"${data.MontoTotal:N2}").Bold();
                     page.PageColor(Colors.White);
                     page.DefaultTextStyle(x => x.FontSize(11).FontFamily(Fonts.Arial).FontColor(Colors.Grey.Darken4).LineHeight(1.5f));
 
-                    page.Header().Row(row =>
-                    {
-                        row.RelativeItem().Column(col =>
-                        {
-                            var imageBytes = TryGetLogoBytes(logoBase64);
-                            if (imageBytes != null)
-                            {
-                                col.Item().Height(55).Image(imageBytes);
-                            }
-                        });
-
-                        row.RelativeItem().AlignRight().Column(col =>
-                        {
-                            col.Item().Text(ClinicaNombre).FontSize(10).Bold().FontColor(Colors.Blue.Darken4);
-                            col.Item().Text(ClinicaRif).FontSize(8).Bold();
-                            col.Item().Text(ClinicaDireccion).FontSize(7).FontColor(Colors.Grey.Medium);
-                        });
-                    });
+                    page.Header().Row(row => ComponerHeaderClinica(row, logoBase64, 55));
 
                     page.Content().PaddingVertical(25).Column(column =>
                     {
-                        column.Item().PaddingBottom(25).Column(c =>
-                        {
-                            c.Item().LineHorizontal(1).LineColor(Colors.Blue.Darken4);
-                            c.Item().PaddingVertical(8).Text(text =>
-                            {
-                                text.AlignCenter();
-                                text.Span("CONFORMIDAD DE SERVICIOS")
-                                    .FontSize(15)
-                                    .Bold()
-                                    .FontColor(Colors.Blue.Darken4);
-                            });
-                            c.Item().LineHorizontal(1).LineColor(Colors.Blue.Darken4);
-                        });
+                        ComponerTituloDocumento(column, "CONFORMIDAD DE SERVICIOS");
                         column.Item().PaddingBottom(20).Text(text =>
                         {
                             text.Justify();

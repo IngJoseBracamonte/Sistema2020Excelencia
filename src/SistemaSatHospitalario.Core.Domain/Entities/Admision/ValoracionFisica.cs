@@ -68,20 +68,7 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
         {
             Id = Guid.NewGuid();
             CuentaServicioId = cuentaServicioId;
-            EstadoConciencia = glasgow.EstadoConciencia ?? throw new ArgumentNullException(nameof(glasgow));
-            GlasgowOcular = glasgow.GlasgowOcular;
-            GlasgowVerbal = glasgow.GlasgowVerbal;
-            GlasgowMotor = glasgow.GlasgowMotor;
-            ViaAerea = evaluacion.ViaAerea ?? throw new ArgumentNullException(nameof(evaluacion));
-            Ventilacion = evaluacion.Ventilacion ?? throw new ArgumentNullException(nameof(evaluacion));
-            Pulso = evaluacion.Pulso ?? throw new ArgumentNullException(nameof(evaluacion));
-            PielMucosas = evaluacion.PielMucosas ?? throw new ArgumentNullException(nameof(evaluacion));
-            LlenadoCapilar = evaluacion.LlenadoCapilar ?? throw new ArgumentNullException(nameof(evaluacion));
-            Pupilas = evaluacion.Pupilas ?? throw new ArgumentNullException(nameof(evaluacion));
-            Alergias = info?.Alergias ?? string.Empty;
-            AccesosVenosos = info?.AccesosVenosos ?? string.Empty;
-            Pertenencias = info?.Pertenencias ?? string.Empty;
-            AntecedentesMedicos = info?.AntecedentesMedicos ?? string.Empty;
+            ActualizarDatos(glasgow, evaluacion, info);
             UsuarioRegistroId = usuarioRegistroId ?? (Guid.TryParse(usuarioRegistro, out var parsed) ? parsed : (Guid?)null);
             UsuarioRegistro = usuarioRegistro;
             FechaRegistro = DateTime.UtcNow;

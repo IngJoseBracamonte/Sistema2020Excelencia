@@ -8,11 +8,12 @@ import {
 import { BaseCatalogEditComponent } from './base-catalog-edit.component';
 import { CatalogItem } from '../../../../core/services/catalog.service';
 import { CATALOG_EDITOR_TYPES, formatAndSanitizeCatalogItem } from '../models/catalog-edit.models';
+import { CATALOG_SHARED_SECTIONS } from './shared';
 
 @Component({
   selector: 'app-edit-servicio',
   standalone: true,
-  imports: [CommonModule, FormsModule, LucideAngularModule],
+  imports: [CommonModule, FormsModule, LucideAngularModule, ...CATALOG_SHARED_SECTIONS],
   templateUrl: './edit-servicio.component.html'
 })
 export class EditServicioComponent extends BaseCatalogEditComponent implements OnInit {

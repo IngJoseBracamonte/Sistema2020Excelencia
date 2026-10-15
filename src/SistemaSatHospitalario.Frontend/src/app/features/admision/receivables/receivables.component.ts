@@ -1,4 +1,4 @@
-﻿import { Component, inject, signal, computed, effect, OnInit, OnDestroy } from '@angular/core';
+import { Component, inject, signal, computed, effect, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -28,6 +28,8 @@ import { CatalogService } from '../../../core/services/catalog.service';
 import { CatalogLookupService } from '../../../core/services/catalog-lookup.service';
 import { SignalrService } from '../../../core/services/signalr.service';
 import { extractErrorMessage } from '../../../core/utils/error-handler.util';
+import { openBlobInNewTab } from '../../../core/utils/file-download.util';
+import { buildCompromisoDto } from '../../../core/utils/compromiso-pdf.util';
 import { Subscription } from 'rxjs';
 
 @Component({
@@ -527,6 +529,32 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
     return conceptos.map(c => c.descripcion).join(', ');
   }
 
+  private createDocDto(ar: PendingAR, items?: any[], garantias: boolean = false) {
+    const conceptosStr = this.obtenerConceptosCompromiso(ar.conceptos);
+    const validItems = (items || []).filter((i: any) => i.descripcion && i.descripcion.trim() !== '');
+
+    return buildCompromisoDto({
+      cuentaPorCobrarId: ar.id,
+      patient: {
+        nombre: ar.pacienteNombre,
+        cedula: ar.pacienteCedula,
+        fechaNacimiento: ar.fechaNacimiento,
+        telefono: ar.telefonoContact
+      },
+      conceptosTexto: conceptosStr,
+      montoTotal: ar.montoTotal,
+      diasLiquidar: 21,
+      cuotas: 1,
+      quienAutorizo: ar.quienAutorizo,
+      doctorProcedimiento: ar.doctorProcedimiento,
+      informacionAdicional: ar.informacionAdicional,
+      esPagoCompletado: ar.estado === 'Cobrada',
+      fechaCompromiso: ar.fechaEmision,
+      garantias: validItems,
+      anexarGarantia: garantias && validItems.length > 0
+    });
+  }
+
   reimprimirCompromiso(ar: PendingAR) {
     if (ar.tipoIngreso === 'Seguro' || (ar.seguroNombre && ar.seguroNombre !== 'Particular')) {
       this.reimprimirConformidad(ar);
@@ -536,46 +564,10 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
     this.isGenerating.set(true);
     this.facturacionService.getGarantiasItems(ar.id).subscribe({
       next: (items: any[]) => {
-        const conceptosStr = this.obtenerConceptosCompromiso(ar.conceptos);
-        const totalItemsVal = items?.reduce((acc: number, curr: any) => acc + (curr.valorEstimado || 0), 0) || 0;
-        const descItemsVal = items?.map((i: any) => i.descripcion).join(', ') || '';
-
-        const dto = {
-          cuentaPorCobrarId: ar.id,
-          nombreResponsable: ar.pacienteNombre,
-          relacionResponsable: 'Titular',
-          cedulaResponsable: ar.pacienteCedula,
-          direccionResponsable: 'No especificada',
-          telefonoResponsable: ar.telefonoContact || 'No especificado',
-          conceptos: conceptosStr,
-          nombrePaciente: ar.pacienteNombre,
-          edadPaciente: this.calcularEdad(ar.fechaNacimiento),
-          cedulaPaciente: ar.pacienteCedula,
-          direccionPaciente: 'No especificada',
-          telefonoPaciente: ar.telefonoContact || 'No especificado',
-          montoTotal: ar.montoTotal,
-          diasLiquidar: 21,
-          cuotas: 1,
-          quienAutorizo: ar.quienAutorizo || 'No especificado',
-          doctorProcedimiento: ar.doctorProcedimiento || 'No especificado',
-          informacionAdicional: ar.informacionAdicional || '',
-          esPagoCompletado: ar.estado === 'Cobrada',
-          fechaCompromiso: ar.fechaEmision,
-          fechaVencimiento: new Date(new Date(ar.fechaEmision).getTime() + (21 * 24 * 60 * 60 * 1000)).toISOString(),
-          anexarGarantia: items && items.length > 0,
-          garantiasItems: items || [],
-          montoGarantia: totalItemsVal,
-          descripcionGarantia: descItemsVal,
-          nombreFiador: '',
-          cedulaFiador: '',
-          telefonoFiador: '',
-          direccionFiador: ''
-        };
-
+        const dto = this.createDocDto(ar, items, items && items.length > 0);
         this.facturacionService.generarCompromisoPdf(dto).subscribe({
           next: (blob) => {
-            const url = window.URL.createObjectURL(blob);
-            window.open(url, '_blank');
+            openBlobInNewTab(blob);
             this.isGenerating.set(false);
           },
           error: (err) => {
@@ -595,36 +587,10 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
 
   reimprimirConformidad(ar: PendingAR) {
     this.isGenerating.set(true);
-    const conceptosStr = ar.conceptos?.map(c => c.descripcion).join(', ') || 'Servicios Médicos Hospitalarios';
-
-    const dto = {
-      cuentaPorCobrarId: ar.id,
-      nombreResponsable: ar.pacienteNombre,
-      relacionResponsable: 'Titular',
-      cedulaResponsable: ar.pacienteCedula,
-      direccionResponsable: 'No especificada',
-      telefonoResponsable: ar.telefonoContact || 'No especificado',
-      conceptos: conceptosStr,
-      nombrePaciente: ar.pacienteNombre,
-      edadPaciente: this.calcularEdad(ar.fechaNacimiento),
-      cedulaPaciente: ar.pacienteCedula,
-      direccionPaciente: 'No especificada',
-      telefonoPaciente: ar.telefonoContact || 'No especificado',
-      montoTotal: ar.montoTotal,
-      diasLiquidar: 21,
-      cuotas: 1,
-      quienAutorizo: ar.quienAutorizo || 'No especificado',
-      doctorProcedimiento: ar.doctorProcedimiento || 'No especificado',
-      informacionAdicional: ar.informacionAdicional || '',
-      esPagoCompletado: ar.estado === 'Cobrada',
-      fechaCompromiso: ar.fechaEmision,
-      fechaVencimiento: new Date(new Date(ar.fechaEmision).getTime() + (21 * 24 * 60 * 60 * 1000)).toISOString()
-    };
-
+    const dto = this.createDocDto(ar);
     this.facturacionService.generarConformidadPdf(dto).subscribe({
       next: (blob) => {
-        const url = window.URL.createObjectURL(blob);
-        window.open(url, '_blank');
+        openBlobInNewTab(blob);
         this.isGenerating.set(false);
       },
       error: (err) => {
@@ -639,46 +605,10 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
     this.isGenerating.set(true);
     this.facturacionService.getGarantiasItems(ar.id).subscribe({
       next: (items: any[]) => {
-        const conceptosStr = ar.conceptos?.map((c: any) => c.descripcion).join(', ') || 'Servicios Médicos Hospitalarios';
-        const filteredItems = (items || []).filter((i: any) => i.descripcion && i.descripcion.trim() !== '');
-        const totalItemsVal = filteredItems.reduce((acc: number, curr: any) => acc + (curr.valorEstimado || 0), 0) || 0;
-        const descItemsVal = filteredItems.map((i: any) => i.descripcion).join(', ') || '';
-
-        const dto = {
-          cuentaPorCobrarId: ar.id,
-          nombreResponsable: ar.pacienteNombre,
-          relacionResponsable: 'Titular',
-          cedulaResponsable: ar.pacienteCedula,
-          direccionResponsable: 'No especificada',
-          telefonoResponsable: ar.telefonoContact || 'No especificado',
-          conceptos: conceptosStr,
-          nombrePaciente: ar.pacienteNombre,
-          edadPaciente: this.calcularEdad(ar.fechaNacimiento),
-          cedulaPaciente: ar.pacienteCedula,
-          direccionPaciente: 'No especificada',
-          telefonoPaciente: ar.telefonoContact || 'No especificado',
-          montoTotal: ar.montoTotal,
-          diasLiquidar: 21,
-          cuotas: 1,
-          quienAutorizo: ar.quienAutorizo || 'No especificado',
-          doctorProcedimiento: ar.doctorProcedimiento || 'No especificado',
-          informacionAdicional: ar.informacionAdicional || '',
-          esPagoCompletado: ar.estado === 'Cobrada',
-          fechaCompromiso: ar.fechaEmision,
-          fechaVencimiento: new Date(new Date(ar.fechaEmision).getTime() + (21 * 24 * 60 * 60 * 1000)).toISOString(),
-          garantiasItems: filteredItems,
-          montoGarantia: totalItemsVal,
-          descripcionGarantia: descItemsVal,
-          nombreFiador: '',
-          cedulaFiador: '',
-          telefonoFiador: '',
-          direccionFiador: ''
-        };
-
+        const dto = this.createDocDto(ar, items, true);
         this.facturacionService.generarGarantiaPdf(dto).subscribe({
           next: (blob) => {
-            const url = window.URL.createObjectURL(blob);
-            window.open(url, '_blank');
+            openBlobInNewTab(blob);
             this.isGenerating.set(false);
           },
           error: (err) => {

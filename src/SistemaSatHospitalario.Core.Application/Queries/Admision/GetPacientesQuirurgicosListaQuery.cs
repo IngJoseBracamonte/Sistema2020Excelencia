@@ -146,24 +146,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
     return ordenes.Select(o =>
     {
         var sedeNombre = o.CuentaServicio?.AreaClinica?.Sede?.Nombre ?? (o.SedeQuirofano?.Nombre ?? string.Empty);
-        var camaNombre = o.CuentaServicio?.CamaRetenida?.Nombre ?? (o.CuentaServicio?.AreaClinica?.Nombre ?? o.SalaQuirofano);
-        string ubicacionFormateada;
-        if (!string.IsNullOrWhiteSpace(sedeNombre) && !string.IsNullOrWhiteSpace(camaNombre))
-        {
-            ubicacionFormateada = $"{sedeNombre} - {camaNombre}";
-        }
-        else if (!string.IsNullOrWhiteSpace(o.CuentaServicio?.SubAreaClinica))
-        {
-            ubicacionFormateada = o.CuentaServicio.SubAreaClinica;
-        }
-        else if (!string.IsNullOrWhiteSpace(camaNombre))
-        {
-            ubicacionFormateada = camaNombre;
-        }
-        else
-        {
-            ubicacionFormateada = "Sin Asignar";
-        }
+        var camaFallback = o.CuentaServicio?.AreaClinica?.Nombre ?? o.SalaQuirofano;
 
         List<MedicoHonorarioItemDto> medicosHonorariosList;
         if (o.MedicosHonorarios != null && o.MedicosHonorarios.Any())
@@ -200,9 +183,6 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
             medicosHonorariosList = new List<MedicoHonorarioItemDto>();
         }
 
-        var convenioId = o.CuentaServicio?.ConvenioId;
-        var tieneConvenio = convenioId.HasValue && convenioId.Value > 0;
-
         return new PacienteQuirurgicoItemDto
         {
             Id = o.Id,
@@ -211,23 +191,8 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
             // FIX 2: Navegación segura en Paciente
             PacienteNombre = o.Paciente?.NombreCorto ?? "Sin Nombre",
             PacienteCedula = o.Paciente?.CedulaPasaporte ?? string.Empty,
-            Ubicacion = new UbicacionPacienteDto
-            {
-                AreaClinicaId = o.CuentaServicio?.AreaClinicaId,
-                AreaClinicaNombre = o.CuentaServicio?.AreaClinica?.Nombre ?? (!string.IsNullOrWhiteSpace(sedeNombre) ? sedeNombre : "Sin Asignar"),
-                CamaId = o.CuentaServicio?.CamaRetenidaId,
-                CamaNombre = camaNombre,
-                CamaCodigo = o.CuentaServicio?.CamaRetenida?.Codigo ?? string.Empty,
-                DescripcionCompleta = ubicacionFormateada
-            },
-            IngresoCobertura = new TipoIngresoCoberturaDto
-            {
-                // FIX 3: Operador seguro ?. en TipoIngresoNav
-                Tipo = o.CuentaServicio?.TipoIngresoNav?.Nombre ?? "Hospitalizacion",
-                ConvenioId = convenioId,
-                ConvenioNombre = o.CuentaServicio?.Convenio?.Nombre,
-                EsAsegurado = tieneConvenio
-            },
+            Ubicacion = o.CuentaServicio.MapearUbicacion(sedeNombre, camaFallback),
+            IngresoCobertura = o.CuentaServicio.MapearIngresoCobertura(),
             DescripcionCirugia = o.DescripcionCirugia,
             SalaQuirofano = o.SalaQuirofano,
             ModalidadAnestesia = o.ModalidadAnestesia,
