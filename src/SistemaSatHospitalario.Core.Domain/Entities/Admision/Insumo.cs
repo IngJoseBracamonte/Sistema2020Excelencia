@@ -48,7 +48,8 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
             decimal stockActual, 
             UnidadMedidaEnum unidadMedidaBase, 
             decimal costoUnitarioBaseUSD, 
-            bool permiteFraccionamiento = true)
+            bool permiteFraccionamiento = true,
+            Guid? targetSedeId = null)
         {
             Id = Guid.NewGuid();
             Codigo = codigo ?? throw new ArgumentNullException(nameof(codigo));
@@ -61,7 +62,11 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
             FechaInactivacion = null;
 
             var stockInicialValido = stockActual < 0 ? 0 : stockActual;
-            StocksPorSede.Add(new StockSede(Id, SeedConstants.SedeId_Principal, stockInicialValido));
+            var sedeDestino = (targetSedeId.HasValue && targetSedeId.Value != Guid.Empty) 
+                ? targetSedeId.Value 
+                : SeedConstants.SedeId_Principal;
+
+            StocksPorSede.Add(new StockSede(Id, sedeDestino, stockInicialValido));
         }
 
         public void ActualizarDetalles(string nombre, decimal costoUSD)

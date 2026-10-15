@@ -1,7 +1,7 @@
-# ═══════════════════════════════════════════════════════════
+﻿# ══════════════════════════════════════════════════════════════════════════════
 # Dockerfile — Sistema Sat Hospitalario WebAPI (.NET 10)
 # Multi-stage: SDK (build) → ASP.NET Runtime (final)
-# ═══════════════════════════════════════════════════════════
+# ══════════════════════════════════════════════════════════════════════════════
 
 # Stage 1: Build
 FROM mcr.microsoft.com/dotnet/sdk:9.0 AS build
@@ -24,11 +24,12 @@ RUN dotnet build "SistemaSatHospitalario.WebAPI.csproj" -c Release -o /app/build
 # Stage Dev: Auto-reload with dotnet watch for local live updates
 FROM mcr.microsoft.com/dotnet/sdk:9.0 AS dev
 WORKDIR /app
-ENV ASPNETCORE_ENVIRONMENT=Development
-ENV ASPNETCORE_URLS=http://+:8080
+ARG DEV_ENVIRONMENT=Development
+ENV ASPNETCORE_ENVIRONMENT=${DEV_ENVIRONMENT}
+ENV ASPNETCORE_HTTP_PORTS=8080
 ENV DOTNET_USE_POLLING_FILE_WATCHER=1
 EXPOSE 8080
-ENTRYPOINT ["dotnet", "watch", "--project", "SistemaSatHospitalario.WebAPI/SistemaSatHospitalario.WebAPI.csproj", "run", "--no-launch-profile", "--urls", "http://0.0.0.0:8080"]
+ENTRYPOINT ["dotnet", "watch", "--project", "SistemaSatHospitalario.WebAPI/SistemaSatHospitalario.WebAPI.csproj", "run", "--no-launch-profile"]
 
 # Stage 2: Publish
 FROM build AS publish
@@ -48,7 +49,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl tzdata lib
     && rm -rf /var/lib/apt/lists/*
 
 ENV TZ=America/Caracas
-ENV ASPNETCORE_URLS=http://+:8080
+ENV ASPNETCORE_HTTP_PORTS=8080
 ENV ASPNETCORE_ENVIRONMENT=Production
 
 # Directorio para logs persistentes (montado como volumen)

@@ -36,6 +36,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Inventario
                     .AsNoTracking()
                     .Include(o => o.Proveedor)
                     .Include(o => o.Pagos)
+                    .AsSplitQuery()
                     .AsQueryable();
 
                 if (!string.IsNullOrWhiteSpace(request.Estado) && !request.Estado.Equals("Todos", StringComparison.OrdinalIgnoreCase))
