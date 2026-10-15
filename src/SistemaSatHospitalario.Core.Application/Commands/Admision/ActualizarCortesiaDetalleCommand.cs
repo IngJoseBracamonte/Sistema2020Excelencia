@@ -15,11 +15,15 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
         public bool IncluidoEnTarifaBase { get; set; }
         public string UsuarioModificacion { get; set; } = string.Empty;
 
+        public ActualizarCortesiaDetalleCommand()
+        {
+        }
+
         public ActualizarCortesiaDetalleCommand(Guid detalleId, bool incluidoEnTarifaBase, string usuarioModificacion)
         {
             DetalleId = detalleId;
             IncluidoEnTarifaBase = incluidoEnTarifaBase;
-            UsuarioModificacion = usuarioModificacion ?? throw new ArgumentNullException(nameof(usuarioModificacion));
+            UsuarioModificacion = usuarioModificacion;
         }
     }
 
@@ -36,7 +40,13 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
 
         public async Task<bool> Handle(ActualizarCortesiaDetalleCommand request, CancellationToken cancellationToken)
         {
-            _logger.LogInformation("Actualizando estado de cortesía para Detalle {DetalleId}. Incluido en tarifa base: {Incluido}", request.DetalleId, request.IncluidoEnTarifaBase);
+            if (string.IsNullOrWhiteSpace(request.UsuarioModificacion))
+            {
+                throw new UnauthorizedAccessException("Se requiere el usuario autenticado para autorizar o modificar el estado de cortesía.");
+            }
+
+            _logger.LogInformation("Usuario [{Usuario}] actualizando estado de cortesía para Detalle {DetalleId}. Incluido en tarifa base: {Incluido}",
+                request.UsuarioModificacion, request.DetalleId, request.IncluidoEnTarifaBase);
 
             var detalle = await _context.DetallesServicioCuenta
                 .FirstOrDefaultAsync(d => d.Id == request.DetalleId, cancellationToken);

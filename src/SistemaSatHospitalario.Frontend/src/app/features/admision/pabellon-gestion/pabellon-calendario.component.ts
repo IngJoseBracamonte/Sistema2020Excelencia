@@ -153,9 +153,12 @@ import { AreaClinica } from '../../../core/services/multi-sede.service';
                 <span class="text-[10px] font-extrabold px-2.5 py-1 rounded-full uppercase tracking-wider" [ngClass]="getEstadoClass(item.estado)">
                   {{ item.estado }}
                 </span>
-                <span class="text-xs font-mono font-bold text-sky-300 bg-sky-500/10 px-2 py-0.5 rounded-lg border border-sky-500/20">
-                  {{ item.fechaHoraProgramada | date:'shortTime' }}
-                </span>
+                <div class="flex items-center gap-1.5 text-xs font-mono font-bold text-sky-300 bg-sky-500/10 px-2.5 py-0.5 rounded-lg border border-sky-500/20 shadow-sm shrink-0">
+                  <lucide-icon name="calendar" class="w-3 h-3 text-sky-400 shrink-0"></lucide-icon>
+                  <span>{{ item.fechaHoraProgramada | date:'dd/MM/yyyy' }}</span>
+                  <span class="text-sky-500/50">|</span>
+                  <span>{{ item.fechaHoraProgramada | date:'shortTime' }}</span>
+                </div>
               </div>
 
               <!-- Indicadores de Alquiler y Sala -->

@@ -1368,14 +1368,13 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
 
     if (this.showNewPatientForm()) {
       // Registrar nuevo paciente primero
-      if (!this.newPatientData.cedula ||
-        !this.newPatientData.nombre ||
-        !this.newPatientData.apellidos ||
-        !this.newPatientData.fechaNacimiento ||
-        !this.newPatientData.celular) {
-        this.errorMessage.set("Todos los campos marcados con (*) son obligatorios: Cédula, Nombres, Apellidos, Fecha de Nacimiento y Celular.");
+      if (!this.newPatientData.cedula?.trim() || !this.newPatientData.nombre?.trim()) {
+        this.errorMessage.set("La Cédula y los Nombres son campos obligatorios.");
         return;
       }
+
+      this.newPatientData.apellidos = (this.newPatientData.apellidos || '').trim();
+      this.newPatientData.celular = (this.newPatientData.celular || '').trim();
 
       this.isLoading.set(true);
       this.patientService.createPatient(this.newPatientData).subscribe({

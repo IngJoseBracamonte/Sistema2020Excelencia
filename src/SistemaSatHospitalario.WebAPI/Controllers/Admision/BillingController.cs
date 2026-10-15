@@ -315,7 +315,13 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
         [HttpPost("actualizar-cortesia-detalle")]
         public async Task<IActionResult> ActualizarCortesiaDetalle([FromBody] ActualizarCortesiaDetalleCommand command)
         {
-            command.UsuarioModificacion = User.Identity?.Name ?? "Sistema";
+            var usuario = User.GetUserName() ?? User.Identity?.Name;
+            if (string.IsNullOrWhiteSpace(usuario))
+            {
+                return Unauthorized(new { Message = "Sesión inválida o usuario no autenticado para modificar el estado de cortesía." });
+            }
+
+            command.UsuarioModificacion = usuario;
             var result = await _mediator.Send(command);
             if (result) return Ok(new { Message = "Estado de cortesía del detalle actualizado con éxito." });
             return BadRequest(new { Error = "No se pudo actualizar el estado de cortesía." });
@@ -324,7 +330,13 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
         [HttpPost("revertir-checkout")]
         public async Task<IActionResult> RevertirCheckOut([FromBody] RevertirCheckOutCommand command)
         {
-            command.UsuarioReversion = User.Identity?.Name ?? "Sistema";
+            var usuario = User.GetUserName() ?? User.Identity?.Name;
+            if (string.IsNullOrWhiteSpace(usuario))
+            {
+                return Unauthorized(new { Message = "Sesión inválida o usuario no autenticado para revertir el check-out." });
+            }
+
+            command.UsuarioReversion = usuario;
             var result = await _mediator.Send(command);
             if (result) return Ok(new { Message = "Check-Out revertido con éxito. La cuenta ha sido reabierta." });
             return BadRequest(new { Error = "No se pudo revertir el check-out." });
