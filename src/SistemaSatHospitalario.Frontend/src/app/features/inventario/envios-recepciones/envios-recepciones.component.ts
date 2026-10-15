@@ -5,6 +5,7 @@ import { forkJoin } from 'rxjs';
 import { MultiSedeService, PedidoInterSede, Sede, AreaClinica, EstadoPedidoInterSede } from '../../../core/services/multi-sede.service';
 import { InventoryService } from '../../../core/services/inventory.service';
 import { Insumo } from '../../../core/models/inventory.model';
+import { initPedidosMaps, filterPedidoInterSede } from '../pedidos/pedidos-filter.util';
 import { 
   LucideAngularModule, 
   Send,
@@ -209,58 +210,20 @@ export class EnviosRecepcionesComponent implements OnInit {
   }
 
   private initMaps(list: PedidoInterSede[]) {
-    const cantMap: Record<string, Record<string, number>> = {};
-    const obsMap: Record<string, Record<string, string>> = {};
-
-    list.forEach(p => {
-      cantMap[p.id] = {};
-      obsMap[p.id] = {};
-      p.detalles.forEach(d => {
-        cantMap[p.id][d.id] = d.cantidadDespachada > 0 ? d.cantidadDespachada : d.cantidadSolicitada;
-        obsMap[p.id][d.id] = d.observacionesSupervisor || '';
-      });
-    });
-
+    const { cantMap, obsMap } = initPedidosMaps(list);
     this.cantidadesAEnviarMap.set(cantMap);
     this.observacionesMap.set(obsMap);
   }
 
   // --- Filtros Pestaña Aprobación ---
   public filterPedido(p: PedidoInterSede): boolean {
-    const query = this.searchQuery().toLowerCase().trim();
-    if (query) {
-      const matchCorrelativo = (p.correlativo || '').toLowerCase().includes(query);
-      const matchSede = (p.sedeSolicitanteNombre || '').toLowerCase().includes(query);
-      const matchInsumo = p.detalles?.some(d => (d.insumoNombre || '').toLowerCase().includes(query));
-      const matchEstado = (p.estado || '').toLowerCase().includes(query);
-      if (!matchCorrelativo && !matchSede && !matchInsumo && !matchEstado) {
-        return false;
-      }
-    }
-
-    const selectedAreas = this.selectedAreaIds();
-    if (selectedAreas.length > 0) {
-      const matchArea = selectedAreas.some(sId => {
-        if (p.sedeSolicitanteId === sId) return true;
-        const s = this.sedes().find(x => x.id === sId);
-        return s && (p.sedeSolicitanteNombre || '').toLowerCase().includes(s.nombre.toLowerCase());
-      });
-      if (!matchArea) return false;
-    }
-
-    if (this.fechaDesde()) {
-      const fDesde = new Date(this.fechaDesde() + 'T00:00:00');
-      const pFecha = new Date(p.fechaCreacion);
-      if (pFecha < fDesde) return false;
-    }
-
-    if (this.fechaHasta()) {
-      const fHasta = new Date(this.fechaHasta() + 'T23:59:59');
-      const pFecha = new Date(p.fechaCreacion);
-      if (pFecha > fHasta) return false;
-    }
-
-    return true;
+    return filterPedidoInterSede(p, {
+      query: this.searchQuery(),
+      selectedAreaIds: this.selectedAreaIds(),
+      sedes: this.sedes(),
+      fechaDesde: this.fechaDesde(),
+      fechaHasta: this.fechaHasta()
+    });
   }
 
   public filteredPedidosPendientes = computed(() => {

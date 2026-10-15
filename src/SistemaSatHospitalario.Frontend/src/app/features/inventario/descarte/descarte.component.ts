@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { InventoryService } from '../../../core/services/inventory.service';
 import { Insumo, MovimientoInsumo, DescarteRequest } from '../../../core/models/inventory.model';
+import { filterInsumo } from '../../../core/utils/insumo-filter.util';
 import { 
   LucideAngularModule, 
   Trash2, 
@@ -115,14 +116,10 @@ export class DescarteComponent implements OnInit {
 
   onSearchChange(val: string) {
     this.descarteSearchTerm.set(val);
-    const term = val.trim().toLowerCase();
+    const term = val.trim();
     if (term.length >= 1) {
       this.filteredInsumos.set(
-        this.insumos().filter(i => 
-          i.nombre.toLowerCase().includes(term) || 
-          i.codigo.toLowerCase().includes(term) ||
-          (i.principiosActivos?.some(pa => (pa.nombre || '').toLowerCase().includes(term)))
-        )
+        this.insumos().filter(i => filterInsumo(i, term))
       );
     } else {
       this.filteredInsumos.set([]);

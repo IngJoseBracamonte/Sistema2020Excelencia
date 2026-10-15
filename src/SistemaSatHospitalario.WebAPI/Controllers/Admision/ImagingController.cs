@@ -45,6 +45,39 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
             _areaClinicaValidationService = areaClinicaValidationService;
         }
 
+        private IQueryable<ImagingOrderSummaryDto> ProyectarOrdenes(IQueryable<OrdenImagen> query)
+        {
+            return from o in query
+                   join p in _context.PacientesAdmision on o.PacienteId equals p.Id into op
+                   from p in op.DefaultIfEmpty()
+                   select new ImagingOrderSummaryDto
+                   {
+                       Id = o.Id,
+                       OrderId = o.Id,
+                       CuentaId = o.CuentaId,
+                       PacienteId = o.PacienteId,
+                       PacienteNombre = p != null ? p.NombreCorto : "N/A",
+                       PacienteCedula = p != null ? p.CedulaPasaporte : "N/A",
+                       Estudio = o.Estudio,
+                       TipoServicio = o.TipoServicio,
+                       Estado = o.Estado.ToString(),
+                       FechaCreacion = o.FechaCreacion,
+                       ProcesadoPor = o.ProcesadoPor,
+                       FechaProcesado = o.FechaProcesado,
+                       EsDirecta = o.EsDirecta,
+                       RequiereValidacion = o.RequiereValidacion,
+                       Validada = o.Validada,
+                       ValidadorPor = o.ValidadorPor,
+                       FechaValidacion = o.FechaValidacion,
+                       MedicoSolicitanteId = o.MedicoSolicitanteId,
+                       Informe = o.Informe,
+                       LinkInforme = o.LinkInforme,
+                       ObservacionesMedico = o.ObservacionesMedico,
+                       MedicoInterpreteId = o.MedicoInterpreteId,
+                       RequiereInforme = o.RequiereInforme
+                   };
+        }
+
         [HttpGet("pending")]
         public async Task<IActionResult> GetPendingOrders([FromQuery] string type)
         {
@@ -52,35 +85,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
             var query = _context.OrdenesImagenes
                 .Where(o => o.TipoServicio == type && o.Estado == EstadoOrdenImagen.Pendiente);
 
-            var orders = await (from o in query
-                                join p in _context.PacientesAdmision on o.PacienteId equals p.Id into op
-                                from p in op.DefaultIfEmpty()
-                                select new
-                                {
-                                    Id = o.Id,
-                                    OrderId = o.Id,
-                                    CuentaId = o.CuentaId,
-                                    PacienteId = o.PacienteId,
-                                    PacienteNombre = p != null ? p.NombreCorto : "N/A",
-                                    PacienteCedula = p != null ? p.CedulaPasaporte : "N/A",
-                                    Estudio = o.Estudio,
-                                    TipoServicio = o.TipoServicio,
-                                    Estado = o.Estado.ToString(),
-                                    FechaCreacion = o.FechaCreacion,
-                                    ProcesadoPor = o.ProcesadoPor,
-                                    FechaProcesado = o.FechaProcesado,
-                                    EsDirecta = o.EsDirecta,
-                                    RequiereValidacion = o.RequiereValidacion,
-                                    Validada = o.Validada,
-                                    ValidadorPor = o.ValidadorPor,
-                                    FechaValidacion = o.FechaValidacion,
-                                    MedicoSolicitanteId = o.MedicoSolicitanteId,
-                                    Informe = o.Informe,
-                                    LinkInforme = o.LinkInforme,
-                                    ObservacionesMedico = o.ObservacionesMedico,
-                                    MedicoInterpreteId = o.MedicoInterpreteId,
-                                    RequiereInforme = o.RequiereInforme
-                                })
+            var orders = await ProyectarOrdenes(query)
                 .OrderByDescending(o => o.FechaCreacion)
                 .ToListAsync();
 
@@ -126,35 +131,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
                                          pacIds.Contains(o.PacienteId));
             }
 
-            var orders = await (from o in query
-                                join p in _context.PacientesAdmision on o.PacienteId equals p.Id into op
-                                from p in op.DefaultIfEmpty()
-                                select new
-                                {
-                                    Id = o.Id,
-                                    OrderId = o.Id,
-                                    CuentaId = o.CuentaId,
-                                    PacienteId = o.PacienteId,
-                                    PacienteNombre = p != null ? p.NombreCorto : "N/A",
-                                    PacienteCedula = p != null ? p.CedulaPasaporte : "N/A",
-                                    Estudio = o.Estudio,
-                                    TipoServicio = o.TipoServicio,
-                                    Estado = o.Estado,
-                                    FechaCreacion = o.FechaCreacion,
-                                    ProcesadoPor = o.ProcesadoPor,
-                                    FechaProcesado = o.FechaProcesado,
-                                    EsDirecta = o.EsDirecta,
-                                    RequiereValidacion = o.RequiereValidacion,
-                                    Validada = o.Validada,
-                                    ValidadorPor = o.ValidadorPor,
-                                    FechaValidacion = o.FechaValidacion,
-                                    MedicoSolicitanteId = o.MedicoSolicitanteId,
-                                    Informe = o.Informe,
-                                    LinkInforme = o.LinkInforme,
-                                    ObservacionesMedico = o.ObservacionesMedico,
-                                    MedicoInterpreteId = o.MedicoInterpreteId,
-                                    RequiereInforme = o.RequiereInforme
-                                })
+            var orders = await ProyectarOrdenes(query)
                 .OrderByDescending(o => o.FechaCreacion)
                 .ToListAsync();
 
@@ -168,25 +145,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
             var query = _context.OrdenesImagenes.AsNoTracking()
                 .Where(o => o.RequiereInforme && (string.IsNullOrEmpty(o.LinkInforme) || o.Estado == EstadoOrdenImagen.Pendiente));
 
-            var orders = await (from o in query
-                                join p in _context.PacientesAdmision on o.PacienteId equals p.Id into op
-                                from p in op.DefaultIfEmpty()
-                                select new
-                                {
-                                    Id = o.Id,
-                                    CuentaId = o.CuentaId,
-                                    PacienteId = o.PacienteId,
-                                    PacienteNombre = p != null ? p.NombreCorto : "N/A",
-                                    PacienteCedula = p != null ? p.CedulaPasaporte : "N/A",
-                                    Estudio = o.Estudio,
-                                    TipoServicio = o.TipoServicio,
-                                    Estado = o.Estado.ToString(),
-                                    FechaCreacion = o.FechaCreacion,
-                                    LinkInforme = o.LinkInforme,
-                                    ObservacionesMedico = o.ObservacionesMedico,
-                                    MedicoInterpreteId = o.MedicoInterpreteId,
-                                    RequiereInforme = o.RequiereInforme
-                                })
+            var orders = await ProyectarOrdenes(query)
                 .OrderByDescending(o => o.FechaCreacion)
                 .ToListAsync();
 
@@ -663,5 +622,32 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
     public class UpdateInformeRequest
     {
         public string? Informe { get; set; }
+    }
+
+    public class ImagingOrderSummaryDto
+    {
+        public int Id { get; set; }
+        public int OrderId { get; set; }
+        public Guid CuentaId { get; set; }
+        public Guid PacienteId { get; set; }
+        public string PacienteNombre { get; set; } = string.Empty;
+        public string PacienteCedula { get; set; } = string.Empty;
+        public string Estudio { get; set; } = string.Empty;
+        public string TipoServicio { get; set; } = string.Empty;
+        public string Estado { get; set; } = string.Empty;
+        public DateTime FechaCreacion { get; set; }
+        public string? ProcesadoPor { get; set; }
+        public DateTime? FechaProcesado { get; set; }
+        public bool EsDirecta { get; set; }
+        public bool RequiereValidacion { get; set; }
+        public bool Validada { get; set; }
+        public string? ValidadorPor { get; set; }
+        public DateTime? FechaValidacion { get; set; }
+        public Guid? MedicoSolicitanteId { get; set; }
+        public string? Informe { get; set; }
+        public string? LinkInforme { get; set; }
+        public string? ObservacionesMedico { get; set; }
+        public Guid? MedicoInterpreteId { get; set; }
+        public bool RequiereInforme { get; set; }
     }
 }

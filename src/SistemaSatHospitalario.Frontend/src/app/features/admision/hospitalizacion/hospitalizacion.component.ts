@@ -34,10 +34,12 @@ import {
   Layers
 } from 'lucide-angular';
 
+import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
+
 @Component({
   selector: 'app-hospitalizacion',
   standalone: true,
-  imports: [CommonModule, FormsModule, LucideAngularModule],
+  imports: [CommonModule, FormsModule, LucideAngularModule, PageHeaderComponent],
   templateUrl: './hospitalizacion.component.html'
 })
 export class HospitalizacionComponent implements OnInit, OnDestroy {

@@ -1,42 +1,50 @@
 using System;
+using SistemaSatHospitalario.Core.Domain.Entities.Admision;
 
 namespace SistemaSatHospitalario.Core.Application.DTOs.Admision
 {
-    public class TriageYValoracionDto
+    public class TriageYValoracionDto : TriageYValoracionClinicalData
     {
         public Guid TriageId { get; set; }
         public Guid ValoracionId { get; set; }
         public Guid CuentaServicioId { get; set; }
-        
-        // Signos Vitales
-        public string MotivoConsulta { get; set; } = string.Empty;
-        public string TensionArterial { get; set; } = string.Empty;
-        public int FrecuenciaCardiaca { get; set; }
-        public int FrecuenciaRespiratoria { get; set; }
-        public decimal Temperatura { get; set; }
-        public int SaturacionO2 { get; set; }
-        public int? GlicemiaCapilar { get; set; }
-        
-        // Valoración Física
-        public string EstadoConciencia { get; set; } = string.Empty;
-        public int GlasgowOcular { get; set; }
-        public int GlasgowVerbal { get; set; }
-        public int GlasgowMotor { get; set; }
-        public int GlasgowTotal { get; set; }
-        public string ViaAerea { get; set; } = string.Empty;
-        public string Ventilacion { get; set; } = string.Empty;
-        public string Pulso { get; set; } = string.Empty;
-        public string PielMucosas { get; set; } = string.Empty;
-        public string LlenadoCapilar { get; set; } = string.Empty;
-        public string Pupilas { get; set; } = string.Empty;
-        public string Alergias { get; set; } = string.Empty;
-        public string AccesosVenosos { get; set; } = string.Empty;
-        public string Pertenencias { get; set; } = string.Empty;
-        public string AntecedentesMedicos { get; set; } = string.Empty;
-        
         public DateTime FechaRegistro { get; set; }
         public string UsuarioRegistro { get; set; } = string.Empty;
-        public string? DescripcionRapida { get; set; }
-        public string? DescripcionDetallada { get; set; }
+
+        public static TriageYValoracionDto FromEntities(TriageEnfermeria triage, ValoracionFisica valoracion)
+        {
+            return new TriageYValoracionDto
+            {
+                TriageId = triage.Id,
+                ValoracionId = valoracion.Id,
+                CuentaServicioId = triage.CuentaServicioId,
+                MotivoConsulta = triage.MotivoConsulta,
+                TensionArterial = triage.TensionArterial,
+                FrecuenciaCardiaca = triage.FrecuenciaCardiaca,
+                FrecuenciaRespiratoria = triage.FrecuenciaRespiratoria,
+                Temperatura = triage.Temperatura,
+                SaturacionO2 = triage.SaturacionO2,
+                GlicemiaCapilar = triage.GlicemiaCapilar,
+                EstadoConciencia = valoracion.EstadoConciencia,
+                GlasgowOcular = valoracion.GlasgowOcular,
+                GlasgowVerbal = valoracion.GlasgowVerbal,
+                GlasgowMotor = valoracion.GlasgowMotor,
+                GlasgowTotal = valoracion.GlasgowOcular + valoracion.GlasgowVerbal + valoracion.GlasgowMotor,
+                ViaAerea = valoracion.ViaAerea,
+                Ventilacion = valoracion.Ventilacion,
+                Pulso = valoracion.Pulso,
+                PielMucosas = valoracion.PielMucosas,
+                LlenadoCapilar = valoracion.LlenadoCapilar,
+                Pupilas = valoracion.Pupilas,
+                Alergias = valoracion.Alergias,
+                AccesosVenosos = valoracion.AccesosVenosos,
+                Pertenencias = valoracion.Pertenencias,
+                AntecedentesMedicos = valoracion.AntecedentesMedicos,
+                FechaRegistro = triage.FechaRegistro,
+                UsuarioRegistro = triage.UsuarioRegistroId?.ToString() ?? "",
+                DescripcionRapida = triage.DescripcionRapida,
+                DescripcionDetallada = triage.DescripcionDetallada
+            };
+        }
     }
 }

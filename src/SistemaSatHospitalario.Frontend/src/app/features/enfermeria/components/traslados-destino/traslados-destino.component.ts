@@ -6,6 +6,8 @@ import { environment } from '../../../../../environments/environment';
 import { LucideAngularModule, AlertCircle, CheckCircle, AlertTriangle, X, LogOut, ArrowRight } from 'lucide-angular';
 import { AreaClinica, SedeDto } from '../../../../core/services/multi-sede.service';
 
+import { ModalAltaMedicaComponent } from '../modal-alta-medica/modal-alta-medica.component';
+
 export enum TipoAltaEnum {
   Normal = 0,
   Voluntaria = 1,
@@ -15,7 +17,7 @@ export enum TipoAltaEnum {
 @Component({
   selector: 'app-traslados-destino',
   standalone: true,
-  imports: [CommonModule, FormsModule, LucideAngularModule],
+  imports: [CommonModule, FormsModule, LucideAngularModule, ModalAltaMedicaComponent],
   templateUrl: './traslados-destino.component.html'
 })
 export class TrasladosDestinoComponent implements OnInit {
@@ -276,6 +278,12 @@ export class TrasladosDestinoComponent implements OnInit {
   public cancelarAccionInsolvente(): void {
     this.showSolvenciaModal.set(false);
     this.pendingAction.set(null);
+  }
+
+  public onConfirmarAlta(datos: { tipo: number; observaciones: string }): void {
+    this.tipoAltaSeleccionada.set(datos.tipo);
+    this.observacionesAlta.set(datos.observaciones);
+    this.procesarAlta();
   }
 
   public procesarAlta(): void {

@@ -132,78 +132,18 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     (targetState == "Finalizado" && o.Estado == "Completada"));
             }
 
-            var ordenes = await query
+            var ordenesEntities = await query
                 .OrderBy(o => o.FechaHoraProgramada)
-                .Select(o => new OrdenCirugiaDto
-                {
-                    Id = o.Id,
-                    CuentaServicioId = o.CuentaServicioId,
-                    PacienteId = o.PacienteId,
-                    PacienteNombre = o.Paciente.NombreCorto,
-                    PacienteCedula = o.Paciente.CedulaPasaporte,
-                    DescripcionCirugia = o.DescripcionCirugia,
-                    PrecioBaseUsd = o.PrecioBaseUsd,
-                    MedicoId = o.MedicoId,
-                    MedicoNombre = o.Medico.Nombre,
-                    FechaHoraProgramada = o.FechaHoraProgramada,
-                    Estado = o.Estado,
-                    MotivoCancelacion = o.MotivoCancelacion,
-                    FechaCreacion = o.FechaCreacion,
-                    Requisitos = o.Requisitos.Select(r => new OrdenCirugiaRequisitoDto
-                    {
-                        Id = r.Id,
-                        RequisitoCirugiaId = r.RequisitoCirugiaId,
-                        Nombre = r.RequisitoCirugia.Nombre,
-                        Descripcion = r.RequisitoCirugia.Descripcion,
-                        Cumplido = r.Cumplido,
-                        FechaVerificacion = r.FechaVerificacion,
-                        VerificadoPor = r.VerificadoPor
-                    }).ToList(),
-                    HistorialObservaciones = o.HistorialObservaciones.Select(h => new CirugiaObservacionHistorialDto
-                    {
-                        Id = h.Id,
-                        Observacion = h.Observacion,
-                        Tipo = h.Tipo.ToString(),
-                        FechaRegistro = h.FechaRegistro,
-                        UsuarioRegistroId = h.UsuarioRegistroId,
-                    }).OrderByDescending(h => h.FechaRegistro).ToList()
-                })
                 .ToListAsync(cancellationToken);
 
+            var ordenes = ordenesEntities
+                .Select(o => o.MapearOrdenCirugiaBase(new OrdenCirugiaDto()))
+                .ToList();
+
             // 3FN: resolver nombres de usuario desde Identity (fuente de verdad: UsuarioRegistroId)
-            await ResolverNombresUsuariosAsync(ordenes);
+            await CirugiaMappingExtensions.ResolverNombresUsuariosHistorialAsync(ordenes, _identityService);
 
             return ordenes;
-        }
-
-        /// <summary>
-        /// Resuelve UsuarioRegistroNombre desde Identity usando UsuarioRegistroId.
-        /// Fallback al alias legacy UsuarioRegistro cuando no hay FK o el usuario no existe.
-        /// </summary>
-        internal async Task ResolverNombresUsuariosAsync(IEnumerable<OrdenCirugiaDto> ordenes)
-        {
-            var historiales = ordenes.SelectMany(o => o.HistorialObservaciones).ToList();
-            if (historiales.Count == 0) return;
-
-            var userIds = historiales
-                .Where(h => h.UsuarioRegistroId.HasValue)
-                .Select(h => h.UsuarioRegistroId!.Value)
-                .Distinct()
-                .ToHashSet();
-
-            if (userIds.Count == 0) return;
-
-            var users = await _identityService.GetUsersAsync();
-            var userMap = users.Where(u => userIds.Contains(u.Id))
-                .ToDictionary(u => u.Id, u => !string.IsNullOrWhiteSpace(u.FullName) ? u.FullName : u.Username);
-
-            foreach (var h in historiales)
-            {
-                if (h.UsuarioRegistroId.HasValue && userMap.TryGetValue(h.UsuarioRegistroId.Value, out var nombre))
-                {
-                    h.UsuarioRegistroNombre = nombre;
-                }
-            }
         }
     }
 
@@ -253,39 +193,8 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 })
                 .ToListAsync(cancellationToken);
 
-            var detalle = new OrdenCirugiaDetalleDto
+            var detalle = orden.MapearOrdenCirugiaBase(new OrdenCirugiaDetalleDto
             {
-                Id = orden.Id,
-                CuentaServicioId = orden.CuentaServicioId,
-                PacienteId = orden.PacienteId,
-                PacienteNombre = orden.Paciente.NombreCorto,
-                PacienteCedula = orden.Paciente.CedulaPasaporte,
-                DescripcionCirugia = orden.DescripcionCirugia,
-                PrecioBaseUsd = orden.PrecioBaseUsd,
-                MedicoId = orden.MedicoId,
-                MedicoNombre = orden.Medico.Nombre,
-                FechaHoraProgramada = orden.FechaHoraProgramada,
-                Estado = orden.Estado,
-                MotivoCancelacion = orden.MotivoCancelacion,
-                FechaCreacion = orden.FechaCreacion,
-                Requisitos = orden.Requisitos.Select(r => new OrdenCirugiaRequisitoDto
-                {
-                    Id = r.Id,
-                    RequisitoCirugiaId = r.RequisitoCirugiaId,
-                    Nombre = r.RequisitoCirugia.Nombre,
-                    Descripcion = r.RequisitoCirugia.Descripcion,
-                    Cumplido = r.Cumplido,
-                    FechaVerificacion = r.FechaVerificacion,
-                    VerificadoPor = r.VerificadoPor
-                }).ToList(),
-                HistorialObservaciones = orden.HistorialObservaciones.Select(h => new CirugiaObservacionHistorialDto
-                {
-                    Id = h.Id,
-                    Observacion = h.Observacion,
-                    Tipo = h.Tipo.ToString(),
-                    FechaRegistro = h.FechaRegistro,
-                    UsuarioRegistroId = h.UsuarioRegistroId
-                }).OrderByDescending(h => h.FechaRegistro).ToList(),
                 Logs = orden.Logs.Select(l => new CirugiaLogDto
                 {
                     Id = l.Id,
@@ -296,30 +205,10 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     Timestamp = l.Timestamp
                 }).OrderByDescending(l => l.Timestamp).ToList(),
                 InsumosAsignados = insumosAsignados
-            };
+            });
 
             // 3FN: resolver nombres de usuario desde Identity (fuente de verdad: UsuarioRegistroId)
-            var historiales = detalle.HistorialObservaciones;
-            var userIds = historiales
-                .Where(h => h.UsuarioRegistroId.HasValue)
-                .Select(h => h.UsuarioRegistroId!.Value)
-                .Distinct()
-                .ToHashSet();
-
-            if (userIds.Count > 0)
-            {
-                var users = await _identityService.GetUsersAsync();
-                var userMap = users.Where(u => userIds.Contains(u.Id))
-                    .ToDictionary(u => u.Id, u => !string.IsNullOrWhiteSpace(u.FullName) ? u.FullName : u.Username);
-
-                foreach (var h in historiales)
-                {
-                    if (h.UsuarioRegistroId.HasValue && userMap.TryGetValue(h.UsuarioRegistroId.Value, out var nombre))
-                    {
-                        h.UsuarioRegistroNombre = nombre;
-                    }
-                }
-            }
+            await CirugiaMappingExtensions.ResolverNombresUsuariosHistorialAsync(new[] { detalle }, _identityService);
 
             return detalle;
         }

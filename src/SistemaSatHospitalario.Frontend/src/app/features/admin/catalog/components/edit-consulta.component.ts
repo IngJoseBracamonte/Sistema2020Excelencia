@@ -7,11 +7,12 @@ import {
 } from 'lucide-angular';
 import { BaseCatalogEditComponent } from './base-catalog-edit.component';
 import { CATALOG_EDITOR_TYPES } from '../models/catalog-edit.models';
+import { CATALOG_SHARED_SECTIONS } from './shared';
 
 @Component({
   selector: 'app-edit-consulta',
   standalone: true,
-  imports: [CommonModule, FormsModule, LucideAngularModule],
+  imports: [CommonModule, FormsModule, LucideAngularModule, ...CATALOG_SHARED_SECTIONS],
   templateUrl: './edit-consulta.component.html'
 })
 export class EditConsultaComponent extends BaseCatalogEditComponent implements OnInit {

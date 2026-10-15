@@ -7,10 +7,12 @@ import { SettingsService } from '../../../core/services/settings.service';
 import { CatalogService } from '../../../core/services/catalog.service';
 import { OrdenCompraInventario, PagoProveedor, RegistrarPagoRequest, CatalogoMetodoPagoDto, MONEDA_USD_ID, MONEDA_BS_ID } from '../../../core/models/cuentas-por-pagar.model';
 
+import { ModalPagoProveedorComponent } from '../../../shared/components/modal-pago-proveedor/modal-pago-proveedor.component';
+
 @Component({
   selector: 'app-cuentas-por-pagar',
   standalone: true,
-  imports: [CommonModule, FormsModule, DecimalPipe, DatePipe],
+  imports: [CommonModule, FormsModule, DecimalPipe, DatePipe, ModalPagoProveedorComponent],
   templateUrl: './cuentas-por-pagar.component.html'
 })
 export class CuentasPorPagarComponent implements OnInit, OnDestroy {
@@ -40,48 +42,6 @@ export class CuentasPorPagarComponent implements OnInit, OnDestroy {
   // Modal de Pago / Abono
   public showPaymentModal = signal<boolean>(false);
   public selectedOrden = signal<OrdenCompraInventario | null>(null);
-  public montoAbonarInput = signal<number>(0);
-  public tasaCambioInput = signal<number>(50.00);
-  public metodoPagoInput = signal<string>('');
-  public referenciaInput = signal<string>('');
-  public observacionesInput = signal<string>('');
-  public isSubmittingPago = signal<boolean>(false);
-
-  // Mensajes de Alerta
-  public errorMessage = signal<string | null>(null);
-  public successMessage = signal<string | null>(null);
-
-  // Computados DB-Driven
-  public esMetodoBs = computed(() => {
-    const selectedId = this.metodoPagoInput();
-    const metodo = this.metodosPago().find(m => m.id === selectedId);
-    return metodo ? metodo.monedaId === MONEDA_BS_ID : false;
-  });
-
-  public montoAbonoUSDCalculado = computed(() => {
-    const val = this.montoAbonarInput() || 0;
-    const tasa = this.tasaCambioInput() || 1;
-    if (this.esMetodoBs()) {
-      return tasa > 0 ? this.redondearDosDecimales(val / tasa) : 0;
-    }
-    return val;
-  });
-
-  public montoAbonarBsCalculado = computed(() => {
-    const val = this.montoAbonarInput() || 0;
-    const tasa = this.tasaCambioInput() || 1;
-    if (this.esMetodoBs()) {
-      return val;
-    }
-    return this.redondearDosDecimales(val * tasa);
-  });
-
-  public saldoRestanteCalculado = computed(() => {
-    const orden = this.selectedOrden();
-    if (!orden) return 0;
-    const abonoUSD = this.montoAbonoUSDCalculado();
-    return Math.max(0, this.redondearDosDecimales(orden.saldoPendienteUSD - abonoUSD));
-  });
 
   public totalPorPagarUSD = computed(() => 
     this.ordenes().filter(o => o.estado === 'PorPagar').reduce((acc, o) => acc + o.saldoPendienteUSD, 0)
@@ -95,7 +55,6 @@ export class CuentasPorPagarComponent implements OnInit, OnDestroy {
     this.tasaSubscription = this.settingsService.tasa$.subscribe(val => {
       if (val > 0) {
         this.tasaOficial.set(val);
-        this.tasaCambioInput.set(val);
       }
     });
 
@@ -181,140 +140,18 @@ export class CuentasPorPagarComponent implements OnInit, OnDestroy {
     this.cargarDatos();
   }
 
-  public parseNumeric(val: any): number {
-    if (val === null || val === undefined || val === '') return 0;
-    if (typeof val === 'number') return Number.isNaN(val) ? 0 : val;
-    const str = String(val).replace(',', '.').trim();
-    const parsed = Number.parseFloat(str);
-    return Number.isNaN(parsed) ? 0 : parsed;
-  }
-
-  public onMontoAbonarChange(val: any): void {
-    this.montoAbonarInput.set(this.parseNumeric(val));
-  }
-
-  public onTasaCambioChange(val: any): void {
-    this.tasaCambioInput.set(this.parseNumeric(val));
-  }
-
-  private calcularTasaEfectiva(): number {
-    const tasaInput = this.tasaCambioInput();
-    if (tasaInput > 0) return tasaInput;
-    const tasaOficial = this.tasaOficial();
-    return tasaOficial > 0 ? tasaOficial : 1;
-  }
-
-  onMetodoPagoChange(metodoPagoId: string): void {
-    this.metodoPagoInput.set(metodoPagoId);
-    
-    const orden = this.selectedOrden();
-    if (!orden) return;
-
-    const metodoSeleccionado = this.metodosPago().find(m => m.id === metodoPagoId);
-    if (!metodoSeleccionado) return;
-
-    const tasa = this.calcularTasaEfectiva();
-
-    if (metodoSeleccionado.monedaId === MONEDA_BS_ID) {
-      const montoCalculadoBs = this.redondearDosDecimales(orden.saldoPendienteUSD * tasa);
-      this.montoAbonarInput.set(montoCalculadoBs);
-    } else {
-      this.montoAbonarInput.set(orden.saldoPendienteUSD);
-    }
-  }
-
-  public redondearDosDecimales(valor: number): number {
-    return Math.round(valor * 100) / 100;
-  }
-
   openPaymentModal(orden: OrdenCompraInventario): void {
     this.selectedOrden.set(orden);
-    this.tasaCambioInput.set(this.tasaOficial() > 0 ? this.tasaOficial() : 1);
-    this.referenciaInput.set('');
-    this.observacionesInput.set('');
-    this.errorMessage.set(null);
-    this.successMessage.set(null);
-
-    const metodos = this.metodosPago();
-    if (metodos.length > 0) {
-      const defaultId = metodos[0].id;
-      this.metodoPagoInput.set(defaultId);
-      this.onMetodoPagoChange(defaultId);
-    } else {
-      this.montoAbonarInput.set(orden.saldoPendienteUSD);
-    }
-
     this.showPaymentModal.set(true);
   }
 
   closePaymentModal(): void {
     this.showPaymentModal.set(false);
     this.selectedOrden.set(null);
-    this.errorMessage.set(null);
-    this.successMessage.set(null);
   }
 
-  confirmarPago(): void {
-    const orden = this.selectedOrden();
-    if (!orden) return;
-
-    const abonoUSD = this.montoAbonoUSDCalculado();
-    if (!abonoUSD || abonoUSD <= 0) {
-      this.errorMessage.set('El monto a abonar debe ser mayor a cero.');
-      return;
-    }
-
-    const tasa = this.tasaCambioInput();
-    if (!tasa || tasa <= 0) {
-      this.errorMessage.set('La tasa de cambio debe ser mayor a cero.');
-      return;
-    }
-
-    if (abonoUSD > orden.saldoPendienteUSD + 0.005) {
-      this.errorMessage.set(`El abono ($${abonoUSD.toFixed(2)}) supera el saldo pendiente ($${orden.saldoPendienteUSD.toFixed(2)}).`);
-      return;
-    }
-
-    if (!this.referenciaInput().trim()) {
-      this.errorMessage.set('Debe ingresar un número de referencia para la auditoría.');
-      return;
-    }
-
-    this.isSubmittingPago.set(true);
-    this.errorMessage.set(null);
-
-    const metodoSeleccionado = this.metodosPago().find(m => m.id === this.metodoPagoInput());
-    const nombreMetodo = metodoSeleccionado ? metodoSeleccionado.nombre : this.metodoPagoInput();
-
-    // Tolerancia de centavos: si la diferencia con el saldo pendiente es mínima por redondeo Bs/Tasa, saldar exactamente
-    const montoFinalUSD = Math.abs(abonoUSD - orden.saldoPendienteUSD) < 0.005 
-      ? orden.saldoPendienteUSD 
-      : abonoUSD;
-
-    const request: RegistrarPagoRequest = {
-      ordenCompraId: orden.id,
-      montoAbonadoUSD: montoFinalUSD,
-      tasaCambio: tasa,
-      metodoPago: nombreMetodo,
-      referencia: this.referenciaInput().trim(),
-      observaciones: this.observacionesInput().trim()
-    };
-
-    this.cuentasService.registrarPago(request).subscribe({
-      next: () => {
-        this.isSubmittingPago.set(false);
-        this.successMessage.set(`Pago de $${montoFinalUSD.toFixed(2)} USD registrado exitosamente para la orden #${orden.numeroFactura}.`);
-        setTimeout(() => {
-          this.closePaymentModal();
-          this.cargarDatos();
-        }, 1200);
-      },
-      error: (err) => {
-        this.isSubmittingPago.set(false);
-        const msg = err?.error?.message || 'Ocurrió un error al procesar el pago al proveedor.';
-        this.errorMessage.set(msg);
-      }
-    });
+  onPagoRegistrado(): void {
+    this.cargarDatos();
   }
 
   ngOnDestroy(): void {

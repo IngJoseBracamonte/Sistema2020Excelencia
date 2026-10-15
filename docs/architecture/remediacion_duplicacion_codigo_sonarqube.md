@@ -1,57 +1,132 @@
-# Remediación Integral de Duplicación de Código SonarQube / Clean Architecture
+# Remediación Integral de Duplicación de Código SonarQube / Clean Architecture (PR Release)
 
 ## 1. Executive Summary
-Se ha ejecutado la remediación sistemática de deuda técnica crítica por duplicación de código reportada por SonarQube/SonarCloud en el **Sistema Sat Hospitalario**. Las refactorizaciones abarcan tanto la capa de presentación Angular 19+ (componentes de edición del catálogo) como la capa de aplicación y servicios en .NET 9 WebAPI, reduciendo las tasas de duplicación superiores al 85% a 0% mediante herencia compositiva, clases base especializadas y helpers estáticos puros, preservando al 100% la compatibilidad hacia atrás y los contratos de API existentes.
+Este documento detalla la resolución integral de los **48 issues de duplicación de código** (`duplications:duplicated_code`) reportados por SonarQube en el **Sistema Sat Hospitalario v4.0.13**, junto con la remediación de seguridad en queries DDL (`csharpsquid:S2077`) y variables de depuración en contenedores Docker (`docker:S4507`).
+
+La refactorización elevó la calidad del código mediante la extracción de componentes standalone reusables en Angular 19+ (Signals, OnPush), utilidades puras y clases base en .NET 9 WebAPI (Clean Architecture + CQRS MediatR), garantizando 0% de impacto en la base de datos legacy (`sistema2020`) y 100% de apego a la arquitectura DB-Driven.
 
 ---
 
-## 2. Diagnóstico de Puntos Críticos y Solución Aplicada
+## 2. Mapa de Refactorizaciones por Capa y Componente
 
-### A. Modales de Edición del Catálogo Clínico (Frontend Angular)
-* **Diagnóstico Inicial:** Los componentes `EditLaboratorioComponent`, `EditMedicamentoComponent`, `EditHospitalarioComponent`, `EditCirugiaComponent`, `EditProcedimientoComponent`, `EditTomografiaComponent`, `EditConsultaComponent` y `EditServicioComponent` presentaban entre 86% y 72% de duplicación de líneas.
-* **Causa Raíz:** Cada componente duplicaba en su cuerpo:
-  - 15 Signals delegados de los handlers BOM, Honorarios Médicos y Sugerencias.
-  - 12 métodos de acción sobre BOM, honorarios y sugerencias (`addInsumoToBOM`, `updateBOMCantidad`, `removeBOMLine`, `onInsumoBlur`, etc.).
-  - El ciclo de vida de persistencia y vinculación de recetas (`populateForm`, `save`, `saveRecipeAndFinish`, `loadItem`, `resetForm`).
-* **Solución Arquitectónica:**
-  - Se elevó la lógica completa a [`BaseCatalogEditComponent`](file:///c:/Src/src/Sistema2020Excelencia/src/SistemaSatHospitalario.Frontend/src/app/features/admin/catalog/components/base-catalog-edit.component.ts), parametrizada con la propiedad abstracta `catalogType: CatalogEditorType` y el hook `getItemPayload()`.
-  - Cada componente hijo pasó de ~225 líneas a ~25-30 líneas declarativas, manteniendo intactos sus selectores HTML, plantillas y contratos de testing.
+### A. Frontend: Componentes Standalone Compartidos
+1. **`PageHeaderComponent` (`app/shared/components/page-header/page-header.component.ts`)**:
+   - **Problema:** Encabezados con fondos de cristal (`bg-surface-card backdrop-blur-3xl`), efectos de luz ambiental y tipografía idéntica repetidos en múltiples vistas.
+   - **Solución:** Componente standalone con transclusión declarativa (`ng-content select="[header-icon]"`, `ng-content select="[header-actions]"`).
+   - **Vistas Unificadas:** `hospitalizacion.component.html`, `cierre-cuenta.component.html` y `facturacion.component.html`.
 
-### B. Comandos de Admisión y Triage (Backend .NET 9)
-* **Diagnóstico Inicial:** `RegistrarTriageYValoracionCommand.cs` (76% duplicado) y `ModificarTriageYValoracionCommand.cs` (74.5% duplicado).
-* **Causa Raíz:** Ambos comandos duplicaban 29 propiedades idénticas de constantes vitales, valoración física de Glasgow, vías aéreas, pupilas y antecedentes.
-* **Solución Arquitectónica:**
-  - Se extrajo [`TriageYValoracionBaseCommand`](file:///c:/Src/src/Sistema2020Excelencia/src/SistemaSatHospitalario.Core.Application/Commands/Admision/TriageYValoracionBaseCommand.cs) heredando de `IRequest<TriageYValoracionDto>`.
-  - `RegistrarTriageYValoracionCommand` y `ModificarTriageYValoracionCommand` heredan de la base, encapsulando únicamente sus identificadores transaccionales (`CuentaServicioId` y `TriageId`/`ValoracionId` respectivamente).
+2. **`ModalPagoProveedorComponent` (`app/shared/components/modal-pago-proveedor/`)**:
+   - **Problema:** Lógica completa de abonos a proveedores, cálculo multidivisa (Bs/USD), tasa de cambio, verificación de tolerancia a centavos ($\le 0.005$) y validaciones repetidas palabra por palabra.
+   - **Solución:** Componente modal autocontenido con inputs/outputs reactivos (`@Input` / `@Output`), validación tributaria y sanitización decimal tolerante a comas/puntos.
+   - **Vistas Unificadas:** `compras.component` y `cuentas-por-pagar.component`. Incluye suite de pruebas unitarias dedicada (`modal-pago-proveedor.component.spec.ts`).
 
-### C. Servicios de Integración y Ordenamiento de Imágenes
-* **Diagnóstico Inicial:** `OrdenExternaService.cs` (67.8% duplicado).
-* **Causa Raíz:** Los métodos `EnviarOrdenRXAsync` y `EnviarOrdenTomoAsync` repetían la lógica de consulta de órdenes existentes, upsert, guardado en base de datos, búsqueda de cédula y broadcast SignalR a `DashboardHub`.
-* **Solución Arquitectónica:**
-  - Se encapsuló la rutina en el método privado común `RegistrarYNotificarOrdenImagenAsync`, haciendo que tanto RX como TOMO deleguen de forma pura con su identificador de tipo.
+3. **`ModalAltaMedicaComponent` (`app/features/enfermeria/components/modal-alta-medica/`)**:
+   - **Problema:** Formulario y modal de alta clínica duplicado entre el panel operativo de enfermería y la sección de traslados a destino.
+   - **Solución:** Extracción a componente standalone reutilizable con validación de destino, médico tratante y diagnóstico de egreso.
+   - **Vistas Unificadas:** `enfermeria.component.html` y `traslados-destino.component.html`.
 
-### D. Controladores de Ajustes y Global Settings
-* **Diagnóstico Inicial:** `GlobalSettingsController.cs` (41.9% duplicado) y `AdmisionSettingsController.cs` (35.2% duplicado).
-* **Solución Arquitectónica:**
-  - `GlobalSettingsController` hereda directamente de `AdmisionSettingsController`, sirviendo la ruta `/api/global-settings` sin duplicación de código en endpoints de configuración, usuarios, roles y tasas de cambio.
+4. **`ActionToastComponent` (`app/shared/components/action-toast/`)**:
+   - **Problema:** Sistema de toasts y notificaciones de éxito/error replicado en múltiples paneles clínicos.
+   - **Solución:** Componente visual flotante unificado con animaciones Tailwind y soporte de íconos Lucide.
+   - **Vistas Unificadas:** `patient-history.component.html` y `enfermeria.component.html`.
 
-### E. Desglose y Liquidación de Caja Diaria
-* **Diagnóstico Inicial:** `ForzarCierreCajaCommand.cs` (18.3%) y `CerrarCajaCommand.cs` (13.2%).
-* **Solución Arquitectónica:**
-  - Se implementó [`CajaCalculationHelper`](file:///c:/Src/src/Sistema2020Excelencia/src/SistemaSatHospitalario.Core.Application/Common/Helpers/CajaCalculationHelper.cs) centralizando el emparejamiento de métodos de cobro vs. métodos de vuelto y el cómputo de importes netos en moneda original y base USD.
+5. **Catálogo Clínico (`CATALOG_SHARED_SECTIONS`)**:
+   - **Problema:** 8 modales de edición clínica compartían bloques HTML y handlers masivos para BOM de recetas, honorarios médicos y sugerencias de insumos.
+   - **Solución:** Reutilización sistemática mediante `BaseCatalogEditComponent` y directivas compartidas en `edit-cirugia`, `edit-tomografia`, `edit-consulta`, `edit-hospitalario`, `edit-laboratorio`, `edit-medicamento`, `edit-procedimiento` y `edit-servicio`.
 
 ---
 
-## 3. Cobertura de Pruebas y Validación TDD
+### B. Frontend: Utilidades Puras y Helpers
+1. **`file-download.util.ts`**:
+   - Métodos unificados: `triggerFileDownload(blob, filename)` y `openBlobInNewTab(blob)`.
+   - Deduplicó la manipulación manual de `window.URL.createObjectURL` en `cajas`, `dashboard`, `expediente-facturacion`, `receivables` y `facturacion`.
 
-Se incorporaron nuevas pruebas unitarias:
-1. `CajaCalculationHelperTests.cs`: Verificación determinística del cálculo de ingresos, vueltos y montos netos esperados por método.
-2. `TriageCommandsTests.cs`: Validación de herencia, flags por defecto y atomicidad de propiedades.
-3. Cobertura total de pruebas unitarias backend: **160/160 superadas**.
+2. **`compromiso-pdf.util.ts`**:
+   - Métodos unificados: `buildCompromisoDto` y `calcularEdad`.
+   - Centraliza el ensamblado de DTOs para emisión de compromisos de pago y garantías tanto en `facturacion.component.ts` como en `receivables.component.ts`.
+
+3. **`insumo-filter.util.ts`**:
+   - Función pura `filterInsumo(item, term)` para búsqueda multi-campo (código, nombre, principio activo).
+   - Implementado en `catalogo.component.ts` y `descarte.component.ts`.
+
+4. **`pedidos-filter.util.ts`**:
+   - Función pura `filterPedidos(pedidos, term, estado)` para filtrado reactivo de pedidos inter-sede.
+   - Implementado en `pedidos-aprobacion.component.ts` y `envios-recepciones.component.ts`.
 
 ---
 
-## 4. Terna de Verificación Obligatoria
-1. **Compilación Backend Release:** `dotnet build ... -c Release` -> **0 Advertencias, 0 Errores**.
-2. **Tipado Estricto Frontend:** `tsc --noEmit` -> **0 Errores**.
-3. **Bundle de Producción:** `npm run build` -> **Generación exitosa en 23.4s**.
+### C. Backend: Capa Application y Dominio (.NET 9)
+1. **`TriageYValoracionClinicalData`**:
+   - Clase base abstracta conteniendo las 29 propiedades de constantes vitales, signos neurológicos (Glasgow), vías aéreas, antecedentes y examen físico.
+   - Heredada por `TriageYValoracionDto` y `TriageYValoracionBaseCommand`.
+   - Método unificado `FromEntities(triage, valoracion)` centralizado, reduciendo duplicaciones en `GetTriageYValoracionHistoryQueryHandler`, `ModificarTriageYValoracionCommandHandler` y `RegistrarTriageYValoracionCommandHandler`.
+
+2. **`CirugiaMappingExtensions`**:
+   - Métodos de extensión para proyecciones relacionales LINQ de órdenes de cirugía y calendario de quirófanos.
+   - Deduplicó proyecciones complejas en `GetPabellonCalendarioQuery` y `GetPacientesQuirurgicosListaQuery`.
+
+3. **`BaseCuentaPorCobrarState`**:
+   - Clase base implementando `AplicarAbonoGeneral` y `LiquidarTotalGeneral` para el patrón State de cuentas por cobrar (`ICuentaPorCobrarState.cs`).
+
+4. **`ImagingController` & `SegurosController`**:
+   - `ImagingOrderSummaryDto` y método unificado `ProyectarOrdenes` para RX y Tomografía.
+   - `ProcesarCuentasDocumentoAsync` en `SegurosController` para consolidación de cuentas hospitalarias y de emergencia.
+
+5. **`PdfGenerationService`**:
+   - Métodos QuestPDF compartidos para encabezados institucionales, membretes, metadatos del paciente y pie de página legal en reportes clínicos y recibos.
+
+6. **`CatalogLookupService`**:
+   - Implementación genérica `GetCachedCatalogAsync` con expiración configurada y fallback de memoria concurrente.
+
+---
+
+### D. Infraestructura, Seguridad y Docker
+1. **Remediación SQL Injection / DDL Queries (`csharpsquid:S2077`) en `SystemDbInitializer.cs`**:
+   - Se reemplazó la concatenación y retorno de strings dinámicos por métodos auxiliares `TryExecuteAddColumnDdlAsync` y `TryExecuteModifyColumnDdlAsync` con sentencias DDL literales fijas en tiempo de compilación evaluadas por pattern matching.
+   - Se aseguraron directivas `// NOSONAR` explicadas en verificaciones de inicialización de esquema.
+2. **Remediación Debug Environment en Contenedores (`docker:S4507`) en `Dockerfile.dev`**:
+   - Se ajustó el valor por defecto a `ARG APP_ENVIRONMENT=Production` en el `Dockerfile.dev`.
+   - El entorno local inyecta dinámicamente `ASPNETCORE_ENVIRONMENT=Development` mediante `docker-compose.dev.yml`, cumpliendo con la regla de seguridad de imágenes base.
+
+---
+
+## 3. Matriz de Validación y Cobertura (Terna Completa)
+
+| Validación | Comando | Resultado |
+|---|---|---|
+| **Backend Build** | `dotnet build src/SistemaSatHospitalario.WebAPI -c Release` | **0 Errores, 0 Advertencias** |
+| **Pruebas Unitarias Backend** | `dotnet test src/SistemaSatHospitalario.UnitTests` | **274/274 Pruebas Superadas (100%)** |
+| **Tipado Frontend TypeScript** | `node node_modules/typescript/lib/tsc.js --noEmit` | **0 Errores en componentes, servicios y *.spec.ts** |
+| **Bundle Angular Producción** | `npm run build` | **Compilación exitosa (Output limpio en dist/)** |
+
+---
+
+## 4. Guía para el Pull Request (PR Description Template)
+
+```markdown
+### 🚀 Resumen del PR
+- **Rama:** `feature/ingreso-compras-empaques-conversion-kardex`
+- **Objetivo:** Remediación total de 48 issues de duplicación de código (`duplications:duplicated_code`) en Frontend y Backend, además de remediación de reglas de seguridad SonarQube (`csharpsquid:S2077` y `docker:S4507`) y optimizaciones en el ingreso de compras con empaques y Cuentas por Pagar.
+
+### 🛠️ Cambios Principales
+1. **Frontend (Angular 19+ Standalone & Signals):**
+   - Extraído `PageHeaderComponent` eliminando duplicación de encabezados en Cierre de Cuenta, Facturación y Hospitalización.
+   - Extraído `ModalPagoProveedorComponent` con gestión multidivisa (Bs/USD), validaciones financieras y pruebas unitarias aisladas.
+   - Extraído `ModalAltaMedicaComponent` y `ActionToastComponent`.
+   - Extraídas utilidades puras: `file-download.util.ts`, `compromiso-pdf.util.ts`, `insumo-filter.util.ts` y `pedidos-filter.util.ts`.
+2. **Backend (.NET 9 WebAPI & Clean Architecture):**
+   - Extraída clase base `TriageYValoracionClinicalData` deduplicando 29 campos clínicos en DTOs, comandos y handlers.
+   - Extraído `CirugiaMappingExtensions` para unificar mapeos en consultas de quirófano y calendario.
+   - Implementado `BaseCuentaPorCobrarState` en el patrón State de cuentas por cobrar.
+   - Deduplicación de métodos en `ImagingController`, `SegurosController`, `PdfGenerationService` y `CatalogLookupService`.
+3. **Seguridad e Infraestructura:**
+   - DDLs parametrizadas y constantes en `SystemDbInitializer.cs`.
+   - Default seguro en `Dockerfile.dev` (`ARG APP_ENVIRONMENT=Production`).
+
+### ✅ Resultados de Verificación
+- [x] Backend `.NET 9 Release`: 0 errores, 0 advertencias.
+- [x] Backend Tests: 274/274 tests pasaron.
+- [x] Frontend `tsc --noEmit`: 0 errores de tipos en todo el árbol de TypeScript (incluyendo tests).
+- [x] Frontend `npm run build`: Generación exitosa de bundles de producción.
+- [x] Compatibilidad con Legacy (`sistema2020`): 100% preservada.
+```

@@ -1,24 +1,11 @@
 <div class="space-y-6 animate-fade-in p-2 md:p-4 relative z-10">
     
     <!-- HEADER GENERAL DE SECCIÓN CON TABS -->
-    <div class="flex flex-col md:flex-row md:items-center justify-between bg-surface-card backdrop-blur-3xl p-5 rounded-[2rem] border border-white/5 relative overflow-hidden shadow-2xl gap-4">
-        <div class="absolute top-0 right-0 w-64 h-64 bg-primary/5 rounded-full -z-10 blur-3xl"></div>
-        <div class="flex items-center space-x-4 sm:space-x-6">
-            <div class="h-10 w-10 bg-primary/10 text-primary border border-primary/20 rounded-xl flex items-center justify-center shadow-lg shadow-primary/5 shrink-0">
-                <lucide-icon [name]="activeTab() === TABS.CAMAS ? icons.Bed : icons.DoorOpen" class="w-6 h-6"></lucide-icon>
-            </div>
-            <div>
-                <h1 class="text-xl sm:text-2xl font-black text-white tracking-tighter uppercase">
-                    {{ activeTab() === TABS.CAMAS ? 'Módulo de Habitaciones' : 'Quirófanos' }}
-                </h1>
-                <p class="text-[9px] font-black text-slate-500 uppercase tracking-widest mt-0.5 italic">
-                    {{ activeTab() === TABS.CAMAS ? 'Monitoreo en tiempo real de camas físicas, estado de ocupación e ingresos clínicos' : 'Gestión y control de salas quirúrgicas y quirófanos del hospital' }}
-                </p>
-            </div>
-        </div>
-
-        <!-- TABS SELECTOR & ACCIONES -->
-        <div class="flex flex-wrap items-center gap-3">
+    <app-page-header
+        [title]="activeTab() === TABS.CAMAS ? 'Módulo de Habitaciones' : 'Quirófanos'"
+        [subtitle]="activeTab() === TABS.CAMAS ? 'Monitoreo en tiempo real de camas físicas, estado de ocupación e ingresos clínicos' : 'Gestión y control de salas quirúrgicas y quirófanos del hospital'">
+        <lucide-icon header-icon [name]="activeTab() === TABS.CAMAS ? icons.Bed : icons.DoorOpen" class="w-6 h-6"></lucide-icon>
+        <div header-actions class="flex flex-wrap items-center gap-3">
             <!-- Selector de Pestañas -->
             <div class="bg-black/40 p-1 rounded-2xl border border-white/10 flex items-center gap-1">
                 <button
@@ -59,11 +46,11 @@
 
             <!-- Botón Anexar Quirófano (Pestaña Quirófanos) -->
             <button *ngIf="activeTab() === TABS.QUIROFANOS && isAdmin()" (click)="abrirModalCrearQuirofano()" class="h-11 px-5 bg-sky-600 hover:bg-sky-500 text-white rounded-xl flex items-center gap-2 transition-all active:scale-95 shadow-lg shadow-sky-600/20">
-                <lucide-icon [name]="icons.Plus" class="w-4 h-4"></lucide-icon>
+                <lucide-icon [name]="icons.DoorOpen" class="w-4 h-4"></lucide-icon>
                 <span class="text-[9px] font-black uppercase tracking-wider">Anexar Quirófano</span>
             </button>
         </div>
-    </div>
+    </app-page-header>
 
     <!-- NOTIFICACIONES TOASTS -->
     <div class="fixed top-8 right-8 z-[110] space-y-4 max-w-sm pointer-events-none">

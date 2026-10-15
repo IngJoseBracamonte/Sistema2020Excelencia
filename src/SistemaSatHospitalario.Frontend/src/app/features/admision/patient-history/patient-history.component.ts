@@ -6,11 +6,12 @@ import { PatientService, PatientHistory, PatientRecord } from '../../../core/ser
 import { FacturacionService, DailyBilledPatient } from '../../../core/services/facturacion.service';
 import { PrintService } from '../../../core/services/print.service';
 import { LucideAngularModule, UserPlus, X, Check, Edit3, User, Calendar } from 'lucide-angular';
+import { ActionToastComponent } from '../../../shared/components/action-toast/action-toast.component';
 
 @Component({
   selector: 'app-patient-history',
   standalone: true,
-  imports: [CommonModule, FormsModule, LucideAngularModule],
+  imports: [CommonModule, FormsModule, LucideAngularModule, ActionToastComponent],
   templateUrl: './patient-history.component.html'
 })
 export class PatientHistoryComponent implements OnInit {

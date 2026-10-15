@@ -48,8 +48,9 @@ export class CatalogService {
     return this.http.delete<boolean>(`${this.apiUrl}/payment-method/${id}`);
   }
 
-  createItem(item: Partial<CatalogItem>): Observable<string> {
-    return this.http.post<string>(this.apiUrl, {
+  private buildItemPayload(item: Partial<CatalogItem>, id?: string) {
+    return {
+      ...(id ? { id } : {}),
       descripcion: item.descripcion,
       codigo: item.codigo,
       precioUsd: item.precioUsd ?? item.precioBaseUsd,
@@ -66,29 +67,15 @@ export class CatalogService {
       requiereContraste: item.requiereContraste ?? false,
       protocoloTecnico: item.protocoloTecnico ?? '',
       recetaInsumos: item.recetaInsumos ?? []
-    });
+    };
+  }
+
+  createItem(item: Partial<CatalogItem>): Observable<string> {
+    return this.http.post<string>(this.apiUrl, this.buildItemPayload(item));
   }
 
   updateItem(id: string, item: Partial<CatalogItem>): Observable<boolean> {
-    return this.http.put<boolean>(this.apiUrl, {
-      id,
-      descripcion: item.descripcion,
-      codigo: item.codigo,
-      precioUsd: item.precioUsd ?? item.precioBaseUsd,
-      tipo: item.tipo,
-      tipoServicioId: item.tipoServicioId,
-      honorarioBase: item.honorarioBase ?? 0,
-      requiereInventario: item.requiereInventario ?? true,
-      servicioInformeId: item.servicioInformeId,
-      esServicioInforme: item.esServicioInforme ?? false,
-      sugerenciasIds: item.sugerenciasIds ?? [],
-      honorariosMedicos: item.honorariosMedicos ?? [],
-      activo: item.activo ?? true,
-      mostrarEnCompromiso: item.mostrarEnCompromiso ?? false,
-      requiereContraste: item.requiereContraste ?? false,
-      protocoloTecnico: item.protocoloTecnico ?? '',
-      recetaInsumos: item.recetaInsumos ?? []
-    });
+    return this.http.put<boolean>(this.apiUrl, this.buildItemPayload(item, id));
   }
 
   deleteItem(id: string): Observable<boolean> {

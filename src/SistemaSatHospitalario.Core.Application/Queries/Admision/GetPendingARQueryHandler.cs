@@ -277,7 +277,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
         }
     }
 
-    internal sealed class RawARRecord
+    internal class RawARRecord
     {
         public Guid ArId { get; init; }
         public Guid CuentaId { get; init; }
@@ -300,27 +300,8 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
         public int? ConvenioId { get; init; }
     }
 
-    internal sealed class ConsolidatedARRecord
+    internal sealed class ConsolidatedARRecord : RawARRecord
     {
-        public Guid ArId { get; init; }
-        public Guid CuentaId { get; init; }
-        public string PacienteNombre { get; init; } = string.Empty;
-        public string PacienteCedula { get; init; } = string.Empty;
-        public string TipoIngreso { get; init; } = string.Empty;
-        public string SeguroNombre { get; init; } = string.Empty;
-        public decimal MontoTotal { get; init; }
-        public decimal MontoPagadoBase { get; init; }
-        public DateTime FechaEmision { get; init; }
-        public string Estado { get; init; } = string.Empty;
-        public bool IsAudited { get; init; }
-        public string? QuienAutorizo { get; init; }
-        public string? DoctorProcedimiento { get; init; }
-        public string? InformacionAdicional { get; init; }
-        public bool CompromisoGenerado { get; init; }
-        public bool GarantiaGenerada { get; init; }
-        public DateTime? FechaNacimiento { get; init; }
-        public string? TelefonoContact { get; init; }
-        public int? ConvenioId { get; init; }
     }
 
     internal sealed class ConceptoResumen

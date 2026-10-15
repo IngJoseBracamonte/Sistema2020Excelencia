@@ -129,127 +129,23 @@ describe('CuentasPorPagarComponent', () => {
     expect(component.historialPagos()).toHaveSize(1);
   });
 
-  it('debe sanitizar numeros con coma y punto mediante parseNumeric', () => {
-    expect(component.parseNumeric('123,45')).toBe(123.45);
-    expect(component.parseNumeric('100.50')).toBe(100.50);
-    expect(component.parseNumeric(null)).toBe(0);
-    expect(component.parseNumeric('')).toBe(0);
-    expect(component.parseNumeric('invalido')).toBe(0);
-  });
-
-  describe('Modal de Pagos y Conversión Multidivisa', () => {
-    it('debe abrir modal preseleccionando la orden y calculando saldo pendiente', () => {
+  describe('Modal de Pagos y Delegación', () => {
+    it('debe abrir y cerrar el modal de abono vinculando la orden seleccionada', () => {
       const orden = mockOrdenes[0];
       component.openPaymentModal(orden);
 
       expect(component.showPaymentModal()).toBeTrue();
       expect(component.selectedOrden()).toEqual(orden);
-      expect(component.tasaCambioInput()).toBe(50.00);
-      expect(component.montoAbonarInput()).toBe(orden.saldoPendienteUSD);
-      expect(component.saldoRestanteCalculado()).toBe(0);
-    });
 
-    it('debe convertir reactivamente a USD y saldo restante cuando el metodo es en Bs', () => {
-      const orden = mockOrdenes[0]; // Saldo: $60.00
-      component.openPaymentModal(orden);
-
-      // Cambiar a método en Bs (id: '2', Pago Móvil)
-      component.onMetodoPagoChange('2');
-      expect(component.esMetodoBs()).toBeTrue();
-
-      // Monto equivalente inicial en Bs = 60 * 50 = 3000 Bs
-      expect(component.montoAbonarInput()).toBe(3000.00);
-
-      // Si el usuario ingresa 1500 Bs con tasa 50:
-      component.onMontoAbonarChange('1500');
-      expect(component.montoAbonoUSDCalculado()).toBe(30.00); // 1500 / 50 = 30 USD
-      expect(component.saldoRestanteCalculado()).toBe(30.00); // 60 - 30 = 30 USD
-    });
-
-    it('debe validar que el monto y la tasa sean mayores a cero', () => {
-      const orden = mockOrdenes[0];
-      component.openPaymentModal(orden);
-
-      component.montoAbonarInput.set(0);
-      component.confirmarPago();
-      expect(component.errorMessage()).toContain('mayor a cero');
-
-      component.montoAbonarInput.set(10);
-      component.tasaCambioInput.set(0);
-      component.confirmarPago();
-      expect(component.errorMessage()).toContain('tasa de cambio debe ser mayor a cero');
-    });
-
-    it('debe validar que la referencia no este en blanco', () => {
-      const orden = mockOrdenes[0];
-      component.openPaymentModal(orden);
-      component.montoAbonarInput.set(10);
-      component.tasaCambioInput.set(50);
-      component.referenciaInput.set('   ');
-
-      component.confirmarPago();
-      expect(component.errorMessage()).toContain('número de referencia');
-    });
-
-    it('debe validar que el abono no exceda el saldo pendiente', () => {
-      const orden = mockOrdenes[0]; // Saldo $60.00
-      component.openPaymentModal(orden);
-      component.montoAbonarInput.set(100.00); // Excede $60
-      component.referenciaInput.set('REF-1234');
-
-      component.confirmarPago();
-      expect(component.errorMessage()).toContain('supera el saldo pendiente');
-    });
-
-    it('debe registrar el pago con exito y tolerar diferencias de redondeo <= 0.005', fakeAsync(() => {
-      const orden = mockOrdenes[0];
-      component.openPaymentModal(orden);
-
-      mockCuentasService.registrarPago.and.returnValue(of({
-        id: 'pago-nuevo',
-        ordenCompraId: orden.id,
-        numeroFactura: orden.numeroFactura,
-        proveedorNombre: orden.proveedorNombre,
-        fechaPago: new Date().toISOString(),
-        montoAbonadoUSD: 60.00,
-        tasaCambio: 50.00,
-        montoAbonadoBs: 3000.00,
-        metodoPago: 'EFECTIVO USD ($)',
-        referencia: 'REF-COMPLETA',
-        usuarioId: 'admin'
-      }));
-
-      component.montoAbonarInput.set(59.998); // Redondeo dentro de tolerancia <= 0.005
-      component.referenciaInput.set('REF-COMPLETA');
-      component.observacionesInput.set('Cancelación completa');
-
-      component.confirmarPago();
-
-      expect(mockCuentasService.registrarPago).toHaveBeenCalledWith(jasmine.objectContaining({
-        ordenCompraId: orden.id,
-        montoAbonadoUSD: 60.00, // Ajustado exactamente al saldo
-        referencia: 'REF-COMPLETA'
-      }));
-
-      expect(component.successMessage()).toContain('exitosamente');
-      tick(1300);
+      component.closePaymentModal();
       expect(component.showPaymentModal()).toBeFalse();
-    }));
+      expect(component.selectedOrden()).toBeNull();
+    });
 
-    it('debe manejar errores de la API al registrar el pago', () => {
-      const orden = mockOrdenes[0];
-      component.openPaymentModal(orden);
-      component.montoAbonarInput.set(20.00);
-      component.referenciaInput.set('REF-FAIL');
-
-      mockCuentasService.registrarPago.and.returnValue(
-        throwError(() => ({ error: { message: 'Fallo de conectividad con banco' } }))
-      );
-
-      component.confirmarPago();
-
-      expect(component.isSubmittingPago()).toBeFalse();
-      expect(component.errorMessage()).toBe('Fallo de conectividad con banco');
+    it('debe recargar datos al emitirse el evento onPagoRegistrado', () => {
+      spyOn(component, 'cargarDatos');
+      component.onPagoRegistrado();
+      expect(component.cargarDatos).toHaveBeenCalled();
     });
   });
 });

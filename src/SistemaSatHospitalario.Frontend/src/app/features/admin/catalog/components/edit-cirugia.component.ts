@@ -7,11 +7,12 @@ import {
 } from 'lucide-angular';
 import { BaseCatalogEditComponent } from './base-catalog-edit.component';
 import { CATALOG_EDITOR_TYPES } from '../models/catalog-edit.models';
+import { CATALOG_SHARED_SECTIONS } from './shared';
 
 @Component({
   selector: 'app-edit-cirugia',
   standalone: true,
-  imports: [CommonModule, FormsModule, LucideAngularModule],
+  imports: [CommonModule, FormsModule, LucideAngularModule, ...CATALOG_SHARED_SECTIONS],
   templateUrl: './edit-cirugia.component.html'
 })
 export class EditCirugiaComponent extends BaseCatalogEditComponent implements OnInit {

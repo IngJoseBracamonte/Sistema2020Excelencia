@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { MultiSedeService, PedidoInterSede, Sede } from '../../../core/services/multi-sede.service';
 import { InventoryService } from '../../../core/services/inventory.service';
 import { Insumo } from '../../../core/models/inventory.model';
+import { filterPedidoInterSede } from './pedidos-filter.util';
 import { 
   LucideAngularModule, 
   ClipboardCheck, 
@@ -103,44 +104,13 @@ export class PedidosAprobacionComponent implements OnInit {
 
   // Lógica de Filtro Multicriterio (Área, Fechas y Texto)
   public filterPedido(p: PedidoInterSede): boolean {
-    // 1. Filtro por Búsqueda de Texto (Correlativo, Sede o Insumo)
-    const query = this.searchQuery().toLowerCase().trim();
-    if (query) {
-      const matchCorrelativo = (p.correlativo || '').toLowerCase().includes(query);
-      const matchSede = (p.sedeSolicitanteNombre || '').toLowerCase().includes(query);
-      const matchInsumo = p.detalles?.some(d => (d.insumoNombre || '').toLowerCase().includes(query));
-      const matchEstado = (p.estado || '').toLowerCase().includes(query);
-      if (!matchCorrelativo && !matchSede && !matchInsumo && !matchEstado) {
-        return false;
-      }
-    }
-
-    // 2. Filtro MultiSelect por ÁREA / Sede
-    const selectedAreas = this.selectedAreaIds();
-    if (selectedAreas.length > 0) {
-      const matchArea = selectedAreas.some(sId => {
-        if (p.sedeSolicitanteId === sId) return true;
-        const s = this.sedes().find(x => x.id === sId);
-        return s && (p.sedeSolicitanteNombre || '').toLowerCase().includes(s.nombre.toLowerCase());
-      });
-      if (!matchArea) return false;
-    }
-
-    // 3. Filtro por Fecha Desde
-    if (this.fechaDesde()) {
-      const fDesde = new Date(this.fechaDesde() + 'T00:00:00');
-      const pFecha = new Date(p.fechaCreacion);
-      if (pFecha < fDesde) return false;
-    }
-
-    // 4. Filtro por Fecha Hasta
-    if (this.fechaHasta()) {
-      const fHasta = new Date(this.fechaHasta() + 'T23:59:59');
-      const pFecha = new Date(p.fechaCreacion);
-      if (pFecha > fHasta) return false;
-    }
-
-    return true;
+    return filterPedidoInterSede(p, {
+      query: this.searchQuery(),
+      selectedAreaIds: this.selectedAreaIds(),
+      sedes: this.sedes(),
+      fechaDesde: this.fechaDesde(),
+      fechaHasta: this.fechaHasta()
+    });
   }
 
   public filteredPedidos = computed(() => {

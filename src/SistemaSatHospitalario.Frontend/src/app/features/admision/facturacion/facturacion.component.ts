@@ -33,7 +33,10 @@ import { TIPO_INGRESO, esTipoIngresoAcumulativo } from '../../../core/constants/
 import { ACCIONES_CIERRE, AccionCierreType } from '../../../core/constants/billing-action.constants';
 import { getDayFromDate, getDayName, formatHoraRango } from '../../../core/utils/date-time.util';
 import { resolveItemPriceBs, resolveItemPriceUsd } from '../../../core/utils/currency.util';
+import { openBlobInNewTab } from '../../../core/utils/file-download.util';
+import { buildCompromisoDto } from '../../../core/utils/compromiso-pdf.util';
 import { SupervisorAuthDialogComponent } from '../../../shared/components/supervisor-auth-dialog/supervisor-auth-dialog.component';
+import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { FilterByDayPipe } from '../../../shared/pipes/filter-by-day.pipe';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
@@ -79,7 +82,8 @@ import {
     BillingCartComponent,
     PaymentModuleComponent,
     SupervisorAuthDialogComponent,
-    FilterByDayPipe
+    FilterByDayPipe,
+    PageHeaderComponent
   ],
   templateUrl: './facturacion.component.html',
   styleUrl: './facturacion.component.css'
@@ -1760,48 +1764,48 @@ export class FacturacionComponent {
     const meta = this.docMetadata();
     const isParticularResp = this.tipoIngreso() === TIPO_INGRESO.PARTICULAR && meta.esResponsableParticular;
     const respInfo = this.extractResponsableDataForDoc(pInfo, meta, isParticularResp);
-
     const dias = meta.diasLiquidar > 0 ? meta.diasLiquidar : 21;
     const cuotas = meta.cuotas > 0 ? meta.cuotas : 1;
+    const conceptosStr = (() => {
+      const marcados = this.serviciosCargados().filter(s => s.mostrarEnCompromiso || s.MostrarEnCompromiso);
+      if (marcados.length > 0) {
+        return marcados.map(s => s.descripcion || s.Descripcion).join(', ');
+      }
+      return this.serviciosCargados().map(s => s.descripcion || s.Descripcion).join(', ') || 'Servicios Clínicos y Hospitalarios';
+    })();
 
-    const dto = {
+    const dto = buildCompromisoDto({
       cuentaPorCobrarId: res?.cuentaPorCobrarId || null,
-      nombreResponsable: respInfo.nombreResp || 'Paciente Titular',
-      relacionResponsable: respInfo.relacionResp || 'Titular',
-      cedulaResponsable: respInfo.cedulaResp || 'N/A',
-      direccionResponsable: respInfo.direccionResp || 'No especificada',
-      telefonoResponsable: respInfo.telefonoResp || 'No especificado',
-      conceptos: (() => {
-        const marcados = this.serviciosCargados().filter(s => s.mostrarEnCompromiso || s.MostrarEnCompromiso);
-        if (marcados.length > 0) {
-          return marcados.map(s => s.descripcion || s.Descripcion).join(', ');
-        }
-        return this.serviciosCargados().map(s => s.descripcion || s.Descripcion).join(', ') || 'Servicios Clínicos y Hospitalarios';
-      })(),
-      nombrePaciente: `${pInfo.nombre} ${pInfo.apellidos}`.trim() || 'Paciente',
-      edadPaciente: this.calcularEdad(pInfo.fechaNacimiento || ''),
-      cedulaPaciente: pInfo.cedula || 'N/A',
-      direccionPaciente: pInfo.direccion || 'No especificada',
-      telefonoPaciente: pInfo.celular || pInfo.telefono || 'No especificado',
+      patient: {
+        nombre: pInfo.nombre,
+        apellidos: pInfo.apellidos,
+        cedula: pInfo.cedula || 'N/A',
+        direccion: pInfo.direccion,
+        telefono: pInfo.celular || pInfo.telefono,
+        fechaNacimiento: pInfo.fechaNacimiento
+      },
+      responsable: {
+        nombreResp: respInfo.nombreResp || 'Paciente Titular',
+        relacionResp: respInfo.relacionResp || 'Titular',
+        cedulaResp: respInfo.cedulaResp || 'N/A',
+        direccionResp: respInfo.direccionResp,
+        telefonoResp: respInfo.telefonoResp
+      },
+      conceptosTexto: conceptosStr,
       montoTotal: this.totalCargadoUSD() > 0 ? this.totalCargadoUSD() : (res?.montoTotal || 0),
       diasLiquidar: dias,
       cuotas: cuotas,
-      montoGarantia: validMontoGarantia,
-      descripcionGarantia: validDescripcionGarantia,
-      garantiasItems: validItems,
-      quienAutorizo: meta.quienAutorizo || null,
-      doctorProcedimiento: meta.doctorProcedimiento || null,
-      informacionAdicional: meta.informacionAdicional || null,
+      quienAutorizo: meta.quienAutorizo,
+      doctorProcedimiento: meta.doctorProcedimiento,
+      informacionAdicional: meta.informacionAdicional,
       esPagoCompletado: (this.lastBillResult()?.totalPagado ?? 0) >= (this.lastBillResult()?.montoTotal ?? 1),
-      fechaCompromiso: new Date().toISOString(),
-      fechaVencimiento: new Date(Date.now() + (dias * 24 * 60 * 60 * 1000)).toISOString(),
+      garantias: validItems,
       anexarGarantia: this.tipoIngreso() === 'Particular' && this.anexarGarantia()
-    };
+    });
 
     this.facturacionService.generarCompromisoPdf(dto).subscribe({
       next: (blob) => {
-        const url = window.URL.createObjectURL(blob);
-        window.open(url, '_blank');
+        openBlobInNewTab(blob);
         this.isGeneratingPdf.set(false);
       },
       error: (err) => {
@@ -1820,48 +1824,43 @@ export class FacturacionComponent {
     const p: any = this.selectedPatientData();
     if (!res || !p) return;
 
-    const nombre = p.nombre || p.Nombre || '';
-    const apellidos = p.apellidos || p.Apellidos || '';
-    const cedula = p.cedula || p.Cedula || '';
-    const direccion = p.direccion || p.Direccion || '';
-    const celular = p.celular || p.Celular || '';
-    const telefono = p.telefono || p.Telefono || '';
-    const fechaNacimiento = p.fechaNacimiento || p.FechaNacimiento || '';
-
     this.isGeneratingPdf.set(true);
     const meta = this.docMetadata();
-    const nombreResp = meta.esBeneficiario && meta.nombreResponsable ? meta.nombreResponsable.trim() : `${nombre} ${apellidos}`.trim();
-    const cedulaResp = meta.esBeneficiario && meta.cedulaResponsable ? meta.cedulaResponsable.trim() : cedula;
+    const pInfo = this.extractPatientDataForDoc(p, res);
+    const nombreResp = meta.esBeneficiario && meta.nombreResponsable ? meta.nombreResponsable.trim() : `${pInfo.nombre} ${pInfo.apellidos}`.trim();
+    const cedulaResp = meta.esBeneficiario && meta.cedulaResponsable ? meta.cedulaResponsable.trim() : pInfo.cedula;
     const relacionResp = meta.esBeneficiario ? meta.relacionResponsable : 'Titular';
 
-    const dto = {
+    const dto = buildCompromisoDto({
       cuentaPorCobrarId: res.cuentaPorCobrarId,
-      nombreResponsable: nombreResp,
-      relacionResponsable: relacionResp,
-      cedulaResponsable: cedulaResp,
-      direccionResponsable: direccion || 'No especificada',
-      telefonoResponsable: celular || telefono || 'No especificado',
-      conceptos: this.serviciosCargados().map(s => s.descripcion || s.Descripcion).join(', '),
-      nombrePaciente: `${nombre} ${apellidos}`.trim(),
-      edadPaciente: this.calcularEdad(fechaNacimiento || ''),
-      cedulaPaciente: cedula,
-      direccionPaciente: direccion,
-      telefonoPaciente: celular || telefono,
+      patient: {
+        nombre: pInfo.nombre,
+        apellidos: pInfo.apellidos,
+        cedula: pInfo.cedula,
+        direccion: pInfo.direccion,
+        telefono: pInfo.celular || pInfo.telefono,
+        fechaNacimiento: pInfo.fechaNacimiento
+      },
+      responsable: {
+        nombreResp,
+        relacionResp,
+        cedulaResp,
+        direccionResp: pInfo.direccion,
+        telefonoResp: pInfo.celular || pInfo.telefono
+      },
+      conceptosTexto: this.serviciosCargados().map(s => s.descripcion || s.Descripcion).join(', '),
       montoTotal: this.totalCargadoUSD(),
       diasLiquidar: meta.diasLiquidar,
       cuotas: meta.cuotas,
       quienAutorizo: meta.quienAutorizo,
       doctorProcedimiento: meta.doctorProcedimiento,
       informacionAdicional: meta.informacionAdicional,
-      esPagoCompletado: this.lastBillResult()?.totalPagado >= this.lastBillResult()?.montoTotal,
-      fechaCompromiso: new Date().toISOString(),
-      fechaVencimiento: new Date(Date.now() + (meta.diasLiquidar * 24 * 60 * 60 * 1000)).toISOString()
-    };
+      esPagoCompletado: this.lastBillResult()?.totalPagado >= this.lastBillResult()?.montoTotal
+    });
 
     this.facturacionService.generarConformidadPdf(dto).subscribe({
       next: (blob) => {
-        const url = window.URL.createObjectURL(blob);
-        window.open(url, '_blank');
+        openBlobInNewTab(blob);
         this.isGeneratingPdf.set(false);
       },
       error: () => {
@@ -1876,59 +1875,45 @@ export class FacturacionComponent {
       const p: any = this.selectedPatientData();
       if (!res || !p) return;
   
-      const nombre = p.nombre || p.Nombre || '';
-      const apellidos = p.apellidos || p.Apellidos || '';
-      const cedula = p.cedula || p.Cedula || '';
-      const direccion = p.direccion || p.Direccion || '';
-      const celular = p.celular || p.Celular || '';
-      const telefono = p.telefono || p.Telefono || '';
-      const fechaNacimiento = p.fechaNacimiento || p.FechaNacimiento || '';
-  
-      const validItems = this.garantiasItems().filter(i => i.descripcion && i.descripcion.trim() !== '');
-      const validMontoGarantia = validItems.reduce((acc, curr) => acc + (curr.valorEstimado || 0), 0);
-      const validDescripcionGarantia = validItems.map(i => i.descripcion).join(', ');
-  
       this.isGeneratingPdf.set(true);
       const meta = this.docMetadata();
+      const pInfo = this.extractPatientDataForDoc(p, res);
       const isParticularResp = this.tipoIngreso() === 'Particular' && meta.esResponsableParticular;
+      const respInfo = this.extractResponsableDataForDoc(pInfo, meta, isParticularResp);
+      const validItems = this.garantiasItems().filter(i => i.descripcion && i.descripcion.trim() !== '');
 
-      const nombreResp = isParticularResp && meta.nombreResponsable ? meta.nombreResponsable.trim() : `${nombre} ${apellidos}`.trim();
-      const cedulaResp = isParticularResp && meta.cedulaResponsable ? meta.cedulaResponsable.trim() : cedula;
-      const relacionResp = isParticularResp ? meta.relacionResponsable : 'Titular';
-      const direccionResp = isParticularResp && meta.direccionResponsable ? meta.direccionResponsable.trim() : (direccion || 'No especificada');
-      const telefonoResp = isParticularResp && meta.telefonoResponsable ? meta.telefonoResponsable.trim() : (celular || telefono || 'No especificado');
-
-      const dto = {
+      const dto = buildCompromisoDto({
         cuentaPorCobrarId: res.cuentaPorCobrarId,
-        nombreResponsable: nombreResp,
-        relacionResponsable: relacionResp,
-        cedulaResponsable: cedulaResp,
-        direccionResponsable: direccionResp,
-        telefonoResponsable: telefonoResp,
-        conceptos: this.serviciosCargados().map(s => s.descripcion || s.Descripcion).join(', '),
-        nombrePaciente: `${nombre} ${apellidos}`.trim(),
-        edadPaciente: this.calcularEdad(fechaNacimiento || ''),
-        cedulaPaciente: cedula,
-        direccionPaciente: direccion,
-        telefonoPaciente: celular || telefono,
+        patient: {
+          nombre: pInfo.nombre,
+          apellidos: pInfo.apellidos,
+          cedula: pInfo.cedula,
+          direccion: pInfo.direccion,
+          telefono: pInfo.celular || pInfo.telefono,
+          fechaNacimiento: pInfo.fechaNacimiento
+        },
+        responsable: {
+          nombreResp: respInfo.nombreResp || 'Paciente Titular',
+          relacionResp: respInfo.relacionResp || 'Titular',
+          cedulaResp: respInfo.cedulaResp || 'N/A',
+          direccionResp: respInfo.direccionResp,
+          telefonoResp: respInfo.telefonoResp
+        },
+        conceptosTexto: this.serviciosCargados().map(s => s.descripcion || s.Descripcion).join(', '),
         montoTotal: this.totalCargadoUSD(),
-        diasLiquidar: this.docMetadata().diasLiquidar,
-        cuotas: this.docMetadata().cuotas,
-        montoGarantia: validMontoGarantia,
-        descripcionGarantia: validDescripcionGarantia,
-        garantiasItems: validItems,
-        quienAutorizo: this.docMetadata().quienAutorizo,
-        doctorProcedimiento: this.docMetadata().doctorProcedimiento,
-        informacionAdicional: this.docMetadata().informacionAdicional,
+        diasLiquidar: meta.diasLiquidar,
+        cuotas: meta.cuotas,
+        quienAutorizo: meta.quienAutorizo,
+        doctorProcedimiento: meta.doctorProcedimiento,
+        informacionAdicional: meta.informacionAdicional,
         esPagoCompletado: this.lastBillResult()?.totalPagado >= this.lastBillResult()?.montoTotal,
-        fechaCompromiso: new Date().toISOString(),
-        fechaVencimiento: new Date(Date.now() + (this.docMetadata().diasLiquidar * 24 * 60 * 60 * 1000)).toISOString()
-      };
+        garantias: validItems,
+        anexarGarantia: true
+      });
   
       this.facturacionService.generarGarantiaPdf(dto).subscribe({
         next: (blob) => {
-          const url = window.URL.createObjectURL(blob);
-          window.open(url, '_blank');
+          openBlobInNewTab(blob);
           this.isGeneratingPdf.set(false);
         },
         error: () => {
