@@ -1,4 +1,4 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+﻿import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { signal } from '@angular/core';
 import { ReceivablesComponent } from './receivables.component';
@@ -239,5 +239,13 @@ describe('ReceivablesComponent', () => {
     expect(component.settlementErrorMessage()).toContain('El monto liquidado no puede exceder el límite diario.');
     expect(component.settlementErrorMessage()).toContain('La caja registradora debe estar en estado abierta.');
   });
-});
 
+  it('debe desuscribirse de tasaSubscription al invocar ngOnDestroy implementando OnDestroy', () => {
+    expect((component as any).tasaSubscription).toBeDefined();
+    const unsubSpy = spyOn((component as any).tasaSubscription, 'unsubscribe').and.callThrough();
+
+    component.ngOnDestroy();
+
+    expect(unsubSpy).toHaveBeenCalledTimes(1);
+  });
+});

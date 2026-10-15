@@ -102,6 +102,107 @@ namespace SistemaSatHospitalario.UnitTests.Controllers
         }
 
         [Fact]
+        public async Task RecordPurchase_FacturaSinProveedor_NoColisionaConFacturaDeOtroProveedor()
+        {
+            // Arrange
+            var proveedorExistenteId = Guid.NewGuid();
+            var ordenExistente = new OrdenCompraInventario(
+                "00019988",
+                DateTime.Now.AddDays(-2),
+                new DesgloseTributario(192.47m, 146.47m, 30.79m, 75.00m),
+                proveedorId: proveedorExistenteId,
+                observaciones: "Factura previa con Proveedor Existente"
+            );
+
+            var ordenesDbSet = CreateMockDbSet(new List<OrdenCompraInventario> { ordenExistente });
+            _mockContext.Setup(c => c.OrdenesCompraInventario).Returns(ordenesDbSet.Object);
+
+            var insumoId = Guid.NewGuid();
+            var insumo = new Insumo("MACRO1", "MACROGOTERO", 0, UnidadMedidaEnum.UNIDAD, 1.00m);
+            _mockContext.Setup(c => c.Insumos).Returns(CreateMockDbSet(new List<Insumo> { insumo }).Object);
+            _mockContext.Setup(c => c.StocksSedes).Returns(CreateMockDbSet(new List<StockSede>()).Object);
+            _mockContext.Setup(c => c.MovimientosInsumo).Returns(CreateMockDbSet(new List<MovimientoInsumo>()).Object);
+
+            // Mismo número de factura pero SIN proveedor (compra general)
+            var dto = new RecordPurchaseDto
+            {
+                NumeroFactura = "00019988",
+                ProveedorId = null,
+                ProveedorNombre = "General",
+                TasaCambio = 50.00m,
+                PorcentajeRetencionIva = 75.00m,
+                BaseImponibleUSD = 6.00m,
+                TotalIvaUSD = 0.96m,
+                TotalFacturaUSD = 6.96m,
+                Items = new List<PurchaseItemDto>
+                {
+                    new PurchaseItemDto
+                    {
+                        InsumoId = insumo.Id,
+                        Cantidad = 6,
+                        PrecioCostoUSD = 1.00m
+                    }
+                }
+            };
+
+            // Act
+            var result = await _controller.RecordPurchase(dto, CancellationToken.None);
+
+            // Assert: No debe ser BadRequest de duplicado
+            Assert.IsType<OkObjectResult>(result);
+            _mockContext.Verify(c => c.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once());
+        }
+
+        [Fact]
+        public async Task RecordPurchase_ProveedorIdInexistente_ResuelveNullDeFormaSegura()
+        {
+            // Arrange
+            var proveedorIdInexistente = Guid.NewGuid();
+            var insumo = new Insumo("MACRO1", "MACROGOTERO", 0, UnidadMedidaEnum.UNIDAD, 1.00m);
+            var mockOrdenes = CreateMockDbSet(new List<OrdenCompraInventario>());
+            OrdenCompraInventario? ordenCapturada = null;
+            mockOrdenes.Setup(m => m.Add(It.IsAny<OrdenCompraInventario>()))
+                .Callback<OrdenCompraInventario>(o => ordenCapturada = o);
+
+            _mockContext.Setup(c => c.OrdenesCompraInventario).Returns(mockOrdenes.Object);
+            _mockContext.Setup(c => c.Insumos).Returns(CreateMockDbSet(new List<Insumo> { insumo }).Object);
+            _mockContext.Setup(c => c.StocksSedes).Returns(CreateMockDbSet(new List<StockSede>()).Object);
+            _mockContext.Setup(c => c.MovimientosInsumo).Returns(CreateMockDbSet(new List<MovimientoInsumo>()).Object);
+            // La BD de Proveedores está vacía (el ID no existe)
+            _mockContext.Setup(c => c.Proveedores).Returns(CreateMockDbSet(new List<Proveedor>()).Object);
+
+            var dto = new RecordPurchaseDto
+            {
+                NumeroFactura = "FAC-NUEVA-001",
+                ProveedorId = proveedorIdInexistente,
+                ProveedorNombre = "Proveedor Fantasma",
+                TasaCambio = 50.00m,
+                PorcentajeRetencionIva = 75.00m,
+                BaseImponibleUSD = 6.00m,
+                TotalIvaUSD = 0.96m,
+                TotalFacturaUSD = 6.96m,
+                Items = new List<PurchaseItemDto>
+                {
+                    new PurchaseItemDto
+                    {
+                        InsumoId = insumo.Id,
+                        Cantidad = 6,
+                        PrecioCostoUSD = 1.00m
+                    }
+                }
+            };
+
+            // Act
+            var result = await _controller.RecordPurchase(dto, CancellationToken.None);
+
+            // Assert: Ok y la orden creada tiene ProveedorId = null para evitar FK failure
+            Assert.IsType<OkObjectResult>(result);
+            Assert.NotNull(ordenCapturada);
+            Assert.Null(ordenCapturada.ProveedorId);
+            _mockContext.Verify(c => c.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once());
+        }
+
+        [Fact]
         public async Task RecordPurchase_ConFacturaDrocar00019988_CalculaExactamenteTotalesYPersisteAtomicamente()
         {
             // Arrange

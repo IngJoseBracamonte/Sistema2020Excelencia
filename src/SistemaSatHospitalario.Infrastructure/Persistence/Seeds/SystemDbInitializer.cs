@@ -373,119 +373,12 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
                             MODIFY COLUMN UsuarioId varchar(100) NULL DEFAULT NULL;
                     ");
 
-                    try
-                    {
-                        await _context.Database.ExecuteSqlRawAsync(@"
-                            SET @col_monto_bs = (SELECT COUNT(*) FROM information_schema.COLUMNS 
-                                WHERE TABLE_SCHEMA = DATABASE() 
-                                AND TABLE_NAME = 'PagosProveedores' 
-                                AND COLUMN_NAME = 'MontoAbonadoBs');
-                            SET @sql = IF(@col_monto_bs > 0, 
-                                'ALTER TABLE PagosProveedores MODIFY COLUMN MontoAbonadoBs decimal(18,2) NULL DEFAULT 0.00;', 
-                                'SELECT 1;');
-                            PREPARE stmt FROM @sql;
-                            EXECUTE stmt;
-                            DEALLOCATE PREPARE stmt;
-                        ");
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger.LogWarning(ex, "Aviso durante la remediación de MontoAbonadoBs en PagosProveedores.");
-                    }
-
-                    try
-                    {
-                        await _context.Database.ExecuteSqlRawAsync(@"
-                            SET @col_tasa_orden = (SELECT COUNT(*) FROM information_schema.COLUMNS 
-                                WHERE TABLE_SCHEMA = DATABASE() 
-                                AND TABLE_NAME = 'OrdenesCompraInventario' 
-                                AND COLUMN_NAME = 'TasaCambio');
-                            SET @sql_tasa = IF(@col_tasa_orden = 0, 
-                                'ALTER TABLE OrdenesCompraInventario ADD COLUMN TasaCambio decimal(18,4) NOT NULL DEFAULT 1.0000;', 
-                                'SELECT 1;');
-                            PREPARE stmt_tasa FROM @sql_tasa;
-                            EXECUTE stmt_tasa;
-                            DEALLOCATE PREPARE stmt_tasa;
-                            INSERT IGNORE INTO `__EFMigrationsHistory` (`MigrationId`, `ProductVersion`) VALUES ('20260928173433_AddTasaCambioToOrdenCompraInventario', '9.0.2');
-                        ");
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger.LogWarning(ex, "Aviso durante la verificación de TasaCambio en OrdenesCompraInventario.");
-                    }
-
-                    try
-                    {
-                        await _context.Database.ExecuteSqlRawAsync(@"
-                            SET @col_ret_prov = (SELECT COUNT(*) FROM information_schema.COLUMNS 
-                                WHERE TABLE_SCHEMA = DATABASE() 
-                                AND TABLE_NAME = 'Proveedores' 
-                                AND COLUMN_NAME = 'PorcentajeRetencionIva');
-                            SET @sql_ret_prov = IF(@col_ret_prov = 0, 
-                                'ALTER TABLE Proveedores ADD COLUMN PorcentajeRetencionIva decimal(18,2) NOT NULL DEFAULT 75.00;', 
-                                'SELECT 1;');
-                            PREPARE stmt_ret_prov FROM @sql_ret_prov;
-                            EXECUTE stmt_ret_prov;
-                            DEALLOCATE PREPARE stmt_ret_prov;
-                            INSERT IGNORE INTO `__EFMigrationsHistory` (`MigrationId`, `ProductVersion`) VALUES ('20260928180607_AddPorcentajeRetencionIvaToProveedor', '9.0.2');
-                        ");
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger.LogWarning(ex, "Aviso durante la verificación de PorcentajeRetencionIva en Proveedores.");
-                    }
-
-                    try
-                    {
-                        await _context.Database.ExecuteSqlRawAsync(@"
-                            SET @col_desc_orden = (SELECT COUNT(*) FROM information_schema.COLUMNS 
-                                WHERE TABLE_SCHEMA = DATABASE() 
-                                AND TABLE_NAME = 'OrdenesCompraInventario' 
-                                AND COLUMN_NAME = 'MontoDescuentoUSD');
-                            SET @sql_desc_orden = IF(@col_desc_orden = 0, 
-                                'ALTER TABLE OrdenesCompraInventario ADD COLUMN MontoDescuentoUSD decimal(18,2) NOT NULL DEFAULT 0.00;', 
-                                'SELECT 1;');
-                            PREPARE stmt_desc_orden FROM @sql_desc_orden;
-                            EXECUTE stmt_desc_orden;
-                            DEALLOCATE PREPARE stmt_desc_orden;
-                            INSERT IGNORE INTO `__EFMigrationsHistory` (`MigrationId`, `ProductVersion`) VALUES ('20261013175500_AddMontoDescuentoToOrdenCompraInventario', '9.0.2');
-                        ");
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger.LogWarning(ex, "Aviso durante la verificación de MontoDescuentoUSD en OrdenesCompraInventario.");
-                    }
-
-                    try
-                    {
-                        await _context.Database.ExecuteSqlRawAsync(@"
-                            SET @col_mc_serv = (SELECT COUNT(*) FROM information_schema.COLUMNS 
-                                WHERE TABLE_SCHEMA = DATABASE() 
-                                AND TABLE_NAME = 'ServiciosClinicos' 
-                                AND COLUMN_NAME = 'MostrarEnCompromiso');
-                            SET @sql_mc_serv = IF(@col_mc_serv = 0, 
-                                'ALTER TABLE ServiciosClinicos ADD COLUMN MostrarEnCompromiso tinyint(1) NOT NULL DEFAULT 0;', 
-                                'SELECT 1;');
-                            PREPARE stmt_mc_serv FROM @sql_mc_serv;
-                            EXECUTE stmt_mc_serv;
-                            DEALLOCATE PREPARE stmt_mc_serv;
-
-                            SET @col_mc_det = (SELECT COUNT(*) FROM information_schema.COLUMNS 
-                                WHERE TABLE_SCHEMA = DATABASE() 
-                                AND TABLE_NAME = 'DetallesServicioCuenta' 
-                                AND COLUMN_NAME = 'MostrarEnCompromiso');
-                            SET @sql_mc_det = IF(@col_mc_det = 0, 
-                                'ALTER TABLE DetallesServicioCuenta ADD COLUMN MostrarEnCompromiso tinyint(1) NOT NULL DEFAULT 0;', 
-                                'SELECT 1;');
-                            PREPARE stmt_mc_det FROM @sql_mc_det;
-                            EXECUTE stmt_mc_det;
-                            DEALLOCATE PREPARE stmt_mc_det;
-                        ");
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger.LogWarning(ex, "Aviso durante la verificación de MostrarEnCompromiso en ServiciosClinicos y DetallesServicioCuenta.");
-                    }
+                    await EnsureColumnModifiedAsync("PagosProveedores", "MontoAbonadoBs", "decimal(18,2) NULL DEFAULT 0.00");
+                    await EnsureColumnExistsAsync("OrdenesCompraInventario", "TasaCambio", "decimal(18,4) NOT NULL DEFAULT 1.0000", "20260928173433_AddTasaCambioToOrdenCompraInventario");
+                    await EnsureColumnExistsAsync("Proveedores", "PorcentajeRetencionIva", "decimal(18,2) NOT NULL DEFAULT 75.00", "20260928180607_AddPorcentajeRetencionIvaToProveedor");
+                    await EnsureColumnExistsAsync("OrdenesCompraInventario", "MontoDescuentoUSD", "decimal(18,2) NOT NULL DEFAULT 0.00", "20261013175500_AddMontoDescuentoToOrdenCompraInventario");
+                    await EnsureColumnExistsAsync("ServiciosClinicos", "MostrarEnCompromiso", "tinyint(1) NOT NULL DEFAULT 0");
+                    await EnsureColumnExistsAsync("DetallesServicioCuenta", "MostrarEnCompromiso", "tinyint(1) NOT NULL DEFAULT 0");
 
                     await _context.Database.ExecuteSqlRawAsync(@"
                         ALTER TABLE ReservasTemporales 
@@ -705,6 +598,109 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
             catch (Exception ex)
             {
                 _logger.LogWarning(ex, "Aviso durante la consolidación de CuentasPorCobrar duplicadas.");
+            }
+        }
+
+        private async Task EnsureColumnExistsAsync(string tableName, string columnName, string columnDefinition, string? migrationId = null)
+        {
+            try
+            {
+                if (_context.Database.IsMySql())
+                {
+                    var connection = _context.Database.GetDbConnection();
+                    if (connection.State != global::System.Data.ConnectionState.Open)
+                    {
+                        await connection.OpenAsync();
+                    }
+
+                    using var checkCmd = connection.CreateCommand();
+                    checkCmd.CommandText = @"
+                        SELECT COUNT(*) FROM information_schema.COLUMNS 
+                        WHERE TABLE_SCHEMA = DATABASE() 
+                        AND TABLE_NAME = @tableName 
+                        AND COLUMN_NAME = @columnName;";
+
+                    var pTable = checkCmd.CreateParameter();
+                    pTable.ParameterName = "@tableName";
+                    pTable.Value = tableName;
+                    checkCmd.Parameters.Add(pTable);
+
+                    var pCol = checkCmd.CreateParameter();
+                    pCol.ParameterName = "@columnName";
+                    pCol.Value = columnName;
+                    checkCmd.Parameters.Add(pCol);
+
+                    var countObj = await checkCmd.ExecuteScalarAsync();
+                    var count = Convert.ToInt32(countObj);
+                    if (count == 0)
+                    {
+                        using var alterCmd = connection.CreateCommand();
+                        alterCmd.CommandText = $"ALTER TABLE `{tableName}` ADD COLUMN `{columnName}` {columnDefinition};";
+                        await alterCmd.ExecuteNonQueryAsync();
+                        _logger.LogInformation("Columna {ColumnName} agregada a {TableName}.", columnName, tableName);
+                    }
+
+                    if (!string.IsNullOrEmpty(migrationId))
+                    {
+                        using var migCmd = connection.CreateCommand();
+                        migCmd.CommandText = "INSERT IGNORE INTO `__EFMigrationsHistory` (`MigrationId`, `ProductVersion`) VALUES (@migId, '9.0.2');";
+                        var pMig = migCmd.CreateParameter();
+                        pMig.ParameterName = "@migId";
+                        pMig.Value = migrationId;
+                        migCmd.Parameters.Add(pMig);
+                        await migCmd.ExecuteNonQueryAsync();
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Aviso durante EnsureColumnExistsAsync para {TableName}.{ColumnName}", tableName, columnName);
+            }
+        }
+
+        private async Task EnsureColumnModifiedAsync(string tableName, string columnName, string columnDefinition)
+        {
+            try
+            {
+                if (_context.Database.IsMySql())
+                {
+                    var connection = _context.Database.GetDbConnection();
+                    if (connection.State != global::System.Data.ConnectionState.Open)
+                    {
+                        await connection.OpenAsync();
+                    }
+
+                    using var checkCmd = connection.CreateCommand();
+                    checkCmd.CommandText = @"
+                        SELECT COUNT(*) FROM information_schema.COLUMNS 
+                        WHERE TABLE_SCHEMA = DATABASE() 
+                        AND TABLE_NAME = @tableName 
+                        AND COLUMN_NAME = @columnName;";
+
+                    var pTable = checkCmd.CreateParameter();
+                    pTable.ParameterName = "@tableName";
+                    pTable.Value = tableName;
+                    checkCmd.Parameters.Add(pTable);
+
+                    var pCol = checkCmd.CreateParameter();
+                    pCol.ParameterName = "@columnName";
+                    pCol.Value = columnName;
+                    checkCmd.Parameters.Add(pCol);
+
+                    var countObj = await checkCmd.ExecuteScalarAsync();
+                    var count = Convert.ToInt32(countObj);
+                    if (count > 0)
+                    {
+                        using var alterCmd = connection.CreateCommand();
+                        alterCmd.CommandText = $"ALTER TABLE `{tableName}` MODIFY COLUMN `{columnName}` {columnDefinition};";
+                        await alterCmd.ExecuteNonQueryAsync();
+                        _logger.LogInformation("Columna {ColumnName} modificada en {TableName}.", columnName, tableName);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Aviso durante EnsureColumnModifiedAsync para {TableName}.{ColumnName}", tableName, columnName);
             }
         }
     }

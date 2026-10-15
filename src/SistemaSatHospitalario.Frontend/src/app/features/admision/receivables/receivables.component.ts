@@ -1,4 +1,4 @@
-import { Component, inject, signal, computed, effect, OnInit } from '@angular/core';
+﻿import { Component, inject, signal, computed, effect, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -37,7 +37,7 @@ import { Subscription } from 'rxjs';
   templateUrl: './receivables.component.html',
   styleUrl: './receivables.component.css'
 })
-export class ReceivablesComponent implements OnInit {
+export class ReceivablesComponent implements OnInit, OnDestroy {
   readonly icons = {
     DollarSign,
     Search,

@@ -1,4 +1,4 @@
-<div class="space-y-1 animate-fade-in p-2 md:p-4 relative z-10">
+﻿<div class="space-y-1 animate-fade-in p-2 md:p-4 relative z-10">
     <!-- Header Section (V2.0 Midnight Blue Legítimo - Sincronizado con Catálogo) -->
     <div class="flex flex-col md:flex-row md:items-center justify-between bg-surface-card backdrop-blur-3xl p-4 md:p-5 rounded-[2rem] border border-white/5 relative overflow-hidden shadow-2xl">
         <div class="absolute top-0 right-0 w-64 h-64 bg-rose-500/5 rounded-full -z-10 blur-3xl"></div>
@@ -589,7 +589,7 @@
 <!-- Supervisor Authorization Dialog (Fase 1 Matrix) -->
 <app-supervisor-auth-dialog 
     #supervisorDialog 
-    (onConfirm)="onSupervisorAuthorized($event)">
+    (confirmed)="onSupervisorAuthorized($event)">
 </app-supervisor-auth-dialog>
 
 <!-- MODAL DE ÉXITO POST-FACTURACIÓN (V12.1 Premium Experience) -->

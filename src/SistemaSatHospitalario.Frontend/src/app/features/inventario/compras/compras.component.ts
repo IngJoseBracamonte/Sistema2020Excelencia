@@ -936,9 +936,14 @@ export class ComprasComponent implements OnInit {
 
     this.isSubmitting.set(true);
 
+    const provNombreFinal = this.selectedProveedor()?.razonSocial || 
+                           this.proveedorSearchTerm().trim() || 
+                           this.proveedorNombreInput().trim() || 
+                           'Proveedor General';
+
     const dto: RecordPurchase = {
       proveedorId: this.selectedProveedor()?.id,
-      proveedorNombre: this.selectedProveedor()?.razonSocial || this.proveedorNombreInput().trim() || 'Proveedor General',
+      proveedorNombre: provNombreFinal,
       numeroFactura: this.numeroFacturaInput().trim() || undefined,
       tasaCambio: this.tasaCompra(),
       porcentajeRetencionIva: this.totalIvaUSD() > 0 ? this.retencionIvaPorcentaje() : 0,

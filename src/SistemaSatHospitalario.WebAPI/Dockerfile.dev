@@ -1,7 +1,7 @@
-# ═══════════════════════════════════════════════════════════
+﻿# ══════════════════════════════════════════════════════════════════════════════
 # Dockerfile.dev — Sistema Sat Hospitalario WebAPI (.NET 9)
 # Entorno de Desarrollo Local con Live Reload (dotnet watch)
-# ═══════════════════════════════════════════════════════════
+# ══════════════════════════════════════════════════════════════════════════════
 
 FROM mcr.microsoft.com/dotnet/sdk:9.0
 
@@ -12,12 +12,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl tzdata lib
     && rm -rf /var/lib/apt/lists/*
 
 ENV TZ=America/Caracas
-ENV ASPNETCORE_ENVIRONMENT=Development
-ENV ASPNETCORE_URLS=http://+:8080
+ARG APP_ENVIRONMENT=Development
+ENV ASPNETCORE_ENVIRONMENT=${APP_ENVIRONMENT}
+ENV ASPNETCORE_HTTP_PORTS=8080
 ENV DOTNET_USE_POLLING_FILE_WATCHER=1
 
 EXPOSE 8080
 
 USER app
 
-ENTRYPOINT ["dotnet", "watch", "run", "--no-launch-profile", "--urls", "http://0.0.0.0:8080"]
+ENTRYPOINT ["dotnet", "watch", "run", "--no-launch-profile"]

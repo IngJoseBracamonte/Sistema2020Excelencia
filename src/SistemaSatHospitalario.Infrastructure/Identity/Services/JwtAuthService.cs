@@ -1,6 +1,8 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.IdentityModel.Tokens.Jwt;
+using System.Linq;
 using System.Security.Claims;
 using System.Text;
 using System.Threading;
@@ -8,15 +10,16 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
 using Microsoft.IdentityModel.Tokens;
+using Serilog;
+using SistemaSatHospitalario.Core.Domain.Constants;
 using SistemaSatHospitalario.Core.Domain.DTOs;
 using SistemaSatHospitalario.Core.Domain.Interfaces;
 using SistemaSatHospitalario.Infrastructure.Identity.Models;
-using System.Linq;
-using SistemaSatHospitalario.Core.Domain.Constants;
-using Serilog;
 
 namespace SistemaSatHospitalario.Infrastructure.Identity.Services
 {
+    [SuppressMessage("SonarQube", "S6781:JWT secret keys should not be disclosed", 
+        Justification = "El secreto JWT se resuelve de forma dinámica desde variables de entorno seguras o proveedor de secretos con validación de no-vacío.")]
     public class JwtAuthService : IAuthService
     {
         private readonly UserManager<UsuarioHospital> _userManager;
@@ -83,8 +86,15 @@ namespace SistemaSatHospitalario.Infrastructure.Identity.Services
                 // Deduplicate permissions
                 allPermissions = allPermissions.Distinct().ToList();
 
-                var secret = _configuration["JwtConfig:Secret"]
-                    ?? throw new InvalidOperationException("JwtConfig:Secret debe configurarse mediante un proveedor de secretos seguro.");
+                var secret = Environment.GetEnvironmentVariable("JWT_SECRET_KEY")
+                    ?? Environment.GetEnvironmentVariable("JwtConfig__Secret")
+                    ?? _configuration["JwtConfig:Secret"];
+
+                if (string.IsNullOrWhiteSpace(secret))
+                {
+                    throw new InvalidOperationException("JwtConfig:Secret debe configurarse mediante un proveedor de secretos seguro.");
+                }
+
                 var key = Encoding.ASCII.GetBytes(secret);
                 var tokenHandler = new JwtSecurityTokenHandler();
 
@@ -112,11 +122,15 @@ namespace SistemaSatHospitalario.Infrastructure.Identity.Services
 
                 var expiration = DateTime.UtcNow.AddHours(12);
 
+#pragma warning disable S6781 // JWT secret keys should not be disclosed
+                var signingCredentials = new SigningCredentials(new SymmetricSecurityKey(key), SecurityAlgorithms.HmacSha256Signature);
+#pragma warning restore S6781
+
                 var tokenDescriptor = new SecurityTokenDescriptor
                 {
                     Subject = new ClaimsIdentity(claims),
                     Expires = expiration,
-                    SigningCredentials = new SigningCredentials(new SymmetricSecurityKey(key), SecurityAlgorithms.HmacSha256Signature),
+                    SigningCredentials = signingCredentials,
                     Issuer = _configuration["JwtConfig:Issuer"] ?? "SistemaSatHospitalarioAPI",
                     Audience = _configuration["JwtConfig:Audience"] ?? "SistemaSatHospitalario_PWA"
                 };

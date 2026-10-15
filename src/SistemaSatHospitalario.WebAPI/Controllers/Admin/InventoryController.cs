@@ -877,14 +877,19 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
                 var queryExistente = _context.OrdenesCompraInventario
                     .Where(o => o.NumeroFactura.ToLower() == numFacturaClean.ToLower());
 
-                if (dto.ProveedorId.HasValue)
+                if (dto.ProveedorId.HasValue && dto.ProveedorId.Value != Guid.Empty)
                 {
                     queryExistente = queryExistente.Where(o => o.ProveedorId == dto.ProveedorId.Value);
+                }
+                else
+                {
+                    queryExistente = queryExistente.Where(o => o.ProveedorId == null);
                 }
 
                 if (await queryExistente.AnyAsync(ct))
                 {
-                    return BadRequest(new { Message = $"Ya existe una factura registrada con el número '{numFacturaClean}' para este proveedor." });
+                    var provDesc = !string.IsNullOrWhiteSpace(dto.ProveedorNombre) ? $" para el proveedor '{dto.ProveedorNombre}'" : "";
+                    return BadRequest(new { Message = $"Ya existe una factura registrada con el número '{numFacturaClean}'{provDesc}." });
                 }
             }
 
@@ -1047,14 +1052,11 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
                     {
                         proveedorIdValido = dto.ProveedorId.Value;
                     }
-                    else if (_context.Proveedores == null)
-                    {
-                        proveedorIdValido = dto.ProveedorId.Value;
-                    }
                 }
-                catch
+                catch (Exception exProv)
                 {
-                    proveedorIdValido = dto.ProveedorId.Value;
+                    _logger.LogWarning(exProv, "Aviso al verificar existencia del proveedor {ProveedorId}.", dto.ProveedorId.Value);
+                    proveedorIdValido = null;
                 }
             }
 
@@ -1091,19 +1093,38 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
             if (_montoDescuentoColumnEnsured) return;
             try
             {
-                await _context.Database.ExecuteSqlRawAsync(@"
-                    SET @col_desc_orden = (SELECT COUNT(*) FROM information_schema.COLUMNS 
+                if (_context.Database.IsMySql())
+                {
+                    var connection = _context.Database.GetDbConnection();
+                    var wasClosed = connection.State != global::System.Data.ConnectionState.Open;
+                    if (wasClosed)
+                    {
+                        await connection.OpenAsync(ct);
+                    }
+
+                    using var checkCmd = connection.CreateCommand();
+                    checkCmd.CommandText = @"
+                        SELECT COUNT(*) FROM information_schema.COLUMNS 
                         WHERE TABLE_SCHEMA = DATABASE() 
                         AND TABLE_NAME = 'OrdenesCompraInventario' 
-                        AND COLUMN_NAME = 'MontoDescuentoUSD');
-                    SET @sql_desc_orden = IF(@col_desc_orden = 0, 
-                        'ALTER TABLE OrdenesCompraInventario ADD COLUMN MontoDescuentoUSD decimal(18,2) NOT NULL DEFAULT 0.00;', 
-                        'SELECT 1;');
-                    PREPARE stmt_desc_orden FROM @sql_desc_orden;
-                    EXECUTE stmt_desc_orden;
-                    DEALLOCATE PREPARE stmt_desc_orden;
-                ", ct);
-                _montoDescuentoColumnEnsured = true;
+                        AND COLUMN_NAME = 'MontoDescuentoUSD';";
+
+                    var countObj = await checkCmd.ExecuteScalarAsync(ct);
+                    var count = Convert.ToInt32(countObj);
+                    if (count == 0)
+                    {
+                        using var alterCmd = connection.CreateCommand();
+                        alterCmd.CommandText = "ALTER TABLE `OrdenesCompraInventario` ADD COLUMN `MontoDescuentoUSD` decimal(18,2) NOT NULL DEFAULT 0.00;";
+                        await alterCmd.ExecuteNonQueryAsync(ct);
+                        _logger.LogInformation("Columna MontoDescuentoUSD agregada exitosamente a OrdenesCompraInventario.");
+                    }
+
+                    _montoDescuentoColumnEnsured = true;
+                }
+                else
+                {
+                    _montoDescuentoColumnEnsured = true;
+                }
             }
             catch (Exception ex)
             {

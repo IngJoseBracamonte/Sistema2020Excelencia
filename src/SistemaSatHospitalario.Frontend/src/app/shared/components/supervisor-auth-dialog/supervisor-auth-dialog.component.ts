@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Output, signal } from '@angular/core';
+﻿import { Component, EventEmitter, Output, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { LucideAngularModule } from 'lucide-angular';
@@ -70,8 +70,8 @@ export class SupervisorAuthDialogComponent {
   public key = '';
   public error = signal(false);
 
-  @Output() onConfirm = new EventEmitter<string>();
-  @Output() onCancel = new EventEmitter<void>();
+  @Output() confirmed = new EventEmitter<string>();
+  @Output() cancelled = new EventEmitter<void>();
 
   public open(): void {
     this.key = '';
@@ -81,7 +81,7 @@ export class SupervisorAuthDialogComponent {
 
   public close(): void {
     this.isOpen.set(false);
-    this.onCancel.emit();
+    this.cancelled.emit();
   }
 
   public confirm(): void {
@@ -89,7 +89,7 @@ export class SupervisorAuthDialogComponent {
       this.error.set(true);
       return;
     }
-    this.onConfirm.emit(this.key);
+    this.confirmed.emit(this.key);
     this.isOpen.set(false);
   }
 }
