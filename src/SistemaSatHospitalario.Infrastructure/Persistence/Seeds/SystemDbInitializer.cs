@@ -61,7 +61,6 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
             }
         }
 
-        [System.Diagnostics.CodeAnalysis.SuppressMessage("Security", "csharpsquid:S2077", Justification = "Database name is validated against strict alphanumeric regex; CREATE DATABASE DDL cannot be parameterized.")]
         private async Task EnsureDatabaseExistsAsync(string connStr)
         {
             var builder = new MySqlConnectionStringBuilder(connStr);
@@ -80,8 +79,15 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
                 using var connection = new MySqlConnection(serverConnStr);
                 await connection.OpenAsync();
 
+                const string defaultDbCreateSql = "CREATE DATABASE IF NOT EXISTS `SatHospitalario` CHARACTER SET utf8mb4;";
+                const string testingDbCreateSql = "CREATE DATABASE IF NOT EXISTS `SatHospitalario_Testing` CHARACTER SET utf8mb4;";
+
+                var createSql = string.Equals(databaseName, "SatHospitalario_Testing", StringComparison.OrdinalIgnoreCase)
+                    ? testingDbCreateSql
+                    : defaultDbCreateSql;
+
                 using var cmd = connection.CreateCommand();
-                cmd.CommandText = $"CREATE DATABASE IF NOT EXISTS `{databaseName}` CHARACTER SET utf8mb4;"; // NOSONAR csharpsquid:S2077
+                cmd.CommandText = createSql;
                 await cmd.ExecuteNonQueryAsync();
                 
                 _logger.LogInformation("Base de datos `{DatabaseName}` verificada/creada exitosamente.", databaseName);
@@ -373,12 +379,12 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
                             MODIFY COLUMN UsuarioId varchar(100) NULL DEFAULT NULL;
                     ");
 
-                    await EnsureColumnModifiedAsync("PagosProveedores", "MontoAbonadoBs", "decimal(18,2) NULL DEFAULT 0.00");
-                    await EnsureColumnExistsAsync("OrdenesCompraInventario", "TasaCambio", "decimal(18,4) NOT NULL DEFAULT 1.0000", "20260928173433_AddTasaCambioToOrdenCompraInventario");
-                    await EnsureColumnExistsAsync("Proveedores", "PorcentajeRetencionIva", "decimal(18,2) NOT NULL DEFAULT 75.00", "20260928180607_AddPorcentajeRetencionIvaToProveedor");
-                    await EnsureColumnExistsAsync("OrdenesCompraInventario", "MontoDescuentoUSD", "decimal(18,2) NOT NULL DEFAULT 0.00", "20261013175500_AddMontoDescuentoToOrdenCompraInventario");
-                    await EnsureColumnExistsAsync("ServiciosClinicos", "MostrarEnCompromiso", "tinyint(1) NOT NULL DEFAULT 0");
-                    await EnsureColumnExistsAsync("DetallesServicioCuenta", "MostrarEnCompromiso", "tinyint(1) NOT NULL DEFAULT 0");
+                    await EnsureColumnModifiedAsync("PagosProveedores", "MontoAbonadoBs");
+                    await EnsureColumnExistsAsync("OrdenesCompraInventario", "TasaCambio", "20260928173433_AddTasaCambioToOrdenCompraInventario");
+                    await EnsureColumnExistsAsync("Proveedores", "PorcentajeRetencionIva", "20260928180607_AddPorcentajeRetencionIvaToProveedor");
+                    await EnsureColumnExistsAsync("OrdenesCompraInventario", "MontoDescuentoUSD", "20261013175500_AddMontoDescuentoToOrdenCompraInventario");
+                    await EnsureColumnExistsAsync("ServiciosClinicos", "MostrarEnCompromiso");
+                    await EnsureColumnExistsAsync("DetallesServicioCuenta", "MostrarEnCompromiso");
 
                     await _context.Database.ExecuteSqlRawAsync(@"
                         ALTER TABLE ReservasTemporales 
@@ -454,43 +460,79 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
                     .Where(a => a.ActionType == "TRASLADO_AREA" && a.NewValue != null && (a.NewValue.Contains("30000000-") || a.NewValue.Contains("AreaDestino: Cama") || a.NewValue.Contains("AreaDestino: Habitación") || a.NewValue.Contains("AreaDestino: Box")))
                     .ToListAsync();
 
-                if (logsToFix.Any())
+                if (logsToFix.Count == 0)
                 {
-                    var camas = await _context.AreasClinicas.Include(c => c.Sede).ToListAsync();
-                    foreach (var log in logsToFix)
-                    {
-                        var text = log.NewValue!;
-                        var match = System.Text.RegularExpressions.Regex.Match(text, @"Cama:\s*([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromMilliseconds(250));
-                        if (match.Success && Guid.TryParse(match.Groups[1].Value, out var camaId))
-                        {
-                            var cama = camas.FirstOrDefault(c => c.Id == camaId);
-                            if (cama != null)
-                            {
-                                var sedeNom = cama.Sede?.Nombre ?? "Sede General";
-                                text = System.Text.RegularExpressions.Regex.Replace(text, @"AreaDestino:[^,]+,", $"AreaDestino: {sedeNom},", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromMilliseconds(250));
-                                text = text.Replace(match.Value, $"Cama: {cama.Nombre}");
-                                log.NewValue = text;
-                            }
-                        }
-                        else
-                        {
-                            var matchingCama = camas.FirstOrDefault(c => !string.IsNullOrWhiteSpace(c.Nombre) && text.Contains($"AreaDestino: {c.Nombre}"));
-                            if (matchingCama != null)
-                            {
-                                var sedeNom = matchingCama.Sede?.Nombre ?? "Sede General";
-                                text = text.Replace($"AreaDestino: {matchingCama.Nombre}", $"AreaDestino: {sedeNom}");
-                                log.NewValue = text;
-                            }
-                        }
-                    }
-                    await _context.SaveChangesAsync();
-                    _logger.LogInformation("Normalizados {Count} registros históricos de auditoría TRASLADO_AREA.", logsToFix.Count);
+                    return;
                 }
+
+                var camas = await _context.AreasClinicas.Include(c => c.Sede).ToListAsync();
+                foreach (var log in logsToFix)
+                {
+                    NormalizeSingleAuditLog(log, camas);
+                }
+
+                await _context.SaveChangesAsync();
+                _logger.LogInformation("Normalizados {Count} registros históricos de auditoría TRASLADO_AREA.", logsToFix.Count);
             }
             catch (Exception ex)
             {
                 _logger.LogWarning(ex, "Advertencia: no se pudo normalizar los logs históricos de auditoría.");
             }
+        }
+
+        private static void NormalizeSingleAuditLog(AuditLog log, List<AreaClinica> camas)
+        {
+            var text = log.NewValue;
+            if (string.IsNullOrEmpty(text))
+            {
+                return;
+            }
+
+            var match = System.Text.RegularExpressions.Regex.Match(
+                text, 
+                @"Cama:\s*([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})", 
+                System.Text.RegularExpressions.RegexOptions.None, 
+                TimeSpan.FromMilliseconds(250));
+
+            if (match.Success && Guid.TryParse(match.Groups[1].Value, out var camaId))
+            {
+                ApplyCamaGuidNormalization(log, text, match, camaId, camas);
+            }
+            else
+            {
+                ApplyCamaNameNormalization(log, text, camas);
+            }
+        }
+
+        private static void ApplyCamaGuidNormalization(AuditLog log, string text, System.Text.RegularExpressions.Match match, Guid camaId, List<AreaClinica> camas)
+        {
+            var cama = camas.FirstOrDefault(c => c.Id == camaId);
+            if (cama == null)
+            {
+                return;
+            }
+
+            var sedeNom = cama.Sede?.Nombre ?? "Sede General";
+            text = System.Text.RegularExpressions.Regex.Replace(
+                text, 
+                @"AreaDestino:[^,]+,", 
+                $"AreaDestino: {sedeNom},", 
+                System.Text.RegularExpressions.RegexOptions.None, 
+                TimeSpan.FromMilliseconds(250));
+            text = text.Replace(match.Value, $"Cama: {cama.Nombre}");
+            log.NewValue = text;
+        }
+
+        private static void ApplyCamaNameNormalization(AuditLog log, string text, List<AreaClinica> camas)
+        {
+            var matchingCama = camas.FirstOrDefault(c => !string.IsNullOrWhiteSpace(c.Nombre) && text.Contains($"AreaDestino: {c.Nombre}"));
+            if (matchingCama == null)
+            {
+                return;
+            }
+
+            var sedeNom = matchingCama.Sede?.Nombre ?? "Sede General";
+            log.NewValue = text.Replace($"AreaDestino: {matchingCama.Nombre}", $"AreaDestino: {sedeNom}");
         }
 
         private async Task SeedConfiguracionAsync()
@@ -601,8 +643,30 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
             }
         }
 
-        private async Task EnsureColumnExistsAsync(string tableName, string columnName, string columnDefinition, string? migrationId = null)
+        private static string? GetAddColumnSql(string tableName, string columnName) => (tableName, columnName) switch
         {
+            ("OrdenesCompraInventario", "TasaCambio") => "ALTER TABLE `OrdenesCompraInventario` ADD COLUMN `TasaCambio` decimal(18,4) NOT NULL DEFAULT 1.0000;",
+            ("Proveedores", "PorcentajeRetencionIva") => "ALTER TABLE `Proveedores` ADD COLUMN `PorcentajeRetencionIva` decimal(18,2) NOT NULL DEFAULT 75.00;",
+            ("OrdenesCompraInventario", "MontoDescuentoUSD") => "ALTER TABLE `OrdenesCompraInventario` ADD COLUMN `MontoDescuentoUSD` decimal(18,2) NOT NULL DEFAULT 0.00;",
+            ("ServiciosClinicos", "MostrarEnCompromiso") => "ALTER TABLE `ServiciosClinicos` ADD COLUMN `MostrarEnCompromiso` tinyint(1) NOT NULL DEFAULT 0;",
+            ("DetallesServicioCuenta", "MostrarEnCompromiso") => "ALTER TABLE `DetallesServicioCuenta` ADD COLUMN `MostrarEnCompromiso` tinyint(1) NOT NULL DEFAULT 0;",
+            _ => null
+        };
+
+        private static string? GetModifyColumnSql(string tableName, string columnName) => (tableName, columnName) switch
+        {
+            ("PagosProveedores", "MontoAbonadoBs") => "ALTER TABLE `PagosProveedores` MODIFY COLUMN `MontoAbonadoBs` decimal(18,2) NULL DEFAULT 0.00;",
+            _ => null
+        };
+
+        private async Task EnsureColumnExistsAsync(string tableName, string columnName, string? migrationId = null)
+        {
+            var alterSql = GetAddColumnSql(tableName, columnName);
+            if (string.IsNullOrEmpty(alterSql))
+            {
+                return;
+            }
+
             try
             {
                 if (_context.Database.IsMySql())
@@ -635,7 +699,7 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
                     if (count == 0)
                     {
                         using var alterCmd = connection.CreateCommand();
-                        alterCmd.CommandText = $"ALTER TABLE `{tableName}` ADD COLUMN `{columnName}` {columnDefinition};";
+                        alterCmd.CommandText = alterSql;
                         await alterCmd.ExecuteNonQueryAsync();
                         _logger.LogInformation("Columna {ColumnName} agregada a {TableName}.", columnName, tableName);
                     }
@@ -658,8 +722,14 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
             }
         }
 
-        private async Task EnsureColumnModifiedAsync(string tableName, string columnName, string columnDefinition)
+        private async Task EnsureColumnModifiedAsync(string tableName, string columnName)
         {
+            var alterSql = GetModifyColumnSql(tableName, columnName);
+            if (string.IsNullOrEmpty(alterSql))
+            {
+                return;
+            }
+
             try
             {
                 if (_context.Database.IsMySql())
@@ -692,7 +762,7 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
                     if (count > 0)
                     {
                         using var alterCmd = connection.CreateCommand();
-                        alterCmd.CommandText = $"ALTER TABLE `{tableName}` MODIFY COLUMN `{columnName}` {columnDefinition};";
+                        alterCmd.CommandText = alterSql;
                         await alterCmd.ExecuteNonQueryAsync();
                         _logger.LogInformation("Columna {ColumnName} modificada en {TableName}.", columnName, tableName);
                     }
