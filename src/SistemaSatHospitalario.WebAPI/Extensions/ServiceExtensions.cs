@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
@@ -7,6 +8,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using SistemaSatHospitalario.Infrastructure.Identity.Models;
 using SistemaSatHospitalario.Infrastructure.Persistence.Contexts;
+using System.IO;
+using System.Runtime.InteropServices;
 using System.Security.Claims;
 using System.Text;
 using System.Threading.RateLimiting;
@@ -162,6 +165,39 @@ namespace SistemaSatHospitalario.WebAPI.Extensions
             services.AddSingleton<SistemaSatHospitalario.WebAPI.Infrastructure.Exceptions.IExceptionStrategy, SistemaSatHospitalario.WebAPI.Infrastructure.Exceptions.Strategies.DbIntegrityExceptionStrategy>();
             services.AddSingleton<SistemaSatHospitalario.WebAPI.Infrastructure.Exceptions.IFallbackSystemErrorStrategy, SistemaSatHospitalario.WebAPI.Infrastructure.Exceptions.Strategies.FallbackSystemErrorStrategy>();
             services.AddExceptionHandler<SistemaSatHospitalario.WebAPI.Infrastructure.GlobalExceptionHandler>();
+            return services;
+        }
+
+        public static IServiceCollection AddCustomDataProtection(this IServiceCollection services, IConfiguration configuration)
+        {
+            var dpKeysPath = configuration["DataProtection:KeysPath"]
+                ?? Environment.GetEnvironmentVariable("DATA_PROTECTION_KEYS_PATH");
+
+            if (string.IsNullOrWhiteSpace(dpKeysPath) && RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
+            {
+                dpKeysPath = "/home/app/.aspnet/DataProtection-Keys";
+            }
+
+            if (!string.IsNullOrWhiteSpace(dpKeysPath))
+            {
+                try
+                {
+                    var directory = new DirectoryInfo(dpKeysPath);
+                    if (!directory.Exists)
+                    {
+                        directory.Create();
+                    }
+
+                    services.AddDataProtection()
+                        .PersistKeysToFileSystem(directory)
+                        .SetApplicationName("SistemaSatHospitalario");
+                }
+                catch (Exception ex)
+                {
+                    Serilog.Log.Warning(ex, "[DATA-PROTECTION] No se pudo inicializar persistencia en {Path}. Usando proveedor por defecto.", dpKeysPath);
+                }
+            }
+
             return services;
         }
     }

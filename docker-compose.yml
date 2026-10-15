@@ -78,6 +78,7 @@ services:
       - sat-network
     volumes:
       - api-logs:/app/Logs
+      - api-dpkeys:/home/app/.aspnet/DataProtection-Keys
 
   # --- Frontend (Angular PWA + Nginx Proxy) ---
   frontend:
@@ -138,6 +139,8 @@ networks:
 volumes:
   api-logs:
     name: sat-api-logs
+  api-dpkeys:
+    name: sat-api-dpkeys
   redis-data:
     name: sat-redis-data
 
