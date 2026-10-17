@@ -446,9 +446,14 @@ export class EnfermeriaComponent implements OnInit {
     const filtered = allMedicos.filter(m => {
       if (!m.especialidad) return false;
       const espClean = m.especialidad.trim().toUpperCase();
-      const prefix = espClean.substring(0, 5);
+      const words = espClean.split(/\s+/);
+      const matchesWord = words.some(w => {
+        const p = w.substring(0, 4);
+        return p.length >= 3 && (descUpper.includes(p) || tipoUpper.includes(p));
+      });
+      const prefix = espClean.substring(0, 4);
       if (prefix.length < 3) return false;
-      return descUpper.includes(prefix) || tipoUpper.includes(prefix);
+      return matchesWord || descUpper.includes(prefix) || tipoUpper.includes(prefix);
     });
 
     return filtered.length > 0 ? filtered : allMedicos;

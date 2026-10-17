@@ -88,6 +88,7 @@ try
     builder.Services.AddCustomRateLimiting();
     builder.Services.AddCustomForwardedHeaders();
     builder.Services.AddCustomCors(builder.Configuration, "AngularPolicy");
+    builder.Services.AddCustomDataProtection(builder.Configuration);
     builder.Services.AddCustomIdentityAndJwt(builder.Configuration, builder.Environment.IsDevelopment());
     builder.Services.AddCustomHealthChecks();
     builder.Services.AddCustomCaching(builder.Configuration);
