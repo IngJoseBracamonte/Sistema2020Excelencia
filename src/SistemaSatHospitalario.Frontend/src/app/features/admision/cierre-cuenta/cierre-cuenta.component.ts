@@ -14,7 +14,7 @@ import { parseNumeric as parseNumericUtil } from '../../../core/utils/currency.u
 import { Subscription } from 'rxjs';
 import { HttpClient } from '@angular/common/http';
 import { MedicoService, Medico } from '../../../core/services/medico.service';
-import { MultiSedeService, AreaClinica } from '../../../core/services/multi-sede.service';
+import { MultiSedeService, AreaClinica, SedeDto } from '../../../core/services/multi-sede.service';
 import { CatalogService } from '../../../core/services/catalog.service';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 // Wizard components shared with Enfermeria
@@ -25,6 +25,7 @@ import { StepDoctorSelectComponent } from '../../enfermeria/components/step-pane
 import { StepLabRxPriceComponent } from '../../enfermeria/components/step-panels/step-lab-rx-price.component';
 import { StepQuantityComponent } from '../../enfermeria/components/step-panels/step-quantity.component';
 import { StepConfirmComponent } from '../../enfermeria/components/step-panels/step-confirm.component';
+import { TrasladosDestinoComponent } from '../../enfermeria/components/traslados-destino/traslados-destino.component';
 import {
   ServicioCatalogo,
   CartItem,
@@ -51,6 +52,7 @@ import {
   DollarSign,
   CreditCard,
   ArrowLeft,
+  ArrowRight,
   Activity,
   FileText,
   UserPlus
@@ -71,7 +73,8 @@ import {
     StepLabRxPriceComponent,
     StepQuantityComponent,
     StepConfirmComponent,
-    PageHeaderComponent
+    PageHeaderComponent,
+    TrasladosDestinoComponent
   ],
   templateUrl: './cierre-cuenta.component.html',
   styleUrl: './cierre-cuenta.component.css'
@@ -108,6 +111,7 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
     DollarSign,
     CreditCard,
     ArrowLeft,
+    ArrowRight,
     Activity,
     FileText,
     UserPlus
@@ -121,6 +125,11 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
   public isLoading = signal<boolean>(false);
   public actionMessage = signal<string | null>(null);
   public errorMessage = signal<string | null>(null);
+
+  // Traslado de Paciente Modal State
+  public showTrasladoModal = signal<boolean>(false);
+  public allCamas = signal<any[]>([]);
+  public sedes = signal<SedeDto[]>([]);
 
   // Ingresar Paciente Modal State
   public showIngresoModal = signal<boolean>(false);
@@ -346,9 +355,14 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
     const filtered = allMedicos.filter(m => {
       if (!m.especialidad) return false;
       const espClean = m.especialidad.trim().toUpperCase();
-      const prefix = espClean.substring(0, 5);
+      const words = espClean.split(/\s+/);
+      const matchesWord = words.some(w => {
+        const p = w.substring(0, 4);
+        return p.length >= 3 && (descUpper.includes(p) || tipoUpper.includes(p));
+      });
+      const prefix = espClean.substring(0, 4);
       if (prefix.length < 3) return false;
-      return descUpper.includes(prefix) || tipoUpper.includes(prefix);
+      return matchesWord || descUpper.includes(prefix) || tipoUpper.includes(prefix);
     });
     return filtered.length > 0 ? filtered : allMedicos;
   });
@@ -722,6 +736,7 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
     // 5.1 Cargar Sedes Operativas (excluyendo la Sede Principal / Almacén Central)
     this.multiSedeService.getSedes().subscribe({
       next: (sedes) => {
+        this.sedes.set(sedes || []);
         const sedesOperativas = sedes
           .filter(s => s.activo && !s.esPrincipal && s.id !== '00000000-0000-0000-0000-000000000001')
           .map(s => ({
@@ -746,8 +761,9 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
   public loadCamasDisponibles() {
     this.http.get<any[]>(`${environment.apiUrl}/api/AreaClinica/monitoreo`).subscribe({
       next: (res) => {
+        this.allCamas.set(res || []);
         // Almacenar todas las camas y filtrar las disponibles
-        const libres = res.filter((c: any) => c.estado === 'Disponible');
+        const libres = (res || []).filter((c: any) => c.estado === 'Disponible');
         this.camasDisponibles.set(libres);
       },
       error: (err) => console.error('[CIERRE-CUENTA] Error al cargar áreas clínicas/camas:', err)
@@ -889,6 +905,59 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
     this.mostrarSeccionPago.set(false);
     this.mostrarDetalleItems.set(false);
     this.loadOpenAccounts();
+  }
+
+  // Métodos de Traslado y Ubicación de Paciente
+  public abrirModalTraslado(): void {
+    this.showTrasladoModal.set(true);
+  }
+
+  public cerrarModalTraslado(): void {
+    this.showTrasladoModal.set(false);
+  }
+
+  public onTrasladoFinalizado(mensaje: string): void {
+    this.showTrasladoModal.set(false);
+    this.actionMessage.set(mensaje || 'Traslado procesado exitosamente.');
+    setTimeout(() => this.actionMessage.set(null), 5000);
+    this.loadOpenAccounts();
+    this.loadCamasDisponibles();
+  }
+
+  public onTrasladoError(mensaje: string): void {
+    this.errorMessage.set(mensaje || 'Ocurrió un error al procesar el traslado.');
+    setTimeout(() => this.errorMessage.set(null), 5000);
+  }
+
+  public obtenerUbicacionActual(): string {
+    const acc = this.selectedAccount();
+    if (!acc) return 'NO ASIGNADA';
+
+    const cama = this.allCamas().find(c =>
+      c.cuentaId === acc.cuentaId ||
+      (acc.areaClinicaId && (c.camaId === acc.areaClinicaId || c.id === acc.areaClinicaId))
+    );
+    if (cama?.sedeNombre) {
+      return cama.sedeNombre;
+    }
+    return acc.subAreaClinica || acc.areaClinicaNombre || acc.tipoIngreso || (this.type() === 'Hospitalizacion' ? 'HOSPITALIZACIÓN' : this.type());
+  }
+
+  public obtenerCamaActual(): string {
+    const acc = this.selectedAccount();
+    if (!acc) return 'SIN CAMA';
+
+    const cama = this.allCamas().find(c =>
+      c.cuentaId === acc.cuentaId ||
+      (acc.areaClinicaId && (c.camaId === acc.areaClinicaId || c.id === acc.areaClinicaId))
+    );
+    if (cama) {
+      return `${cama.nombre} (${cama.codigo})`;
+    }
+    if (acc.areaClinicaNombre) {
+      return acc.areaClinicaNombre;
+    }
+    return 'SIN ASIGNAR';
   }
 
   // Cálculo de edad real a partir de fecha de nacimiento

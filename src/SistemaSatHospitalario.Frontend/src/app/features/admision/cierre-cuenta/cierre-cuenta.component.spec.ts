@@ -360,6 +360,67 @@ describe('CierreCuentaComponent', () => {
       expect(component.cartItems()[0].servicioId).toBe('srv-terapia');
       expect(component.cartItems()[0].medicoId).toBeNull();
     });
+
+    it('debe resolver la ubicación y cama actual del paciente seleccionado', () => {
+      component.selectAccount(mockAccounts[0]);
+      component.allCamas.set([
+        {
+          camaId: 'cama-101',
+          id: 'cama-101',
+          cuentaId: 'account-1',
+          nombre: 'Habitación 101',
+          codigo: 'HAB-101',
+          sedeNombre: 'HOSPITALIZACIÓN'
+        }
+      ]);
+
+      expect(component.obtenerUbicacionActual()).toBe('HOSPITALIZACIÓN');
+      expect(component.obtenerCamaActual()).toBe('Habitación 101 (HAB-101)');
+    });
+
+    it('debe manejar apertura, cierre y finalización del modal de traslado de paciente', () => {
+      component.selectAccount(mockAccounts[0]);
+      expect(component.showTrasladoModal()).toBeFalse();
+
+      component.abrirModalTraslado();
+      expect(component.showTrasladoModal()).toBeTrue();
+
+      component.cerrarModalTraslado();
+      expect(component.showTrasladoModal()).toBeFalse();
+
+      spyOn(component, 'loadOpenAccounts');
+      spyOn(component, 'loadCamasDisponibles');
+
+      component.abrirModalTraslado();
+      component.onTrasladoFinalizado('Traslado completado con éxito');
+
+      expect(component.showTrasladoModal()).toBeFalse();
+      expect(component.actionMessage()).toBe('Traslado completado con éxito');
+      expect(component.loadOpenAccounts).toHaveBeenCalled();
+      expect(component.loadCamasDisponibles).toHaveBeenCalled();
+    });
+
+    it('debe filtrar médicos tomando prefijo de 4 caracteres (CIRU) para incluir tanto CIRUJANO como CIRUGIA', () => {
+      component.selectedService.set({
+        id: 'srv-cirugia',
+        descripcion: 'INTERVENCIÓN QUIRÚRGICA DE CIRUGÍA GENERAL',
+        tipo: 'CIRUGIA',
+        precioUsd: 1800,
+        honorarioBase: 1100
+      } as any);
+
+      component.medicos.set([
+        { id: 'med-1', nombre: 'DRA. IVONNE ZEA', especialidad: 'CIRUGIA GENERAL' } as any,
+        { id: 'med-2', nombre: 'DR. ENYELBETH', especialidad: 'CIRUJANO GENERAL' } as any,
+        { id: 'med-3', nombre: 'DR. PEDIATRA', especialidad: 'PEDIATRIA' } as any
+      ]);
+
+      const filtrados = component.medicosFiltrados();
+      expect(filtrados).toHaveSize(2);
+      expect(filtrados.some(m => m.nombre === 'DRA. IVONNE ZEA')).toBeTrue();
+      expect(filtrados.some(m => m.nombre === 'DR. ENYELBETH')).toBeTrue();
+    });
   });
 });
+
 
