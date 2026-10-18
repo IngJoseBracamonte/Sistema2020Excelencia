@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AdminBillingService, CuentaAdministrativaDto, CuentaAdministrativaDetailDto } from '../../../core/services/admin-billing.service';
-import { FacturacionService, DetallePagoDto, CloseAccountRequest } from '../../../core/services/facturacion.service';
+import { FacturacionService, DetallePagoDto, CloseAccountRequest, ResponsableIngreso } from '../../../core/services/facturacion.service';
 import { PatientService, PatientRecord } from '../../../core/services/patient.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { PrintService } from '../../../core/services/print.service';
@@ -55,7 +55,9 @@ import {
   ArrowRight,
   Activity,
   FileText,
-  UserPlus
+  UserPlus,
+  UserCheck,
+  Phone
 } from 'lucide-angular';
 
 @Component({
@@ -114,7 +116,9 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
     ArrowRight,
     Activity,
     FileText,
-    UserPlus
+    UserPlus,
+    UserCheck,
+    Phone
   };
 
   // State Signals
@@ -188,6 +192,39 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
   public triageAntecedenteHTA = signal<boolean>(false);
   public triageAntecedenteDiabetes = signal<boolean>(false);
   public triageAntecedenteCardiopatia = signal<boolean>(false);
+
+  // Responsable / Acompañante de Ingreso State
+  public registrarResponsableIngreso = signal<boolean>(false);
+  public responsableIngresoData = {
+    nombresApellidos: '',
+    cedulaPasaporte: '',
+    parentesco: 'Padre',
+    codigoCelular: '0414',
+    celular: '',
+    telefonoSecundario: '',
+    direccionHabitacion: '',
+    esGaranteFinanciero: true,
+    esContactoEmergencia: true
+  };
+  public parentescosComunes = ['Padre', 'Madre', 'Cónyuge', 'Hijo(a)', 'Hermano(a)', 'Tutor Legal', 'Otro'];
+  public responsableCuentaActual = signal<ResponsableIngreso | null>(null);
+  public showModalAsignarResponsable = signal<boolean>(false);
+
+  public esMenorDeEdad = computed(() => {
+    const rawDob = this.showNewPatientForm()
+      ? this.newPatientData.fechaNacimiento
+      : this.selectedPatientForIngreso()?.fechaNacimiento;
+    if (!rawDob) return false;
+    const dob = new Date(rawDob);
+    if (Number.isNaN(dob.getTime())) return false;
+    const hoy = new Date();
+    let edad = hoy.getFullYear() - dob.getFullYear();
+    const m = hoy.getMonth() - dob.getMonth();
+    if (m < 0 || (m === 0 && hoy.getDate() < dob.getDate())) {
+      edad--;
+    }
+    return edad < 18;
+  });
 
   public newPatientData = {
     cedula: '',
@@ -863,6 +900,13 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
 
     // Auto-seleccionar el área clínica de carga
     this.autoSelectAreaClinicaForAccount(acc);
+
+    // Cargar Responsable de Ingreso asignado a la cuenta
+    this.responsableCuentaActual.set(null);
+    this.facturacionService.obtenerResponsableCuenta(acc.cuentaId).subscribe({
+      next: (resp) => this.responsableCuentaActual.set(resp),
+      error: () => this.responsableCuentaActual.set(null)
+    });
   }
 
   public autoSelectAreaClinicaForAccount(account: CuentaAdministrativaDto | null): void {
@@ -902,9 +946,69 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
   // Volver a la Antesala (Directorio de Pacientes)
   public deselectAccount() {
     this.selectedAccount.set(null);
+    this.responsableCuentaActual.set(null);
+    this.showModalAsignarResponsable.set(false);
     this.mostrarSeccionPago.set(false);
     this.mostrarDetalleItems.set(false);
     this.loadOpenAccounts();
+  }
+
+  public abrirModalEditarResponsable(): void {
+    const resp = this.responsableCuentaActual();
+    if (resp) {
+      this.responsableIngresoData.cedulaPasaporte = resp.cedulaPasaporte || '';
+      this.responsableIngresoData.nombresApellidos = resp.nombresApellidos || '';
+      this.responsableIngresoData.parentesco = resp.parentesco || 'Padre';
+      this.responsableIngresoData.direccionHabitacion = resp.direccionHabitacion || '';
+      this.responsableIngresoData.esGaranteFinanciero = resp.esGaranteFinanciero ?? true;
+      this.responsableIngresoData.esContactoEmergencia = resp.esContactoEmergencia ?? true;
+
+      if (resp.telefonoPrincipal?.includes('-')) {
+        const [cod, num] = resp.telefonoPrincipal.split('-');
+        this.responsableIngresoData.codigoCelular = cod;
+        this.responsableIngresoData.celular = num;
+      } else {
+        this.responsableIngresoData.celular = resp.telefonoPrincipal || '';
+      }
+
+      this.responsableIngresoData.telefonoSecundario = resp.telefonoSecundario || '';
+    } else {
+      this.responsableIngresoData.cedulaPasaporte = '';
+      this.responsableIngresoData.nombresApellidos = '';
+      this.responsableIngresoData.parentesco = 'Padre';
+      this.responsableIngresoData.celular = '';
+      this.responsableIngresoData.telefonoSecundario = '';
+      this.responsableIngresoData.direccionHabitacion = '';
+      this.responsableIngresoData.esGaranteFinanciero = true;
+      this.responsableIngresoData.esContactoEmergencia = true;
+    }
+    this.registrarResponsableIngreso.set(true);
+    this.showModalAsignarResponsable.set(true);
+  }
+
+  public guardarResponsableParaCuentaActual(): void {
+    const acc = this.selectedAccount();
+    if (!acc) return;
+    const payload = this.buildResponsablePayload();
+    if (!payload || !payload.nombresApellidos || !payload.telefonoPrincipal) {
+      this.errorMessage.set('Debe ingresar al menos los nombres y el teléfono celular del responsable.');
+      return;
+    }
+
+    this.isLoading.set(true);
+    this.facturacionService.guardarResponsableCuenta(acc.cuentaId, payload).subscribe({
+      next: () => {
+        this.isLoading.set(false);
+        this.responsableCuentaActual.set(payload);
+        this.showModalAsignarResponsable.set(false);
+        this.actionMessage.set('Responsable guardado exitosamente.');
+        setTimeout(() => this.actionMessage.set(null), 4000);
+      },
+      error: (err: any) => {
+        this.isLoading.set(false);
+        this.errorMessage.set(err?.error?.message || err?.error || 'Error al guardar el responsable.');
+      }
+    });
   }
 
   // Métodos de Traslado y Ubicación de Paciente
@@ -1255,7 +1359,8 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
       triages,
       this.destinoPaciente(),
       this.personalRelevo(),
-      loggedInUser
+      loggedInUser,
+      this.responsableCuentaActual()
     );
 
     this.printService.print(content, `Reporte_Egreso_${acc.pacienteCedula}`);
@@ -1395,6 +1500,20 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
     this.triageAntecedenteDiabetes.set(false);
     this.triageAntecedenteCardiopatia.set(false);
 
+    // Reset Responsable
+    this.registrarResponsableIngreso.set(false);
+    this.responsableIngresoData = {
+      nombresApellidos: '',
+      cedulaPasaporte: '',
+      parentesco: 'Padre',
+      codigoCelular: '0414',
+      celular: '',
+      telefonoSecundario: '',
+      direccionHabitacion: '',
+      esGaranteFinanciero: true,
+      esContactoEmergencia: true
+    };
+
     this.showIngresoModal.set(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -1434,6 +1553,17 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
 
   public procesarIngreso() {
     this.errorMessage.set(null);
+
+    if (this.registrarResponsableIngreso()) {
+      if (!this.responsableIngresoData.nombresApellidos.trim()) {
+        this.errorMessage.set("El Nombre y Apellido del responsable/acompañante es obligatorio.");
+        return;
+      }
+      if (!this.responsableIngresoData.celular.trim()) {
+        this.errorMessage.set("El Teléfono celular del responsable/acompañante es obligatorio.");
+        return;
+      }
+    }
 
     if (this.showNewPatientForm()) {
       // Registrar nuevo paciente primero
@@ -1486,8 +1616,27 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
     }
   }
 
+  private buildResponsablePayload(): ResponsableIngreso | null {
+    if (!this.registrarResponsableIngreso()) return null;
+    const nombres = this.responsableIngresoData.nombresApellidos.trim();
+    const celular = this.responsableIngresoData.celular.trim();
+    if (!nombres || !celular) return null;
+
+    return {
+      nombresApellidos: nombres,
+      cedulaPasaporte: this.responsableIngresoData.cedulaPasaporte.trim() || 'S/C',
+      parentesco: this.responsableIngresoData.parentesco.trim() || 'Familiar',
+      telefonoPrincipal: `${this.responsableIngresoData.codigoCelular}-${celular}`,
+      telefonoSecundario: this.responsableIngresoData.telefonoSecundario.trim() || undefined,
+      direccionHabitacion: this.responsableIngresoData.direccionHabitacion.trim() || undefined,
+      esGaranteFinanciero: this.responsableIngresoData.esGaranteFinanciero,
+      esContactoEmergencia: this.responsableIngresoData.esContactoEmergencia
+    };
+  }
+
   private abrirCuentaParaPaciente(pacienteId: string) {
-    this.facturacionService.abrirCuenta(pacienteId, this.type(), this.convenioIngresoId(), this.selectedCamaId()).subscribe({
+    const respPayload = this.buildResponsablePayload();
+    this.facturacionService.abrirCuenta(pacienteId, this.type(), this.convenioIngresoId(), this.selectedCamaId(), null, respPayload).subscribe({
       next: () => {
         this.isLoading.set(false);
         this.showIngresoModal.set(false);
@@ -1516,8 +1665,9 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
 
     this.isLoading.set(true);
 
+    const respPayload = this.buildResponsablePayload();
     // 1. Abrir la cuenta clínica
-    this.facturacionService.abrirCuenta(pacienteId, 'Emergencia', this.convenioIngresoId(), this.selectedCamaId()).subscribe({
+    this.facturacionService.abrirCuenta(pacienteId, 'Emergencia', this.convenioIngresoId(), this.selectedCamaId(), null, respPayload).subscribe({
       next: (res: any) => {
         const cuentaId = res.cuentaId || res.id;
         if (!cuentaId) {

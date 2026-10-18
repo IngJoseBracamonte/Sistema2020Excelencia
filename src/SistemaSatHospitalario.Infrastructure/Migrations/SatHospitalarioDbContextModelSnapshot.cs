@@ -3130,6 +3130,65 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
                     b.ToTable("ReservasTemporales", (string)null);
                 });
 
+            modelBuilder.Entity("SistemaSatHospitalario.Core.Domain.Entities.Admision.ResponsableIngreso", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("CedulaPasaporte")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<Guid>("CuentaServicioId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("DireccionHabitacion")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<bool>("EsContactoEmergencia")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("tinyint(1)")
+                        .HasDefaultValue(true);
+
+                    b.Property<bool>("EsGaranteFinanciero")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("tinyint(1)")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("NombresApellidos")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<string>("Parentesco")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<string>("TelefonoPrincipal")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)");
+
+                    b.Property<string>("TelefonoSecundario")
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CedulaPasaporte");
+
+                    b.HasIndex("CuentaServicioId")
+                        .IsUnique();
+
+                    b.HasIndex("TelefonoPrincipal");
+
+                    b.ToTable("ResponsablesIngreso", (string)null);
+                });
+
             modelBuilder.Entity("SistemaSatHospitalario.Core.Domain.Entities.Admision.Sede", b =>
                 {
                     b.Property<Guid>("Id")
@@ -5319,6 +5378,17 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade);
                 });
 
+            modelBuilder.Entity("SistemaSatHospitalario.Core.Domain.Entities.Admision.ResponsableIngreso", b =>
+                {
+                    b.HasOne("SistemaSatHospitalario.Core.Domain.Entities.Admision.CuentaServicios", "Cuenta")
+                        .WithOne("ResponsableIngreso")
+                        .HasForeignKey("SistemaSatHospitalario.Core.Domain.Entities.Admision.ResponsableIngreso", "CuentaServicioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Cuenta");
+                });
+
             modelBuilder.Entity("SistemaSatHospitalario.Core.Domain.Entities.Admision.ServicioClinico", b =>
                 {
                     b.HasOne("SistemaSatHospitalario.Core.Domain.Entities.Admision.Especialidad", "Especialidad")
@@ -5622,6 +5692,8 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
             modelBuilder.Entity("SistemaSatHospitalario.Core.Domain.Entities.Admision.CuentaServicios", b =>
                 {
                     b.Navigation("Detalles");
+
+                    b.Navigation("ResponsableIngreso");
 
                     b.Navigation("Triages");
 

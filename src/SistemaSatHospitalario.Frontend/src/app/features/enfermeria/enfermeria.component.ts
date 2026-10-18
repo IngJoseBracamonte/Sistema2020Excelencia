@@ -20,7 +20,7 @@ import { environment } from '../../../environments/environment';
 import { MedicoService, Medico } from '../../core/services/medico.service';
 import { MultiSedeService, SedeDto, AreaClinica } from '../../core/services/multi-sede.service';
 import { PatientService, PatientRecord } from '../../core/services/patient.service';
-import { FacturacionService } from '../../core/services/facturacion.service';
+import { FacturacionService, ResponsableIngreso } from '../../core/services/facturacion.service';
 import { generateSecureUuid } from '../../core/utils/secure-id';
 import { TIPO_INGRESO, TipoIngresoType, matchTipoIngreso, normalizeTipoIngreso } from '../../core/constants/tipo-ingreso.constants';
 import {
@@ -28,7 +28,7 @@ import {
   Search, RefreshCcw, Check, CheckCircle, X, ChevronRight, ChevronDown,
   AlertCircle, AlertTriangle, Info, Calendar, User, Plus, Stethoscope,
   LogOut, Activity, FileText, Heart, Clipboard, Thermometer, Droplet,
-  Shuffle, Edit, UserPlus, Building2
+  Shuffle, Edit, UserPlus, Building2, UserCheck, Phone
 } from 'lucide-angular';
 
 export interface CuentaAdministrativa {
@@ -261,6 +261,38 @@ export class EnfermeriaComponent implements OnInit {
   public camasDisponibles = signal<any[]>([]);
   public errorMessage = signal<string | null>(null);
   public codigosCelular = ['0416', '0426', '0414', '0424', '0412', '0422'];
+  public codigosTelefonoCombinados = ['0274', '0273', '0251', '0212', '0281', '0241', '0416', '0426', '0414', '0424', '0412', '0422'];
+
+  // Responsable / Acompañante de Ingreso State
+  public registrarResponsableIngreso = signal<boolean>(false);
+  public responsableIngresoData = {
+    nombresApellidos: '',
+    cedulaPasaporte: '',
+    parentesco: 'Padre',
+    codigoCelular: '0414',
+    celular: '',
+    telefonoSecundario: '',
+    direccionHabitacion: '',
+    esGaranteFinanciero: true,
+    esContactoEmergencia: true
+  };
+  public parentescosComunes = ['Padre', 'Madre', 'Cónyuge', 'Hijo(a)', 'Hermano(a)', 'Tutor Legal', 'Otro'];
+
+  public esMenorDeEdad = computed(() => {
+    const rawDob = this.showNewPatientForm()
+      ? this.newPatientData.fechaNacimiento
+      : this.selectedPatientForIngreso()?.fechaNacimiento;
+    if (!rawDob) return false;
+    const dob = new Date(rawDob);
+    if (Number.isNaN(dob.getTime())) return false;
+    const hoy = new Date();
+    let edad = hoy.getFullYear() - dob.getFullYear();
+    const m = hoy.getMonth() - dob.getMonth();
+    if (m < 0 || (m === 0 && hoy.getDate() < dob.getDate())) {
+      edad--;
+    }
+    return edad < 18;
+  });
 
   public newPatientData = {
     cedula: '', nombre: '', apellidos: '', correo: '', celular: '', telefono: '', direccion: '',
@@ -1430,6 +1462,18 @@ export class EnfermeriaComponent implements OnInit {
       fechaNacimiento: new Date().toISOString().split('T')[0], sexo: 'ND',
       tipoCorreo: DEFAULT_TRIAGE.TIPO_CORREO, codigoCelular: DEFAULT_TRIAGE.CODIGO_CELULAR, codigoTelefono: DEFAULT_TRIAGE.CODIGO_TELEFONO
     };
+    this.registrarResponsableIngreso.set(false);
+    this.responsableIngresoData = {
+      nombresApellidos: '',
+      cedulaPasaporte: '',
+      parentesco: 'Padre',
+      codigoCelular: '0414',
+      celular: '',
+      telefonoSecundario: '',
+      direccionHabitacion: '',
+      esGaranteFinanciero: true,
+      esContactoEmergencia: true
+    };
     this.errorMessage.set(null);
 
     this.ingresoStep.set(1);
@@ -1548,12 +1592,41 @@ export class EnfermeriaComponent implements OnInit {
     }
   }
 
+  private buildResponsablePayload(): ResponsableIngreso | null {
+    if (!this.registrarResponsableIngreso()) return null;
+    const nombres = this.responsableIngresoData.nombresApellidos.trim();
+    const celular = this.responsableIngresoData.celular.trim();
+    if (!nombres || !celular) return null;
+
+    return {
+      nombresApellidos: nombres,
+      cedulaPasaporte: this.responsableIngresoData.cedulaPasaporte.trim() || 'S/C',
+      parentesco: this.responsableIngresoData.parentesco.trim() || 'Familiar',
+      telefonoPrincipal: `${this.responsableIngresoData.codigoCelular}-${celular}`,
+      telefonoSecundario: this.responsableIngresoData.telefonoSecundario.trim() || undefined,
+      direccionHabitacion: this.responsableIngresoData.direccionHabitacion.trim() || undefined,
+      esGaranteFinanciero: this.responsableIngresoData.esGaranteFinanciero,
+      esContactoEmergencia: this.responsableIngresoData.esContactoEmergencia
+    };
+  }
+
   public procesarIngreso() {
     this.errorMessage.set(null);
 
     if (this.esMedicoTratanteRequerido() && !this.medicoTratanteIngresoId()) {
       this.errorMessage.set('Debe seleccionar un Médico Tratante para ingreso a ' + this.type() + '.');
       return;
+    }
+
+    if (this.registrarResponsableIngreso()) {
+      if (!this.responsableIngresoData.nombresApellidos.trim()) {
+        this.errorMessage.set("El Nombre y Apellido del responsable/acompañante es obligatorio.");
+        return;
+      }
+      if (!this.responsableIngresoData.celular.trim()) {
+        this.errorMessage.set("El Teléfono celular del responsable/acompañante es obligatorio.");
+        return;
+      }
     }
 
     if (this.fechaNacimientoFormatted?.length === 10) {
@@ -1572,7 +1645,8 @@ export class EnfermeriaComponent implements OnInit {
 
   private abrirCuentaParaPaciente(pacienteId: string) {
     const targetType = this.type();
-    this.facturacionService.abrirCuenta(pacienteId, targetType, this.convenioIngresoId(), this.selectedCamaId(), this.medicoTratanteIngresoId()).subscribe({
+    const respPayload = this.buildResponsablePayload();
+    this.facturacionService.abrirCuenta(pacienteId, targetType, this.convenioIngresoId(), this.selectedCamaId(), this.medicoTratanteIngresoId(), respPayload || undefined).subscribe({
       next: () => {
         this.isLoading.set(false);
         this.showIngresoModal.set(false);
@@ -1604,7 +1678,8 @@ export class EnfermeriaComponent implements OnInit {
 
     this.isLoading.set(true);
 
-    this.facturacionService.abrirCuenta(pacienteId, 'Emergencia', this.convenioIngresoId(), this.selectedCamaId(), this.medicoTratanteIngresoId()).subscribe({
+    const respPayload = this.buildResponsablePayload();
+    this.facturacionService.abrirCuenta(pacienteId, 'Emergencia', this.convenioIngresoId(), this.selectedCamaId(), this.medicoTratanteIngresoId(), respPayload || undefined).subscribe({
       next: (res: any) => {
         const cuentaId = res?.cuentaId || res?.CuentaId || res?.id || (typeof res === 'string' ? res : null);
         if (!cuentaId) {

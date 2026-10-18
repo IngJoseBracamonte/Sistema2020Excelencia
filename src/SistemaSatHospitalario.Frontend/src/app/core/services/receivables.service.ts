@@ -37,6 +37,11 @@ export interface PendingAR {
   garantiaGenerada?: boolean;
   fechaNacimiento?: string;
   telefonoContact?: string;
+  responsableNombre?: string;
+  responsableCedula?: string;
+  responsableParentesco?: string;
+  responsableTelefono?: string;
+  responsableDireccion?: string;
   conceptos: ConceptoFacturadoDto[];
   pagos: PaymentHistoryDto[];
 }

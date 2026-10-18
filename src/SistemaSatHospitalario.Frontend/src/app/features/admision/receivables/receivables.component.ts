@@ -395,13 +395,20 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
 
     this.isGarantia.set(garantia);
     const isCobrada = ar.estado === 'Cobrada';
+    const tieneResponsable = !!ar.responsableNombre?.trim();
+    const nombreResp = tieneResponsable ? ar.responsableNombre!.trim() : ar.pacienteNombre;
+    const cedulaResp = tieneResponsable ? (ar.responsableCedula?.trim() || 'S/C') : ar.pacienteCedula;
+    const relacionResp = tieneResponsable ? (ar.responsableParentesco?.trim() || 'Familiar') : 'Titular';
+    const telResp = tieneResponsable ? (ar.responsableTelefono?.trim() || 'No especificado') : (ar.telefonoContact || 'No especificado');
+    const dirResp = tieneResponsable ? (ar.responsableDireccion?.trim() || 'No especificada') : 'No especificada';
+
     this.compromisoData = {
       cuentaPorCobrarId: ar.id,
-      nombreResponsable: ar.pacienteNombre,
-      relacionResponsable: 'Titular',
-      cedulaResponsable: ar.pacienteCedula,
-      direccionResponsable: 'No especificada',
-      telefonoResponsable: 'No especificado',
+      nombreResponsable: nombreResp,
+      relacionResponsable: relacionResp,
+      cedulaResponsable: cedulaResp,
+      direccionResponsable: dirResp,
+      telefonoResponsable: telResp,
       conceptos: this.obtenerConceptosCompromiso(ar.conceptos),
       nombrePaciente: ar.pacienteNombre,
       edadPaciente: 0,

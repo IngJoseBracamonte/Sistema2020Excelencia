@@ -66,6 +66,7 @@ namespace SistemaSatHospitalario.UnitTests.Application
             mockContext.Setup(c => c.RecibosFactura).Returns(recibosList.Object);
             mockContext.Setup(c => c.DetallesServicioCuenta).Returns(detallesList.Object);
             mockContext.Setup(c => c.DetallesPago).Returns(detallesPagoList.Object);
+            mockContext.Setup(c => c.ResponsablesIngreso).Returns(new List<ResponsableIngreso>().BuildMockDbSet().Object);
 
             var handler = new GetPendingARQueryHandler(mockContext.Object);
             var query = new GetPendingARQuery();
@@ -121,6 +122,7 @@ namespace SistemaSatHospitalario.UnitTests.Application
             mockContext.Setup(c => c.RecibosFactura).Returns(recibosList.Object);
             mockContext.Setup(c => c.DetallesServicioCuenta).Returns(detallesList.Object);
             mockContext.Setup(c => c.DetallesPago).Returns(detallesPagoList.Object);
+            mockContext.Setup(c => c.ResponsablesIngreso).Returns(new List<ResponsableIngreso>().BuildMockDbSet().Object);
 
             var handler = new GetPendingARQueryHandler(mockContext.Object);
             var query = new GetPendingARQuery();
@@ -262,6 +264,7 @@ namespace SistemaSatHospitalario.UnitTests.Application
             mockContext.Setup(c => c.RecibosFactura).Returns(new List<ReciboFactura>().BuildMockDbSet().Object);
             mockContext.Setup(c => c.DetallesServicioCuenta).Returns(new List<DetalleServicioCuenta> { detalle1, detalle2 }.BuildMockDbSet().Object);
             mockContext.Setup(c => c.DetallesPago).Returns(new List<DetallePago>().BuildMockDbSet().Object);
+            mockContext.Setup(c => c.ResponsablesIngreso).Returns(new List<ResponsableIngreso>().BuildMockDbSet().Object);
 
             var handler = new GetPendingARQueryHandler(mockContext.Object);
             var query = new GetPendingARQuery();
@@ -279,6 +282,58 @@ namespace SistemaSatHospitalario.UnitTests.Application
 
             Assert.False(conceptoInsumo.MostrarEnCompromiso);
             Assert.True(conceptoConsulta.MostrarEnCompromiso);
+        }
+
+        [Fact]
+        public async Task GetPendingARQueryHandler_Should_Project_ResponsableIngreso_When_Exists()
+        {
+            // Arrange
+            var mockContext = new Mock<IApplicationDbContext>();
+            var pacienteId = Guid.NewGuid();
+            var cuentaId = Guid.NewGuid();
+            var paciente = new PacienteAdmision("V-12345678", "Juan Perez", "04141234567", 101);
+            typeof(PacienteAdmision).GetProperty("Id")!.SetValue(paciente, pacienteId);
+
+            var cuenta = new CuentaServicios(pacienteId, "Emergencia");
+            typeof(CuentaServicios).GetProperty("Id")!.SetValue(cuenta, cuentaId);
+
+            var ar = new CuentaPorCobrar(cuentaId, pacienteId, 100m, 0m);
+
+            var responsable = new ResponsableIngreso(
+                cuentaId,
+                "Elena Rivas",
+                "V-19888777",
+                "Madre",
+                "0424-5551122",
+                "0273-5510099",
+                "Barinas Centro",
+                true,
+                true
+            );
+
+            mockContext.Setup(c => c.CuentasPorCobrar).Returns(new List<CuentaPorCobrar> { ar }.BuildMockDbSet().Object);
+            mockContext.Setup(c => c.PacientesAdmision).Returns(new List<PacienteAdmision> { paciente }.BuildMockDbSet().Object);
+            mockContext.Setup(c => c.CuentasServicios).Returns(new List<CuentaServicios> { cuenta }.BuildMockDbSet().Object);
+            mockContext.Setup(c => c.SegurosConvenios).Returns(new List<SeguroConvenio>().BuildMockDbSet().Object);
+            mockContext.Setup(c => c.RecibosFactura).Returns(new List<ReciboFactura>().BuildMockDbSet().Object);
+            mockContext.Setup(c => c.DetallesServicioCuenta).Returns(new List<DetalleServicioCuenta>().BuildMockDbSet().Object);
+            mockContext.Setup(c => c.DetallesPago).Returns(new List<DetallePago>().BuildMockDbSet().Object);
+            mockContext.Setup(c => c.ResponsablesIngreso).Returns(new List<ResponsableIngreso> { responsable }.BuildMockDbSet().Object);
+
+            var handler = new GetPendingARQueryHandler(mockContext.Object);
+            var query = new GetPendingARQuery();
+
+            // Act
+            var result = await handler.Handle(query, CancellationToken.None);
+
+            // Assert
+            Assert.NotNull(result);
+            var item = Assert.Single(result);
+            Assert.Equal("Elena Rivas", item.ResponsableNombre);
+            Assert.Equal("V-19888777", item.ResponsableCedula);
+            Assert.Equal("Madre", item.ResponsableParentesco);
+            Assert.Equal("0424-5551122", item.ResponsableTelefono);
+            Assert.Equal("Barinas Centro", item.ResponsableDireccion);
         }
     }
 }
