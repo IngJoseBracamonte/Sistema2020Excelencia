@@ -33,6 +33,11 @@ namespace SistemaSatHospitalario.Core.Application.DTOs.Admision
         public bool GarantiaGenerada { get; set; }
         public DateTime? FechaNacimiento { get; set; }
         public string TelefonoContact { get; set; } = string.Empty;
+        public string? ResponsableNombre { get; set; }
+        public string? ResponsableCedula { get; set; }
+        public string? ResponsableParentesco { get; set; }
+        public string? ResponsableTelefono { get; set; }
+        public string? ResponsableDireccion { get; set; }
         public List<ConceptoFacturadoDto> Conceptos { get; set; } = new();
         public List<PaymentHistoryDto> Pagos { get; set; } = new();
     }

@@ -56,12 +56,32 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             // 3. Buscar si ya tiene una cuenta abierta de ese tipo de ingreso
             var tipoIngresoIdTarget = TipoIngresoConstants.FromLegacyString(request.TipoIngreso);
             var cuentaExistente = await _context.CuentasServicios
+                .Include(c => c.ResponsableIngreso)
                 .FirstOrDefaultAsync(c => c.PacienteId == paciente.Id && 
                                            c.EstadoId == EstadoCuentaConstants.AbiertaId && 
                                            c.TipoIngresoId == tipoIngresoIdTarget, cancellationToken);
 
             if (cuentaExistente != null)
             {
+                if (request.Responsable != null && 
+                    !string.IsNullOrWhiteSpace(request.Responsable.NombresApellidos) &&
+                    !string.IsNullOrWhiteSpace(request.Responsable.TelefonoPrincipal))
+                {
+                    if (cuentaExistente.ResponsableIngreso == null)
+                    {
+                        cuentaExistente.RegistrarResponsableIngreso(
+                            request.Responsable.NombresApellidos,
+                            !string.IsNullOrWhiteSpace(request.Responsable.CedulaPasaporte) ? request.Responsable.CedulaPasaporte : "S/C",
+                            !string.IsNullOrWhiteSpace(request.Responsable.Parentesco) ? request.Responsable.Parentesco : "Familiar",
+                            request.Responsable.TelefonoPrincipal,
+                            request.Responsable.TelefonoSecundario,
+                            request.Responsable.DireccionHabitacion,
+                            request.Responsable.EsGaranteFinanciero,
+                            request.Responsable.EsContactoEmergencia
+                        );
+                        await _context.SaveChangesAsync(cancellationToken);
+                    }
+                }
                 return cuentaExistente.Id; // Retornar la cuenta existente para evitar duplicaciones
             }
 
@@ -141,6 +161,23 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                         AreaClinicaId: cama?.Id,
                         TipoServicioTexto: "Servicio"
                     )
+                );
+            }
+
+            // 7. Si se proporcionaron datos de responsable/acompañante, vincularlos a la cuenta
+            if (request.Responsable != null && 
+                !string.IsNullOrWhiteSpace(request.Responsable.NombresApellidos) &&
+                !string.IsNullOrWhiteSpace(request.Responsable.TelefonoPrincipal))
+            {
+                nuevaCuenta.RegistrarResponsableIngreso(
+                    request.Responsable.NombresApellidos,
+                    !string.IsNullOrWhiteSpace(request.Responsable.CedulaPasaporte) ? request.Responsable.CedulaPasaporte : "S/C",
+                    !string.IsNullOrWhiteSpace(request.Responsable.Parentesco) ? request.Responsable.Parentesco : "Familiar",
+                    request.Responsable.TelefonoPrincipal,
+                    request.Responsable.TelefonoSecundario,
+                    request.Responsable.DireccionHabitacion,
+                    request.Responsable.EsGaranteFinanciero,
+                    request.Responsable.EsContactoEmergencia
                 );
             }
 

@@ -30,6 +30,7 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Contexts
         public DbSet<RegistroAuditoriaIncidencia> RegistrosAuditoriaIncidencia { get; set; }
 
         public DbSet<CuentaServicios> CuentasServicios { get; set; }
+        public DbSet<ResponsableIngreso> ResponsablesIngreso { get; set; }
         public DbSet<DetalleServicioCuenta> DetallesServicioCuenta { get; set; }
         public DbSet<CitaMedica> CitasMedicas { get; set; }
         public DbSet<EstadoCitaMedica> EstadosCitaMedica { get; set; }
@@ -2586,6 +2587,30 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Contexts
                 entity.HasIndex(p => p.RIF).IsUnique();
                 entity.HasIndex(p => p.RazonSocial);
                 entity.HasIndex(p => p.Activo);
+            });
+
+            builder.Entity<ResponsableIngreso>(entity =>
+            {
+                entity.ToTable("ResponsablesIngreso");
+                entity.HasKey(r => r.Id);
+
+                entity.Property(r => r.NombresApellidos).IsRequired().HasMaxLength(200);
+                entity.Property(r => r.CedulaPasaporte).IsRequired().HasMaxLength(50);
+                entity.Property(r => r.Parentesco).IsRequired().HasMaxLength(50);
+                entity.Property(r => r.TelefonoPrincipal).IsRequired().HasMaxLength(30);
+                entity.Property(r => r.TelefonoSecundario).HasMaxLength(30);
+                entity.Property(r => r.DireccionHabitacion).HasMaxLength(500);
+                entity.Property(r => r.EsGaranteFinanciero).IsRequired().HasDefaultValue(true);
+                entity.Property(r => r.EsContactoEmergencia).IsRequired().HasDefaultValue(true);
+
+                entity.HasOne(r => r.Cuenta)
+                    .WithOne(c => c.ResponsableIngreso)
+                    .HasForeignKey<ResponsableIngreso>(r => r.CuentaServicioId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasIndex(r => r.CuentaServicioId).IsUnique();
+                entity.HasIndex(r => r.CedulaPasaporte);
+                entity.HasIndex(r => r.TelefonoPrincipal);
             });
 
              // 🛡️ ESCUDO UNIVERSAL CONTRA COLECCIONES NO RELACIONALES (EF Core 9 / MySQL)

@@ -230,5 +230,68 @@ namespace SistemaSatHospitalario.UnitTests.Application
             Assert.Equal(50.0m, cuenta.CalcularTotal());
             mockContext.Verify(c => c.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.AtLeastOnce);
         }
+
+        [Fact]
+        public async Task AbrirCuenta_Should_Persist_ResponsableIngreso_When_Provided()
+        {
+            // Arrange
+            var mockContext = new Mock<IApplicationDbContext>();
+            var mockLogger = new Mock<ILogger<AbrirCuentaClinicaCommandHandler>>();
+            var mockCurrentUser = new Mock<ICurrentUserService>();
+            var mockAreaValidation = new Mock<IAreaClinicaValidationService>();
+
+            var pacienteId = Guid.NewGuid();
+            var paciente = new PacienteAdmision("V-12345678", "Juan Perez", "04141234567", 101);
+
+            var pacientesList = new List<PacienteAdmision> { paciente }.BuildMockDbSet();
+            var cuentasList = new List<CuentaServicios>().BuildMockDbSet();
+            var areasList = new List<AreaClinica>().BuildMockDbSet();
+            var preciosList = new List<PrecioServicioConvenio>().BuildMockDbSet();
+            var responsablesList = new List<ResponsableIngreso>().BuildMockDbSet();
+
+            mockContext.Setup(c => c.PacientesAdmision).Returns(pacientesList.Object);
+            mockContext.Setup(c => c.CuentasServicios).Returns(cuentasList.Object);
+            mockContext.Setup(c => c.AreasClinicas).Returns(areasList.Object);
+            mockContext.Setup(c => c.PreciosServicioConvenio).Returns(preciosList.Object);
+            mockContext.Setup(c => c.ResponsablesIngreso).Returns(responsablesList.Object);
+
+            var handler = new AbrirCuentaClinicaCommandHandler(
+                mockContext.Object,
+                mockLogger.Object,
+                mockCurrentUser.Object,
+                mockAreaValidation.Object
+            );
+
+            var command = new AbrirCuentaClinicaCommand
+            {
+                PacienteId = paciente.Id,
+                TipoIngreso = "Emergencia",
+                Responsable = new ResponsableIngresoDto
+                {
+                    NombresApellidos = "Ana Gomez",
+                    CedulaPasaporte = "V-22334455",
+                    Parentesco = "Madre",
+                    TelefonoPrincipal = "0424-9988776",
+                    TelefonoSecundario = "0414-1122334",
+                    DireccionHabitacion = "Barinas Centro",
+                    EsGaranteFinanciero = true,
+                    EsContactoEmergencia = true
+                }
+            };
+
+            // Act
+            var cuentaId = await handler.Handle(command, CancellationToken.None);
+
+            // Assert
+            Assert.NotEqual(Guid.Empty, cuentaId);
+            mockContext.Verify(c => c.CuentasServicios.AddAsync(It.Is<CuentaServicios>(cuenta => 
+                cuenta.ResponsableIngreso != null &&
+                cuenta.ResponsableIngreso.NombresApellidos == "Ana Gomez" &&
+                cuenta.ResponsableIngreso.TelefonoPrincipal == "0424-9988776" &&
+                cuenta.ResponsableIngreso.Parentesco == "Madre"
+            ), It.IsAny<CancellationToken>()), Times.Once);
+
+            mockContext.Verify(c => c.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+        }
     }
 }

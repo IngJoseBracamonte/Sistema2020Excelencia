@@ -46,6 +46,8 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                             join cta in _context.CuentasServicios.AsNoTracking() on ar.CuentaServicioId equals cta.Id
                             join conv in _context.SegurosConvenios.AsNoTracking() on cta.ConvenioId equals (int?)conv.Id into convJoin
                             from conv in convJoin.DefaultIfEmpty()
+                            join resp in _context.ResponsablesIngreso.AsNoTracking() on cta.Id equals resp.CuentaServicioId into respJoin
+                            from resp in respJoin.DefaultIfEmpty()
                             select new RawARRecord
                             {
                                 ArId = ar.Id,
@@ -66,7 +68,12 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                                 GarantiaGenerada = ar.GarantiaGenerada,
                                 FechaNacimiento = pac.FechaNacimiento,
                                 TelefonoContact = pac.TelefonoContact,
-                                ConvenioId = cta.ConvenioId
+                                ConvenioId = cta.ConvenioId,
+                                ResponsableNombre = resp != null ? resp.NombresApellidos : null,
+                                ResponsableCedula = resp != null ? resp.CedulaPasaporte : null,
+                                ResponsableParentesco = resp != null ? resp.Parentesco : null,
+                                ResponsableTelefono = resp != null ? resp.TelefonoPrincipal : null,
+                                ResponsableDireccion = resp != null ? resp.DireccionHabitacion : null
                             };
 
             if (!string.IsNullOrEmpty(request.SearchTerm))
@@ -121,7 +128,12 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                         GarantiaGenerada = anyGarantia,
                         FechaNacimiento = primary.FechaNacimiento,
                         TelefonoContact = primary.TelefonoContact,
-                        ConvenioId = primary.ConvenioId
+                        ConvenioId = primary.ConvenioId,
+                        ResponsableNombre = primary.ResponsableNombre,
+                        ResponsableCedula = primary.ResponsableCedula,
+                        ResponsableParentesco = primary.ResponsableParentesco,
+                        ResponsableTelefono = primary.ResponsableTelefono,
+                        ResponsableDireccion = primary.ResponsableDireccion
                     };
                 })
                 .ToList();
@@ -243,6 +255,11 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     GarantiaGenerada = ar.GarantiaGenerada,
                     FechaNacimiento = ar.FechaNacimiento,
                     TelefonoContact = ar.TelefonoContact ?? string.Empty,
+                    ResponsableNombre = ar.ResponsableNombre,
+                    ResponsableCedula = ar.ResponsableCedula,
+                    ResponsableParentesco = ar.ResponsableParentesco,
+                    ResponsableTelefono = ar.ResponsableTelefono,
+                    ResponsableDireccion = ar.ResponsableDireccion,
                     Conceptos = conceptosDeCuenta,
                     Pagos = pagosDeCuenta
                 });
@@ -298,6 +315,11 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
         public DateTime? FechaNacimiento { get; init; }
         public string? TelefonoContact { get; init; }
         public int? ConvenioId { get; init; }
+        public string? ResponsableNombre { get; init; }
+        public string? ResponsableCedula { get; init; }
+        public string? ResponsableParentesco { get; init; }
+        public string? ResponsableTelefono { get; init; }
+        public string? ResponsableDireccion { get; init; }
     }
 
     internal sealed class ConsolidatedARRecord : RawARRecord

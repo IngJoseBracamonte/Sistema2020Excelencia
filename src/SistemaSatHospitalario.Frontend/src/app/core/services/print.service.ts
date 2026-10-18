@@ -12,6 +12,9 @@ export interface ReceiptPrintData {
   tasaBcv: number;
   detalles: Array<{ descripcion: string; cantidad: number; precioUnitario: number; subtotal: number }>;
   pagos: Array<{ metodoPago: string; montoOriginal: number; equivalenteBase: number; referencia: string }>;
+  responsableNombre?: string;
+  responsableTelefono?: string;
+  responsableParentesco?: string;
 }
 
 @Injectable({
@@ -73,6 +76,12 @@ export class PrintService {
         <div class="field"><label>Cédula</label><span>${d.pacienteCedula}</span></div>
         <div class="field"><label>Tipo Ingreso</label><span>${d.tipoIngreso}</span></div>
         <div class="field"><label>Tasa BCV</label><span>${d.tasaBcv} Bs/USD</span></div>
+        ${d.responsableNombre ? `
+          <div class="field" style="grid-column: span 2; border-top: 1px dashed #cbd5e1; pt: 8px; margin-top: 5px;">
+            <label>Responsable / Garante</label>
+            <span>${d.responsableNombre} (${d.responsableParentesco || 'Responsable'}) • Tel: ${d.responsableTelefono || 'N/A'}</span>
+          </div>
+        ` : ''}
       </div>
       <table>
         <thead>
@@ -180,7 +189,7 @@ export class PrintService {
     `;
   }
 
-  generateDischargeReportHtml(patient: any, account: any, triages: any[], destino: string, personalRelevo: string, enfermeroEntrega: string): string {
+  generateDischargeReportHtml(patient: any, account: any, triages: any[], destino: string, personalRelevo: string, enfermeroEntrega: string, responsable?: any): string {
     const triageEvents = (triages || []).map((t: any) => ({
       time: new Date(t.fechaRegistro || t.FechaRegistro),
       type: 'triage',
@@ -217,7 +226,7 @@ export class PrintService {
         </div>
 
         <!-- Ficha de Admisión -->
-        <div style="display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 15px; background: #f8fafc; padding: 15px; border-radius: 8px; border: 1px solid #e2e8f0; font-size: 11px; margin-bottom: 20px; font-weight: 500;">
+        <div style="display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 15px; background: #f8fafc; padding: 15px; border-radius: 8px; border: 1px solid #e2e8f0; font-size: 11px; margin-bottom: 15px; font-weight: 500;">
           <div><label style="display: block; font-size: 8px; font-weight: 900; color: #64748b; text-transform: uppercase; margin-bottom: 2px;">Paciente</label><span style="font-weight: 700; font-size: 12px;">${account.pacienteNombre}</span></div>
           <div><label style="display: block; font-size: 8px; font-weight: 900; color: #64748b; text-transform: uppercase; margin-bottom: 2px;">Cédula / ID</label><span style="font-weight: 700; font-family: monospace; font-size: 12px;">${account.pacienteCedula}</span></div>
           <div><label style="display: block; font-size: 8px; font-weight: 900; color: #64748b; text-transform: uppercase; margin-bottom: 2px;">Convenio / Seguro</label><span style="font-weight: 700; font-size: 11px; color: #2563eb;">${account.seguroNombre || 'PARTICULAR'}</span></div>
@@ -226,6 +235,25 @@ export class PrintService {
           <div><label style="display: block; font-size: 8px; font-weight: 900; color: #64748b; text-transform: uppercase; margin-bottom: 2px;">Fecha/Hora Ingreso</label><span>${new Date(account.fechaCarga).toLocaleString()}</span></div>
           <div><label style="display: block; font-size: 8px; font-weight: 900; color: #64748b; text-transform: uppercase; margin-bottom: 2px;">Fecha/Hora Egreso</label><span>${new Date().toLocaleString()}</span></div>
         </div>
+
+        ${responsable ? `
+          <!-- Ficha de Responsable / Acompañante Legal -->
+          <div style="background: #f0fdf4; border: 1px solid #bbf7d0; padding: 12px 15px; border-radius: 8px; margin-bottom: 20px; font-size: 11px;">
+            <div style="font-size: 8px; font-weight: 900; color: #166534; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px;">
+              Responsable / Acompañante Legal (Garante de Ingreso)
+            </div>
+            <div style="display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 10px;">
+              <div><span style="color: #64748b; font-size: 9px; font-weight: 700;">NOMBRE:</span> <strong style="text-transform: uppercase;">${responsable.nombresApellidos}</strong> <span style="font-size: 10px; color: #15803d; font-weight: 700;">(${responsable.parentesco})</span></div>
+              <div><span style="color: #64748b; font-size: 9px; font-weight: 700;">CÉDULA / DOC:</span> <strong style="font-family: monospace;">${responsable.cedulaPasaporte || 'S/C'}</strong></div>
+              <div><span style="color: #64748b; font-size: 9px; font-weight: 700;">TELÉFONO:</span> <strong style="font-family: monospace; color: #047857;">${responsable.telefonoPrincipal}</strong></div>
+            </div>
+            ${responsable.direccionHabitacion ? `
+              <div style="margin-top: 4px; font-size: 10px; color: #334155;">
+                <span style="color: #64748b; font-size: 9px; font-weight: 700;">DIRECCIÓN:</span> ${responsable.direccionHabitacion}
+              </div>
+            ` : ''}
+          </div>
+        ` : ''}
 
         <!-- Sección 4: Procedimientos y Evolución -->
         <h3 style="font-size: 11px; font-weight: 900; text-transform: uppercase; color: #0f172a; border-bottom: 2px solid #0f172a; padding-bottom: 4px; margin-bottom: 12px; margin-top: 25px; letter-spacing: 0.5px;">

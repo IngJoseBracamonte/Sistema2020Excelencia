@@ -101,7 +101,8 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
                 ConvenioId = dto.ConvenioId,
                 MedicoId = medicoGuid,
                 AreaClinicaId = areaClinicaGuid,
-                PermitirBypassExcepcionMedica = dto.PermitirBypassExcepcionMedica
+                PermitirBypassExcepcionMedica = dto.PermitirBypassExcepcionMedica,
+                Responsable = dto.Responsable
             };
 
             var accountId = await _mediator.Send(command);
@@ -349,6 +350,36 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
             if (result) return Ok(new { Message = "Devolución de insumo/medicamento de Quirófano procesada con éxito." });
             return BadRequest(new { Error = "No se pudo procesar la devolución." });
         }
+
+        [HttpGet("cuentas/{cuentaId:guid}/responsable")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        public async Task<IActionResult> ObtenerResponsableCuenta(Guid cuentaId)
+        {
+            var result = await _mediator.Send(new GetResponsablePorCuentaQuery { CuentaId = cuentaId });
+            return Ok(result);
+        }
+
+        [HttpPost("cuentas/{cuentaId:guid}/responsable")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        public async Task<IActionResult> RegistrarOActualizarResponsableCuenta(Guid cuentaId, [FromBody] SistemaSatHospitalario.Core.Application.DTOs.Admision.ResponsableIngresoDto dto)
+        {
+            if (dto == null)
+            {
+                return BadRequest(new { Error = "Los datos del responsable no pueden ser nulos." });
+            }
+
+            var result = await _mediator.Send(new RegistrarOActualizarResponsableCuentaCommand
+            {
+                CuentaId = cuentaId,
+                Responsable = dto
+            });
+
+            return Ok(new {
+                Message = "Responsable de cuenta guardado exitosamente.",
+                Responsable = result
+            });
+        }
     }
 
     public class AbrirCuentaRequestDto
@@ -360,5 +391,6 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
         public object? AreaClinicaId { get; set; }
         public object? CamaId { get; set; }
         public bool PermitirBypassExcepcionMedica { get; set; }
+        public SistemaSatHospitalario.Core.Application.DTOs.Admision.ResponsableIngresoDto? Responsable { get; set; }
     }
 }

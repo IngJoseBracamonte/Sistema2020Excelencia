@@ -140,6 +140,19 @@ export interface CloseAccountRequest {
   informacionAdicional?: string;
 }
 
+export interface ResponsableIngreso {
+  id?: string;
+  cuentaServicioId?: string;
+  nombresApellidos: string;
+  cedulaPasaporte: string;
+  parentesco: string;
+  telefonoPrincipal: string;
+  telefonoSecundario?: string;
+  direccionHabitacion?: string;
+  esGaranteFinanciero?: boolean;
+  esContactoEmergencia?: boolean;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -147,14 +160,30 @@ export class FacturacionService {
   private readonly http = inject(HttpClient);
   private readonly apiUrl = `${environment.apiUrl}/api/Billing`;
 
-  abrirCuenta(pacienteId: string, tipoIngreso: string, convenioId?: number | null, camaId?: string | number | null, medicoId?: string | null): Observable<any> {
+  abrirCuenta(
+    pacienteId: string, 
+    tipoIngreso: string, 
+    convenioId?: number | null, 
+    camaId?: string | number | null, 
+    medicoId?: string | null,
+    responsable?: ResponsableIngreso | null
+  ): Observable<any> {
     return this.http.post<any>(`${this.apiUrl}/abrir-cuenta`, {
       pacienteId,
       tipoIngreso,
       convenioId: convenioId ?? null,
       camaId: camaId ?? null,
-      medicoId: medicoId ?? null
+      medicoId: medicoId ?? null,
+      responsable: responsable ?? null
     });
+  }
+
+  obtenerResponsableCuenta(cuentaId: string): Observable<ResponsableIngreso | null> {
+    return this.http.get<ResponsableIngreso | null>(`${this.apiUrl}/cuentas/${cuentaId}/responsable`);
+  }
+
+  guardarResponsableCuenta(cuentaId: string, responsable: ResponsableIngreso): Observable<any> {
+    return this.http.post<any>(`${this.apiUrl}/cuentas/${cuentaId}/responsable`, responsable);
   }
 
   closeAccount(request: CloseAccountRequest): Observable<any> {

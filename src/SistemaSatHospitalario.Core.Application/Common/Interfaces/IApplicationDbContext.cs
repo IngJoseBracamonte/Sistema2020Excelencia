@@ -22,6 +22,7 @@ namespace SistemaSatHospitalario.Core.Application.Common.Interfaces
         DbSet<IncidenciaHorario> IncidenciasHorario { get; }
         DbSet<RegistroAuditoriaIncidencia> RegistrosAuditoriaIncidencia { get; }
         DbSet<CuentaServicios> CuentasServicios { get; }
+        DbSet<ResponsableIngreso> ResponsablesIngreso { get; }
         DbSet<DetalleServicioCuenta> DetallesServicioCuenta { get; }
         DbSet<CitaMedica> CitasMedicas { get; }
         DbSet<EstadoCitaMedica> EstadosCitaMedica { get; }

@@ -12,5 +12,6 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
         public Guid? MedicoId { get; set; }
         public Guid? AreaClinicaId { get; set; }
         public bool PermitirBypassExcepcionMedica { get; set; }
+        public SistemaSatHospitalario.Core.Application.DTOs.Admision.ResponsableIngresoDto? Responsable { get; set; }
     }
 }

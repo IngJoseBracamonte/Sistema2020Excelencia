@@ -33,6 +33,7 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
         public virtual Medico? Medico { get; private set; }
         public virtual EstadoCuenta EstadoNav { get; private set; } = null!;
         public virtual TipoIngreso TipoIngresoNav { get; private set; } = null!;
+        public virtual ResponsableIngreso? ResponsableIngreso { get; private set; }
  
         public virtual ICollection<TriageEnfermeria> Triages { get; private set; } = new List<TriageEnfermeria>();
         public virtual ICollection<ValoracionFisica> Valoraciones { get; private set; } = new List<ValoracionFisica>();
@@ -96,6 +97,36 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
             if (cuentaPrincipalId == Guid.Empty)
                 throw new ArgumentException("El ID de la cuenta principal no puede estar vacío.");
             CuentaPrincipalId = cuentaPrincipalId;
+        }
+
+        public void AsignarResponsableIngreso(ResponsableIngreso responsable)
+        {
+            ResponsableIngreso = responsable ?? throw new ArgumentNullException(nameof(responsable));
+        }
+
+        public ResponsableIngreso RegistrarResponsableIngreso(
+            string nombresApellidos,
+            string cedulaPasaporte,
+            string parentesco,
+            string telefonoPrincipal,
+            string? telefonoSecundario = null,
+            string? direccionHabitacion = null,
+            bool esGaranteFinanciero = true,
+            bool esContactoEmergencia = true)
+        {
+            var responsable = new ResponsableIngreso(
+                Id,
+                nombresApellidos,
+                cedulaPasaporte,
+                parentesco,
+                telefonoPrincipal,
+                telefonoSecundario,
+                direccionHabitacion,
+                esGaranteFinanciero,
+                esContactoEmergencia
+            );
+            ResponsableIngreso = responsable;
+            return responsable;
         }
 
         public DetalleServicioCuenta AgregarServicio(
