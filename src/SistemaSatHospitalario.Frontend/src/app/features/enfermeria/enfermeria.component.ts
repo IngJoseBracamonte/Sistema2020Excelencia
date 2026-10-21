@@ -245,6 +245,7 @@ export class EnfermeriaComponent implements OnInit {
   public showIngresoModal = signal<boolean>(false);
   public showAltaDropdown = signal<boolean>(false);
   public ingresoStep = signal<number>(1);
+  public omitirTriage = signal<boolean>(false);
   public showNewPatientForm = signal<boolean>(false);
   public searchIngresoTerm = signal<string>('');
   public isSearchingPatient = signal<boolean>(false);
@@ -1477,6 +1478,7 @@ export class EnfermeriaComponent implements OnInit {
     this.errorMessage.set(null);
 
     this.ingresoStep.set(1);
+    this.omitirTriage.set(false);
     this.triageSelectedPatientId.set(null);
     this.triageMotivoConsulta.set('');
     this.triageTensionArterial.set('');
@@ -1554,7 +1556,7 @@ export class EnfermeriaComponent implements OnInit {
     this.isLoading.set(true);
     this.patientService.createPatient(this.newPatientData).subscribe({
       next: (p: PatientRecord) => {
-        if (this.type() === TIPO_INGRESO.EMERGENCIA) {
+        if (this.type() === TIPO_INGRESO.EMERGENCIA && !this.omitirTriage()) {
           this.isLoading.set(false);
           this.triageSelectedPatientId.set(p.id);
           this.ingresoStep.set(2);
@@ -1582,7 +1584,7 @@ export class EnfermeriaComponent implements OnInit {
       return;
     }
 
-    if (this.type() === TIPO_INGRESO.EMERGENCIA) {
+    if (this.type() === TIPO_INGRESO.EMERGENCIA && !this.omitirTriage()) {
       this.triageSelectedPatientId.set(patient.id);
       this.ingresoStep.set(2);
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1590,6 +1592,21 @@ export class EnfermeriaComponent implements OnInit {
       this.isLoading.set(true);
       this.abrirCuentaParaPaciente(patient.id);
     }
+  }
+
+  public omitirTriageYAbrirCuenta(): void {
+    const pacienteId = this.triageSelectedPatientId() || this.selectedPatientForIngreso()?.id;
+    if (!pacienteId) {
+      this.errorMessage.set("Error: No se ha seleccionado un paciente válido.");
+      return;
+    }
+    this.isLoading.set(true);
+    this.abrirCuentaParaPaciente(pacienteId);
+  }
+
+  public procesarIngresoSinTriage(): void {
+    this.omitirTriage.set(true);
+    this.procesarIngreso();
   }
 
   private buildResponsablePayload(): ResponsableIngreso | null {

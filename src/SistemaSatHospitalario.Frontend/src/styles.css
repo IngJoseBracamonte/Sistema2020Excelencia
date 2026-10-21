@@ -252,7 +252,8 @@ select option {
   body:has(.print-only-container) .glass-panel,
   body:has(.print-only-container) .backdrop-blur-3xl,
   body:has(.print-only-container) app-enfermeria > div > *:not(app-stock-local-area),
-  body:has(.print-only-container) app-stock-local-area > div > *:not(.print-only-container) {
+  body:has(.print-only-container) app-stock-local-area > div > *:not(.print-only-container),
+  body:has(.print-only-container) app-stock-local-area > *:not(.print-only-container) {
     display: none !important;
   }
 

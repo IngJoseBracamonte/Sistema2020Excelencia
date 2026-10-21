@@ -420,6 +420,28 @@ describe('CierreCuentaComponent', () => {
       expect(filtrados.some(m => m.nombre === 'DRA. IVONNE ZEA')).toBeTrue();
       expect(filtrados.some(m => m.nombre === 'DR. ENYELBETH')).toBeTrue();
     });
+
+    it('debe permitir omitir el triage al registrar ingreso de Emergencia cuando omitirTriage es true', () => {
+      component.type.set('Emergencia');
+      component.omitirTriage.set(true);
+      component.selectedPatientForIngreso.set({ id: 'paciente-123', nombre: 'JUAN', apellido: 'PEREZ' } as any);
+
+      spyOn<any>(component, 'abrirCuentaParaPaciente');
+
+      component.procesarIngreso();
+
+      expect(component.ingresoStep()).toBe(1);
+      expect((component as any).abrirCuentaParaPaciente).toHaveBeenCalledWith('paciente-123');
+    });
+
+    it('debe permitir omitir el triage desde el paso 2 mediante omitirTriageYAbrirCuenta()', () => {
+      component.triageSelectedPatientId.set('paciente-456');
+      spyOn<any>(component, 'abrirCuentaParaPaciente');
+
+      component.omitirTriageYAbrirCuenta();
+
+      expect((component as any).abrirCuentaParaPaciente).toHaveBeenCalledWith('paciente-456');
+    });
   });
 });
 

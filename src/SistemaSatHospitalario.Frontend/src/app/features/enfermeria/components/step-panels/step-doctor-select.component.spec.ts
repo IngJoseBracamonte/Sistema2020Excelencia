@@ -7,13 +7,37 @@ describe('StepDoctorSelectComponent', () => {
   let component: StepDoctorSelectComponent;
   let fixture: ComponentFixture<StepDoctorSelectComponent>;
 
-  const mockMedicos: Medico[] = [
+  const mockMedicosEspecialidad: Medico[] = [
+    {
+      id: 'med-2',
+      nombre: 'Dra. Ivonne Zea',
+      especialidad: 'Cirugía General',
+      activo: true,
+      honorarioBase: 60
+    }
+  ];
+
+  const mockAllMedicos: Medico[] = [
     {
       id: 'med-1',
       nombre: 'Dr. Gregory House',
       especialidad: 'Diagnóstico',
       activo: true,
       honorarioBase: 50
+    },
+    {
+      id: 'med-2',
+      nombre: 'Dra. Ivonne Zea',
+      especialidad: 'Cirugía General',
+      activo: true,
+      honorarioBase: 60
+    },
+    {
+      id: 'med-3',
+      nombre: 'Dr. Carlos Mendoza',
+      especialidad: 'Pediatría',
+      activo: true,
+      honorarioBase: 40
     }
   ];
 
@@ -34,7 +58,8 @@ describe('StepDoctorSelectComponent', () => {
 
     fixture = TestBed.createComponent(StepDoctorSelectComponent);
     component = fixture.componentInstance;
-    component.medicos = mockMedicos;
+    component.medicos = [...mockMedicosEspecialidad];
+    component.allMedicos = [...mockAllMedicos];
     component.areasClinicas = mockAreas;
     fixture.detectChanges();
   });
@@ -61,13 +86,13 @@ describe('StepDoctorSelectComponent', () => {
 
   it('debe emitir medicoSelected con null al seleccionar la opción por defecto', () => {
     spyOn(component.medicoSelected, 'emit');
-    component.medicoSelected.emit(null);
+    component.onMedicoChange(null);
     expect(component.medicoSelected.emit).toHaveBeenCalledWith(null);
   });
 
   it('debe emitir medicoSelected con el id al seleccionar un médico específico', () => {
     spyOn(component.medicoSelected, 'emit');
-    component.medicoSelected.emit('med-1');
+    component.onMedicoChange('med-1');
     expect(component.medicoSelected.emit).toHaveBeenCalledWith('med-1');
   });
 
@@ -80,5 +105,52 @@ describe('StepDoctorSelectComponent', () => {
 
     expect(component.precioChange.emit).toHaveBeenCalledWith(25);
     expect(component.honorarioChange.emit).toHaveBeenCalledWith(15);
+  });
+
+  it('debe detectar que hay filtro de especialidad activo cuando allMedicos tiene más registros que medicos', () => {
+    expect(component.tieneFiltroEspecialidadActivo()).toBeTrue();
+    expect(component.medicosVisibles()).toHaveSize(1);
+    expect(component.medicosVisibles()[0].id).toBe('med-2');
+  });
+
+  it('debe eliminar el filtro de especialidad al llamar toggleMostrarTodos() y mostrar todos los médicos', () => {
+    expect(component.mostrarTodos()).toBeFalse();
+
+    component.toggleMostrarTodos();
+    fixture.detectChanges();
+
+    expect(component.mostrarTodos()).toBeTrue();
+    expect(component.medicosVisibles()).toHaveSize(3);
+    expect(component.medicosVisibles().some(m => m.id === 'med-1')).toBeTrue();
+    expect(component.medicosVisibles().some(m => m.id === 'med-3')).toBeTrue();
+  });
+
+  it('debe buscar y filtrar médicos por nombre en el catálogo completo', () => {
+    component.filtroBusqueda.set('Mendoza');
+    fixture.detectChanges();
+
+    const visibles = component.medicosVisibles();
+    expect(visibles).toHaveSize(1);
+    expect(visibles[0].nombre).toBe('Dr. Carlos Mendoza');
+  });
+
+  it('debe buscar y filtrar médicos por especialidad en el catálogo completo', () => {
+    component.filtroBusqueda.set('Diagnóst');
+    fixture.detectChanges();
+
+    const visibles = component.medicosVisibles();
+    expect(visibles).toHaveSize(1);
+    expect(visibles[0].nombre).toBe('Dr. Gregory House');
+  });
+
+  it('debe preservar el médico actualmente seleccionado en medicosVisibles aun si no coincide con la búsqueda', () => {
+    component.selectedMedicoId = 'med-1'; // Gregory House
+    component.filtroBusqueda.set('Zea'); // Coincide solo con Ivonne Zea
+    fixture.detectChanges();
+
+    const visibles = component.medicosVisibles();
+    // Debe incluir a Zea (por búsqueda) y a House (por estar seleccionado para no romper el select)
+    expect(visibles.some(m => m.id === 'med-2')).toBeTrue();
+    expect(visibles.some(m => m.id === 'med-1')).toBeTrue();
   });
 });

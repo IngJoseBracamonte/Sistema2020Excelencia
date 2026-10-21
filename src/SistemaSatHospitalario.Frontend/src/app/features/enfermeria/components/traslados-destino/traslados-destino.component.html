@@ -69,12 +69,12 @@
         </div>
 
         <div class="space-y-2">
-          <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest block">Seleccionar Nueva Cama
+          <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest block">Seleccionar Nueva Cama / Quirófano
             Disponible en la Misma Área</span>
           <select aria-label="SelectedCamaId()" [ngModel]="selectedCamaId()" (ngModelChange)="selectedCamaId.set($event)"
             class="w-full h-14 bg-white/5 border border-white/10 rounded-2xl px-5 text-sm text-white outline-none focus:border-cyan-500/40 uppercase">
-            <option [value]="null" class="bg-[#152035]">--- SELECCIONAR CAMA EN MISMA ÁREA ---</option>
-            <option *ngFor="let cama of filteredCamas()" [value]="cama.camaId" class="bg-[#152035]">
+            <option [value]="null" class="bg-[#152035]">--- SELECCIONAR CAMA / SALA EN MISMA ÁREA ---</option>
+            <option *ngFor="let cama of filteredCamas()" [value]="cama.camaId || cama.id" class="bg-[#152035]">
               {{ cama.nombre }} ({{ cama.codigo }})
             </option>
           </select>
@@ -105,15 +105,15 @@
         </div>
 
         <div class="space-y-2">
-          <label for="selectCamaDestino" class="text-[10px] font-black text-slate-400 uppercase tracking-widest block cursor-pointer">Asignar Cama en Área
+          <label for="selectCamaDestino" class="text-[10px] font-black text-slate-400 uppercase tracking-widest block cursor-pointer">Asignar Cama / Quirófano en Área
             Destino</label>
           <select id="selectCamaDestino" [ngModel]="selectedCamaId()" (ngModelChange)="selectedCamaId.set($event)" aria-label="Asignar Cama en Área Destino"
             [disabled]="!areaDestinoId() || filteredCamas().length === 0"
             class="w-full h-14 bg-white/5 border border-white/10 rounded-2xl px-5 text-sm text-white outline-none focus:border-rose-500/30 uppercase cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
             <option [value]="null" class="bg-[#152035]">
-              {{ !areaDestinoId() ? '--- SELECCIONE PRIMERO EL ÁREA DESTINO ---' : (filteredCamas().length === 0 ? '--- NO HAY CAMAS DISPONIBLES EN ESTA ÁREA ---' : '--- SELECCIONAR CAMA (' + filteredCamas().length + ' DISPONIBLES) ---') }}
+              {{ !areaDestinoId() ? '--- SELECCIONE PRIMERO EL ÁREA DESTINO ---' : (filteredCamas().length === 0 ? '--- NO HAY CAMAS NI QUIRÓFANOS DISPONIBLES EN ESTA ÁREA ---' : '--- SELECCIONAR CAMA / QUIRÓFANO (' + filteredCamas().length + ' DISPONIBLES) ---') }}
             </option>
-            <option *ngFor="let cama of filteredCamas()" [value]="cama.camaId" class="bg-[#152035]">
+            <option *ngFor="let cama of filteredCamas()" [value]="cama.camaId || cama.id" class="bg-[#152035]">
               {{ cama.nombre }} ({{ cama.codigo }})
             </option>
           </select>

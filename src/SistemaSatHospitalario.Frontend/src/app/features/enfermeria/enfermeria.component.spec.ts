@@ -219,6 +219,34 @@ describe('EnfermeriaComponent - Médico Tratante en Ingreso', () => {
     expect(component.errorMessage()).toBeNull();
   });
 
+  it('debe permitir omitir el triage en emergencia abriendo la cuenta directamente cuando omitirTriage es true', () => {
+    component.nursingAreaFilter.set('Emergencia');
+    component.omitirTriage.set(true);
+    component.selectedPatientForIngreso.set({
+      id: 'pac-1',
+      nombre: 'Juan',
+      apellidos: 'Perez',
+      cedula: 'V-12345678'
+    } as any);
+    component.showNewPatientForm.set(false);
+
+    spyOn<any>(component, 'abrirCuentaParaPaciente');
+
+    component.procesarIngreso();
+
+    expect(component.ingresoStep()).toBe(1);
+    expect((component as any).abrirCuentaParaPaciente).toHaveBeenCalledWith('pac-1');
+  });
+
+  it('debe permitir omitir el triage desde el paso 2 con omitirTriageYAbrirCuenta()', () => {
+    component.triageSelectedPatientId.set('pac-1');
+    spyOn<any>(component, 'abrirCuentaParaPaciente');
+
+    component.omitirTriageYAbrirCuenta();
+
+    expect((component as any).abrirCuentaParaPaciente).toHaveBeenCalledWith('pac-1');
+  });
+
   it('debe bloquear procesarIngreso en Hospitalizacion sin médico tratante', () => {
     component.nursingAreaFilter.set('Hospitalizacion');
     component.medicoTratanteIngresoId.set(null);

@@ -36,6 +36,13 @@ describe('TrasladosDestinoComponent - Relación 1:N y Exclusión de Área Actual
       nombre: 'Unidad de Cuidados Intensivos',
       esPrincipal: false,
       activo: true
+    },
+    {
+      id: 'sede-cirugia-5',
+      codigo: 'CIRUGIA',
+      nombre: 'Área de Cirugía y Quirófano',
+      esPrincipal: false,
+      activo: true
     }
   ];
 
@@ -70,6 +77,14 @@ describe('TrasladosDestinoComponent - Relación 1:N y Exclusión de Área Actual
       nombre: 'Cama UCI 1',
       sedeId: 'sede-uci-4',
       sedeNombre: 'Unidad de Cuidados Intensivos',
+      estado: 'Disponible'
+    },
+    {
+      camaId: 'cama-qf-01',
+      codigo: 'QUIROFANO-1',
+      nombre: 'Quirófano 1 (Cirugía Mayor)',
+      sedeId: 'sede-cirugia-5',
+      sedeNombre: 'Área de Cirugía y Quirófano',
       estado: 'Disponible'
     }
   ];
@@ -108,9 +123,10 @@ describe('TrasladosDestinoComponent - Relación 1:N y Exclusión de Área Actual
     expect(destinos.some(d => d.codigo === 'PRINCIPAL')).toBeFalse();
     expect(destinos.some(d => d.codigo === 'EMERGENCIA')).toBeFalse();
 
-    // Debe contener Hospitalización y UCI
+    // Debe contener Hospitalización, UCI y Cirugía
     expect(destinos.some(d => d.codigo === 'HOSPITALIZACION')).toBeTrue();
     expect(destinos.some(d => d.codigo === 'UCI')).toBeTrue();
+    expect(destinos.some(d => d.codigo === 'CIRUGIA')).toBeTrue();
   });
 
   it('debe filtrar las camas disponibles en relación 1:N al seleccionar un área destino', () => {
@@ -142,6 +158,26 @@ describe('TrasladosDestinoComponent - Relación 1:N y Exclusión de Área Actual
     const camasUci = component.filteredCamas();
     expect(camasUci).toHaveSize(1);
     expect(camasUci[0].camaId).toBe('cama-uci-01');
+  });
+
+  it('debe filtrar y disponibilizar quirófanos al seleccionar Área de Cirugía como destino y sugerir tarifa quirúrgica', () => {
+    component.selectedAccount = {
+      cuentaId: 'cuenta-100',
+      tipoIngreso: 'Emergencia',
+      subAreaClinica: 'Área de Emergencia',
+      areaClinicaId: 'cama-emg-01'
+    };
+    fixture.detectChanges();
+
+    // Selecciona Cirugía (sede-cirugia-5)
+    component.onAreaDestinoChange('sede-cirugia-5');
+    fixture.detectChanges();
+
+    const quirofanos = component.filteredCamas();
+    expect(quirofanos).toHaveSize(1);
+    expect(quirofanos[0].camaId).toBe('cama-qf-01');
+    expect(quirofanos[0].codigo).toBe('QUIROFANO-1');
+    expect(component.montoTrasladoInput()).toBe(450);
   });
 
   it('debe emitir error si se intenta trasladar sin seleccionar una cama destino', () => {
