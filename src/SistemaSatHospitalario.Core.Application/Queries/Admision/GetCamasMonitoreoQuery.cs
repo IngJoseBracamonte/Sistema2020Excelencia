@@ -28,14 +28,12 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
 
         public async Task<List<CamaMonitoreoDto>> Handle(GetCamasMonitoreoQuery request, CancellationToken cancellationToken)
         {
-            // 1. Obtener todas las camas activas en el sistema (excluyendo Almacén Principal y Quirófanos de Cirugía)
-            var cirugiaSedeId = SeedConstants.SedeId_Cirugia;
+            // 1. Obtener todas las camas y salas quirúrgicas activas en el sistema (excluyendo Almacén Principal)
             var camas = await _context.AreasClinicas
                 .Include(a => a.Sede)
                 .Where(a => a.Activo
-                    && a.ClasificacionId == SeedConstants.ClasificacionId_Cama
-                    && (a.Sede == null || !a.Sede.EsPrincipal)
-                    && a.SedeId != cirugiaSedeId)
+                    && !a.EsSubAreaAlmacenPrincipal
+                    && (a.Sede == null || !a.Sede.EsPrincipal))
                 .ToListAsync(cancellationToken);
 
             // 2. Obtener todas las cuentas abiertas vinculadas a alguna cama (o retenidas)
@@ -43,6 +41,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 .Include(c => c.Paciente)
                 .Include(c => c.Medico)
                 .Include(c => c.Detalles)
+                .AsSplitQuery()
                 .Where(c => c.EstadoId == EstadoCuentaConstants.AbiertaId && (c.AreaClinicaId != null || c.CamaRetenidaId != null))
                 .ToListAsync(cancellationToken);
 
@@ -59,12 +58,20 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 {
                     estadoCama = cuentaAsociada.CamaRetenidaId == cama.Id ? "RetencionQuirurgica" : "Ocupada";
                 }
+                else if (cama.Estado == EstadoUbicacion.Ocupada)
+                {
+                    estadoCama = "Ocupada";
+                }
+                else if (cama.Estado == EstadoUbicacion.RetencionQuirurgica)
+                {
+                    estadoCama = "RetencionQuirurgica";
+                }
 
                 var dto = new CamaMonitoreoDto
                 {
                     CamaId = cama.Id,
                     SedeId = cama.SedeId,
-                    ClasificacionId = (Guid)cama.ClasificacionId,
+                    ClasificacionId = cama.ClasificacionId ?? SeedConstants.ClasificacionId_Cama,
                     Codigo = cama.Codigo,
                     Nombre = cama.Nombre,
                     SedeNombre = cama.Sede?.Nombre ?? "Sede General",

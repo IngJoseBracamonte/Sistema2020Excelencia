@@ -183,8 +183,9 @@ export class TrasladosDestinoComponent implements OnInit {
       const normCurrent = currentArea.toUpperCase();
 
       return allCamas.filter((c: any) => {
+        const idToCheck = c.camaId || c.id;
         // Excluir la cama actual que ya ocupa el paciente
-        if (this.selectedAccount?.areaClinicaId && (c.camaId === this.selectedAccount.areaClinicaId || c.id === this.selectedAccount.areaClinicaId)) {
+        if (this.selectedAccount?.areaClinicaId && (idToCheck === this.selectedAccount.areaClinicaId)) {
           return false;
         }
         if (currId && c.sedeId?.toLowerCase() === currId.toLowerCase()) {
@@ -204,8 +205,9 @@ export class TrasladosDestinoComponent implements OnInit {
       const sedeSeleccionada = (this.sedes || []).find(s => s.id === areaId || s.codigo === areaId);
 
       return allCamas.filter((c: any) => {
+        const idToCheck = c.camaId || c.id;
         // Excluir la cama actual que ya ocupa el paciente si coincidiera
-        if (this.selectedAccount?.areaClinicaId && (c.camaId === this.selectedAccount.areaClinicaId || c.id === this.selectedAccount.areaClinicaId)) {
+        if (this.selectedAccount?.areaClinicaId && (idToCheck === this.selectedAccount.areaClinicaId)) {
           return false;
         }
         // Coincidencia estricta por SedeId
@@ -216,6 +218,14 @@ export class TrasladosDestinoComponent implements OnInit {
           if (c.sedeId?.toLowerCase() === sedeSeleccionada.id?.toLowerCase()) return true;
           if (c.sedeNombre && sedeSeleccionada.nombre && c.sedeNombre.toUpperCase() === sedeSeleccionada.nombre.toUpperCase()) return true;
           if (c.sedeCodigo && sedeSeleccionada.codigo && c.sedeCodigo.toUpperCase() === sedeSeleccionada.codigo.toUpperCase()) return true;
+
+          // Coincidencia resiliente para Quirófano / Cirugía
+          const sedeText = ((sedeSeleccionada.codigo || '') + ' ' + (sedeSeleccionada.nombre || '')).toUpperCase();
+          if ((sedeText.includes('CIRUG') || sedeText.includes('QUIROF')) &&
+              ((c.sedeNombre?.toUpperCase().includes('CIRUG') || c.sedeNombre?.toUpperCase().includes('QUIROF')) ||
+               (c.nombre?.toUpperCase().includes('QUIROF') || c.codigo?.toUpperCase().includes('QX')))) {
+            return true;
+          }
         }
         return false;
       });
@@ -241,6 +251,8 @@ export class TrasladosDestinoComponent implements OnInit {
         this.montoTrasladoInput.set(450);
       } else if (textUpper.includes('EMERG')) {
         this.montoTrasladoInput.set(300);
+      } else if (textUpper.includes('CIRUG') || textUpper.includes('QUIROF')) {
+        this.montoTrasladoInput.set(450);
       } else {
         this.montoTrasladoInput.set(450);
       }
