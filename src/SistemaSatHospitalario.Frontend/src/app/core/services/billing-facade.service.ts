@@ -115,9 +115,10 @@ export class BillingFacadeService {
     return cleanEsp.length > 5 ? cleanEsp.substring(0, cleanEsp.length - 5) : cleanEsp;
   }
 
-  public saldoPendienteUSD = computed(() => 
-    Math.max(0, this.totalCargadoUSD() - this.totalFacturadoUSD())
-  );
+  public saldoPendienteUSD = computed(() => {
+    const diff = this.totalCargadoUSD() - this.totalFacturadoUSD();
+    return diff <= 0.005 ? 0 : Math.max(0, diff);
+  });
 
   constructor() {
     // Sincronizar tasa de cambio global
@@ -133,8 +134,12 @@ export class BillingFacadeService {
           name: x.nombre || x.name,
           value: x.valor || x.value,
           grupoMoneda: x.grupoMoneda,
-          isUSD: x.grupoMoneda === CurrencyIds.USD || x.isUSD,
+          isUSD: x.esBaseUsd ?? (x.grupoMoneda === CurrencyIds.USD || x.isUSD),
           isVuelto: x.esVuelto || x.isVuelto,
+          monedaCodigo: x.monedaCodigo || (x.grupoMoneda === CurrencyIds.USD ? 'USD' : 'VES'),
+          monedaSimbolo: x.monedaSimbolo || (x.grupoMoneda === CurrencyIds.USD ? '$' : 'Bs.'),
+          monedaNombre: x.monedaNombre,
+          esBaseUsd: x.esBaseUsd ?? (x.grupoMoneda === CurrencyIds.USD),
           orden: x.orden,
           activo: x.activo
         }));
@@ -158,8 +163,13 @@ export class BillingFacadeService {
 
   public isMethodBs(methodName: string): boolean {
     const method = this.catalogMetodosPago().find(m => m.value === methodName || m.name === methodName);
-    if (method) return method.grupoMoneda === CurrencyIds.VES;
+    if (method) return method.grupoMoneda === CurrencyIds.VES || method.monedaCodigo === 'VES' || !method.isUSD;
     return false;
+  }
+
+  public getMethodSymbol(methodName: string): string {
+    const method = this.catalogMetodosPago().find(m => m.value === methodName || m.name === methodName);
+    return method?.monedaSimbolo || (this.isMethodBs(methodName) ? 'Bs.' : '$');
   }
 
   // --- Acciones de Negocio ---

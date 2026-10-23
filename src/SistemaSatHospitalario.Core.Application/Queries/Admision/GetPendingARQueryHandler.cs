@@ -223,7 +223,8 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
 
                 decimal totalPagadoRecibos = pagosDeCuenta.Sum(p => p.MontoBase);
                 decimal montoPagadoEfectivo = Math.Max(ar.MontoPagadoBase, totalPagadoRecibos);
-                decimal saldoPendiente = Math.Max(0m, montoTotalEfectivo - montoPagadoEfectivo);
+                decimal diff = montoTotalEfectivo - montoPagadoEfectivo;
+                decimal saldoPendiente = diff <= 0.005m ? 0m : Math.Max(0m, diff);
 
                 string estadoEfectivo = DeterminarEstadoEfectivo(saldoPendiente, montoPagadoEfectivo);
 

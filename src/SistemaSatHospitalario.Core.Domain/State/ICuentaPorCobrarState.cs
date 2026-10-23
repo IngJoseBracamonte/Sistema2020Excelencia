@@ -50,6 +50,7 @@ namespace SistemaSatHospitalario.Core.Domain.State
 
             if (cuenta.MontoPagadoBase >= (cuenta.MontoTotalBase - ToleranciaCentavosUSD) && cuenta.MontoTotalBase > 0)
             {
+                cuenta.SetMontoPagadoInternal(cuenta.MontoTotalBase);
                 cuenta.SetEstadoInternal(EstadoConstants.Cobrada, new CobradaARState());
             }
             else if (cuenta.MontoPagadoBase > 0)

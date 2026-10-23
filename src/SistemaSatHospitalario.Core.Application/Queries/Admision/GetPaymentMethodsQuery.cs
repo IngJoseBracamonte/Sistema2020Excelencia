@@ -16,13 +16,17 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
         public bool IsUSD { get; set; }
         public bool IsVuelto { get; set; }
         public int GrupoMoneda { get; set; }
+        public string? MonedaCodigo { get; set; }
+        public string? MonedaSimbolo { get; set; }
+        public string? MonedaNombre { get; set; }
+        public bool EsBaseUsd { get; set; }
         public bool Activo { get; set; }
         public int Orden { get; set; }
 
         public string Nombre { get => Name; set => Name = value; }
         public string Valor { get => Value; set => Value = value; }
         public bool EsUSD { get => IsUSD; set => IsUSD = value; }
-        public bool EsVuelto { get => IsVuelto; set => IsVuelto = value; }
+        public bool EsVuelto { get => EsVuelto; set => EsVuelto = value; }
     }
 
     public class GetPaymentMethodsQuery : IRequest<List<PaymentMethodDto>>
@@ -58,6 +62,10 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     IsUSD = x.EsUSD,
                     IsVuelto = x.EsVuelto,
                     GrupoMoneda = x.GrupoMoneda,
+                    MonedaCodigo = x.Moneda != null ? x.Moneda.Codigo : (x.GrupoMoneda == 1 ? "USD" : "VES"),
+                    MonedaSimbolo = x.Moneda != null ? x.Moneda.Simbolo : (x.GrupoMoneda == 1 ? "$" : "Bs."),
+                    MonedaNombre = x.Moneda != null ? x.Moneda.Nombre : (x.GrupoMoneda == 1 ? "Dólar" : "Bolívar"),
+                    EsBaseUsd = x.Moneda != null ? x.Moneda.EsBaseUsd : (x.GrupoMoneda == 1),
                     Activo = x.Activo,
                     Orden = x.Orden
                 })

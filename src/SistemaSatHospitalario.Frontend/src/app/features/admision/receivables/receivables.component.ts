@@ -164,6 +164,10 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
     return this.expandedRows().has(id);
   }
 
+  montoAbonado(ar: Pick<PendingAR, 'montoTotal' | 'saldoPendiente'>): number {
+    return Math.max(0, Math.round((ar.montoTotal - ar.saldoPendiente) * 100) / 100);
+  }
+
   // Modal Settlement Premium (Refactored to Signals for Reactivity)
   public selectedAR = signal<PendingAR | null>(null);
   public payments = signal<PaymentItemDto[]>([]);
@@ -199,7 +203,7 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
   });
 
   public requiresChange = computed(() => {
-    return this.totalPaidUSD() > this.initialDebtUSD();
+    return this.totalPaidUSD() > (this.initialDebtUSD() + 0.005);
   });
 
   public changeAmountUSD = computed(() => {
@@ -208,7 +212,7 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
 
   public remainingBalanceUSD = computed(() => {
     const remaining = this.initialDebtUSD() - this.totalPaidUSD();
-    return Math.max(0, remaining);
+    return remaining <= 0.005 ? 0 : remaining;
   });
 
   public remainingBalanceBs = computed(() => {
@@ -249,6 +253,12 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
     });
   }
 
+  public isPaymentBs(methodValue: string): boolean {
+    const method = this.catalogMethods().find(m => m.value === methodValue || m.name === methodValue);
+    if (method) return !method.isUSD || method.grupoMoneda === 2 || method.monedaCodigo === 'VES';
+    return false;
+  }
+
   ngOnDestroy() {
     this.tasaSubscription?.unsubscribe();
   }
@@ -277,7 +287,7 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
 
   onMethodChange(newMethod: string) {
     this.pmSelected.set(newMethod);
-    this.amSelected.set(0); // Limpiar el monto al cambiar de método para evitar errores
+    this.resetNewPayment(this.remainingBalanceUSD());
   }
 
   resetNewPayment(amountUSD: number = 0) {
@@ -300,7 +310,7 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
         amountUSD = amountOriginal;
     } else {
         // Bs -> USD: Dividir por la tasa
-        amountUSD = amountOriginal / this.tasaCambio();
+        amountUSD = this.tasaCambio() > 0 ? (amountOriginal / this.tasaCambio()) : 0;
     }
 
     this.payments.update(p => [...p, { 
@@ -311,7 +321,7 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
         reference: this.rfSelected()
     }]);
     
-    this.resetNewPayment(0);
+    this.resetNewPayment(this.remainingBalanceUSD());
   }
 
   addVuelto() {

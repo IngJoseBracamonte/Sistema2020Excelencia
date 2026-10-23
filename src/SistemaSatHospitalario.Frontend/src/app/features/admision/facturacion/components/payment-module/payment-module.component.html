@@ -37,7 +37,12 @@
                     Añadir Abono
                 </button>
             </div>
-            <p class="text-[8px] font-black text-emerald-400/60 uppercase tracking-widest ml-4 mt-2 italic">* Se aplicará conversión automática según tasa oficial</p>
+            <div class="flex items-center justify-between mt-2 ml-4">
+                <p class="text-[8px] font-black text-emerald-400/60 uppercase tracking-widest italic">* Se aplicará conversión automática según tasa oficial</p>
+                <p *ngIf="isBs() && currentPago.montoAbonadoMoneda > 0" class="text-[9px] font-mono font-bold text-emerald-400">
+                    Equivale a ${{ equivalenteUsdEnVivo() | number:'1.2-2' }} USD
+                </p>
+            </div>
         </div>
     </div>
 
@@ -55,10 +60,10 @@
             <div class="flex items-center space-x-6 text-right">
                 <div>
                     <p class="text-sm font-black text-emerald-400 font-mono tracking-tighter">
-                        {{ p.metodoPago.toLowerCase().includes('bs') ? 'Bs.' : '$' }} 
+                        {{ getMethodSymbol(p.metodoPago) }} 
                         {{ p.montoAbonadoMoneda | number:'1.2-2' }}
                     </p>
-                    <p class="text-[9px] font-bold text-slate-500 font-mono mt-0.5" *ngIf="p.metodoPago.toLowerCase().includes('bs')">
+                    <p class="text-[9px] font-bold text-slate-500 font-mono mt-0.5" *ngIf="isPaymentBs(p.metodoPago)">
                         Eq. ${{ p.equivalenteAbonadoBase | number:'1.2-2' }} USD
                     </p>
                 </div>

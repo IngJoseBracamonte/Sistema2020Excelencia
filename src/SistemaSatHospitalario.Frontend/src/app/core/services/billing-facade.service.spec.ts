@@ -96,4 +96,43 @@ describe('BillingFacadeService - getSearchKey and Filter Tests', () => {
     expect(result).toHaveSize(1);
     expect(result[0].id).toBe('1');
   });
+
+  it('debe considerar saldada la cuenta en saldoPendienteUSD cuando la diferencia es menor o igual a 0.005 USD (ej. 0.001)', () => {
+    // 100 USD cargados
+    const item = new CatalogItem({ id: 'srv-1', descripcion: 'Servicio', precioUsd: 100 });
+    service.carritoLocal.set([item]);
+
+    // Pago de 99.999 USD (diferencia de 0.001 USD)
+    service.pagos.set([
+      { metodoPago: 'Efectivo USD', referenciaBancaria: 'REF-001', montoAbonadoMoneda: 99.999, equivalenteAbonadoBase: 99.999 }
+    ]);
+
+    // Assert: por Regla 16, la cuenta debe dar saldo pendiente 0
+    expect(service.saldoPendienteUSD()).toBe(0);
+  });
+
+  it('debe mantener saldo pendiente si la diferencia supera 0.005 USD (ej. 0.01)', () => {
+    const item = new CatalogItem({ id: 'srv-1', descripcion: 'Servicio', precioUsd: 100 });
+    service.carritoLocal.set([item]);
+
+    // Pago de 99.99 USD (diferencia de 0.01 USD)
+    service.pagos.set([
+      { metodoPago: 'Efectivo USD', referenciaBancaria: 'REF-002', montoAbonadoMoneda: 99.99, equivalenteAbonadoBase: 99.99 }
+    ]);
+
+    expect(service.saldoPendienteUSD()).toBeCloseTo(0.01, 3);
+  });
+
+  it('debe resolver isMethodBs y getMethodSymbol desde el catálogo de la BD', () => {
+    service.catalogMetodosPago.set([
+      { id: '1', name: 'Dólar Efectivo', value: 'Efectivo Dolar', grupoMoneda: 1, isUSD: true, monedaSimbolo: '$', monedaCodigo: 'USD' },
+      { id: '2', name: 'Pago Móvil BNC', value: 'Pago Movil', grupoMoneda: 2, isUSD: false, monedaSimbolo: 'Bs.', monedaCodigo: 'VES' }
+    ]);
+
+    expect(service.isMethodBs('Pago Movil')).toBeTrue();
+    expect(service.getMethodSymbol('Pago Movil')).toBe('Bs.');
+
+    expect(service.isMethodBs('Efectivo Dolar')).toBeFalse();
+    expect(service.getMethodSymbol('Efectivo Dolar')).toBe('$');
+  });
 });

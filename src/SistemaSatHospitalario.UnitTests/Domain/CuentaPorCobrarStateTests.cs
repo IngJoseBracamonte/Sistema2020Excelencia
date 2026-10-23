@@ -65,7 +65,53 @@ namespace SistemaSatHospitalario.UnitTests.Domain
             // Assert
             Assert.Equal(EstadoConstants.Cobrada, ar.Estado);
             Assert.IsType<CobradaARState>(ar.CurrentState);
-            Assert.True(ar.SaldoPendienteBase <= 0.005m);
+            Assert.Equal(522.00m, ar.MontoPagadoBase);
+            Assert.Equal(0.00m, ar.SaldoPendienteBase);
+        }
+
+        [Fact]
+        public void PendienteARState_DebeSaldarCuenta_CuandoFaltaUnMilesimoUSD_0001()
+        {
+            // Arrange: Diferencia residual de exactamente 0.001 USD (total 100.00 vs abono 99.999)
+            var ar = new CuentaPorCobrar(Guid.NewGuid(), Guid.NewGuid(), 100.00m, 0.00m);
+
+            // Act
+            ar.RegistrarAbono(99.999m);
+
+            // Assert: Regla 16 - Se debe saldar automáticamente a $0.00 de deuda
+            Assert.Equal(EstadoConstants.Cobrada, ar.Estado);
+            Assert.IsType<CobradaARState>(ar.CurrentState);
+            Assert.Equal(100.00m, ar.MontoPagadoBase);
+            Assert.Equal(0.00m, ar.SaldoPendienteBase);
+        }
+
+        [Fact]
+        public void Constructor_DebeSaldarCuenta_CuandoPagadoEstaDentroDeToleranciaDe0005()
+        {
+            // Arrange & Act (Diferencia de 0.001 USD en rehidratación o creación)
+            var ar = new CuentaPorCobrar(Guid.NewGuid(), Guid.NewGuid(), 250.00m, 249.999m);
+
+            // Assert
+            Assert.Equal(EstadoConstants.Cobrada, ar.Estado);
+            Assert.IsType<CobradaARState>(ar.CurrentState);
+            Assert.Equal(250.00m, ar.MontoPagadoBase);
+            Assert.Equal(0.00m, ar.SaldoPendienteBase);
+        }
+
+        [Fact]
+        public void SincronizarMontos_DebeSaldarCuenta_CuandoPagadoEstaDentroDeToleranciaDe0005()
+        {
+            // Arrange
+            var ar = new CuentaPorCobrar(Guid.NewGuid(), Guid.NewGuid(), 300.00m, 0.00m);
+
+            // Act: Sincronización con diferencia de 0.002 USD
+            ar.SincronizarMontos(300.00m, 299.998m);
+
+            // Assert
+            Assert.Equal(EstadoConstants.Cobrada, ar.Estado);
+            Assert.IsType<CobradaARState>(ar.CurrentState);
+            Assert.Equal(300.00m, ar.MontoPagadoBase);
+            Assert.Equal(0.00m, ar.SaldoPendienteBase);
         }
 
         [Fact]

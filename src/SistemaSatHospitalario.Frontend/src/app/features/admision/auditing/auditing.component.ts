@@ -177,6 +177,12 @@ export class AuditingComponent implements OnInit {
     }
   }
 
+  public montoAbonado(ar: PendingAR): number {
+    const total = ar.montoTotal ?? 0;
+    const saldo = ar.saldoPendiente ?? 0;
+    return Math.max(0, total - saldo);
+  }
+
   // --- Lógica de Auditoría de Cuentas ---
   refresh() {
     this.isLoading.set(true);

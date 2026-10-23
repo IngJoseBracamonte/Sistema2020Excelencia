@@ -170,9 +170,65 @@ namespace SistemaSatHospitalario.UnitTests.Application
             // Act
             var result = await handler.Handle(command, CancellationToken.None);
 
-            // Assert: Por tolerancia <= 0.005, debe quedar totalmente Cobrada
+            // Assert: Por tolerancia <= 0.005, debe quedar totalmente Cobrada y con saldo 0
             Assert.True(result);
             Assert.Equal(EstadoConstants.Cobrada, ar.Estado);
+            Assert.Equal(522.00m, ar.MontoPagadoBase);
+            Assert.Equal(0.00m, ar.SaldoPendienteBase);
+        }
+
+        [Fact]
+        public async Task Handle_Should_SettleAR_When_RoundingDifferenceIsExactly0001USD()
+        {
+            // Arrange (Regla 16: en cualquier caso que falle si tiene 0.001 que se salde la cuenta)
+            var cuentaServicioId = Guid.NewGuid();
+            var pacienteId = Guid.NewGuid();
+            var ar = new CuentaPorCobrar(cuentaServicioId, pacienteId, 100.00m, 0m);
+
+            var arList = new List<CuentaPorCobrar> { ar };
+            _mockContext.Setup(c => c.CuentasPorCobrar).Returns(arList.BuildMockDbSet().Object);
+
+            var tasa = new TasaCambio(100.00m);
+            _mockContext.Setup(c => c.TasaCambio).Returns(new List<TasaCambio> { tasa }.BuildMockDbSet().Object);
+            _mockContext.Setup(c => c.RecibosFactura).Returns(new List<ReciboFactura>().BuildMockDbSet().Object);
+
+            var metodoDolar = new CatalogoMetodoPago("Efectivo USD", "EFECTIVO_USD", 1);
+            _mockContext.Setup(c => c.CatalogoMetodosPago).Returns(new List<CatalogoMetodoPago> { metodoDolar }.BuildMockDbSet().Object);
+            _mockContext.Setup(c => c.DetallesPago).Returns(new List<DetallePago>().BuildMockDbSet().Object);
+            _mockContext.Setup(c => c.SaveChangesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(1);
+
+            var handler = new SettleARCommandHandler(
+                _mockContext.Object,
+                _mockNotificationService.Object,
+                _mockCurrentUser.Object,
+                _mockLogger.Object
+            );
+
+            // Abono con residuo de exactamente 0.001 USD ($99.999 pagado vs $100.000)
+            var command = new SettleARCommand
+            {
+                ArId = ar.Id,
+                Payments = new List<PaymentItem>
+                {
+                    new PaymentItem
+                    {
+                        Method = "Efectivo USD",
+                        Amount = 99.999m,
+                        AmountMoneda = 99.999m,
+                        TasaAplicada = 1m,
+                        Reference = "PAGO-0001-DIFF"
+                    }
+                }
+            };
+
+            // Act
+            var result = await handler.Handle(command, CancellationToken.None);
+
+            // Assert: Saldo saldado por completo con precisión estricta
+            Assert.True(result);
+            Assert.Equal(EstadoConstants.Cobrada, ar.Estado);
+            Assert.Equal(100.00m, ar.MontoPagadoBase);
+            Assert.Equal(0.00m, ar.SaldoPendienteBase);
         }
 
         [Fact]
