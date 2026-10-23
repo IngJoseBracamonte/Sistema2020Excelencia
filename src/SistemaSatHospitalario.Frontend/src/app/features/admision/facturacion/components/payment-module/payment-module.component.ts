@@ -67,6 +67,22 @@ export class PaymentModuleComponent implements OnInit {
     return this.billingFacade.isMethodBs(this.currentPago.metodoPago);
   }
 
+  public getMethodSymbol(methodName: string): string {
+    return this.billingFacade.getMethodSymbol(methodName);
+  }
+
+  public isPaymentBs(methodName: string): boolean {
+    return this.billingFacade.isMethodBs(methodName);
+  }
+
+  public equivalenteUsdEnVivo(): number {
+    const tasa = this.tasaCambio();
+    if (this.isBs() && tasa > 0) {
+      return this.currentPago.montoAbonadoMoneda / tasa;
+    }
+    return this.currentPago.montoAbonadoMoneda;
+  }
+
   public agregarPago() {
     if (this.currentPago.montoAbonadoMoneda <= 0) return;
 

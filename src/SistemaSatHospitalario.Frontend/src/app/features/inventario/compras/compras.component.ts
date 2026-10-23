@@ -1,6 +1,7 @@
-import { Component, inject, signal, OnInit, computed } from '@angular/core';
+import { Component, inject, signal, OnInit, computed, ChangeDetectionStrategy, DestroyRef, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { InventoryService } from '../../../core/services/inventory.service';
 import { CuentasPorPagarService } from '../../../core/services/cuentas-por-pagar.service';
 import { SettingsService } from '../../../core/services/settings.service';
@@ -51,13 +52,15 @@ interface CartItem {
   selector: 'app-compras',
   standalone: true,
   imports: [CommonModule, FormsModule, LucideAngularModule, SearchFocusDirective, ModalPagoProveedorComponent],
-  templateUrl: './compras.component.html'
+  templateUrl: './compras.component.html',
+  changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class ComprasComponent implements OnInit {
   private readonly inventoryService = inject(InventoryService);
   private readonly cuentasService = inject(CuentasPorPagarService);
   private readonly settingsService = inject(SettingsService);
   private readonly catalogService = inject(CatalogService);
+  private readonly destroyRef = inject(DestroyRef);
 
   public insumos = signal<Insumo[]>([]);
   public principiosActivosList = signal<PrincipioActivo[]>([]);
@@ -80,6 +83,7 @@ export class ComprasComponent implements OnInit {
   public newProveedorTelefono = signal<string>('');
   public newProveedorRetencionIva = signal<number>(75.00);
   public isSavingProveedor = signal<boolean>(false);
+  public newProveedorErrorMessage = signal<string | null>(null);
 
   // Datos de Proveedor e Insumo
   public proveedorNombreInput = signal<string>('');
@@ -91,6 +95,7 @@ export class ComprasComponent implements OnInit {
   // Búsqueda e Insumo Seleccionado
   public purchaseSearchTerm = signal<string>('');
   public filteredInsumos = signal<Insumo[]>([]);
+  public totalCoincidentesInsumos = signal<number>(0);
   public selectedInsumo = signal<Insumo | null>(null);
 
   // Formulario por renglón (Modalidad de Cantidad, Costo e IVA)
@@ -447,14 +452,16 @@ export class ComprasComponent implements OnInit {
   });
 
   ngOnInit() {
-    this.settingsService.tasa$.subscribe(val => {
-      if (val > 0) {
-        this.tasaOficial.set(val);
-        if (this.tasaCompra() === 50.00 || this.tasaCompra() <= 0) {
-          this.tasaCompra.set(val);
+    this.settingsService.tasa$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(val => {
+        if (val > 0) {
+          this.tasaOficial.set(val);
+          if (this.tasaCompra() === 50.00 || this.tasaCompra() <= 0) {
+            this.tasaCompra.set(val);
+          }
         }
-      }
-    });
+      });
 
     this.loadMetodosPagoDb();
     this.loadInsumos();
@@ -494,7 +501,7 @@ export class ComprasComponent implements OnInit {
     this.inventoryService.getProveedores(query).subscribe({
       next: (res) => {
         this.proveedoresList.set(res || []);
-        this.filteredProveedores.set(res || []);
+        this.filteredProveedores.set((res || []).slice(0, 25));
       },
       error: (err) => console.error('Error al cargar proveedores', err)
     });
@@ -504,16 +511,33 @@ export class ComprasComponent implements OnInit {
     this.proveedorSearchTerm.set(val);
     const term = val.trim().toLowerCase();
     if (term) {
-      this.filteredProveedores.set(
-        this.proveedoresList().filter(p => 
-          p.razonSocial.toLowerCase().includes(term) ||
-          p.rif.toLowerCase().includes(term)
-        )
+      const matches = this.proveedoresList().filter(p => 
+        p.razonSocial.toLowerCase().includes(term) ||
+        p.rif.toLowerCase().includes(term)
       );
+      this.filteredProveedores.set(matches.slice(0, 25));
     } else {
-      this.filteredProveedores.set(this.proveedoresList());
+      this.filteredProveedores.set(this.proveedoresList().slice(0, 25));
     }
     this.showProveedorDropdown.set(true);
+  }
+
+  public openProveedorDropdown(): void {
+    const term = this.proveedorSearchTerm().trim().toLowerCase();
+    if (term) {
+      const matches = this.proveedoresList().filter(p => 
+        p.razonSocial.toLowerCase().includes(term) ||
+        p.rif.toLowerCase().includes(term)
+      );
+      this.filteredProveedores.set(matches.slice(0, 25));
+    } else {
+      this.filteredProveedores.set(this.proveedoresList().slice(0, 25));
+    }
+    this.showProveedorDropdown.set(true);
+  }
+
+  public closeProveedorDropdown(): void {
+    this.showProveedorDropdown.set(false);
   }
 
   selectProveedor(prov: Proveedor) {
@@ -540,10 +564,12 @@ export class ComprasComponent implements OnInit {
     this.newProveedorDireccion.set('');
     this.newProveedorTelefono.set('');
     this.newProveedorRetencionIva.set(75.00);
+    this.newProveedorErrorMessage.set(null);
     this.showNewProveedorModal.set(true);
   }
 
   closeNewProveedorModal() {
+    this.newProveedorErrorMessage.set(null);
     this.showNewProveedorModal.set(false);
   }
 
@@ -552,14 +578,15 @@ export class ComprasComponent implements OnInit {
     const razonSocial = this.newProveedorRazonSocial().trim();
 
     if (!rif) {
-      this.showError('El RIF del proveedor es requerido.');
+      this.newProveedorErrorMessage.set('El RIF del proveedor es requerido.');
       return;
     }
     if (!razonSocial) {
-      this.showError('La Razón Social del proveedor es requerida.');
+      this.newProveedorErrorMessage.set('La Razón Social del proveedor es requerida.');
       return;
     }
 
+    this.newProveedorErrorMessage.set(null);
     this.isSavingProveedor.set(true);
     this.inventoryService.createProveedor({
       rif,
@@ -577,7 +604,7 @@ export class ComprasComponent implements OnInit {
       },
       error: (err) => {
         this.isSavingProveedor.set(false);
-        this.showError(err.error?.message || 'Error al guardar el nuevo proveedor.');
+        this.newProveedorErrorMessage.set(err.error?.message || 'Error al guardar el nuevo proveedor.');
       }
     });
   }
@@ -647,14 +674,26 @@ export class ComprasComponent implements OnInit {
     this.purchaseSearchTerm.set(val);
     const term = val.trim().toLowerCase();
     if (term.length >= 1) {
-      this.filteredInsumos.set(
-        this.insumos().filter(i => 
-          i.nombre.toLowerCase().includes(term) || 
-          i.codigo.toLowerCase().includes(term) ||
-          (i.principiosActivos?.some(pa => (pa.nombre || '').toLowerCase().includes(term)))
-        )
+      const matches = this.insumos().filter(i => 
+        i.nombre.toLowerCase().includes(term) || 
+        i.codigo.toLowerCase().includes(term) ||
+        (i.principiosActivos?.some(pa => (pa.nombre || '').toLowerCase().includes(term)))
       );
+      this.totalCoincidentesInsumos.set(matches.length);
+      this.filteredInsumos.set(matches.slice(0, 25));
     } else {
+      this.totalCoincidentesInsumos.set(0);
+      this.filteredInsumos.set([]);
+    }
+  }
+
+  @HostListener('document:click', ['$event'])
+  onDocumentClick(event: MouseEvent): void {
+    const target = event.target as HTMLElement;
+    if (this.showProveedorDropdown() && !target.closest('#proveedorSearchContainer')) {
+      this.closeProveedorDropdown();
+    }
+    if (this.filteredInsumos().length > 0 && !target.closest('#insumoSearchContainer')) {
       this.filteredInsumos.set([]);
     }
   }

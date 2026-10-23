@@ -51,6 +51,7 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
                 await NormalizeAuditLogsAsync();
                 await SeedCategoriasInsumoAsync();
                 await ConsolidarCuentasPorCobrarDuplicadasAsync();
+                await EnsureQuirofanosBaseAsync();
                 // Invoca aquí solo los seeds que NO tengas en HasData()
 
                 _logger.LogInformation("Base de datos inicializada correctamente.");
@@ -640,6 +641,51 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
             catch (Exception ex)
             {
                 _logger.LogWarning(ex, "Aviso durante EnsureColumnModifiedAsync para {TableName}.{ColumnName}", tableName, columnName);
+            }
+        }
+
+        private async Task EnsureQuirofanosBaseAsync()
+        {
+            try
+            {
+                var cirugiaSede = await _context.Sedes
+                    .FirstOrDefaultAsync(s => s.Id == SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.SedeId_Cirugia);
+
+                if (cirugiaSede == null)
+                {
+                    cirugiaSede = new Sede("SEDE-CIRUGIA", "Quirófano / Pabellón Central", esPrincipal: false, SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.SedeId_Cirugia);
+                    _context.Sedes.Add(cirugiaSede);
+                    await _context.SaveChangesAsync();
+                }
+
+                var qxExistente = await _context.AreasClinicas
+                    .AnyAsync(a => a.SedeId == SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.SedeId_Cirugia && a.Activo);
+
+                if (!qxExistente)
+                {
+                    var qx1 = new AreaClinica(
+                        SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.SedeId_Cirugia,
+                        "QX-1",
+                        "Quirófano 1 (Cirugía Mayor)",
+                        esAreaAdmision: false,
+                        id: SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.AreaId_Cirugia,
+                        clasificacionId: SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.ClasificacionId_Quirofano);
+
+                    var qx2 = new AreaClinica(
+                        SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.SedeId_Cirugia,
+                        "QX-2",
+                        "Quirófano 2 (Cirugía Ambulatoria)",
+                        esAreaAdmision: false,
+                        clasificacionId: SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.ClasificacionId_Quirofano);
+
+                    _context.AreasClinicas.AddRange(qx1, qx2);
+                    await _context.SaveChangesAsync();
+                    _logger.LogInformation("Garantizadas áreas clínicas base de Quirófano en Sede Cirugía.");
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Aviso al asegurar quirófanos base en SystemDbInitializer.");
             }
         }
     }

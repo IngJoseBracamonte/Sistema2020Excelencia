@@ -696,15 +696,52 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
     return this.pagos().reduce((accSum, p) => accSum + p.equivalenteAbonadoBase, 0);
   });
 
+  public totalPagadoPrevio = computed(() => this.selectedAccount()?.totalPagado || 0);
+
   public totalAPagarPaciente = computed(() => {
     const total = this.totalGeneral();
     const cob = this.coberturaSeguro();
     const neto = Math.max(0, total - cob);
-    const acc = this.selectedAccount();
-    const pagadoPrevio = acc?.totalPagado || 0;
+    const pagadoPrevio = this.totalPagadoPrevio();
     const abonosLocales = this.totalPagadoLocal();
-    return Math.max(0, neto - pagadoPrevio - abonosLocales);
+    const restante = neto - pagadoPrevio - abonosLocales;
+    return restante <= 0.005 ? 0 : Math.round(restante * 100) / 100;
   });
+
+  // Pago en edición: moneda del método, equivalente USD y proyección del restante
+  public esMetodoNuevoPagoEnBs = computed(() => this.esMetodoEnBs(this.nuevoPagoMetodo()));
+
+  public simboloMonedaNuevoPago = computed(() => this.esMetodoNuevoPagoEnBs() ? 'Bs.' : '$');
+
+  public equivalenteUsdNuevoPago = computed(() =>
+    this.convertirMontoAUsd(this.nuevoPagoMontoMoneda(), this.esMetodoNuevoPagoEnBs()));
+
+  public restanteTrasNuevoPago = computed(() => {
+    const diff = this.totalAPagarPaciente() - this.equivalenteUsdNuevoPago();
+    return diff <= 0.005 ? 0 : Math.round(diff * 100) / 100;
+  });
+
+  public restanteEnMonedaNuevoPago = computed(() => {
+    const restanteUsd = this.totalAPagarPaciente();
+    return this.esMetodoNuevoPagoEnBs()
+      ? Math.round(restanteUsd * this.tasaCambioDia() * 100) / 100
+      : restanteUsd;
+  });
+
+  public esMetodoEnBs(nombreMetodo: string): boolean {
+    const metodoInfo = this.metodosPagoDb().find((m: any) => (m.nombre || m.valor) === nombreMetodo);
+    return metodoInfo?.grupoMoneda === 2 || metodoInfo?.monedaCodigo === 'VES' || metodoInfo?.moneda === 'VES' || metodoInfo?.esUSD === false || metodoInfo?.isUSD === false;
+  }
+
+  public esPagoEnBs(pago: DetallePagoDto): boolean {
+    return this.esMetodoEnBs(pago.metodoPago);
+  }
+
+  private convertirMontoAUsd(monto: number, esBs: boolean): number {
+    if (!esBs) return monto;
+    const tasa = this.tasaCambioDia();
+    return tasa > 0 ? Math.round(monto / tasa * 100) / 100 : 0;
+  }
 
   // Calculate Estancia Days
   public diasEstancia = computed(() => {
@@ -775,21 +812,20 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
     this.multiSedeService.getSedes().subscribe({
       next: (sedes) => {
         this.sedes.set(sedes || []);
-        const sedesOperativas = sedes
-          .filter(s => s.activo && !s.esPrincipal && s.id !== '00000000-0000-0000-0000-000000000001')
-          .map(s => ({
-            id: s.id,
-            nombre: s.nombre,
-            codigo: s.codigo,
-            activo: s.activo
-          }));
+      },
+      error: (err) => console.error('[CIERRE-CUENTA] Error al cargar sedes:', err)
+    });
 
-        this.areasClinicas.set(sedesOperativas as AreaClinica[]);
+    // 5.2 Cargar Áreas Clínicas reales de la Base de Datos
+    this.multiSedeService.getAreasClinicas().subscribe({
+      next: (areas) => {
+        const activas = (areas || []).filter(a => a.activo !== false);
+        this.areasClinicas.set(activas);
         if (this.selectedAccount()) {
           this.autoSelectAreaClinicaForAccount(this.selectedAccount());
         }
       },
-      error: (err) => console.error('[CIERRE-CUENTA] Error al cargar sedes:', err)
+      error: (err) => console.error('[CIERRE-CUENTA] Error al cargar áreas clínicas:', err)
     });
 
     // 6. Cargar áreas clínicas (camas)
@@ -932,7 +968,7 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
 
       if (matched) {
         this.selectedAreaClinicaId.set(matched.id);
-        this.loadCatalogForSede(matched.id, this.soloConStock());
+        this.loadCatalogForSede(matched.sedeId || matched.id, this.soloConStock());
         return;
       }
     }
@@ -940,7 +976,7 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
     // Fallback por defecto si no hay coincidencia
     if (areas.length > 0) {
       this.selectedAreaClinicaId.set(areas[0].id);
-      this.loadCatalogForSede(areas[0].id, this.soloConStock());
+      this.loadCatalogForSede(areas[0].sedeId || areas[0].id, this.soloConStock());
     }
   }
 
@@ -1014,6 +1050,7 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
 
   // Métodos de Traslado y Ubicación de Paciente
   public abrirModalTraslado(): void {
+    this.loadCamasDisponibles();
     this.showTrasladoModal.set(true);
   }
 
@@ -1115,14 +1152,15 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
   }
 
   // Payments Management
+  public onMontoNuevoPagoChange(valor: string | number | null): void {
+    this.nuevoPagoMontoMoneda.set(this.parseNumeric(valor, 0));
+  }
+
   public agregarPago() {
+    const esBs = this.esMetodoNuevoPagoEnBs();
     let monto = this.nuevoPagoMontoMoneda();
     if (monto <= 0) {
-      const metodoInfo = this.metodosPagoDb().find((m: any) => (m.nombre || m.valor) === this.nuevoPagoMetodo());
-      const esBs = metodoInfo?.grupoMoneda === 2 || metodoInfo?.moneda === 'VES';
-      const tasa = this.tasaCambioDia();
-      const restanteUsd = this.totalAPagarPaciente();
-      monto = esBs ? Math.round(restanteUsd * tasa * 100) / 100 : restanteUsd;
+      monto = this.restanteEnMonedaNuevoPago();
     }
 
     if (monto <= 0) {
@@ -1130,10 +1168,7 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
       return;
     }
 
-    const metodoInfo = this.metodosPagoDb().find((m: any) => (m.nombre || m.valor) === this.nuevoPagoMetodo());
-    const esBs = metodoInfo?.grupoMoneda === 2 || metodoInfo?.moneda === 'VES';
-    const tasa = this.tasaCambioDia();
-    const equiv = esBs ? Math.round(monto / tasa * 100) / 100 : monto;
+    const equiv = this.convertirMontoAUsd(monto, esBs);
 
     const nuevoPago: DetallePagoDto = {
       metodoPago: this.nuevoPagoMetodo(),
@@ -1388,7 +1423,7 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
     const saldoPendiente = this.totalAPagarPaciente();
     const hayPagos = finalPayments.length > 0;
     const forceCloseWithAR = this.cerrarConSaldoPendiente();
-    const mantenerAbierta = saldoPendiente > 0.01 && !forceCloseWithAR;
+    const mantenerAbierta = saldoPendiente > 0.005 && !forceCloseWithAR;
 
     if (!hayPagos && mantenerAbierta) {
       this.errorMessage.set('Debe ingresar al menos un pago / abono para registrar la transacción en caja.');

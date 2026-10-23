@@ -134,7 +134,10 @@
                             Monto ($)</th>
                         <th
                             class="px-6 py-4 text-[9px] font-black text-slate-500 uppercase tracking-[0.2em] text-right">
-                            Saldo ($)</th>
+                            Abonado ($)</th>
+                        <th
+                            class="px-6 py-4 text-[9px] font-black text-slate-500 uppercase tracking-[0.2em] text-right">
+                            Por Cobrar ($)</th>
                         <th
                             class="px-6 py-4 text-[9px] font-black text-slate-500 uppercase tracking-[0.2em] text-center">
                             Acción</th>
@@ -143,7 +146,7 @@
                 <tbody class="divide-y divide-white/5">
                     <!-- Loading State -->
                     <tr *ngIf="isLoading()" class="bg-transparent">
-                        <td colspan="6" class="px-6 py-16 text-center opacity-40">
+                        <td colspan="7" class="px-6 py-16 text-center opacity-40">
                             <lucide-icon [name]="icons.RefreshCcw"
                                 class="w-8 h-8 animate-spin text-rose-500 mx-auto mb-4"></lucide-icon>
                             <p class="text-[9px] font-black uppercase tracking-[0.3em] text-slate-500">Sincronizando
@@ -153,7 +156,7 @@
 
                     <!-- Empty State -->
                     <tr *ngIf="!isLoading() && receivables().length === 0" class="bg-transparent">
-                        <td colspan="6" class="px-6 py-16 text-center opacity-40">
+                        <td colspan="7" class="px-6 py-16 text-center opacity-40">
                             <lucide-icon [name]="icons.Info" class="w-8 h-8 text-slate-500 mx-auto mb-4"></lucide-icon>
                             <p class="text-[9px] font-black uppercase tracking-[0.3em] text-slate-500">No hay registros
                                 bajo este filtro</p>
@@ -198,6 +201,10 @@
                             <td class="px-6 py-4 text-right">
                                 <span class="text-xs font-bold text-white/70 font-mono tracking-tighter opacity-80">$ {{
                                     ar.montoTotal | number:'1.2-2' }}</span>
+                            </td>
+                            <td class="px-6 py-4 text-right">
+                                <span class="text-xs font-bold text-emerald-400/70 font-mono tracking-tighter">$ {{
+                                    montoAbonado(ar) | number:'1.2-2' }}</span>
                             </td>
                             <td class="px-6 py-4 text-right">
                                 <span class="text-sm font-black font-mono tracking-tighter"
@@ -255,7 +262,7 @@
                         <!-- Accordion Detail: Historial de Pagos -->
                         <tr *ngIf="isExpanded(ar.id)"
                             class="bg-[#0b1120]/50 border-x-2 border-rose-500/10 animate-fade-in">
-                            <td colspan="6" class="px-12 py-8">
+                            <td colspan="7" class="px-12 py-8">
                                 <div class="max-w-4xl">
                                     <div class="flex items-center justify-between mb-6">
                                         <h5
@@ -438,7 +445,7 @@
                                         class="text-[10px] font-black text-white font-mono uppercase tracking-tighter">$
                                         {{ p.amount | number:'1.2-2' }}</span>
                                     <span
-                                        *ngIf="p.method.includes('BS') || p.method.includes('Movil') || p.method.includes('Transferencia') || p.method === 'Punto'"
+                                        *ngIf="isPaymentBs(p.method)"
                                         class="text-[8px] font-bold text-amber-500 font-mono italic whitespace-nowrap">(Bs.
                                         {{ p.amountMoneda | number:'1.2-2' }})</span>
                                 </div>

@@ -45,26 +45,53 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 .Where(c => c.EstadoId == EstadoCuentaConstants.AbiertaId && (c.AreaClinicaId != null || c.CamaRetenidaId != null))
                 .ToListAsync(cancellationToken);
 
+            // 2.1 Obtener órdenes de cirugía activas (EnEspera o EnCirugia/EnProceso)
+            var ordenesCirugiaActivas = _context.OrdenesCirugia != null
+                ? await _context.OrdenesCirugia
+                    .Include(o => o.Paciente)
+                    .Include(o => o.Medico)
+                    .AsSplitQuery()
+                    .Where(o => o.Estado == EstadoCirugiaConstants.EnEspera ||
+                                o.Estado == EstadoCirugiaConstants.EnCirugia ||
+                                o.Estado == "EnProceso")
+                    .ToListAsync(cancellationToken)
+                : new List<OrdenCirugia>();
+
             var result = new List<CamaMonitoreoDto>();
             int currentVersion = GlobalStateVersion.Current;
+            bool requiereGuardarReconciliacion = false;
 
             foreach (var cama in camas)
             {
                 // Buscar si la cama está ocupada o retenida por una cuenta abierta
                 var cuentaAsociada = cuentasAbiertas.FirstOrDefault(c => c.AreaClinicaId == cama.Id || c.CamaRetenidaId == cama.Id);
 
+                // Buscar si es un quirófano ocupado por una orden de cirugía activa
+                var ordenActiva = ordenesCirugiaActivas.FirstOrDefault(o => o.AreaClinicaId == cama.Id || 
+                    (!string.IsNullOrWhiteSpace(o.SalaQuirofano) && (o.SalaQuirofano.Equals(cama.Nombre, StringComparison.OrdinalIgnoreCase) || o.SalaQuirofano.Equals(cama.Codigo, StringComparison.OrdinalIgnoreCase))));
+
                 string estadoCama = "Disponible";
                 if (cuentaAsociada != null)
                 {
                     estadoCama = cuentaAsociada.CamaRetenidaId == cama.Id ? "RetencionQuirurgica" : "Ocupada";
                 }
-                else if (cama.Estado == EstadoUbicacion.Ocupada)
+                else if (ordenActiva != null)
                 {
                     estadoCama = "Ocupada";
                 }
                 else if (cama.Estado == EstadoUbicacion.RetencionQuirurgica)
                 {
                     estadoCama = "RetencionQuirurgica";
+                }
+                else
+                {
+                    // Reconciliación defensiva de estado: Si no hay cuenta abierta ni orden activa ocupando la cama o quirófano, está disponible
+                    if (cama.Estado == EstadoUbicacion.Ocupada)
+                    {
+                        cama.Liberar();
+                        requiereGuardarReconciliacion = true;
+                    }
+                    estadoCama = "Disponible";
                 }
 
                 var dto = new CamaMonitoreoDto
@@ -140,8 +167,25 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                         }).ToList();
                     }
                 }
+                else if (ordenActiva != null)
+                {
+                    dto.PacienteId = ordenActiva.PacienteId;
+                    dto.PacienteNombre = ordenActiva.Paciente != null 
+                        ? ordenActiva.Paciente.NombreCorto 
+                        : "Paciente en Cirugía";
+                    dto.PacienteCedula = ordenActiva.Paciente?.CedulaPasaporte;
+                    dto.FechaIngreso = ordenActiva.FechaHoraProgramada;
+                    dto.CuentaId = ordenActiva.CuentaServicioId;
+                    dto.MedicoId = ordenActiva.MedicoId;
+                    dto.MedicoNombre = ordenActiva.Medico?.Nombre;
+                }
 
                 result.Add(dto);
+            }
+
+            if (requiereGuardarReconciliacion)
+            {
+                await _context.SaveChangesAsync(cancellationToken);
             }
 
             return result;

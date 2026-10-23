@@ -1,4 +1,4 @@
-﻿import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { signal } from '@angular/core';
 import { ReceivablesComponent } from './receivables.component';
@@ -247,5 +247,53 @@ describe('ReceivablesComponent', () => {
     component.ngOnDestroy();
 
     expect(unsubSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('debe calcular el monto abonado como total menos saldo pendiente (800 total, 100 saldo => 700)', () => {
+    const ar = { ...mockAR, montoTotal: 800, saldoPendiente: 100 };
+    expect(component.montoAbonado(ar)).toBe(700);
+  });
+
+  it('debe retornar 0 de abonado cuando no se ha pagado nada y nunca un valor negativo', () => {
+    expect(component.montoAbonado(mockAR)).toBe(0);
+    expect(component.montoAbonado({ ...mockAR, montoTotal: 100, saldoPendiente: 150 })).toBe(0);
+  });
+
+  it('debe saldar el saldo restante a 0 USD cuando la diferencia es menor o igual a 0.005 USD (ej. 0.001 USD)', () => {
+    component.abrirCobro(mockAR); // Deuda inicial 522.00 USD
+
+    // Pago de 521.999 USD (falta 0.001 USD)
+    component.payments.set([{
+      method: 'Efectivo USD',
+      amount: 521.999,
+      amountMoneda: 521.999,
+      tasaAplicada: 1,
+      reference: 'PAGO-TOLERANCIA'
+    }]);
+
+    // Assert: por Regla 16, la deuda residual debe saldarse a 0 USD
+    expect(component.remainingBalanceUSD()).toBe(0);
+    expect(component.requiresChange()).toBeFalse();
+  });
+
+  it('debe sugerir automáticamente el monto restante en la moneda seleccionada al cambiar de método en onMethodChange', () => {
+    component.abrirCobro(mockAR); // Deuda 522 USD, tasa 852.41
+    expect(component.remainingBalanceUSD()).toBe(522.00);
+
+    // Cambiar a método en Bs (Pago Móvil)
+    component.onMethodChange('Pago Móvil');
+
+    expect(component.pmSelected()).toBe('Pago Móvil');
+    expect(component.amSelected()).toBeCloseTo(522.00 * 852.41, 1);
+
+    // Cambiar de nuevo a USD
+    component.onMethodChange('Efectivo USD');
+    expect(component.pmSelected()).toBe('Efectivo USD');
+    expect(component.amSelected()).toBe(522.00);
+  });
+
+  it('debe identificar si un método es en Bs. según el catálogo relacional de la BD', () => {
+    expect(component.isPaymentBs('Pago Móvil')).toBeTrue();
+    expect(component.isPaymentBs('Efectivo USD')).toBeFalse();
   });
 });

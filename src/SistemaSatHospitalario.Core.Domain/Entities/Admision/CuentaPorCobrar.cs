@@ -12,7 +12,16 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
         public decimal MontoPagadoBase { get; private set; }
 
         // ✅ Propiedad calculada dinámica (Ignorada automáticamente en persistencia)
-        public decimal SaldoPendienteBase => Math.Max(0m, MontoTotalBase - MontoPagadoBase);
+        // Regla 16: Tolerancia <= 0.005 USD (ej. 0.001) para considerar saldada la cuenta sin deudas fantasmas
+        public decimal SaldoPendienteBase
+        {
+            get
+            {
+                if (Estado == EstadoConstants.Cobrada) return 0m;
+                var saldo = MontoTotalBase - MontoPagadoBase;
+                return saldo <= 0.005m ? 0m : saldo;
+            }
+        }
 
         public DateTime FechaCreacion { get; private set; }
         public string Estado { get; private set; } // Pendiente, Parcial, Pagada / Cobrada
@@ -47,9 +56,16 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
             CuentaServicioId = cuentaId;
             PacienteId = pacienteId;
             MontoTotalBase = total;
-            MontoPagadoBase = pagado;
+            if (total > 0 && pagado >= (total - 0.005m))
+            {
+                MontoPagadoBase = total;
+            }
+            else
+            {
+                MontoPagadoBase = pagado;
+            }
             FechaCreacion = DateTime.UtcNow;
-            _currentState = CuentaPorCobrarStateFactory.GetState(null, total, pagado);
+            _currentState = CuentaPorCobrarStateFactory.GetState(null, MontoTotalBase, MontoPagadoBase);
             Estado = _currentState.NombreEstado;
             IsAudited = false;
         }
@@ -125,18 +141,22 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
         public void SincronizarMontos(decimal nuevoTotal, decimal nuevoMontoPagado)
         {
             MontoTotalBase = nuevoTotal;
-            MontoPagadoBase = nuevoMontoPagado;
-            if (MontoPagadoBase >= (MontoTotalBase - 0.005m) && MontoTotalBase > 0)
+            if (nuevoTotal > 0 && nuevoMontoPagado >= (nuevoTotal - 0.005m))
             {
+                MontoPagadoBase = nuevoTotal;
                 SetEstadoInternal(EstadoConstants.Cobrada, new CobradaARState());
-            }
-            else if (MontoPagadoBase > 0)
-            {
-                SetEstadoInternal(EstadoConstants.Parcial, new ParcialARState());
             }
             else
             {
-                SetEstadoInternal(EstadoConstants.Pendiente, new PendienteARState());
+                MontoPagadoBase = nuevoMontoPagado;
+                if (MontoPagadoBase > 0)
+                {
+                    SetEstadoInternal(EstadoConstants.Parcial, new ParcialARState());
+                }
+                else
+                {
+                    SetEstadoInternal(EstadoConstants.Pendiente, new PendienteARState());
+                }
             }
         }
     }

@@ -180,6 +180,58 @@ describe('TrasladosDestinoComponent - Relación 1:N y Exclusión de Área Actual
     expect(component.montoTrasladoInput()).toBe(450);
   });
 
+  it('debe hacer fallback a areasClinicas activas cuando camasDisponibles no contiene quirófanos para el área de Cirugía', () => {
+    component.selectedAccount = {
+      cuentaId: 'cuenta-100',
+      tipoIngreso: 'Emergencia',
+      subAreaClinica: 'Área de Emergencia',
+      areaClinicaId: 'cama-emg-01'
+    };
+    // Simular que camasDisponibles solo tiene camas de Emergencia y Hosp, sin quirófanos
+    component.camasDisponibles = mockCamasDisponibles.filter(c => c.sedeId !== 'sede-cirugia-5');
+    // Pero areasClinicas sí tiene quirófanos registrados en el catálogo
+    component.areasClinicas = [
+      {
+        id: 'qx-area-fallback-1',
+        codigo: 'QX-MAYOR',
+        nombre: 'Quirófano Central 1',
+        sedeId: 'sede-cirugia-5',
+        sedeNombre: 'Área de Cirugía y Quirófano',
+        activo: true
+      } as any
+    ];
+    fixture.detectChanges();
+
+    // Selecciona Cirugía (sede-cirugia-5)
+    component.onAreaDestinoChange('sede-cirugia-5');
+    fixture.detectChanges();
+
+    const quirofanos = component.filteredCamas();
+    expect(quirofanos).toHaveSize(1);
+    expect(quirofanos[0].camaId || quirofanos[0].id).toBe('qx-area-fallback-1');
+    expect(quirofanos[0].nombre).toBe('Quirófano Central 1');
+  });
+
+  it('debe cargar camas disponibles autónomamente en ngOnInit si camasDisponibles está vacío', () => {
+    component.camasDisponibles = [];
+    component.ngOnInit();
+
+    const req = httpMock.expectOne(`${component['environment'].apiUrl}/api/AreaClinica/monitoreo`);
+    expect(req.request.method).toBe('GET');
+    req.flush([
+      {
+        camaId: 'cama-qf-auto-1',
+        codigo: 'QX-AUTO',
+        nombre: 'Quirófano Autónomo',
+        sedeId: 'sede-cirugia-5',
+        sedeNombre: 'Área de Cirugía y Quirófano',
+        estado: 'Disponible'
+      }
+    ]);
+
+    expect(component.camasDisponiblesList().length).toBeGreaterThan(0);
+  });
+
   it('debe emitir error si se intenta trasladar sin seleccionar una cama destino', () => {
     spyOn(component.actionErrorMessage, 'emit');
     spyOn(component.errorOcurrido, 'emit');

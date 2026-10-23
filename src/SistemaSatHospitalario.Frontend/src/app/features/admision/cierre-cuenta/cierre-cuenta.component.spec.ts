@@ -443,6 +443,107 @@ describe('CierreCuentaComponent', () => {
       expect((component as any).abrirCuentaParaPaciente).toHaveBeenCalledWith('paciente-456');
     });
   });
+
+  describe('Abonos multidivisa (USD + Bs) con restante reactivo', () => {
+    beforeEach(() => {
+      component.metodosPagoDb.set([
+        { nombre: 'Efectivo Dólar ($)', valor: 'Efectivo Dólar ($)', grupoMoneda: 1 },
+        { nombre: 'Pago Móvil', valor: 'Pago Móvil', grupoMoneda: 2 }
+      ]);
+      component.selectAccount(mockAccounts[0]);
+    });
+
+    it('debe identificar la moneda del método seleccionado y su símbolo', () => {
+      component.nuevoPagoMetodo.set('Pago Móvil');
+      expect(component.esMetodoNuevoPagoEnBs()).toBeTrue();
+      expect(component.simboloMonedaNuevoPago()).toBe('Bs.');
+
+      component.nuevoPagoMetodo.set('Efectivo Dólar ($)');
+      expect(component.esMetodoNuevoPagoEnBs()).toBeFalse();
+      expect(component.simboloMonedaNuevoPago()).toBe('$');
+    });
+
+    it('debe calcular el equivalente en USD del monto ingresado en Bs con la tasa del día', () => {
+      component.nuevoPagoMetodo.set('Pago Móvil');
+      component.nuevoPagoMontoMoneda.set(3650); // 3650 Bs / 36.5 = 100 USD
+
+      expect(component.equivalenteUsdNuevoPago()).toBe(100);
+    });
+
+    it('debe mantener el equivalente igual al monto cuando el método es en dólares', () => {
+      component.nuevoPagoMetodo.set('Efectivo Dólar ($)');
+      component.nuevoPagoMontoMoneda.set(550);
+
+      expect(component.equivalenteUsdNuevoPago()).toBe(550);
+    });
+
+    it('debe descontar correctamente un pago mixto (550 USD + Bs) del total a pagar', () => {
+      component.nuevoPagoMetodo.set('Efectivo Dólar ($)');
+      component.nuevoPagoMontoMoneda.set(550);
+      component.agregarPago();
+
+      component.nuevoPagoMetodo.set('Pago Móvil');
+      component.nuevoPagoMontoMoneda.set(3650);
+      component.agregarPago();
+
+      expect(component.pagos()).toHaveSize(2);
+      expect(component.totalPagadoLocal()).toBe(650);
+      expect(component.totalAPagarPaciente()).toBe(350);
+    });
+
+    it('debe proyectar el restante tras el pago en edición antes de agregarlo', () => {
+      component.nuevoPagoMetodo.set('Efectivo Dólar ($)');
+      component.nuevoPagoMontoMoneda.set(550);
+      component.agregarPago();
+
+      component.nuevoPagoMetodo.set('Pago Móvil');
+      component.nuevoPagoMontoMoneda.set(3650);
+
+      expect(component.restanteTrasNuevoPago()).toBe(350);
+    });
+
+    it('debe sugerir el restante en la moneda del método (Bs = USD * tasa)', () => {
+      component.nuevoPagoMetodo.set('Pago Móvil');
+      expect(component.restanteEnMonedaNuevoPago()).toBe(36500);
+
+      component.nuevoPagoMetodo.set('Efectivo Dólar ($)');
+      expect(component.restanteEnMonedaNuevoPago()).toBe(1000);
+    });
+
+    it('debe aceptar coma o punto como separador decimal al digitar el monto', () => {
+      component.onMontoNuevoPagoChange('12,5');
+      expect(component.nuevoPagoMontoMoneda()).toBe(12.5);
+
+      component.onMontoNuevoPagoChange('7.25');
+      expect(component.nuevoPagoMontoMoneda()).toBe(7.25);
+
+      component.onMontoNuevoPagoChange('abc');
+      expect(component.nuevoPagoMontoMoneda()).toBe(0);
+    });
+
+    it('debe identificar si un pago ya agregado fue registrado en Bs para mostrar su equivalente', () => {
+      expect(component.esPagoEnBs({ metodoPago: 'Pago Móvil', referenciaBancaria: '', montoAbonadoMoneda: 3650, equivalenteAbonadoBase: 100 })).toBeTrue();
+      expect(component.esPagoEnBs({ metodoPago: 'Efectivo Dólar ($)', referenciaBancaria: '', montoAbonadoMoneda: 50, equivalenteAbonadoBase: 50 })).toBeFalse();
+    });
+
+    it('debe exponer el pagado previo de la cuenta para el desglose', () => {
+      component.selectAccount({ ...mockAccounts[0], totalPagado: 300 });
+      expect(component.totalPagadoPrevio()).toBe(300);
+      expect(component.totalAPagarPaciente()).toBe(700);
+    });
+
+    it('debe saldar la cuenta (totalAPagarPaciente = 0) cuando el saldo restante es <= 0.005 USD (ej. 0.001 USD residual)', () => {
+      component.selectAccount({ ...mockAccounts[0], totalPagado: 999.999 });
+      expect(component.totalAPagarPaciente()).toBe(0);
+    });
+
+    it('debe proyectar restanteTrasNuevoPago = 0 cuando el nuevo pago deja un residuo <= 0.005 USD', () => {
+      component.selectAccount(mockAccounts[0]); // 1000 USD
+      component.nuevoPagoMetodo.set('Efectivo Dólar ($)');
+      component.nuevoPagoMontoMoneda.set(999.998); // deja 0.002 USD residual
+      expect(component.restanteTrasNuevoPago()).toBe(0);
+    });
+  });
 });
 
 

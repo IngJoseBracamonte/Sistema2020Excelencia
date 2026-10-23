@@ -47,7 +47,7 @@
         <!-- Datos del Proveedor & Factura de Origen -->
       <div class="space-y-3 p-4 bg-black/30 border border-white/5 rounded-2xl">
         <!-- Proveedor (Arriba, ancho completo) -->
-        <div class="relative">
+        <div class="relative" id="proveedorSearchContainer">
           <div class="flex items-center justify-between mb-1.5">
             <span class="text-[9px] font-black uppercase tracking-wider text-emerald-400 flex items-center gap-1">
               <lucide-icon [name]="icons.Building2" class="w-3 h-3 text-emerald-400"></lucide-icon>
@@ -68,7 +68,7 @@
               type="text"
               [ngModel]="proveedorSearchTerm()"
               (ngModelChange)="onProveedorSearchChange($event)"
-              (focus)="showProveedorDropdown.set(true)"
+              (focus)="openProveedorDropdown()"
               placeholder="Buscar por RIF o Razón Social..."
               class="w-full bg-black/40 border border-white/10 rounded-xl px-3 py-2 pr-8 text-xs text-white uppercase placeholder-slate-500 focus:outline-none focus:border-emerald-500/50"
             />
@@ -95,6 +95,9 @@
               </div>
               <lucide-icon [name]="icons.Check" *ngIf="selectedProveedor()?.id === p.id" class="w-4 h-4 text-emerald-400"></lucide-icon>
             </div>
+            <div *ngIf="filteredProveedores().length === 25 && proveedoresList().length > 25" class="p-2 text-center text-[9px] text-slate-400 border-t border-white/5 bg-black/40">
+              Mostrando primeros 25 proveedores. Ingrese más caracteres para filtrar...
+            </div>
           </div>
         </div>
 
@@ -115,7 +118,7 @@
       </div>
 
       <!-- Búsqueda con autocompletado -->
-      <div class="relative space-y-1">
+      <div class="relative space-y-1" id="insumoSearchContainer">
         <span class="text-[10px] font-black uppercase tracking-wider text-slate-400">Buscar Ítem / Insumo</span>
         <div class="relative flex items-center">
           <input aria-label="Ingrese código, nombre o principio activo" 
@@ -162,6 +165,9 @@
                 Stock: {{ item.stockActual }}
               </span>
             </div>
+          </div>
+          <div *ngIf="totalCoincidentesInsumos() > 25" class="p-2 text-center text-[9px] text-cyan-300 font-bold bg-cyan-950/40 border-t border-white/10">
+            Mostrando 25 de {{ totalCoincidentesInsumos() }} insumos coincidentes. Ingrese más caracteres para refinar.
           </div>
         </div>
       </div>
@@ -1038,6 +1044,12 @@
     </div>
 
     <div class="space-y-4">
+      <!-- Alerta Contextual Dentro del Modal (Regla 16) -->
+      <div *ngIf="newProveedorErrorMessage()" class="bg-rose-500/20 border border-rose-500/40 text-rose-300 p-3 rounded-xl flex items-center gap-2 text-xs font-bold animate-fade-in shadow-lg shadow-rose-950/20">
+        <lucide-icon [name]="icons.AlertCircle" class="w-4 h-4 shrink-0 text-rose-400"></lucide-icon>
+        <span>{{ newProveedorErrorMessage() }}</span>
+      </div>
+
       <div>
         <span class="text-[9px] font-black uppercase tracking-wider text-emerald-400 block mb-1">RIF del Proveedor *</span>
         <input aria-label="Ej: J-12345678-9" 

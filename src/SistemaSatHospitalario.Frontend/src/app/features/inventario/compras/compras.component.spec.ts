@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
 import { FormsModule } from '@angular/forms';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { ComprasComponent } from './compras.component';
 import { InventoryService } from '../../../core/services/inventory.service';
 import { CuentasPorPagarService } from '../../../core/services/cuentas-por-pagar.service';
@@ -1046,6 +1046,72 @@ describe('ComprasComponent', () => {
       // 10 u * (10 USD * 0.90) = 90 USD
       expect(component.calculatedTotalCost()).toBe(90.00);
       expect(component.calculatedUnitCost()).toBe(9.00);
+    });
+  });
+
+  describe('Optimizaciones Anti-Bloqueo y Rendimiento UI (Prevención de Freezes sin Logs)', () => {
+    it('debe limitar el autocompletado de insumos a un maximo seguro de 25 renglones', () => {
+      const largeCatalog = Array.from({ length: 100 }, (_, idx) => ({
+        id: `ins-${idx}`,
+        codigo: `MED-${1000 + idx}`,
+        nombre: `Amoxicilina ${idx + 1} mg`,
+        stockActual: 10,
+        unidadMedidaBase: 'UNIDAD',
+        costoUnitarioBaseUSD: 1.0,
+        permiteFraccionamiento: false
+      }));
+      component.insumos.set(largeCatalog);
+
+      component.onSearchChange('amox');
+
+      expect(component.filteredInsumos()).toHaveSize(25);
+      expect(component.totalCoincidentesInsumos()).toBe(100);
+    });
+
+    it('debe limitar el dropdown de proveedores a un maximo seguro de 25 registros', () => {
+      const largeProveedores = Array.from({ length: 60 }, (_, idx) => ({
+        id: `prov-${idx}`,
+        rif: `J-${10000000 + idx}`,
+        razonSocial: `Drogueria Proveedor ${idx + 1} C.A.`,
+        porcentajeRetencionIva: 75
+      }));
+      component.proveedoresList.set(largeProveedores);
+
+      component.onProveedorSearchChange('drog');
+
+      expect(component.filteredProveedores()).toHaveSize(25);
+    });
+
+    it('debe cerrar el dropdown de proveedores al invocar closeProveedorDropdown', () => {
+      component.showProveedorDropdown.set(true);
+      component.closeProveedorDropdown();
+      expect(component.showProveedorDropdown()).toBeFalse();
+    });
+
+    it('debe renderizar y almacenar el mensaje de error dentro del modal de nuevo proveedor (Regla 16)', () => {
+      mockInventoryService.createProveedor.and.returnValue(
+        throwError(() => ({ error: { message: 'El RIF ya se encuentra registrado en el sistema.' } }))
+      );
+
+      component.openNewProveedorModal();
+      component.newProveedorRif.set('J-12345678-0');
+      component.newProveedorRazonSocial.set('PROVEEDOR REPETIDO C.A.');
+
+      component.saveNewProveedor();
+
+      expect(component.newProveedorErrorMessage()).toBe('El RIF ya se encuentra registrado en el sistema.');
+      expect(component.isSavingProveedor()).toBeFalse();
+      expect(component.showNewProveedorModal()).toBeTrue();
+    });
+
+    it('debe limpiar el error contextual del modal de nuevo proveedor al abrirlo o cerrarlo', () => {
+      component.newProveedorErrorMessage.set('Error previo');
+      component.openNewProveedorModal();
+      expect(component.newProveedorErrorMessage()).toBeNull();
+
+      component.newProveedorErrorMessage.set('Otro error');
+      component.closeNewProveedorModal();
+      expect(component.newProveedorErrorMessage()).toBeNull();
     });
   });
 });
