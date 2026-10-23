@@ -30,6 +30,8 @@ namespace SistemaSatHospitalario.Core.Application.DTOs.Admision
     public class PagoDetallePdfDto
     {
         public string MetodoPago { get; set; }
+        public bool EsUSD { get; set; }
+        public string? MonedaSimbolo { get; set; }
         public decimal MontoOriginal { get; set; }
         public decimal EquivalenteBase { get; set; }
         public string Referencia { get; set; }
