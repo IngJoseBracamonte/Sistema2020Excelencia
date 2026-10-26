@@ -60,6 +60,53 @@ namespace SistemaSatHospitalario.UnitTests.Infrastructure
             // Assert
             Assert.Equal(input, resolved);
         }
+
+        [Fact]
+        public void NormalizeMySqlConnectionString_ShouldConfigureKeepaliveAndConnectionIdleTimeout()
+        {
+            // Arrange
+            var raw = "Server=localhost;Port=3306;Database=SatHospitalario;Uid=root;Pwd=pass;";
+
+            // Act
+            var normalized = ConnectionStringHelper.NormalizeMySqlConnectionString(raw, forceLowercase: false);
+            var builder = new MySqlConnector.MySqlConnectionStringBuilder(normalized);
+
+            // Assert
+            Assert.True(builder.Keepalive == 30);
+            Assert.True(builder.ConnectionIdleTimeout == 60);
+        }
+
+        [Fact]
+        public void EnhanceForCloud_ShouldConfigureKeepaliveAndConnectionIdleTimeout()
+        {
+            // Arrange
+            var raw = "Server=mysql-service.aivencloud.com;Port=12345;Database=SatHospitalario;Uid=avnadmin;Pwd=pass;";
+
+            // Act
+            var enhanced = ConnectionStringHelper.EnhanceForCloud(raw);
+            var builder = new MySqlConnector.MySqlConnectionStringBuilder(enhanced);
+
+            // Assert
+            Assert.True(builder.Keepalive == 30);
+            Assert.True(builder.ConnectionIdleTimeout == 60);
+        }
+
+        [Fact]
+        public void ResolveConnectionStringWithAppConfig_ShouldConfigureKeepaliveAndConnectionIdleTimeout_WhenValidStringProvided()
+        {
+            // Arrange
+            var raw = "Server=127.0.0.1;Port=3306;Database=SatHospitalario;Uid=root;Pwd=pass;";
+
+            // Act
+            var resolved = ConnectionStringHelper.ResolveConnectionStringWithAppConfig(raw);
+            var builder = new MySqlConnector.MySqlConnectionStringBuilder(resolved);
+
+            // Assert
+            Assert.True(builder.Keepalive == 30);
+            Assert.True(builder.ConnectionIdleTimeout == 60);
+        }
     }
 }
+
+
 

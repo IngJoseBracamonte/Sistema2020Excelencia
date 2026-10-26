@@ -37,8 +37,39 @@ Análisis forense y diagnóstico integral de los registros de ejecución (Docker
   - Miles de líneas de peticiones `GET /` con intervalo de 30 segundos.
   - Corresponden al **Healthcheck nativo del orquestador Docker** (`HEALTHCHECK --interval=30s --timeout=5s --retries=3 CMD curl -f http://localhost:80/ || exit 1`), confirmando que el contenedor web se mantuvo 100% disponible e ininterrumpido durante toda la noche (7+ horas consecutivas).
 
+### 2.4 Análisis Forense de Excepción de Socket MySQL (`BufferedByteReader.ReadBytesAsync`)
+- **Stack Trace Observado**:
+  ```text
+     at MySqlConnector.Protocol.Serialization.BufferedByteReader+<ReadBytesAsync>d__2.MoveNext()
+     at System.Threading.ExecutionContext.RunInternal(...)
+     at System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1+AsyncStateMachineBox`1...MoveNext(...)
+     at System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction(...)
+     at System.Threading.Tasks.Task.RunContinuations(...)
+     at MySqlConnector.Protocol.Serialization.SocketByteHandler+<DoReadBytesAsync>d__8.MoveNext()
+     at System.Threading.ExecutionContext.RunInternal(...)
+     at System.Threading.Tasks.Sources.ManualResetValueTaskSourceCore`1...SignalCompletion()
+     at System.Net.Sockets.SocketAsyncEventArgs.TransferCompletionCallbackCore(...)
+     at System.Net.Sockets.SocketAsyncEngine.System.Threading.IThreadPoolWorkItem.Execute()
+     at System.Threading.ThreadPoolWorkQueue.Dispatch()
+     at System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()
+  ```
+- **Causa Raíz**:
+  1. **Idle Socket Timeout en Red Docker / MySQL Server**: Las conexiones inactivas que reposan en el connection pool del cliente ADO.NET (`MySqlConnector`) están sujetas a desconexión unilateral por parte del motor MySQL (`wait_timeout`) o por la tabla de seguimiento de conexiones (`conntrack`) del bridge de red de Docker cuando transcurren minutos sin paquetes de datos.
+  2. **Ausencia de TCP Keepalive**: Por defecto en `MySqlConnector`, `Keepalive = 0` (deshabilitado). El kernel de Linux/Windows no envía sondeos TCP periódicos, por lo que el socket se cierra de forma remota sin que el cliente lo advierta hasta que el motor asíncrono de E/S (`SocketAsyncEngine`) recibe un EOF (0 bytes) inesperado en `SocketByteHandler.DoReadBytesAsync`.
+  3. **Conexiones Huérfanas en Workers**: En `LegacyLabMonitoringWorker`, el método `CheckConnectivityAsync` abría explícitamente una conexión con `await connection.OpenAsync(ct)` cada 15 minutos sin ejecutar `connection.CloseAsync()` en un bloque `finally`. Al ser una apertura manual, EF Core no cerraba la conexión al desechar el `scope`, dejando el socket expuesto a envejecimiento y cierre por timeout de MySQL.
+- **Remediación Aplicada**:
+  1. **Políticas Globales de Resiliencia en Connection Strings (`ConnectionStringHelper.ApplyResilienceDefaults`)**:
+     - `builder.Keepalive = 30`: Habilita sondas TCP Keepalive a nivel de socket cada 30 segundos, manteniendo vivos los túneles TCP a través de cortafuegos y el bridge de Docker.
+     - `builder.ConnectionIdleTimeout = 60`: Purga y retira del connection pool local cualquier conexión ociosa a los 60 segundos, renovándola proactivamente antes de que el servidor MySQL o Docker la cierre abruptamente.
+     - `builder.ConnectionReset = true`: Limpia variables de sesión y estado al reutilizar conexiones del pool.
+  2. **Ciclo de Vida Seguro en `LegacyLabMonitoringWorker`**:
+     - Se envuelve la verificación `CheckConnectivityAsync` en un bloque `try ... finally` que invoca `await connection.CloseAsync()`, garantizando que la conexión regrese de inmediato al pool tras el `SELECT 1`.
+  3. **Pruebas Unitarias TDD**:
+     - Se añadieron y validaron pruebas en `ConnectionStringHelperTests` verificando que `NormalizeMySqlConnectionString`, `EnhanceForCloud` y `ResolveConnectionStringWithAppConfig` configuren incondicionalmente `Keepalive = 30` y `ConnectionIdleTimeout = 60`.
+
 ## 3. Matriz de Validación
-1. **Pruebas Unitarias Backend**: 312/312 pruebas superadas con éxito.
+1. **Pruebas Unitarias Backend**: 315/315 pruebas superadas con éxito (9/9 en `ConnectionStringHelperTests`).
 2. **Compilación Release .NET 9**: 0 advertencias, 0 errores.
 3. **Frontend TypeScript (`tsc --noEmit`)**: 0 errores de tipos en componentes, servicios y especificaciones.
-4. **Bundle de Producción Angular (`npm run build`)**: Empaquetado Docker exitoso en 27s.
+4. **Bundle de Producción Angular (`npm run build`)**: Empaquetado Docker exitoso.
+
