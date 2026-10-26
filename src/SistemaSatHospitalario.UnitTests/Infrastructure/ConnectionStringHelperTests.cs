@@ -47,5 +47,19 @@ namespace SistemaSatHospitalario.UnitTests.Infrastructure
             Assert.Contains("Convert Zero Datetime=True", resolved, StringComparison.OrdinalIgnoreCase);
             Assert.Contains("Allow User Variables=True", resolved, StringComparison.OrdinalIgnoreCase);
         }
+
+        [Theory]
+        [InlineData("redis:6379")]
+        [InlineData("localhost:6379,abortConnect=false")]
+        [InlineData("plainstringwithoutequals")]
+        public void ResolveConnectionStringWithAppConfig_ShouldReturnOriginalStringWithoutError_WhenNonMySqlFormatProvided(string input)
+        {
+            // Act
+            var resolved = ConnectionStringHelper.ResolveConnectionStringWithAppConfig(input);
+
+            // Assert
+            Assert.Equal(input, resolved);
+        }
     }
 }
+

@@ -47,7 +47,7 @@ try
         foreach (var cs in connectionStrings.GetChildren())
         {
             var originalValue = cs.Value;
-            if (string.IsNullOrEmpty(originalValue)) continue;
+            if (string.IsNullOrEmpty(originalValue) || cs.Key.Equals("Redis", StringComparison.OrdinalIgnoreCase)) continue;
 
             var resolvedValue = SistemaSatHospitalario.Infrastructure.Common.Helpers.ConnectionStringHelper.ResolveConnectionStringWithAppConfig(originalValue);
             if (originalValue != resolvedValue)
