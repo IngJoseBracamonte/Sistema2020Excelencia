@@ -28,7 +28,9 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
         public async Task<ReciboPdfDto> Handle(GetReciboPdfQuery request, CancellationToken cancellationToken)
         {
             var recibo = await _context.RecibosFactura
-                .Include(r => r.DetallesPago).ThenInclude(dp => dp.MetodoPagoNav)
+                .Include(r => r.DetallesPago)
+                    .ThenInclude(dp => dp.MetodoPagoNav)
+                        .ThenInclude(mp => mp.Moneda)
                 .FirstOrDefaultAsync(r => r.Id == request.ReciboId, cancellationToken);
 
             if (recibo == null) return null;
@@ -60,12 +62,18 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     PrecioUnitario = d.Precio,
                     Subtotal = d.Precio * d.Cantidad
                 }).ToList() ?? new List<ReciboDetallePdfDto>(),
-                Pagos = recibo.DetallesPago.Select(p => new PagoDetallePdfDto
+                Pagos = recibo.DetallesPago.Select(p =>
                 {
-                    MetodoPago = p.MetodoPagoNav?.Nombre ?? "Efectivo",
-                    MontoOriginal = p.MontoAbonadoMoneda,
-                    EquivalenteBase = p.EquivalenteAbonadoBase,
-                    Referencia = p.ReferenciaBancaria
+                    var esUsd = p.MetodoPagoNav?.EsUSD ?? (p.MetodoPagoNav?.GrupoMoneda == 1 || p.MetodoPagoNav?.Moneda?.EsBaseUsd == true);
+                    return new PagoDetallePdfDto
+                    {
+                        MetodoPago = p.MetodoPagoNav?.Nombre ?? "Efectivo",
+                        EsUSD = esUsd,
+                        MonedaSimbolo = p.MetodoPagoNav?.Moneda?.Simbolo ?? (esUsd ? "$" : "Bs."),
+                        MontoOriginal = p.MontoAbonadoMoneda,
+                        EquivalenteBase = p.EquivalenteAbonadoBase,
+                        Referencia = p.ReferenciaBancaria
+                    };
                 }).ToList()
             };
         }

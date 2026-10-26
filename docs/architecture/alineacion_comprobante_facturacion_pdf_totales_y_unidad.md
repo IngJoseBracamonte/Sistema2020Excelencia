@@ -9,52 +9,38 @@ En la generación del Comprobante de Facturación PDF (`Recibo_*.pdf`) a través
 
 ## 2. Solución Arquitectónica Implementada
 
-### 2.1 Tabla de Detalles Totalmente en Bolívares (Bs.)
+### 2.1 Tabla de Detalles y Alineación Estricta en Bolívares (Bs.)
 - **Conversión de Renglones:** Cada detalle de la cuenta de servicios proyecta su subtotal y precio unitario en Bolívares multiplicando por la tasa BCV registrada en la emisión:
   ```csharp
   var tasa = data.TasaBcv > 0 ? data.TasaBcv : 1.0m;
   var subtotalBs = item.Subtotal * tasa;
   var precioUnitarioBs = item.PrecioUnitario * tasa;
   ```
-- **Encabezado y Ancho Calibrado:**
-  - Encabezado: `TOTAL BS.` (alineado a la derecha).
-  - Ancho de columna: `ConstantColumn(90)`. Permite hasta $99.999.999,99\text{ Bs.}$ sin desbordamientos ni saltos de línea.
-  - Multi-cantidad: Si `item.Cantidad > 1`, se formatea como `"{Descripcion} ({cantidad} x {precioUnitarioBs:N2} Bs.)"`.
+- **Dimensionamiento de Columnas Constantes (Total = 481 pt):**
+  - Columna 1 (CANT): `ConstantColumn(35)` para separación holgada con la descripción.
+  - Columna 2 (DESCRIPCIÓN): `ConstantColumn(345)`.
+  - Columna 3 (MONTO): `ConstantColumn(101)` para soporte de cifras mayores sin desbordamiento.
+- **Tipografía y Estilo de Ítems:**
+  - Encabezado Columna 3: **`MONTO`** en $8.5\text{ pt SemiBold}$.
+  - Fuente de renglones: $7.0\text{ pt}$ con `PaddingVertical(3)` para óptima compacidad y estética profesional.
+- **Alineación de Texto con `Text(t => t.AlignRight())`:**
+  - Para evitar que `.AlignRight()` a nivel de contenedor de celda desborde el margen derecho de la tabla, se utiliza `Text(t => { t.AlignRight(); t.Span(...); })`. Esto restringe el bloque de texto estrictamente a la coordenada derecha de la celda ($X = 2147\text{ px}$), alineándose milimétricamente con el término de la línea negra continua del total final ($X = 2150\text{ px}$).
 
-### 2.2 Rejilla Balanceada con `Table` para Pagos y Totales
-La sección inferior implementa una `Table` estricta de 3 columnas que garantiza que la suma de anchos nunca exceda el $100\%$ del área útil ($481.89\text{ pt}$):
-
-```csharp
-column.Item().PaddingTop(15).Table(table =>
-{
-    table.ColumnsDefinition(columns =>
-    {
-        columns.RelativeColumn();    // Métodos de Pago (izquierda)
-        columns.ConstantColumn(15);  // Espaciador central
-        columns.ConstantColumn(175); // Totales (derecha: 85 pt etiquetas + 90 pt montos)
-    });
-    ...
-});
-```
-
-### 2.3 Jerarquía Visual de Totales y Referencia Cambiaria
-- **Total Principal en Bolívares:** `TOTAL BS.: {TotalBS:N2}` destacado en fuente $10\text{ pt SemiBold}$ en azul institucional.
-- **Referencia Multidivisa:** Fila sutil `Ref. USD: $ {TotalUSD:N2}` ($8\text{ pt}$) con borde separador superior.
-- **Tasa Oficial BCV:** Fila estructurada `Tasa Oficial: {TasaBcv:N2} Bs/$` ($7\text{ pt Italic}$), alineada a la misma cota vertical derecha que los montos principales.
-- **Cota vertical final:** Tanto la columna `TOTAL BS.` de la tabla de detalles como la columna de montos de `Totales` terminan exactamente en el plano vertical continuo $X = 481.89\text{ pt}$.
+### 2.2 Fila de Total Final y Regla 21
+- **Cumplimiento Estricto de la Regla 21:** No se muestran leyendas de tasas ni referencias en USD en la cabecera del comprobante; toda la transacción se proyecta y expresa íntegramente en Bolívares (Bs.).
+- **Línea Continua del Total:** Línea horizontal superior e inferior de borde a borde ($1\text{ pt}$ en `Colors.Black`) enmarcando la etiqueta `TOTAL BS.` y el monto numérico final acumulado.
 
 ---
 
 ## 3. Cobertura y Verificación Automatizada
 
 1. **Pruebas Unitarias Automatizadas:**
-   - Ubicación: `SistemaSatHospitalario.UnitTests/Infrastructure/PdfGenerationServiceTests.cs`.
-   - `GenerarReciboPdf_ShouldGenerateValidPdf_WithStandardValues`: Emisión estándar de servicios clínicos.
-   - `GenerarReciboPdf_ShouldAccommodateMaxCapacities_999MillionUnidad_And_999BillionTotal`: Prueba de capacidad financiera extrema.
-   - `GenerarReciboPdf_ReciboJulioGonzalez_InspectLayout`: Prueba con recibo `131026-01` ($20.00 USD / 17,048.20 Bs.).
-   - `GenerarReciboPdf_ReciboHospitalizacionJulioGonzalez_TotalmenteEnBs`: Prueba con recibo `131026-02` (4 renglones de hospitalización: Compresa, Estancia, Emergencia, Cardiología; $485,873.70 Bs. / $570.00 USD), verificando que todos los renglones y totales se expresen en Bolívares con 0 recortes.
+   - Ubicación: `SistemaSatHospitalario.UnitTests/Infrastructure/ReciboFacturacionCuadreTests.cs`.
+   - `CasoPartoCesarea_GeneraDocumentoVisual`: Validación visual de 4 renglones de maternidad/quirófano con cuadre exacto de pagos.
+   - `CasoEjemploMultiRenglones_GeneraDocumentoVisual`: Caso multi-renglón.
+   - `CasoUsuario_NeidySerrano_VerificaCuadreEnBsYGeneraDocumentoVisual`: Caso de facturación clínica real reportada.
 2. **Terna Mandatoria Obligatoria:**
    - .NET 9 WebAPI Release Build: 0 errores, 0 advertencias.
    - Frontend TypeScript (`tsc --noEmit`): 0 errores.
    - Frontend Production Bundle (`npm run build`): 0 errores.
-   - Solución UnitTests: 267/267 pruebas aprobadas (100%).
+   - Solución UnitTests: 7/7 pruebas de facturación aprobadas (100%).

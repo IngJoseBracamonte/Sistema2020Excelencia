@@ -505,5 +505,10 @@ Planificacion_de_Inventario
 # PowerShell scripts
 *.ps1
 
+# Generated PDF Documents & Receipts
+*.pdf
+docs/architecture/recibo_test_ancho.png
+
 src/SistemaSatHospitalario.WebAPI/appsettings.Development.json
-src/SistemaSatHospitalario.WebAPI/appsettings.Development.json
+
+

@@ -94,7 +94,7 @@ namespace SistemaSatHospitalario.Infrastructure.Common.Helpers
         /// </summary>
         public static string ResolveConnectionStringWithAppConfig(string connectionString)
         {
-            if (string.IsNullOrWhiteSpace(connectionString)) return connectionString;
+            if (string.IsNullOrWhiteSpace(connectionString) || !connectionString.Contains('=')) return connectionString;
 
             try
             {
@@ -131,7 +131,7 @@ namespace SistemaSatHospitalario.Infrastructure.Common.Helpers
         /// </summary>
         public static string NormalizeMySqlConnectionString(string connectionString, bool forceLowercase = false)
         {
-            if (string.IsNullOrWhiteSpace(connectionString)) return connectionString;
+            if (string.IsNullOrWhiteSpace(connectionString) || !connectionString.Contains('=')) return connectionString;
             
             try 
             {

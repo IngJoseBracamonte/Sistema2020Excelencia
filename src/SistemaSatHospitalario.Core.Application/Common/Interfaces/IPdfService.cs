@@ -11,6 +11,13 @@ namespace SistemaSatHospitalario.Core.Application.Common.Interfaces
         /// <param name="data">Datos del recibo normalizados.</param>
         /// <returns>Bytes del archivo PDF generado.</returns>
         byte[] GenerarReciboPdf(ReciboPdfDto data);
+
+        /// <summary>
+        /// Genera las imágenes PNG de las páginas del comprobante de facturación.
+        /// </summary>
+        /// <param name="data">Datos del recibo normalizados.</param>
+        /// <returns>Secuencia de bytes de cada página renderizada en formato PNG.</returns>
+        System.Collections.Generic.IEnumerable<byte[]> GenerarReciboImagenes(ReciboPdfDto data);
         
         /// <summary>
         /// Genera el documento de Compromiso de Pago en formato PDF.

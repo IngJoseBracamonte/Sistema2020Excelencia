@@ -50,9 +50,9 @@ namespace SistemaSatHospitalario.Infrastructure.Services
             return $" ({relacionResponsable})";
         }
 
-        public byte[] GenerarReciboPdf(ReciboPdfDto data)
+        public IDocument ConstruirDocumentoRecibo(ReciboPdfDto data)
         {
-            var document = Document.Create(container =>
+            return Document.Create(container =>
             {
                 container.Page(page =>
                 {
@@ -67,7 +67,6 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                     {
                         ComponerSeccionPaciente(column, data);
                         ComponerTablaDetalles(column, data);
-                        ComponerSeccionPagosYTotales(column, data);
                     });
 
                     page.Footer().AlignCenter().Text(x =>
@@ -78,9 +77,17 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                         x.TotalPages();
                     });
                 });
-            }).GeneratePdf();
+            });
+        }
 
-            return document;
+        public byte[] GenerarReciboPdf(ReciboPdfDto data)
+        {
+            return ConstruirDocumentoRecibo(data).GeneratePdf();
+        }
+
+        public IEnumerable<byte[]> GenerarReciboImagenes(ReciboPdfDto data)
+        {
+            return ConstruirDocumentoRecibo(data).GenerateImages();
         }
 
         private static void ComponerEncabezadoRecibo(RowDescriptor row, ReciboPdfDto data)
@@ -112,7 +119,6 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                 {
                     c.Item().Text("TIPO DE INGRESO").FontSize(8).FontColor(Colors.Grey.Medium);
                     c.Item().Text(data.TipoIngreso).SemiBold().FontSize(9);
-                    c.Item().Text($"Tasa Ref: {data.TasaBcv:N2} Bs/$").FontSize(8);
                 });
             });
         }
@@ -126,18 +132,18 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                 table.ColumnsDefinition(columns =>
                 {
                     columns.ConstantColumn(35);
-                    columns.RelativeColumn();
-                    columns.ConstantColumn(90);
+                    columns.ConstantColumn(345);
+                    columns.ConstantColumn(101);
                 });
 
                 table.Header(header =>
                 {
                     header.Cell().Element(CellStyle).Text("CANT");
                     header.Cell().Element(CellStyle).Text("DESCRIPCIÓN");
-                    header.Cell().Element(CellStyle).AlignRight().Text("TOTAL BS.");
+                    header.Cell().Element(CellStyle).Text(t => { t.AlignRight(); t.Span("MONTO"); });
 
                     static IContainer CellStyle(IContainer container) => container
-                        .DefaultTextStyle(x => x.SemiBold().FontSize(9))
+                        .DefaultTextStyle(x => x.SemiBold().FontSize(8.5f))
                         .PaddingVertical(4)
                         .BorderBottom(1)
                         .BorderColor(Colors.Black);
@@ -158,66 +164,35 @@ namespace SistemaSatHospitalario.Infrastructure.Services
 
                     table.Cell().Element(ItemStyle).Text(cantidadStr);
                     table.Cell().Element(ItemStyle).Text(desc);
-                    table.Cell().Element(ItemStyle).AlignRight().Text($"{subtotalBs:N2}");
+                    table.Cell().Element(ItemStyle).Text(t => { t.AlignRight(); t.Span($"{subtotalBs:N2}"); });
 
                     static IContainer ItemStyle(IContainer container) => container
-                        .DefaultTextStyle(x => x.FontSize(9))
-                        .PaddingVertical(4)
+                        .DefaultTextStyle(x => x.FontSize(7.0f))
+                        .PaddingVertical(3)
                         .BorderBottom(0.5f)
                         .BorderColor(Colors.Grey.Lighten3);
                 }
-            });
-        }
 
-        private static void ComponerSeccionPagosYTotales(ColumnDescriptor column, ReciboPdfDto data)
-        {
-            column.Item().PaddingTop(15).Table(table =>
-            {
-                table.ColumnsDefinition(columns =>
+                // Fila de TOTAL BS. con línea negra continua alineada de derecha a izquierda
+                table.Cell().Element(TotalStyle).Text("");
+                table.Cell().Element(TotalStyle).Text(t =>
                 {
-                    columns.RelativeColumn();   // Left side: MÉTODOS DE PAGO
-                    columns.ConstantColumn(15);  // Spacer between payments and totals
-                    columns.ConstantColumn(175); // Right side: Totales (85 pt labels + 90 pt amounts matching TOTAL BS. column reference)
+                    t.AlignRight();
+                    t.Span("TOTAL BS.");
+                });
+                table.Cell().Element(TotalStyle).Text(t =>
+                {
+                    t.AlignRight();
+                    t.Span($"{data.TotalBS:N2}");
                 });
 
-                // Left side: MÉTODOS DE PAGO
-                table.Cell().Column(c =>
-                {
-                    c.Item().PaddingBottom(5).Text("MÉTODOS DE PAGO").FontSize(8).SemiBold().FontColor(Colors.Grey.Medium);
-                    foreach (var p in data.Pagos)
-                    {
-                        c.Item().BorderBottom(0.5f).BorderColor(Colors.Grey.Lighten4).PaddingVertical(2).Row(r =>
-                        {
-                            r.RelativeItem().Text($"{p.MetodoPago}").FontSize(8);
-                            r.ConstantItem(85).AlignRight().Text($"{p.MontoOriginal:N2}").FontSize(8).SemiBold();
-                        });
-                    }
-                });
-
-                // Spacer cell
-                table.Cell();
-
-                // Right side: Totales (Width 175 pt: 85 pt labels + 90 pt amounts exactly matching TOTAL BS. column reference)
-                table.Cell().Column(c =>
-                {
-                    c.Item().Row(r =>
-                    {
-                        r.ConstantItem(85).AlignRight().Text("TOTAL BS.:").SemiBold().FontSize(10).FontColor(Colors.Blue.Medium);
-                        r.ConstantItem(90).AlignRight().Text($"{data.TotalBS:N2}").SemiBold().FontSize(10).FontColor(Colors.Blue.Medium);
-                    });
-
-                    c.Item().PaddingTop(3).BorderTop(0.5f).BorderColor(Colors.Grey.Lighten2).PaddingTop(2).Row(r =>
-                    {
-                        r.ConstantItem(85).AlignRight().Text("Ref. USD:").FontSize(8).FontColor(Colors.Grey.Darken1);
-                        r.ConstantItem(90).AlignRight().Text($"$ {data.TotalUSD:N2}").FontSize(8).FontColor(Colors.Grey.Darken1);
-                    });
-
-                    c.Item().PaddingTop(1).Row(r =>
-                    {
-                        r.ConstantItem(85).AlignRight().Text("Tasa Oficial:").FontSize(7).Italic().FontColor(Colors.Grey.Medium);
-                        r.ConstantItem(90).AlignRight().Text($"{data.TasaBcv:N2} Bs/$").FontSize(7).Italic().FontColor(Colors.Grey.Medium);
-                    });
-                });
+                static IContainer TotalStyle(IContainer container) => container
+                    .DefaultTextStyle(x => x.SemiBold().FontSize(8.5f))
+                    .PaddingTop(5)
+                    .PaddingBottom(5)
+                    .BorderTop(1)
+                    .BorderBottom(1)
+                    .BorderColor(Colors.Black);
             });
         }
 
