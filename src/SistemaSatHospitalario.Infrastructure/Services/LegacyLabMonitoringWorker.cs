@@ -61,14 +61,24 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                 using var scope = _serviceProvider.CreateScope();
                 var context = scope.ServiceProvider.GetRequiredService<Sistema2020LegacyDbContext>();
                 var connection = context.Database.GetDbConnection();
-                if (connection.State != System.Data.ConnectionState.Open) await connection.OpenAsync(ct);
-                
-                using var command = connection.CreateCommand();
-                command.CommandText = "SELECT 1";
-                await command.ExecuteScalarAsync(ct);
-                
-                _logger.LogInformation("✅ Monitoreo Legacy: Conexión Exitosa a base de datos '{Database}'.", connection.Database);
-                _fileLogger.LogTrace($"[MONITOR] [HEARTBEAT] OK - Conexión establecida exitosamente con el Sistema Legacy ({connection.Database}).");
+                try
+                {
+                    if (connection.State != System.Data.ConnectionState.Open) await connection.OpenAsync(ct);
+                    
+                    using var command = connection.CreateCommand();
+                    command.CommandText = "SELECT 1";
+                    await command.ExecuteScalarAsync(ct);
+                    
+                    _logger.LogInformation("✅ Monitoreo Legacy: Conexión Exitosa a base de datos '{Database}'.", connection.Database);
+                    _fileLogger.LogTrace($"[MONITOR] [HEARTBEAT] OK - Conexión establecida exitosamente con el Sistema Legacy ({connection.Database}).");
+                }
+                finally
+                {
+                    if (connection.State == System.Data.ConnectionState.Open)
+                    {
+                        await connection.CloseAsync();
+                    }
+                }
             }
             catch (Exception ex)
             {

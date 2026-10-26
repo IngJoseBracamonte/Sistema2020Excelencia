@@ -92,6 +92,21 @@ namespace SistemaSatHospitalario.Infrastructure.Common.Helpers
         /// <summary>
         /// Resolves and overrides server/port in connection string with settings from App.config.
         /// </summary>
+        /// <summary>
+        /// Configures connection pooling and TCP keepalive defaults to survive Docker network bridges and cloud firewalls.
+        /// </summary>
+        private static void ApplyResilienceDefaults(MySqlConnector.MySqlConnectionStringBuilder builder)
+        {
+            builder.ConvertZeroDateTime = true;
+            builder.AllowUserVariables = true;
+            builder.Keepalive = 30;
+            builder.ConnectionIdleTimeout = 60;
+            builder.ConnectionReset = true;
+        }
+
+        /// <summary>
+        /// Resolves and overrides server/port in connection string with settings from App.config.
+        /// </summary>
         public static string ResolveConnectionStringWithAppConfig(string connectionString)
         {
             if (string.IsNullOrWhiteSpace(connectionString) || !connectionString.Contains('=')) return connectionString;
@@ -99,8 +114,7 @@ namespace SistemaSatHospitalario.Infrastructure.Common.Helpers
             try
             {
                 var builder = new MySqlConnector.MySqlConnectionStringBuilder(connectionString);
-                builder.ConvertZeroDateTime = true;
-                builder.AllowUserVariables = true;
+                ApplyResilienceDefaults(builder);
 
                 var (server, port) = GetServerSettingsFromAppConfig();
                 if (!string.IsNullOrEmpty(server) && builder.Server != server)
@@ -136,8 +150,7 @@ namespace SistemaSatHospitalario.Infrastructure.Common.Helpers
             try 
             {
                 var builder = new MySqlConnector.MySqlConnectionStringBuilder(connectionString);
-                builder.ConvertZeroDateTime = true;
-                builder.AllowUserVariables = true;
+                ApplyResilienceDefaults(builder);
                 
                 var originalDb = builder.Database;
                 if (!string.IsNullOrEmpty(originalDb))
@@ -167,12 +180,12 @@ namespace SistemaSatHospitalario.Infrastructure.Common.Helpers
         /// </summary>
         public static string EnhanceForCloud(string connectionString)
         {
-            if (string.IsNullOrWhiteSpace(connectionString)) return connectionString;
+            if (string.IsNullOrWhiteSpace(connectionString) || !connectionString.Contains('=')) return connectionString;
 
             try
             {
                 var builder = new MySqlConnector.MySqlConnectionStringBuilder(connectionString);
-                builder.ConvertZeroDateTime = true;
+                ApplyResilienceDefaults(builder);
 
                 var host = builder.Server?.ToLowerInvariant() ?? "";
 
@@ -186,7 +199,6 @@ namespace SistemaSatHospitalario.Infrastructure.Common.Helpers
                     }
 
                     builder.AllowPublicKeyRetrieval = true;
-                    builder.AllowUserVariables = true; // Essential for migrations and complex queries
                 }
 
                 return builder.ConnectionString;
