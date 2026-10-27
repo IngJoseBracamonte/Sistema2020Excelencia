@@ -108,11 +108,8 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
             var targetSedeId = sedeId ?? SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.SedeId_Principal;
 
             var query = _context.Insumos
+                .AsNoTracking()
                 .AsSplitQuery()
-                .Include(i => i.PrincipiosActivos)
-                    .ThenInclude(pa => pa.PrincipioActivo)
-                .Include(i => i.StocksPorSede)
-                .Include(i => i.CategoriaInsumo)
                 .AsQueryable();
 
             if (excludeHidden == true)
@@ -138,7 +135,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
                     i.Codigo,
                     i.Nombre,
                     StockActual = i.StocksPorSede.Where(s => s.SedeId == targetSedeId).Select(s => (decimal?)s.StockActual).FirstOrDefault() ?? 0,
-                    UnidadMedidaBase = i.UnidadMedidaNav.Nombre.ToString(),
+                    UnidadMedidaBase = i.UnidadMedidaNav != null ? i.UnidadMedidaNav.Nombre : "UND",
                     i.CostoUnitarioBaseUSD,
                     i.PermiteFraccionamiento,
                     Categoria = i.CategoriaInsumo != null ? i.CategoriaInsumo.Nombre : string.Empty,

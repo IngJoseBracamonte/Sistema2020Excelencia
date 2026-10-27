@@ -116,6 +116,22 @@ Los errores ya no se despachan al banner global ubicado detrás del backdrop osc
 </div>
 ```
 
+### 3.5 Remediación de `StackOverflowException` (502 Bad Gateway) al Cargar Métodos de Pago en Compras
+Al inicializar `ComprasComponent` (`ngOnInit` -> `loadMetodosPagoDb`), la petición `GET /api/Catalog/payment-methods?soloActivos=true` serializaba `List<PaymentMethodDto>` mediante `System.Text.Json`. La propiedad alias `PaymentMethodDto.EsVuelto` tenía una autorreferencia recursiva accidental (`get => EsVuelto; set => EsVuelto = value;`), provocando un `StackOverflowException` fatal en el proceso de ASP.NET Core (código de salida `134`), cerrando el WebSocket de SignalR (`1006`) y retornando `502 Bad Gateway` desde Nginx.
+
+Se corrigió el mapeo hacia la propiedad base `IsVuelto` y se eliminaron los `.Include()` huérfanos previos a `.Select()` en `InventoryController.GetInsumos` (Regla 19 `csharpsquid:S9023`):
+
+```csharp
+public class PaymentMethodDto
+{
+    ...
+    public string Nombre { get => Name; set => Name = value; }
+    public string Valor { get => Value; set => Value = value; }
+    public bool EsUSD { get => IsUSD; set => IsUSD = value; }
+    public bool EsVuelto { get => IsVuelto; set => IsVuelto = value; }
+}
+```
+
 ---
 
 ## 4. Security & Reliability Analysis

@@ -26,7 +26,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
         public string Nombre { get => Name; set => Name = value; }
         public string Valor { get => Value; set => Value = value; }
         public bool EsUSD { get => IsUSD; set => IsUSD = value; }
-        public bool EsVuelto { get => EsVuelto; set => EsVuelto = value; }
+        public bool EsVuelto { get => IsVuelto; set => IsVuelto = value; }
     }
 
     public class GetPaymentMethodsQuery : IRequest<List<PaymentMethodDto>>
