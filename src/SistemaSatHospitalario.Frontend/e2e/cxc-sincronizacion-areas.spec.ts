@@ -248,3 +248,4 @@ test.describe('E2E: Sincronización CxC, Clasificación por Área y Trazabilidad
   });
 
 });
+
