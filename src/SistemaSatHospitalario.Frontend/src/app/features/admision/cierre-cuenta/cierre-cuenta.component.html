@@ -1547,15 +1547,12 @@
                             <div *ngFor="let prev of selectedAccount()!.pagos!"
                                 class="flex items-center justify-between text-[10px] font-bold text-slate-300 bg-black/30 px-2.5 py-1.5 rounded-lg border border-white/5">
                                 <div class="flex items-center gap-2">
-                                    <span class="text-white">{{ prev.metodoPago }}</span>
+                                    <span class="text-white">{{ prev.metodo }}</span>
                                     <span class="text-slate-500">|</span>
-                                    <span class="font-mono text-slate-400">Ref: {{ prev.referenciaBancaria || 'S/R'
-                                        }}</span>
-                                    <span *ngIf="prev.fechaPago" class="text-[9px] text-slate-500">({{ prev.fechaPago |
-                                        date:'dd/MM HH:mm' }})</span>
+                                    <span class="font-mono text-slate-400">Ref: {{ prev.referencia || 'S/R' }}</span>
+                                    <span *ngIf="prev.fecha" class="text-[9px] text-slate-500">({{ prev.fecha | date:'dd/MM HH:mm' }})</span>
                                 </div>
-                                <span class="font-mono text-emerald-400 font-black">$ {{ prev.equivalenteAbonadoBase |
-                                    number:'1.2-2' }}</span>
+                                <span class="font-mono text-emerald-400 font-black">$ {{ prev.montoBase | number:'1.2-2' }}</span>
                             </div>
                         </div>
                     </div>
