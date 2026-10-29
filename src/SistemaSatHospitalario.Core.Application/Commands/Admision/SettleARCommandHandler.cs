@@ -130,7 +130,27 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 _context.DetallesPago.Add(detalle);
             }
 
-            // 5. Aplicación del Patrón State (GoF): Registra el abono protegiendo contra sobrecobros y tolerando centavos
+            // 5. Reconciliación previa del MontoTotalBase y MontoPagadoBase contra servicios y recibos activos (Riesgo 3)
+            if (_context.DetallesServicioCuenta != null)
+            {
+                var totalRealServicios = await _context.DetallesServicioCuenta
+                    .AsNoTracking()
+                    .Where(d => d.CuentaServicioId == ar.CuentaServicioId && !d.IncluidoEnTarifaBase)
+                    .SumAsync(d => (decimal?)(d.Precio * d.Cantidad), cancellationToken) ?? 0m;
+
+                var totalPagadoPrevioRecibos = await _context.RecibosFactura
+                    .AsNoTracking()
+                    .Where(r => r.CuentaServicioId == ar.CuentaServicioId && r.EstadoFiscalId != EstadoFiscalConstants.AnuladaId)
+                    .SelectMany(r => r.DetallesPago)
+                    .SumAsync(dp => (decimal?)dp.EquivalenteAbonadoBase, cancellationToken) ?? 0m;
+
+                if (totalRealServicios > 0.005m)
+                {
+                    ar.SincronizarMontos(totalRealServicios, Math.Max(ar.MontoPagadoBase, totalPagadoPrevioRecibos));
+                }
+            }
+
+            // Aplicación del Patrón State (GoF): Registra el abono protegiendo contra sobrecobros y tolerando centavos (<= 0.005)
             ar.RegistrarAbono(totalAbonadoUSD);
 
             // 6. Persistencia atómica de toda la transacción (Recibo + Detalles + CuentaPorCobrar)

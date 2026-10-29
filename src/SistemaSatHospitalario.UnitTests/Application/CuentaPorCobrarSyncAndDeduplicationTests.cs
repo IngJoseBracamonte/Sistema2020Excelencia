@@ -335,5 +335,216 @@ namespace SistemaSatHospitalario.UnitTests.Application
             Assert.Equal("0424-5551122", item.ResponsableTelefono);
             Assert.Equal("Barinas Centro", item.ResponsableDireccion);
         }
+
+        [Fact]
+        public async Task GetPendingARQueryHandler_Should_AutoHydrate_OpenAccountFromCierreCuenta_When_No_CuentaPorCobrar_Exists()
+        {
+            // Arrange: Cuenta abierta en Cierre de Cuenta (Hospitalizacion) con $450 de cargos, pero sin fila aún en CuentasPorCobrar
+            var mockContext = new Mock<IApplicationDbContext>();
+            var pacienteId = Guid.NewGuid();
+            var paciente = new PacienteAdmision("V-20111222", "MARIA RODRIGUEZ", "04149998877");
+            typeof(PacienteAdmision).GetProperty("Id")!.SetValue(paciente, pacienteId);
+
+            var cuentaId = Guid.NewGuid();
+            var cuenta = new CuentaServicios(pacienteId, "Hospitalizacion");
+            typeof(CuentaServicios).GetProperty("Id")!.SetValue(cuenta, cuentaId);
+            typeof(CuentaServicios).GetProperty("Paciente")!.SetValue(cuenta, paciente);
+
+            var detalle = cuenta.AgregarServicio(
+                Guid.NewGuid(),
+                "Ingreso - Hospitalización",
+                new ServicioItemPrecios(450m, 0m, 1m),
+                new DetalleServicioConfig(TipoServicioTexto: "Hospitalario")
+            );
+            typeof(DetalleServicioCuenta).GetProperty("CuentaServicioId")!.SetValue(detalle, cuentaId);
+
+            var cxcBackingList = new List<CuentaPorCobrar>();
+            mockContext.Setup(c => c.CuentasPorCobrar).Returns(() =>
+            {
+                var dbSet = cxcBackingList.BuildMockDbSet();
+                dbSet.Setup(d => d.Add(It.IsAny<CuentaPorCobrar>()))
+                    .Callback<CuentaPorCobrar>(ar => cxcBackingList.Add(ar));
+                return dbSet.Object;
+            });
+            mockContext.Setup(c => c.PacientesAdmision).Returns(new List<PacienteAdmision> { paciente }.BuildMockDbSet().Object);
+            mockContext.Setup(c => c.CuentasServicios).Returns(new List<CuentaServicios> { cuenta }.BuildMockDbSet().Object);
+            mockContext.Setup(c => c.SegurosConvenios).Returns(new List<SeguroConvenio>().BuildMockDbSet().Object);
+            mockContext.Setup(c => c.RecibosFactura).Returns(new List<ReciboFactura>().BuildMockDbSet().Object);
+            mockContext.Setup(c => c.DetallesServicioCuenta).Returns(new List<DetalleServicioCuenta> { detalle }.BuildMockDbSet().Object);
+            mockContext.Setup(c => c.DetallesPago).Returns(new List<DetallePago>().BuildMockDbSet().Object);
+            mockContext.Setup(c => c.ResponsablesIngreso).Returns(new List<ResponsableIngreso>().BuildMockDbSet().Object);
+            mockContext.Setup(c => c.SaveChangesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(1);
+
+            var handler = new GetPendingARQueryHandler(mockContext.Object);
+
+            // Act
+            var result = await handler.Handle(new GetPendingARQuery { Estado = "Pendiente" }, CancellationToken.None);
+
+            // Assert
+            Assert.NotNull(result);
+            var item = Assert.Single(result);
+            Assert.Equal(cuentaId, item.CuentaId);
+            Assert.Equal("MARIA RODRIGUEZ", item.PacienteNombre);
+            Assert.Equal(450m, item.MontoTotal);
+            Assert.Equal(450m, item.SaldoPendiente);
+            Assert.Equal(EstadoConstants.Pendiente, item.Estado);
+        }
+
+        [Fact]
+        public async Task GetPendingARQueryHandler_Should_Include_Partial_Accounts_When_Filtering_By_Pendiente_And_Support_Saldada_And_Todos()
+        {
+            // Arrange
+            var mockContext = new Mock<IApplicationDbContext>();
+            var pacienteId = Guid.NewGuid();
+            var paciente = new PacienteAdmision("V-15222333", "CARLOS MENDOZA", "04121112233");
+            typeof(PacienteAdmision).GetProperty("Id")!.SetValue(paciente, pacienteId);
+
+            // Cuenta 1: Con abono parcial ($500 total, $200 abonado -> Saldo $300 -> Estado "Parcial")
+            var cuentaParcialId = Guid.NewGuid();
+            var cuentaParcial = new CuentaServicios(pacienteId, "Hospitalizacion");
+            typeof(CuentaServicios).GetProperty("Id")!.SetValue(cuentaParcial, cuentaParcialId);
+            var detParcial = cuentaParcial.AgregarServicio(Guid.NewGuid(), "Cirugía General", new ServicioItemPrecios(500m, 0m, 1m));
+            typeof(DetalleServicioCuenta).GetProperty("CuentaServicioId")!.SetValue(detParcial, cuentaParcialId);
+            var arParcial = new CuentaPorCobrar(cuentaParcialId, pacienteId, 500m, 200m);
+
+            // Cuenta 2: Totalmente saldada ($100 total, $100 abonado -> Saldo $0 -> Estado "Cobrada")
+            var cuentaSaldadaId = Guid.NewGuid();
+            var cuentaSaldada = new CuentaServicios(pacienteId, "Emergencia");
+            typeof(CuentaServicios).GetProperty("Id")!.SetValue(cuentaSaldada, cuentaSaldadaId);
+            var detSaldada = cuentaSaldada.AgregarServicio(Guid.NewGuid(), "Atención Emergencia", new ServicioItemPrecios(100m, 0m, 1m));
+            typeof(DetalleServicioCuenta).GetProperty("CuentaServicioId")!.SetValue(detSaldada, cuentaSaldadaId);
+            var arSaldada = new CuentaPorCobrar(cuentaSaldadaId, pacienteId, 100m, 100m);
+
+            mockContext.Setup(c => c.CuentasPorCobrar).Returns(new List<CuentaPorCobrar> { arParcial, arSaldada }.BuildMockDbSet().Object);
+            mockContext.Setup(c => c.PacientesAdmision).Returns(new List<PacienteAdmision> { paciente }.BuildMockDbSet().Object);
+            mockContext.Setup(c => c.CuentasServicios).Returns(new List<CuentaServicios> { cuentaParcial, cuentaSaldada }.BuildMockDbSet().Object);
+            mockContext.Setup(c => c.SegurosConvenios).Returns(new List<SeguroConvenio>().BuildMockDbSet().Object);
+            mockContext.Setup(c => c.RecibosFactura).Returns(new List<ReciboFactura>().BuildMockDbSet().Object);
+            mockContext.Setup(c => c.DetallesServicioCuenta).Returns(new List<DetalleServicioCuenta> { detParcial, detSaldada }.BuildMockDbSet().Object);
+            mockContext.Setup(c => c.DetallesPago).Returns(new List<DetallePago>().BuildMockDbSet().Object);
+            mockContext.Setup(c => c.ResponsablesIngreso).Returns(new List<ResponsableIngreso>().BuildMockDbSet().Object);
+
+            var handler = new GetPendingARQueryHandler(mockContext.Object);
+
+            // Act 1: Filtro "Pendiente" (debe incluir cuentas "Parcial" con saldo > 0.005)
+            var resultPendiente = await handler.Handle(new GetPendingARQuery { Estado = "Pendiente" }, CancellationToken.None);
+            // Act 2: Filtro "Saldada" (enviado por el dropdown del frontend)
+            var resultSaldada = await handler.Handle(new GetPendingARQuery { Estado = "Saldada" }, CancellationToken.None);
+            // Act 3: Filtro "Todos" (enviado por el dropdown del frontend)
+            var resultTodos = await handler.Handle(new GetPendingARQuery { Estado = "Todos" }, CancellationToken.None);
+
+            // Assert
+            var itemPendiente = Assert.Single(resultPendiente);
+            Assert.Equal(cuentaParcialId, itemPendiente.CuentaId);
+            Assert.Equal(300m, itemPendiente.SaldoPendiente);
+            Assert.Equal(EstadoConstants.Parcial, itemPendiente.Estado);
+
+            var itemSaldado = Assert.Single(resultSaldada);
+            Assert.Equal(cuentaSaldadaId, itemSaldado.CuentaId);
+            Assert.Equal(0m, itemSaldado.SaldoPendiente);
+            Assert.Equal(EstadoConstants.Cobrada, itemSaldado.Estado);
+
+            Assert.Equal(2, resultTodos.Count);
+        }
+
+        [Fact]
+        public async Task GetPendingARQueryHandler_Should_Not_DoubleCount_MontoPagadoBase_When_Duplicate_AR_Headers_Exist()
+        {
+            // Arrange: Riesgo 1 - Si existen 2 filas en CuentasPorCobrar para la misma cuenta con MontoPagadoBase = 100m
+            var mockContext = new Mock<IApplicationDbContext>();
+            var pacienteId = Guid.NewGuid();
+            var paciente = new PacienteAdmision("V-18444555", "PEDRO PEREZ", "04147776655");
+            typeof(PacienteAdmision).GetProperty("Id")!.SetValue(paciente, pacienteId);
+
+            var cuentaId = Guid.NewGuid();
+            var cuenta = new CuentaServicios(pacienteId, "Hospitalizacion");
+            typeof(CuentaServicios).GetProperty("Id")!.SetValue(cuenta, cuentaId);
+
+            var detalle = cuenta.AgregarServicio(Guid.NewGuid(), "Habitación", new ServicioItemPrecios(300m, 0m, 1m));
+            typeof(DetalleServicioCuenta).GetProperty("CuentaServicioId")!.SetValue(detalle, cuentaId);
+
+            var ar1 = new CuentaPorCobrar(cuentaId, pacienteId, 300m, 100m);
+            var ar2 = new CuentaPorCobrar(cuentaId, pacienteId, 300m, 100m);
+
+            mockContext.Setup(c => c.CuentasPorCobrar).Returns(new List<CuentaPorCobrar> { ar1, ar2 }.BuildMockDbSet().Object);
+            mockContext.Setup(c => c.PacientesAdmision).Returns(new List<PacienteAdmision> { paciente }.BuildMockDbSet().Object);
+            mockContext.Setup(c => c.CuentasServicios).Returns(new List<CuentaServicios> { cuenta }.BuildMockDbSet().Object);
+            mockContext.Setup(c => c.SegurosConvenios).Returns(new List<SeguroConvenio>().BuildMockDbSet().Object);
+            mockContext.Setup(c => c.RecibosFactura).Returns(new List<ReciboFactura>().BuildMockDbSet().Object);
+            mockContext.Setup(c => c.DetallesServicioCuenta).Returns(new List<DetalleServicioCuenta> { detalle }.BuildMockDbSet().Object);
+            mockContext.Setup(c => c.DetallesPago).Returns(new List<DetallePago>().BuildMockDbSet().Object);
+            mockContext.Setup(c => c.ResponsablesIngreso).Returns(new List<ResponsableIngreso>().BuildMockDbSet().Object);
+
+            var handler = new GetPendingARQueryHandler(mockContext.Object);
+
+            // Act
+            var result = await handler.Handle(new GetPendingARQuery { Estado = "Pendiente" }, CancellationToken.None);
+
+            // Assert: El saldo pendiente debe ser 200m (300 - 100), NUNCA 100m por sumar 100 + 100
+            var item = Assert.Single(result);
+            Assert.Equal(300m, item.MontoTotal);
+            Assert.Equal(200m, item.SaldoPendiente);
+        }
+
+        [Fact]
+        public async Task GetPendingARQueryHandler_Should_Project_AreaOrigen_Per_Concepto_Even_When_Patient_Changes_Area()
+        {
+            // Arrange: Paciente inicia en Emergencia y luego se traslada a Hospitalización; cada cargo conserva su área
+            var mockContext = new Mock<IApplicationDbContext>();
+            var pacienteId = Guid.NewGuid();
+            var paciente = new PacienteAdmision("V-22333444", "ANA TORRES", "04161234567");
+            typeof(PacienteAdmision).GetProperty("Id")!.SetValue(paciente, pacienteId);
+
+            var areaEmergencia = new AreaClinica(Guid.NewGuid(), "EMG-01", "Emergencia Adultos", true);
+            var areaHosp = new AreaClinica(Guid.NewGuid(), "HOSP-01", "Hospitalización Piso 1", true);
+
+            var cuentaId = Guid.NewGuid();
+            var cuenta = new CuentaServicios(pacienteId, "Hospitalizacion", null, areaHosp.Id, "Hospitalización");
+            typeof(CuentaServicios).GetProperty("Id")!.SetValue(cuenta, cuentaId);
+            typeof(CuentaServicios).GetProperty("AreaClinica")!.SetValue(cuenta, areaHosp);
+
+            var detEmergencia = cuenta.AgregarServicio(
+                Guid.NewGuid(),
+                "Atención Inicial Emergencia",
+                new ServicioItemPrecios(120m, 0m, 1m),
+                new DetalleServicioConfig(AreaClinicaId: areaEmergencia.Id, TipoServicioTexto: "Hospitalario")
+            );
+            typeof(DetalleServicioCuenta).GetProperty("CuentaServicioId")!.SetValue(detEmergencia, cuentaId);
+            typeof(DetalleServicioCuenta).GetProperty("AreaClinica")!.SetValue(detEmergencia, areaEmergencia);
+
+            var detHosp = cuenta.AgregarServicio(
+                Guid.NewGuid(),
+                "Estancia Hospitalización",
+                new ServicioItemPrecios(250m, 0m, 1m),
+                new DetalleServicioConfig(AreaClinicaId: areaHosp.Id, TipoServicioTexto: "Hospitalario")
+            );
+            typeof(DetalleServicioCuenta).GetProperty("CuentaServicioId")!.SetValue(detHosp, cuentaId);
+            typeof(DetalleServicioCuenta).GetProperty("AreaClinica")!.SetValue(detHosp, areaHosp);
+
+            var ar = new CuentaPorCobrar(cuentaId, pacienteId, 370m, 0m);
+
+            mockContext.Setup(c => c.CuentasPorCobrar).Returns(new List<CuentaPorCobrar> { ar }.BuildMockDbSet().Object);
+            mockContext.Setup(c => c.PacientesAdmision).Returns(new List<PacienteAdmision> { paciente }.BuildMockDbSet().Object);
+            mockContext.Setup(c => c.CuentasServicios).Returns(new List<CuentaServicios> { cuenta }.BuildMockDbSet().Object);
+            mockContext.Setup(c => c.SegurosConvenios).Returns(new List<SeguroConvenio>().BuildMockDbSet().Object);
+            mockContext.Setup(c => c.RecibosFactura).Returns(new List<ReciboFactura>().BuildMockDbSet().Object);
+            mockContext.Setup(c => c.DetallesServicioCuenta).Returns(new List<DetalleServicioCuenta> { detEmergencia, detHosp }.BuildMockDbSet().Object);
+            mockContext.Setup(c => c.DetallesPago).Returns(new List<DetallePago>().BuildMockDbSet().Object);
+            mockContext.Setup(c => c.ResponsablesIngreso).Returns(new List<ResponsableIngreso>().BuildMockDbSet().Object);
+
+            var handler = new GetPendingARQueryHandler(mockContext.Object);
+
+            // Act
+            var result = await handler.Handle(new GetPendingARQuery(), CancellationToken.None);
+
+            // Assert
+            var item = Assert.Single(result);
+            Assert.Equal(2, item.Conceptos.Count);
+            var cEmg = item.Conceptos.First(c => c.Descripcion.Contains("Emergencia"));
+            var cHosp = item.Conceptos.First(c => c.Descripcion.Contains("Hospitalización"));
+
+            Assert.Equal("Emergencia Adultos", cEmg.AreaOrigen);
+            Assert.Equal("Hospitalización Piso 1", cHosp.AreaOrigen);
+        }
     }
 }

@@ -392,14 +392,20 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 _currentUserService.UserId
             );
 
-            // Sincronización reactiva con CuentasPorCobrar si ya existe deuda registrada para esta cuenta
+            // Sincronización reactiva con CuentasPorCobrar (Upsert idempotente si total > 0.005 USD)
             if (_context?.CuentasPorCobrar != null)
             {
+                var totalActual = cuenta.CalcularTotal();
                 var arExistente = await _context.CuentasPorCobrar
                     .FirstOrDefaultAsync(a => a.CuentaServicioId == cuenta.Id, cancellationToken);
                 if (arExistente != null)
                 {
-                    arExistente.ActualizarMontoTotalAdministrativo(cuenta.CalcularTotal());
+                    arExistente.ActualizarMontoTotalAdministrativo(totalActual);
+                }
+                else if (totalActual > 0.005m)
+                {
+                    var nuevaAr = new CuentaPorCobrar(cuenta.Id, cuenta.PacienteId, totalActual, 0m);
+                    _context.CuentasPorCobrar.Add(nuevaAr);
                 }
             }
 

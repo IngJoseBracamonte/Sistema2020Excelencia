@@ -1,44 +1,53 @@
 <div class="space-y-4 sm:space-y-6 animate-fade-in p-2 sm:p-4 lg:p-6 relative z-10">
     <!-- HEADER GENERAL DE SECCIÓN -->
-    <app-page-header
-        [title]="selectedAccount() ? 'Cierre de Cuenta' : ('Pacientes Activos - ' + type())"
+    <app-page-header [title]="selectedAccount() ? 'Cierre de Cuenta' : ('Pacientes Activos - ' + type())"
         [subtitle]="selectedAccount() ? 'Revisión final y emisión de orden de egreso de episodio de atención' : (type() === 'Emergencia' || type() === 'Hospitalizacion' ? 'Monitoreo y administración clínica de pacientes en ' + (type() === 'Emergencia' ? 'urgencias' : 'hospitalización') : 'Seleccione un registro para gestionar el cierre de cuenta')"
         iconBgClass="bg-primary/10 text-primary border-primary/20 shadow-primary/5">
-        <lucide-icon header-icon [name]="selectedAccount() ? icons.Activity : icons.FileText" class="w-5 h-5 sm:w-6 sm:h-6"></lucide-icon>
-        <div header-actions *ngIf="(type() !== 'Emergencia' && type() !== 'Hospitalizacion') || canCollectAndClose()" class="flex items-center justify-between sm:justify-end space-x-3 sm:space-x-4 w-full sm:w-auto bg-black/30 p-3 sm:p-4 rounded-xl sm:rounded-[2rem] border border-white/5 backdrop-blur-xl shrink-0">
-             <div class="text-right">
-                <p *ngIf="!editandoTasa()" class="text-lg sm:text-xl font-black text-primary font-mono tracking-tighter">Bs. {{ tasaCambioDia() | number:'1.2-2' }}</p>
+        <lucide-icon header-icon [name]="selectedAccount() ? icons.Activity : icons.FileText"
+            class="w-5 h-5 sm:w-6 sm:h-6"></lucide-icon>
+        <div header-actions *ngIf="(type() !== 'Emergencia' && type() !== 'Hospitalizacion') || canCollectAndClose()"
+            class="flex items-center justify-between sm:justify-end space-x-3 sm:space-x-4 w-full sm:w-auto bg-black/30 p-3 sm:p-4 rounded-xl sm:rounded-[2rem] border border-white/5 backdrop-blur-xl shrink-0">
+            <div class="text-right">
+                <p *ngIf="!editandoTasa()"
+                    class="text-lg sm:text-xl font-black text-primary font-mono tracking-tighter">Bs. {{ tasaCambioDia()
+                    | number:'1.2-2' }}</p>
                 <div *ngIf="editandoTasa()" class="flex items-center space-x-2 mt-1">
                     <input aria-label="TasaEditValue" type="number" [(ngModel)]="tasaEditValue" step="0.01"
                         class="w-20 sm:w-24 px-2 sm:px-3 py-1.5 bg-black/40 border border-primary/30 rounded-xl text-primary font-black font-mono text-xs sm:text-sm text-right focus:ring-2 focus:ring-primary/20 focus:border-primary">
-                    <button (click)="guardarTasa()" class="h-8 w-8 bg-emerald-500/10 text-emerald-500 rounded-lg flex items-center justify-center hover:bg-emerald-500/20 transition-all border border-emerald-500/20">
+                    <button (click)="guardarTasa()"
+                        class="h-8 w-8 bg-emerald-500/10 text-emerald-500 rounded-lg flex items-center justify-center hover:bg-emerald-500/20 transition-all border border-emerald-500/20">
                         <lucide-icon [name]="icons.Check" class="w-4 h-4"></lucide-icon>
                     </button>
-                    <button (click)="editandoTasa.set(false)" class="h-8 w-8 bg-white/5 text-slate-400 rounded-lg flex items-center justify-center hover:bg-white/10 transition-all">
+                    <button (click)="editandoTasa.set(false)"
+                        class="h-8 w-8 bg-white/5 text-slate-400 rounded-lg flex items-center justify-center hover:bg-white/10 transition-all">
                         <lucide-icon [name]="icons.X" class="w-4 h-4"></lucide-icon>
                     </button>
                 </div>
-             </div>
-             <div class="h-8 sm:h-10 w-px bg-white/5 mx-1 sm:mx-2"></div>
-             <button *ngIf="!editandoTasa()" (click)="editarTasa()" class="h-10 w-10 sm:h-12 sm:w-12 bg-primary/10 rounded-xl flex items-center justify-center text-primary border border-primary/20 hover:bg-primary/20 transition-all active:scale-95 cursor-pointer">
+            </div>
+            <div class="h-8 sm:h-10 w-px bg-white/5 mx-1 sm:mx-2"></div>
+            <button *ngIf="!editandoTasa()" (click)="editarTasa()"
+                class="h-10 w-10 sm:h-12 sm:w-12 bg-primary/10 rounded-xl flex items-center justify-center text-primary border border-primary/20 hover:bg-primary/20 transition-all active:scale-95 cursor-pointer">
                 <lucide-icon [name]="icons.RefreshCcw" class="w-5 h-5 sm:w-6 sm:h-6"></lucide-icon>
-             </button>
+            </button>
         </div>
     </app-page-header>
 
     <!-- NOTIFICACIONES TOASTS -->
     <div class="fixed top-8 right-8 z-[110] space-y-4 max-w-sm pointer-events-none">
-        <div *ngIf="actionMessage()" class="pointer-events-auto bg-[#0a0f1d]/90 backdrop-blur-2xl p-6 rounded-[1.5rem] border border-emerald-500/30 shadow-2xl animate-fade-in flex items-center gap-4">
+        <div *ngIf="actionMessage()"
+            class="pointer-events-auto bg-[#0a0f1d]/90 backdrop-blur-2xl p-6 rounded-[1.5rem] border border-emerald-500/30 shadow-2xl animate-fade-in flex items-center gap-4">
             <div class="h-10 w-10 bg-emerald-500 text-white rounded-xl flex items-center justify-center shadow-lg">
                 <lucide-icon [name]="icons.Check" class="w-6 h-6"></lucide-icon>
             </div>
             <div class="flex-1">
-                <p class="text-[9px] font-black text-emerald-500 uppercase tracking-widest opacity-60">Operación Exitosa</p>
+                <p class="text-[9px] font-black text-emerald-500 uppercase tracking-widest opacity-60">Operación Exitosa
+                </p>
                 <p class="text-sm font-black text-white leading-tight mt-0.5">{{ actionMessage() }}</p>
             </div>
         </div>
 
-        <div *ngIf="errorMessage()" class="pointer-events-auto bg-[#1a0f16]/90 backdrop-blur-2xl p-6 rounded-[1.5rem] border border-rose-500/30 shadow-2xl animate-fade-in flex items-center gap-4">
+        <div *ngIf="errorMessage()"
+            class="pointer-events-auto bg-[#1a0f16]/90 backdrop-blur-2xl p-6 rounded-[1.5rem] border border-rose-500/30 shadow-2xl animate-fade-in flex items-center gap-4">
             <div class="h-10 w-10 bg-primary text-white rounded-xl flex items-center justify-center shadow-lg">
                 <lucide-icon [name]="icons.X" class="w-6 h-6"></lucide-icon>
             </div>
@@ -50,39 +59,47 @@
     </div>
 
     <!-- Modal de Ingreso/Admisión de Paciente (Estilo Premium - Posicionado en Top de Pantalla) -->
-    <div *ngIf="showIngresoModal()" class="fixed inset-0 z-[100] flex items-start justify-center p-4 pt-4 md:pt-8 overflow-y-auto">
-        <div (keydown.enter)="showIngresoModal.set(false)" tabindex="0" role="button" aria-label="Acción interactiva" class="absolute inset-0 bg-slate-950/90 backdrop-blur-md animate-fade-in-slow" (click)="showIngresoModal.set(false)"></div>
-        <div class="relative bg-surface-card rounded-[2rem] shadow-[0_0_50px_rgba(0,0,0,0.5)] w-full max-w-4xl overflow-hidden border border-white/5 animate-scale-in">
-            
+    <div *ngIf="showIngresoModal()"
+        class="fixed inset-0 z-[100] flex items-start justify-center p-4 pt-4 md:pt-8 overflow-y-auto">
+        <div (keydown.enter)="showIngresoModal.set(false)" tabindex="0" role="button" aria-label="Acción interactiva"
+            class="absolute inset-0 bg-slate-950/90 backdrop-blur-md animate-fade-in-slow"
+            (click)="showIngresoModal.set(false)"></div>
+        <div
+            class="relative bg-surface-card rounded-[2rem] shadow-[0_0_50px_rgba(0,0,0,0.5)] w-full max-w-4xl overflow-hidden border border-white/5 animate-scale-in">
+
             <!-- Encabezado Modal -->
             <div class="p-8 pb-4 flex items-center justify-between border-b border-white/5">
                 <div class="flex items-center space-x-4">
-                    <div class="h-12 w-12 rounded-2xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-500 shadow-lg shadow-rose-500/5">
+                    <div
+                        class="h-12 w-12 rounded-2xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-500 shadow-lg shadow-rose-500/5">
                         <lucide-icon [name]="icons.UserPlus" class="w-6 h-6"></lucide-icon>
                     </div>
                     <div>
-                        <h3 class="text-xl font-black text-white tracking-tight uppercase">Ingresar Paciente a {{ type() }}</h3>
-                        <p class="text-[8px] font-black text-slate-400 uppercase tracking-[0.3em] mt-1">Registrar admisión y abrir cuenta de atención</p>
+                        <h3 class="text-xl font-black text-white tracking-tight uppercase">Ingresar Paciente a {{ type()
+                            }}</h3>
+                        <p class="text-[8px] font-black text-slate-400 uppercase tracking-[0.3em] mt-1">Registrar
+                            admisión y abrir cuenta de atención</p>
                     </div>
                 </div>
-                <button (click)="showIngresoModal.set(false)" class="p-2 text-slate-500 hover:text-white transition-colors">
+                <button (click)="showIngresoModal.set(false)"
+                    class="p-2 text-slate-500 hover:text-white transition-colors">
                     <lucide-icon [name]="icons.X" class="w-6 h-6"></lucide-icon>
                 </button>
             </div>
-            
+
             <!-- STEP 1: Selección y Registro de Paciente -->
             <div *ngIf="ingresoStep() === 1" class="p-8 space-y-6 max-h-[80vh] overflow-y-auto custom-scrollbar">
-                
+
                 <!-- Toggle: Buscar Existente vs Registrar Nuevo -->
                 <div class="grid grid-cols-2 gap-4">
                     <button type="button" (click)="showNewPatientForm.set(false)"
-                            [ngClass]="!showNewPatientForm() ? 'bg-rose-500/15 border-rose-500/30 text-white' : 'bg-white/5 border-white/5 text-slate-500'"
-                            class="p-4 border rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all text-center">
+                        [ngClass]="!showNewPatientForm() ? 'bg-rose-500/15 border-rose-500/30 text-white' : 'bg-white/5 border-white/5 text-slate-500'"
+                        class="p-4 border rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all text-center">
                         BUSCAR PACIENTE EXISTENTE
                     </button>
                     <button type="button" (click)="showNewPatientForm.set(true)"
-                            [ngClass]="showNewPatientForm() ? 'bg-rose-500/15 border-rose-500/30 text-white' : 'bg-white/5 border-white/5 text-slate-500'"
-                            class="p-4 border rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all text-center">
+                        [ngClass]="showNewPatientForm() ? 'bg-rose-500/15 border-rose-500/30 text-white' : 'bg-white/5 border-white/5 text-slate-500'"
+                        class="p-4 border rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all text-center">
                         REGISTRAR NUEVO PACIENTE
                     </button>
                 </div>
@@ -91,50 +108,63 @@
                 <div *ngIf="!showNewPatientForm()" class="space-y-4 animate-fade-in">
                     <div class="flex items-center space-x-3 mb-2">
                         <span class="h-1.5 w-1.5 bg-rose-500 rounded-full"></span>
-                        <h4 class="text-[9px] font-black text-slate-500 uppercase tracking-widest">Buscador por Cédula o Nombre</h4>
+                        <h4 class="text-[9px] font-black text-slate-500 uppercase tracking-widest">Buscador por Cédula o
+                            Nombre</h4>
                     </div>
 
                     <!-- Buscador e input -->
                     <div class="flex gap-2">
                         <div class="relative flex-1">
-                            <span class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-500">
+                            <span
+                                class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-500">
                                 <lucide-icon [name]="icons.Search" class="w-4 h-4"></lucide-icon>
                             </span>
-                            <input aria-label="Escriba cédula o nombre (mínimo 3 caracteres)" type="text" [ngModel]="searchIngresoTerm()" (ngModelChange)="searchIngresoTerm.set($event)" (keyup.enter)="buscarPacienteIngreso()"
+                            <input aria-label="Escriba cédula o nombre (mínimo 3 caracteres)" type="text"
+                                [ngModel]="searchIngresoTerm()" (ngModelChange)="searchIngresoTerm.set($event)"
+                                (keyup.enter)="buscarPacienteIngreso()"
                                 placeholder="Escriba cédula o nombre (mínimo 3 caracteres)..."
                                 class="w-full pl-11 pr-5 py-3.5 bg-black/40 border border-white/10 rounded-xl text-xs text-white placeholder:text-slate-600 outline-none focus:border-rose-500/50 focus:ring-4 focus:ring-rose-500/10 transition-all font-bold uppercase">
                         </div>
                         <button type="button" (click)="buscarPacienteIngreso()"
-                                class="bg-rose-600 hover:bg-rose-500 text-white px-6 rounded-xl font-black text-[10px] uppercase tracking-widest transition-all active:scale-95">
+                            class="bg-rose-600 hover:bg-rose-500 text-white px-6 rounded-xl font-black text-[10px] uppercase tracking-widest transition-all active:scale-95">
                             BUSCAR
                         </button>
                     </div>
 
                     <!-- Lista de resultados encontrados -->
-                    <div *ngIf="patientsEncontrados().length > 0" class="border border-rose-500/20 bg-black/40 rounded-2xl divide-y divide-white/5 max-h-48 overflow-y-auto">
-                        <div (keydown.enter)="seleccionarPacienteIngreso(p)" tabindex="0" role="button" aria-label="Acción interactiva" *ngFor="let p of patientsEncontrados()" (click)="seleccionarPacienteIngreso(p)"
-                             class="p-4 hover:bg-rose-500/10 cursor-pointer flex justify-between items-center transition-all group">
+                    <div *ngIf="patientsEncontrados().length > 0"
+                        class="border border-rose-500/20 bg-black/40 rounded-2xl divide-y divide-white/5 max-h-48 overflow-y-auto">
+                        <div (keydown.enter)="seleccionarPacienteIngreso(p)" tabindex="0" role="button"
+                            aria-label="Acción interactiva" *ngFor="let p of patientsEncontrados()"
+                            (click)="seleccionarPacienteIngreso(p)"
+                            class="p-4 hover:bg-rose-500/10 cursor-pointer flex justify-between items-center transition-all group">
                             <div>
-                                <span class="text-xs font-black text-white uppercase group-hover:text-rose-400">{{ p.nombre }} {{ p.apellidos }}</span>
-                                <span class="text-[9px] text-slate-400 font-mono block mt-1">CÉDULA: {{ p.cedula }}</span>
+                                <span class="text-xs font-black text-white uppercase group-hover:text-rose-400">{{
+                                    p.nombre }} {{ p.apellidos }}</span>
+                                <span class="text-[9px] text-slate-400 font-mono block mt-1">CÉDULA: {{ p.cedula
+                                    }}</span>
                             </div>
                             <button type="button" (click)="seleccionarPacienteIngreso(p)"
-                                    class="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-[9px] font-black uppercase tracking-widest transition-all shadow-md active:scale-95">
+                                class="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-[9px] font-black uppercase tracking-widest transition-all shadow-md active:scale-95">
                                 SELECCIONAR
                             </button>
                         </div>
                     </div>
 
                     <!-- Detalle del Paciente Seleccionado -->
-                    <div *ngIf="selectedPatientForIngreso()" class="p-4 bg-rose-500/5 border border-rose-500/20 rounded-xl flex justify-between items-center animate-scale-in">
+                    <div *ngIf="selectedPatientForIngreso()"
+                        class="p-4 bg-rose-500/5 border border-rose-500/20 rounded-xl flex justify-between items-center animate-scale-in">
                         <div>
-                            <span class="text-[8px] font-black text-rose-400 uppercase tracking-widest block">Paciente Seleccionado:</span>
+                            <span class="text-[8px] font-black text-rose-400 uppercase tracking-widest block">Paciente
+                                Seleccionado:</span>
                             <span class="text-xs font-black text-white uppercase mt-1 block">
                                 {{ selectedPatientForIngreso()?.nombre }} {{ selectedPatientForIngreso()?.apellidos }}
                             </span>
-                            <span class="text-[9px] text-slate-400 font-mono block mt-0.5">Cédula: {{ selectedPatientForIngreso()?.cedula }}</span>
+                            <span class="text-[9px] text-slate-400 font-mono block mt-0.5">Cédula: {{
+                                selectedPatientForIngreso()?.cedula }}</span>
                         </div>
-                        <button type="button" (click)="deseleccionarPacienteIngreso()" class="text-[9px] font-black text-slate-500 hover:text-white uppercase tracking-widest">
+                        <button type="button" (click)="deseleccionarPacienteIngreso()"
+                            class="text-[9px] font-black text-slate-500 hover:text-white uppercase tracking-widest">
                             CAMBIAR
                         </button>
                     </div>
@@ -144,22 +174,29 @@
                 <div *ngIf="showNewPatientForm()" class="space-y-4 animate-fade-in">
                     <div class="flex items-center space-x-3 mb-2">
                         <span class="h-1.5 w-1.5 bg-rose-500 rounded-full"></span>
-                        <h4 class="text-[9px] font-black text-slate-500 uppercase tracking-widest">Datos del Nuevo Paciente</h4>
+                        <h4 class="text-[9px] font-black text-slate-500 uppercase tracking-widest">Datos del Nuevo
+                            Paciente</h4>
                     </div>
 
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                         <div class="space-y-1">
-                            <span class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Cédula / Pasaporte <span class="text-rose-500 font-bold">*</span></span>
+                            <span
+                                class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Cédula
+                                / Pasaporte <span class="text-rose-500 font-bold">*</span></span>
                             <input aria-label="Cedula" type="text" [(ngModel)]="newPatientData.cedula"
                                 class="w-full px-4 py-3 bg-black/40 border border-white/10 rounded-xl focus:border-rose-500/50 focus:outline-none text-xs text-white uppercase font-mono">
                         </div>
                         <div class="space-y-1">
-                            <span class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Nombres <span class="text-rose-500 font-bold">*</span></span>
+                            <span
+                                class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Nombres
+                                <span class="text-rose-500 font-bold">*</span></span>
                             <input aria-label="Nombre" type="text" [(ngModel)]="newPatientData.nombre"
                                 class="w-full px-4 py-3 bg-black/40 border border-white/10 rounded-xl focus:border-rose-500/50 focus:outline-none text-xs text-white uppercase">
                         </div>
                         <div class="space-y-1">
-                            <span class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Apellidos <span class="text-slate-600 font-normal ml-1">(Opcional)</span></span>
+                            <span
+                                class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Apellidos
+                                <span class="text-slate-600 font-normal ml-1">(Opcional)</span></span>
                             <input aria-label="Apellidos" type="text" [(ngModel)]="newPatientData.apellidos"
                                 class="w-full px-4 py-3 bg-black/40 border border-white/10 rounded-xl focus:border-rose-500/50 focus:outline-none text-xs text-white uppercase">
                         </div>
@@ -167,7 +204,8 @@
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div class="space-y-1">
-                            <span class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Sexo</span>
+                            <span
+                                class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Sexo</span>
                             <div class="grid grid-cols-3 gap-2">
                                 <button *ngFor="let s of ['M', 'F', 'ND']" (click)="newPatientData.sexo = s"
                                     [class]="newPatientData.sexo === s ? 'bg-rose-600 text-white border-rose-600' : 'bg-black/40 text-slate-400 border-white/10 hover:bg-white/5'"
@@ -177,14 +215,20 @@
                             </div>
                         </div>
                         <div class="space-y-1">
-                            <span class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Fecha de Nacimiento (DD-MM-YYYY) <span class="text-slate-600 font-normal ml-1">(Opcional)</span></span>
+                            <span
+                                class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Fecha
+                                de Nacimiento (DD-MM-YYYY) <span
+                                    class="text-slate-600 font-normal ml-1">(Opcional)</span></span>
                             <div class="relative flex items-center">
-                                <input aria-label="DD-MM-YYYY (ej: 02-07-1990)" type="text" [(ngModel)]="fechaNacimientoFormatted"
-                                    placeholder="DD-MM-YYYY (ej: 02-07-1990)"
+                                <input aria-label="DD-MM-YYYY (ej: 02-07-1990)" type="text"
+                                    [(ngModel)]="fechaNacimientoFormatted" placeholder="DD-MM-YYYY (ej: 02-07-1990)"
                                     maxlength="10"
                                     class="w-full px-4 py-3 bg-black/40 border border-white/10 rounded-xl focus:border-rose-500/50 focus:outline-none text-xs font-black text-white font-mono uppercase pr-10">
-                                <input aria-label="FechaNacimiento" type="date" [ngModel]="newPatientData.fechaNacimiento" (ngModelChange)="newPatientData.fechaNacimiento = $event"
-                                    class="absolute right-2 w-6 h-6 opacity-0 cursor-pointer z-10" title="Seleccionar fecha del calendario">
+                                <input aria-label="FechaNacimiento" type="date"
+                                    [ngModel]="newPatientData.fechaNacimiento"
+                                    (ngModelChange)="newPatientData.fechaNacimiento = $event"
+                                    class="absolute right-2 w-6 h-6 opacity-0 cursor-pointer z-10"
+                                    title="Seleccionar fecha del calendario">
                                 <div class="absolute right-3 pointer-events-none text-slate-400">
                                     <lucide-icon [name]="icons.Calendar" class="w-4 h-4"></lucide-icon>
                                 </div>
@@ -194,19 +238,25 @@
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div class="space-y-1">
-                            <span class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Celular Principal <span class="text-slate-600 font-normal ml-1">(Opcional)</span></span>
+                            <span
+                                class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Celular
+                                Principal <span class="text-slate-600 font-normal ml-1">(Opcional)</span></span>
                             <div class="flex space-x-2">
-                                <select aria-label="CodigoCelular" [(ngModel)]="newPatientData.codigoCelular" 
+                                <select aria-label="CodigoCelular" [(ngModel)]="newPatientData.codigoCelular"
                                     class="w-24 bg-black/40 border border-white/10 rounded-xl px-2 py-3 text-[10px] font-black text-white outline-none">
                                     <option *ngFor="let c of codigosCelular" [value]="c">{{ c }}</option>
                                 </select>
-                                <input aria-label="0000000" type="text" [(ngModel)]="newPatientData.celular" placeholder="0000000"
+                                <input aria-label="0000000" type="text" [(ngModel)]="newPatientData.celular"
+                                    placeholder="0000000"
                                     class="flex-1 px-4 py-3 bg-black/40 border border-white/10 rounded-xl focus:border-rose-500/50 focus:outline-none text-xs text-white font-mono">
                             </div>
                         </div>
                         <div class="space-y-1">
-                            <span class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Dirección de Habitación (Opcional)</span>
-                            <input aria-label="Ej: Calle Principal" type="text" [(ngModel)]="newPatientData.direccion" placeholder="Ej: Calle Principal..."
+                            <span
+                                class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Dirección
+                                de Habitación (Opcional)</span>
+                            <input aria-label="Ej: Calle Principal" type="text" [(ngModel)]="newPatientData.direccion"
+                                placeholder="Ej: Calle Principal..."
                                 class="w-full px-4 py-3 bg-black/40 border border-white/10 rounded-xl focus:border-rose-500/50 focus:outline-none text-xs text-white uppercase">
                         </div>
                     </div>
@@ -220,7 +270,8 @@
                             <h4 class="text-[9px] font-black text-slate-500 uppercase tracking-widest">
                                 Responsable / Acompañante Legal de Ingreso
                             </h4>
-                            <span *ngIf="esMenorDeEdad()" class="px-2 py-0.5 rounded-full text-[8px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30 animate-pulse">
+                            <span *ngIf="esMenorDeEdad()"
+                                class="px-2 py-0.5 rounded-full text-[8px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30 animate-pulse">
                                 Requerido para Menor de Edad
                             </span>
                         </div>
@@ -231,80 +282,110 @@
                                 {{ registrarResponsableIngreso() ? 'Con Responsable' : 'El Paciente es Titular' }}
                             </span>
                             <button type="button"
-                                    (click)="registrarResponsableIngreso.set(!registrarResponsableIngreso())"
-                                    [attr.aria-label]="registrarResponsableIngreso() ? 'Desactivar registro de responsable' : 'Activar registro de responsable'"
-                                    class="relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none"
-                                    [ngClass]="registrarResponsableIngreso() ? 'bg-sky-500' : 'bg-slate-700'">
+                                (click)="registrarResponsableIngreso.set(!registrarResponsableIngreso())"
+                                [attr.aria-label]="registrarResponsableIngreso() ? 'Desactivar registro de responsable' : 'Activar registro de responsable'"
+                                class="relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none"
+                                [ngClass]="registrarResponsableIngreso() ? 'bg-sky-500' : 'bg-slate-700'">
                                 <span class="sr-only">Toggle Responsable</span>
                                 <span aria-hidden="true"
-                                      class="pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-lg ring-0 transition duration-200 ease-in-out"
-                                      [ngClass]="registrarResponsableIngreso() ? 'translate-x-4' : 'translate-x-0'"></span>
+                                    class="pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-lg ring-0 transition duration-200 ease-in-out"
+                                    [ngClass]="registrarResponsableIngreso() ? 'translate-x-4' : 'translate-x-0'"></span>
                             </button>
                         </div>
                     </div>
 
                     <!-- Alerta de menor de edad si no está marcado -->
-                    <div *ngIf="esMenorDeEdad() && !registrarResponsableIngreso()" class="p-3 bg-amber-500/10 border border-amber-500/20 rounded-xl text-amber-300 text-[10px] flex items-center justify-between">
-                        <span>El paciente es menor de 18 años. Se aconseja registrar a su representante legal para autorizaciones y compromisos.</span>
-                        <button type="button" (click)="registrarResponsableIngreso.set(true)" class="px-2.5 py-1 bg-amber-500 text-black font-black text-[9px] uppercase rounded-lg hover:bg-amber-400">
+                    <div *ngIf="esMenorDeEdad() && !registrarResponsableIngreso()"
+                        class="p-3 bg-amber-500/10 border border-amber-500/20 rounded-xl text-amber-300 text-[10px] flex items-center justify-between">
+                        <span>El paciente es menor de 18 años. Se aconseja registrar a su representante legal para
+                            autorizaciones y compromisos.</span>
+                        <button type="button" (click)="registrarResponsableIngreso.set(true)"
+                            class="px-2.5 py-1 bg-amber-500 text-black font-black text-[9px] uppercase rounded-lg hover:bg-amber-400">
                             Anexar Ahora
                         </button>
                     </div>
 
                     <!-- Formulario de Responsable si el toggle está activo -->
-                    <div *ngIf="registrarResponsableIngreso()" class="p-4 bg-sky-950/20 border border-sky-500/20 rounded-2xl space-y-4">
+                    <div *ngIf="registrarResponsableIngreso()"
+                        class="p-4 bg-sky-950/20 border border-sky-500/20 rounded-2xl space-y-4">
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div class="space-y-1">
-                                <span class="block text-[8px] font-black text-slate-400 uppercase tracking-widest px-1">Nombres y Apellidos del Responsable *</span>
-                                <input aria-label="Nombres y Apellidos del Responsable" type="text" [(ngModel)]="responsableIngresoData.nombresApellidos" placeholder="Ej: Carmen Gómez"
-                                       class="w-full px-4 py-2.5 bg-black/50 border border-white/10 rounded-xl focus:border-sky-500/50 focus:outline-none text-xs font-bold text-white uppercase">
+                                <span
+                                    class="block text-[8px] font-black text-slate-400 uppercase tracking-widest px-1">Nombres
+                                    y Apellidos del Responsable *</span>
+                                <input aria-label="Nombres y Apellidos del Responsable" type="text"
+                                    [(ngModel)]="responsableIngresoData.nombresApellidos" placeholder="Ej: Carmen Gómez"
+                                    class="w-full px-4 py-2.5 bg-black/50 border border-white/10 rounded-xl focus:border-sky-500/50 focus:outline-none text-xs font-bold text-white uppercase">
                             </div>
                             <div class="space-y-1">
-                                <span class="block text-[8px] font-black text-slate-400 uppercase tracking-widest px-1">Cédula / Documento de Identidad</span>
-                                <input aria-label="Cedula o Pasaporte del Responsable" type="text" [(ngModel)]="responsableIngresoData.cedulaPasaporte" placeholder="Ej: V-12345678"
-                                       class="w-full px-4 py-2.5 bg-black/50 border border-white/10 rounded-xl focus:border-sky-500/50 focus:outline-none text-xs font-black text-white font-mono uppercase">
+                                <span
+                                    class="block text-[8px] font-black text-slate-400 uppercase tracking-widest px-1">Cédula
+                                    / Documento de Identidad</span>
+                                <input aria-label="Cedula o Pasaporte del Responsable" type="text"
+                                    [(ngModel)]="responsableIngresoData.cedulaPasaporte" placeholder="Ej: V-12345678"
+                                    class="w-full px-4 py-2.5 bg-black/50 border border-white/10 rounded-xl focus:border-sky-500/50 focus:outline-none text-xs font-black text-white font-mono uppercase">
                             </div>
                         </div>
 
                         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                             <div class="space-y-1">
-                                <span class="block text-[8px] font-black text-slate-400 uppercase tracking-widest px-1">Parentesco / Relación *</span>
-                                <select aria-label="Parentesco del Responsable" [(ngModel)]="responsableIngresoData.parentesco"
-                                        class="w-full bg-black/50 border border-white/10 px-3 py-2.5 rounded-xl text-xs font-black text-white outline-none focus:border-sky-500/50">
-                                    <option *ngFor="let p of parentescosComunes" [value]="p">{{ p | uppercase }}</option>
+                                <span
+                                    class="block text-[8px] font-black text-slate-400 uppercase tracking-widest px-1">Parentesco
+                                    / Relación *</span>
+                                <select aria-label="Parentesco del Responsable"
+                                    [(ngModel)]="responsableIngresoData.parentesco"
+                                    class="w-full bg-black/50 border border-white/10 px-3 py-2.5 rounded-xl text-xs font-black text-white outline-none focus:border-sky-500/50">
+                                    <option *ngFor="let p of parentescosComunes" [value]="p">{{ p | uppercase }}
+                                    </option>
                                 </select>
                             </div>
                             <div class="space-y-1">
-                                <span class="block text-[8px] font-black text-slate-400 uppercase tracking-widest px-1">Celular Móvil *</span>
+                                <span
+                                    class="block text-[8px] font-black text-slate-400 uppercase tracking-widest px-1">Celular
+                                    Móvil *</span>
                                 <div class="flex space-x-2">
-                                    <select aria-label="Codigo Celular Responsable" [(ngModel)]="responsableIngresoData.codigoCelular"
-                                            class="w-20 bg-black/50 border border-white/10 rounded-xl px-2 py-2.5 text-[10px] font-black text-white outline-none">
+                                    <select aria-label="Codigo Celular Responsable"
+                                        [(ngModel)]="responsableIngresoData.codigoCelular"
+                                        class="w-20 bg-black/50 border border-white/10 rounded-xl px-2 py-2.5 text-[10px] font-black text-white outline-none">
                                         <option *ngFor="let c of codigosCelular" [value]="c">{{ c }}</option>
                                     </select>
-                                    <input aria-label="Numero Celular Responsable" type="text" [(ngModel)]="responsableIngresoData.celular" placeholder="0000000"
-                                           class="flex-1 px-3 py-2.5 bg-black/50 border border-white/10 rounded-xl focus:border-sky-500/50 focus:outline-none text-xs text-white font-mono">
+                                    <input aria-label="Numero Celular Responsable" type="text"
+                                        [(ngModel)]="responsableIngresoData.celular" placeholder="0000000"
+                                        class="flex-1 px-3 py-2.5 bg-black/50 border border-white/10 rounded-xl focus:border-sky-500/50 focus:outline-none text-xs text-white font-mono">
                                 </div>
                             </div>
                             <div class="space-y-1">
-                                <span class="block text-[8px] font-black text-slate-400 uppercase tracking-widest px-1">Teléfono Alternativo / Fijo</span>
-                                <input aria-label="Telefono Alternativo Responsable" type="text" [(ngModel)]="responsableIngresoData.telefonoSecundario" placeholder="Ej: 0274-1234567"
-                                       class="w-full px-3 py-2.5 bg-black/50 border border-white/10 rounded-xl focus:border-sky-500/50 focus:outline-none text-xs text-white font-mono">
+                                <span
+                                    class="block text-[8px] font-black text-slate-400 uppercase tracking-widest px-1">Teléfono
+                                    Alternativo / Fijo</span>
+                                <input aria-label="Telefono Alternativo Responsable" type="text"
+                                    [(ngModel)]="responsableIngresoData.telefonoSecundario"
+                                    placeholder="Ej: 0274-1234567"
+                                    class="w-full px-3 py-2.5 bg-black/50 border border-white/10 rounded-xl focus:border-sky-500/50 focus:outline-none text-xs text-white font-mono">
                             </div>
                         </div>
 
                         <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
                             <div class="md:col-span-2 space-y-1">
-                                <span class="block text-[8px] font-black text-slate-400 uppercase tracking-widest px-1">Dirección de Habitación (Opcional)</span>
-                                <input aria-label="Direccion Responsable" type="text" [(ngModel)]="responsableIngresoData.direccionHabitacion" placeholder="Ej: Av. Principal, Urb..."
-                                       class="w-full px-4 py-2.5 bg-black/50 border border-white/10 rounded-xl focus:border-sky-500/50 focus:outline-none text-xs text-white uppercase">
+                                <span
+                                    class="block text-[8px] font-black text-slate-400 uppercase tracking-widest px-1">Dirección
+                                    de Habitación (Opcional)</span>
+                                <input aria-label="Direccion Responsable" type="text"
+                                    [(ngModel)]="responsableIngresoData.direccionHabitacion"
+                                    placeholder="Ej: Av. Principal, Urb..."
+                                    class="w-full px-4 py-2.5 bg-black/50 border border-white/10 rounded-xl focus:border-sky-500/50 focus:outline-none text-xs text-white uppercase">
                             </div>
                             <div class="flex items-center space-x-4 pt-4">
-                                <label class="flex items-center space-x-2 cursor-pointer text-[10px] font-bold text-slate-300">
-                                    <input type="checkbox" [(ngModel)]="responsableIngresoData.esGaranteFinanciero" class="rounded border-white/20 bg-black/50 text-sky-500 focus:ring-0">
+                                <label
+                                    class="flex items-center space-x-2 cursor-pointer text-[10px] font-bold text-slate-300">
+                                    <input type="checkbox" [(ngModel)]="responsableIngresoData.esGaranteFinanciero"
+                                        class="rounded border-white/20 bg-black/50 text-sky-500 focus:ring-0">
                                     <span>Garante Financiero</span>
                                 </label>
-                                <label class="flex items-center space-x-2 cursor-pointer text-[10px] font-bold text-slate-300">
-                                    <input type="checkbox" [(ngModel)]="responsableIngresoData.esContactoEmergencia" class="rounded border-white/20 bg-black/50 text-sky-500 focus:ring-0">
+                                <label
+                                    class="flex items-center space-x-2 cursor-pointer text-[10px] font-bold text-slate-300">
+                                    <input type="checkbox" [(ngModel)]="responsableIngresoData.esContactoEmergencia"
+                                        class="rounded border-white/20 bg-black/50 text-sky-500 focus:ring-0">
                                     <span>Contacto Emergencia</span>
                                 </label>
                             </div>
@@ -316,22 +397,29 @@
                 <div class="pt-6 border-t border-white/5 space-y-4">
                     <div class="flex items-center space-x-3">
                         <span class="h-1.5 w-1.5 bg-rose-500 rounded-full"></span>
-                        <h4 class="text-[9px] font-black text-slate-500 uppercase tracking-widest">Parámetros de Cobertura Administrativa</h4>
+                        <h4 class="text-[9px] font-black text-slate-500 uppercase tracking-widest">Parámetros de
+                            Cobertura Administrativa</h4>
                     </div>
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div>
-                            <span class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1 mb-1">Aseguradora / Convenio de Ingreso</span>
-                            <select aria-label="ConvenioIngresoId()" [ngModel]="convenioIngresoId()" (ngModelChange)="convenioIngresoId.set($event)"
-                                    class="w-full bg-black/40 border border-white/10 px-4 py-3 rounded-xl text-xs font-black text-white outline-none focus:border-rose-500/50 min-h-[44px]">
+                            <span
+                                class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1 mb-1">Aseguradora
+                                / Convenio de Ingreso</span>
+                            <select aria-label="ConvenioIngresoId()" [ngModel]="convenioIngresoId()"
+                                (ngModelChange)="convenioIngresoId.set($event)"
+                                class="w-full bg-black/40 border border-white/10 px-4 py-3 rounded-xl text-xs font-black text-white outline-none focus:border-rose-500/50 min-h-[44px]">
                                 <option [value]="null">--- PARTICULAR (SIN SEGURO) ---</option>
                                 <option *ngFor="let c of convenios()" [value]="c.id">{{ c.nombre | uppercase }}</option>
                             </select>
                         </div>
                         <div>
-                            <span class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1 mb-1">Cama / Habitación Asignada</span>
-                            <select aria-label="SelectedCamaId()" [ngModel]="selectedCamaId()" (ngModelChange)="selectedCamaId.set($event)"
-                                    class="w-full bg-black/40 border border-white/10 px-4 py-3 rounded-xl text-xs font-black text-white outline-none focus:border-rose-500/50 min-h-[44px]">
+                            <span
+                                class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1 mb-1">Cama
+                                / Habitación Asignada</span>
+                            <select aria-label="SelectedCamaId()" [ngModel]="selectedCamaId()"
+                                (ngModelChange)="selectedCamaId.set($event)"
+                                class="w-full bg-black/40 border border-white/10 px-4 py-3 rounded-xl text-xs font-black text-white outline-none focus:border-rose-500/50 min-h-[44px]">
                                 <option [value]="null">--- SELECCIONAR CAMA ---</option>
                                 <option *ngFor="let cama of camasDisponiblesFiltradas()" [value]="cama.camaId">
                                     {{ cama.nombre }} ({{ cama.codigo }})
@@ -342,61 +430,74 @@
                 </div>
 
                 <!-- Opción Omitir Triage para Emergencia -->
-                <div *ngIf="type() === 'Emergencia'" class="p-3.5 bg-indigo-500/10 border border-indigo-500/20 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                <div *ngIf="type() === 'Emergencia'"
+                    class="p-3.5 bg-indigo-500/10 border border-indigo-500/20 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                     <div class="flex items-center gap-3">
-                        <div class="h-8 w-8 rounded-xl bg-indigo-500/20 flex items-center justify-center text-indigo-400 shrink-0">
+                        <div
+                            class="h-8 w-8 rounded-xl bg-indigo-500/20 flex items-center justify-center text-indigo-400 shrink-0">
                             <lucide-icon [name]="icons.Activity" class="w-4 h-4"></lucide-icon>
                         </div>
                         <div>
-                            <span class="text-xs font-black text-white uppercase tracking-wider block">Valoración de Triage</span>
-                            <span class="text-[9px] text-slate-400 block font-medium">Permite completar signos vitales o abrir la cuenta directamente</span>
+                            <span class="text-xs font-black text-white uppercase tracking-wider block">Valoración de
+                                Triage</span>
+                            <span class="text-[9px] text-slate-400 block font-medium">Permite completar signos vitales o
+                                abrir la cuenta directamente</span>
                         </div>
                     </div>
                     <label class="flex items-center gap-2 cursor-pointer select-none">
                         <input type="checkbox" [ngModel]="omitirTriage()" (ngModelChange)="omitirTriage.set($event)"
-                               class="w-4 h-4 rounded text-rose-600 focus:ring-rose-500 bg-slate-900 border-white/20">
-                        <span class="text-[10px] font-black uppercase tracking-wider" [ngClass]="omitirTriage() ? 'text-amber-400 font-bold' : 'text-slate-400'">
+                            class="w-4 h-4 rounded text-rose-600 focus:ring-rose-500 bg-slate-900 border-white/20">
+                        <span class="text-[10px] font-black uppercase tracking-wider"
+                            [ngClass]="omitirTriage() ? 'text-amber-400 font-bold' : 'text-slate-400'">
                             {{ omitirTriage() ? '⚡ Omitir Triage (Apertura Directa)' : 'Completar Triage' }}
                         </span>
                     </label>
                 </div>
 
                 <!-- Mensaje de Error Interno Modal -->
-                <div *ngIf="errorMessage()" class="p-4 bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs font-bold rounded-xl">
+                <div *ngIf="errorMessage()"
+                    class="p-4 bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs font-bold rounded-xl">
                     {{ errorMessage() }}
                 </div>
 
                 <!-- Botones Accion Modal (Responsive Wrap) -->
                 <div class="flex flex-col-reverse sm:flex-row justify-end gap-3 pt-6 border-t border-white/5">
                     <button type="button" (click)="showIngresoModal.set(false)"
-                            class="w-full sm:w-auto bg-white/5 hover:bg-white/10 border border-white/5 text-slate-300 px-6 py-3 rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all min-h-[44px]">
+                        class="w-full sm:w-auto bg-white/5 hover:bg-white/10 border border-white/5 text-slate-300 px-6 py-3 rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all min-h-[44px]">
                         CANCELAR
                     </button>
-                    <button *ngIf="type() === 'Emergencia' && !omitirTriage()" type="button" (click)="procesarIngresoSinTriage()" [disabled]="isLoading()"
-                            class="w-full sm:w-auto bg-amber-600/20 hover:bg-amber-600/30 border border-amber-500/30 text-amber-300 px-6 py-3 rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all active:scale-95 disabled:opacity-50 min-h-[44px]">
+                    <button *ngIf="type() === 'Emergencia' && !omitirTriage()" type="button"
+                        (click)="procesarIngresoSinTriage()" [disabled]="isLoading()"
+                        class="w-full sm:w-auto bg-amber-600/20 hover:bg-amber-600/30 border border-amber-500/30 text-amber-300 px-6 py-3 rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all active:scale-95 disabled:opacity-50 min-h-[44px]">
                         ⚡ OMITIR TRIAGE Y ABRIR CUENTA
                     </button>
                     <button type="button" (click)="procesarIngreso()" [disabled]="isLoading()"
-                            class="w-full sm:w-auto bg-rose-600 hover:bg-rose-500 text-white px-8 py-3 rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all active:scale-95 disabled:opacity-50 min-h-[44px]">
-                        {{ isLoading() ? 'PROCESANDO...' : (type() === 'Emergencia' && !omitirTriage() ? 'SIGUIENTE: DATOS DE TRIAGE' : 'PROCESAR INGRESO CLÍNICO') }}
+                        class="w-full sm:w-auto bg-rose-600 hover:bg-rose-500 text-white px-8 py-3 rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all active:scale-95 disabled:opacity-50 min-h-[44px]">
+                        {{ isLoading() ? 'PROCESANDO...' : (type() === 'Emergencia' && !omitirTriage() ? 'SIGUIENTE:
+                        DATOS DE TRIAGE' : 'PROCESAR INGRESO CLÍNICO') }}
                     </button>
                 </div>
 
             </div>
 
             <!-- STEP 2: Recepción, Motivo de Consulta y Triage de Enfermería (Solo Emergencia) -->
-            <div *ngIf="ingresoStep() === 2" class="p-8 space-y-6 max-h-[80vh] overflow-y-auto custom-scrollbar animate-fade-in">
+            <div *ngIf="ingresoStep() === 2"
+                class="p-8 space-y-6 max-h-[80vh] overflow-y-auto custom-scrollbar animate-fade-in">
                 <!-- Seccion 2: Recepción, Motivo de Consulta y Triage -->
                 <div class="space-y-4">
                     <div class="flex items-center space-x-3 mb-2">
                         <span class="h-2 w-2 bg-rose-500 rounded-full animate-pulse"></span>
-                        <h4 class="text-xs font-black text-white uppercase tracking-wider">2. RECEPCIÓN, MOTIVO DE CONSULTA Y TRIAGE DE ENFERMERÍA</h4>
+                        <h4 class="text-xs font-black text-white uppercase tracking-wider">2. RECEPCIÓN, MOTIVO DE
+                            CONSULTA Y TRIAGE DE ENFERMERÍA</h4>
                     </div>
 
                     <div class="space-y-3">
                         <div>
-                            <span class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1 mb-1">Motivo de Consulta (Relato Breve) *</span>
-                            <textarea aria-label="Ej: Ingresa por presentar dolor abdominal agudo" [ngModel]="triageMotivoConsulta()" (ngModelChange)="triageMotivoConsulta.set($event)"
+                            <span
+                                class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1 mb-1">Motivo
+                                de Consulta (Relato Breve) *</span>
+                            <textarea aria-label="Ej: Ingresa por presentar dolor abdominal agudo"
+                                [ngModel]="triageMotivoConsulta()" (ngModelChange)="triageMotivoConsulta.set($event)"
                                 placeholder="Ej: Ingresa por presentar dolor abdominal agudo..."
                                 class="w-full bg-black/40 border border-white/10 px-4 py-3 rounded-xl text-xs text-white focus:border-rose-500/50 outline-none uppercase h-20"></textarea>
                         </div>
@@ -404,43 +505,58 @@
 
                     <div class="grid grid-cols-2 sm:grid-cols-6 gap-3">
                         <div class="space-y-1">
-                            <span class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">T.A. (mmHg)</span>
-                            <input aria-label="120/80" type="text" [ngModel]="triageTensionArterial()" (ngModelChange)="triageTensionArterial.set($event)" placeholder="120/80"
+                            <span class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">T.A.
+                                (mmHg)</span>
+                            <input aria-label="120/80" type="text" [ngModel]="triageTensionArterial()"
+                                (ngModelChange)="triageTensionArterial.set($event)" placeholder="120/80"
                                 class="w-full px-3 py-2 bg-black/40 border border-white/10 rounded-xl focus:border-rose-500/50 focus:outline-none text-xs text-white uppercase text-center font-mono">
                         </div>
                         <div class="space-y-1">
-                            <span class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">F.C. (xmin)</span>
-                            <input aria-label="80" type="number" [ngModel]="triageFrecuenciaCardiaca()" (ngModelChange)="triageFrecuenciaCardiaca.set($event)" placeholder="80"
+                            <span class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">F.C.
+                                (xmin)</span>
+                            <input aria-label="80" type="number" [ngModel]="triageFrecuenciaCardiaca()"
+                                (ngModelChange)="triageFrecuenciaCardiaca.set($event)" placeholder="80"
                                 class="w-full px-3 py-2 bg-black/40 border border-white/10 rounded-xl focus:border-rose-500/50 focus:outline-none text-xs text-white text-center font-mono">
                         </div>
                         <div class="space-y-1">
-                            <span class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">F.R. (xmin)</span>
-                            <input aria-label="18" type="number" [ngModel]="triageFrecuenciaRespiratoria()" (ngModelChange)="triageFrecuenciaRespiratoria.set($event)" placeholder="18"
+                            <span class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">F.R.
+                                (xmin)</span>
+                            <input aria-label="18" type="number" [ngModel]="triageFrecuenciaRespiratoria()"
+                                (ngModelChange)="triageFrecuenciaRespiratoria.set($event)" placeholder="18"
                                 class="w-full px-3 py-2 bg-black/40 border border-white/10 rounded-xl focus:border-rose-500/50 focus:outline-none text-xs text-white text-center font-mono">
                         </div>
                         <div class="space-y-1">
-                            <span class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Temp (°C)</span>
-                            <input aria-label="37.0" type="number" step="0.1" [ngModel]="triageTemperatura()" (ngModelChange)="triageTemperatura.set($event)" placeholder="37.0"
+                            <span class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Temp
+                                (°C)</span>
+                            <input aria-label="37.0" type="number" step="0.1" [ngModel]="triageTemperatura()"
+                                (ngModelChange)="triageTemperatura.set($event)" placeholder="37.0"
                                 class="w-full px-3 py-2 bg-black/40 border border-white/10 rounded-xl focus:border-rose-500/50 focus:outline-none text-xs text-white text-center font-mono">
                         </div>
                         <div class="space-y-1">
-                            <span class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Sat O2 (%)</span>
-                            <input aria-label="98" type="number" [ngModel]="triageSaturacionO2()" (ngModelChange)="triageSaturacionO2.set($event)" placeholder="98"
+                            <span class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Sat
+                                O2 (%)</span>
+                            <input aria-label="98" type="number" [ngModel]="triageSaturacionO2()"
+                                (ngModelChange)="triageSaturacionO2.set($event)" placeholder="98"
                                 class="w-full px-3 py-2 bg-black/40 border border-white/10 rounded-xl focus:border-rose-500/50 focus:outline-none text-xs text-white text-center font-mono">
                         </div>
                         <div class="space-y-1">
-                            <span class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Glicemia Capilar</span>
-                            <input aria-label="Opcional" type="number" [ngModel]="triageGlicemiaCapilar()" (ngModelChange)="triageGlicemiaCapilar.set($event)" placeholder="Opcional"
+                            <span
+                                class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Glicemia
+                                Capilar</span>
+                            <input aria-label="Opcional" type="number" [ngModel]="triageGlicemiaCapilar()"
+                                (ngModelChange)="triageGlicemiaCapilar.set($event)" placeholder="Opcional"
                                 class="w-full px-3 py-2 bg-black/40 border border-white/10 rounded-xl focus:border-rose-500/50 focus:outline-none text-xs text-white text-center font-mono">
                         </div>
                     </div>
 
                     <div class="space-y-1 pt-2">
-                        <span class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Clasificación Triaje</span>
+                        <span
+                            class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Clasificación
+                            Triaje</span>
                         <div class="grid grid-cols-2 md:grid-cols-4 gap-2">
-                            <button type="button" *ngFor="let nivel of ['Nivel I (Rojo)', 'Nivel II (Naranja)', 'Nivel III (Amarillo)', 'Nivel IV/V (Verde/Azul)']"
-                                (click)="triageClasificacion.set(nivel)"
-                                [ngClass]="{
+                            <button type="button"
+                                *ngFor="let nivel of ['Nivel I (Rojo)', 'Nivel II (Naranja)', 'Nivel III (Amarillo)', 'Nivel IV/V (Verde/Azul)']"
+                                (click)="triageClasificacion.set(nivel)" [ngClass]="{
                                     'bg-red-500 text-white border-red-600': triageClasificacion() === nivel && nivel.includes('Rojo'),
                                     'bg-orange-500 text-white border-orange-600': triageClasificacion() === nivel && nivel.includes('Naranja'),
                                     'bg-yellow-500 text-slate-950 border-yellow-600': triageClasificacion() === nivel && nivel.includes('Amarillo'),
@@ -458,7 +574,8 @@
                 <div class="pt-6 border-t border-white/5 space-y-4">
                     <div class="flex items-center space-x-3 mb-2">
                         <span class="h-2 w-2 bg-rose-500 rounded-full animate-pulse"></span>
-                        <h4 class="text-xs font-black text-white uppercase tracking-wider">3. VALORACIÓN FÍSICA INICIAL RÁPIDA</h4>
+                        <h4 class="text-xs font-black text-white uppercase tracking-wider">3. VALORACIÓN FÍSICA INICIAL
+                            RÁPIDA</h4>
                     </div>
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -466,9 +583,12 @@
                         <div class="space-y-4">
                             <!-- Estado Conciencia -->
                             <div class="space-y-1">
-                                <span class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Estado de Conciencia</span>
+                                <span
+                                    class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Estado
+                                    de Conciencia</span>
                                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                                    <button type="button" *ngFor="let ec of ['Alerta', 'Somnoliento', 'Estuporoso', 'Inconsciente']"
+                                    <button type="button"
+                                        *ngFor="let ec of ['Alerta', 'Somnoliento', 'Estuporoso', 'Inconsciente']"
                                         (click)="triageEstadoConciencia.set(ec)"
                                         [ngClass]="triageEstadoConciencia() === ec ? 'bg-rose-600 text-white border-rose-600 shadow-md shadow-rose-600/10' : 'bg-black/40 text-slate-400 border-white/10 hover:bg-white/5'"
                                         class="py-2 border rounded-xl font-black text-[9px] uppercase tracking-widest transition-all">
@@ -479,11 +599,15 @@
 
                             <!-- Escala de Glasgow -->
                             <div class="space-y-2 p-4 bg-black/30 border border-white/5 rounded-2xl">
-                                <span class="block text-[8px] font-black text-slate-400 uppercase tracking-widest">Escala de Glasgow</span>
+                                <span
+                                    class="block text-[8px] font-black text-slate-400 uppercase tracking-widest">Escala
+                                    de Glasgow</span>
                                 <div class="grid grid-cols-3 gap-2">
                                     <div>
-                                        <span class="block text-[7px] text-slate-500 font-black uppercase tracking-widest mb-1">Oculares</span>
-                                        <select aria-label="TriageGlasgowOcular()" [ngModel]="triageGlasgowOcular()" (ngModelChange)="triageGlasgowOcular.set($event)"
+                                        <span
+                                            class="block text-[7px] text-slate-500 font-black uppercase tracking-widest mb-1">Oculares</span>
+                                        <select aria-label="TriageGlasgowOcular()" [ngModel]="triageGlasgowOcular()"
+                                            (ngModelChange)="triageGlasgowOcular.set($event)"
                                             class="w-full bg-black/40 border border-white/10 rounded-xl px-2 py-1.5 text-[10px] font-black text-white outline-none">
                                             <option [value]="4">4 - ESPONTÁNEO</option>
                                             <option [value]="3">3 - AL HABLAR</option>
@@ -492,8 +616,10 @@
                                         </select>
                                     </div>
                                     <div>
-                                        <span class="block text-[7px] text-slate-500 font-black uppercase tracking-widest mb-1">Verbal</span>
-                                        <select aria-label="TriageGlasgowVerbal()" [ngModel]="triageGlasgowVerbal()" (ngModelChange)="triageGlasgowVerbal.set($event)"
+                                        <span
+                                            class="block text-[7px] text-slate-500 font-black uppercase tracking-widest mb-1">Verbal</span>
+                                        <select aria-label="TriageGlasgowVerbal()" [ngModel]="triageGlasgowVerbal()"
+                                            (ngModelChange)="triageGlasgowVerbal.set($event)"
                                             class="w-full bg-black/40 border border-white/10 rounded-xl px-2 py-1.5 text-[10px] font-black text-white outline-none">
                                             <option [value]="5">5 - ORIENTADO</option>
                                             <option [value]="4">4 - CONFUSO</option>
@@ -503,8 +629,10 @@
                                         </select>
                                     </div>
                                     <div>
-                                        <span class="block text-[7px] text-slate-500 font-black uppercase tracking-widest mb-1">Motor</span>
-                                        <select aria-label="TriageGlasgowMotor()" [ngModel]="triageGlasgowMotor()" (ngModelChange)="triageGlasgowMotor.set($event)"
+                                        <span
+                                            class="block text-[7px] text-slate-500 font-black uppercase tracking-widest mb-1">Motor</span>
+                                        <select aria-label="TriageGlasgowMotor()" [ngModel]="triageGlasgowMotor()"
+                                            (ngModelChange)="triageGlasgowMotor.set($event)"
                                             class="w-full bg-black/40 border border-white/10 rounded-xl px-2 py-1.5 text-[10px] font-black text-white outline-none">
                                             <option [value]="6">6 - OBEDECE</option>
                                             <option [value]="5">5 - LOCALIZA</option>
@@ -516,16 +644,21 @@
                                     </div>
                                 </div>
                                 <div class="flex justify-between items-center pt-2 border-t border-white/5">
-                                    <span class="text-[9px] font-black text-slate-400 uppercase tracking-widest">Glasgow Total:</span>
-                                    <span class="text-xs font-black text-rose-500 font-mono">{{ triageGlasgowTotal() }}/15</span>
+                                    <span class="text-[9px] font-black text-slate-400 uppercase tracking-widest">Glasgow
+                                        Total:</span>
+                                    <span class="text-xs font-black text-rose-500 font-mono">{{ triageGlasgowTotal()
+                                        }}/15</span>
                                 </div>
                             </div>
 
                             <!-- Estado Circulatorio y Piel/Mucosas -->
                             <div class="grid grid-cols-2 gap-4">
                                 <div class="space-y-1">
-                                    <span class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Estado Circulatorio: Pulso</span>
-                                    <select aria-label="TriagePulso()" [ngModel]="triagePulso()" (ngModelChange)="triagePulso.set($event)"
+                                    <span
+                                        class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Estado
+                                        Circulatorio: Pulso</span>
+                                    <select aria-label="TriagePulso()" [ngModel]="triagePulso()"
+                                        (ngModelChange)="triagePulso.set($event)"
                                         class="w-full bg-black/40 border border-white/10 px-3 py-2 rounded-xl text-xs font-black text-white outline-none">
                                         <option value="Rítmico">RÍTMICO</option>
                                         <option value="Arrítmico">ARRÍTMICO</option>
@@ -534,28 +667,42 @@
                                     </select>
                                 </div>
                                 <div class="space-y-1">
-                                    <span class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Piel y Mucosas</span>
-                                    <input aria-label="Normocoloreada" type="text" [ngModel]="triagePielMucosas()" (ngModelChange)="triagePielMucosas.set($event)" placeholder="Normocoloreada"
+                                    <span
+                                        class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Piel
+                                        y Mucosas</span>
+                                    <input aria-label="Normocoloreada" type="text" [ngModel]="triagePielMucosas()"
+                                        (ngModelChange)="triagePielMucosas.set($event)" placeholder="Normocoloreada"
                                         class="w-full px-3 py-2 bg-black/40 border border-white/10 rounded-xl focus:border-rose-500/50 focus:outline-none text-xs text-white uppercase">
                                 </div>
                             </div>
 
                             <!-- Antecedentes Médicos -->
                             <div class="space-y-2 p-4 bg-black/30 border border-white/5 rounded-2xl">
-                                <span class="block text-[8px] font-black text-slate-400 uppercase tracking-widest">Antecedentes Médicos</span>
+                                <span
+                                    class="block text-[8px] font-black text-slate-400 uppercase tracking-widest">Antecedentes
+                                    Médicos</span>
                                 <div class="flex gap-4">
-                                    <label class="flex items-center space-x-2 text-xs font-bold text-slate-300 cursor-pointer">
-                                        <input aria-label="TriageAntecedenteHTA()" type="checkbox" [ngModel]="triageAntecedenteHTA()" (ngModelChange)="triageAntecedenteHTA.set($event)"
+                                    <label
+                                        class="flex items-center space-x-2 text-xs font-bold text-slate-300 cursor-pointer">
+                                        <input aria-label="TriageAntecedenteHTA()" type="checkbox"
+                                            [ngModel]="triageAntecedenteHTA()"
+                                            (ngModelChange)="triageAntecedenteHTA.set($event)"
                                             class="rounded border-white/10 bg-black/40 text-rose-600 focus:ring-rose-500/20">
                                         <span>HTAs</span>
                                     </label>
-                                    <label class="flex items-center space-x-2 text-xs font-bold text-slate-300 cursor-pointer">
-                                        <input aria-label="TriageAntecedenteDiabetes()" type="checkbox" [ngModel]="triageAntecedenteDiabetes()" (ngModelChange)="triageAntecedenteDiabetes.set($event)"
+                                    <label
+                                        class="flex items-center space-x-2 text-xs font-bold text-slate-300 cursor-pointer">
+                                        <input aria-label="TriageAntecedenteDiabetes()" type="checkbox"
+                                            [ngModel]="triageAntecedenteDiabetes()"
+                                            (ngModelChange)="triageAntecedenteDiabetes.set($event)"
                                             class="rounded border-white/10 bg-black/40 text-rose-600 focus:ring-rose-500/20">
                                         <span>Diabetes</span>
                                     </label>
-                                    <label class="flex items-center space-x-2 text-xs font-bold text-slate-300 cursor-pointer">
-                                        <input aria-label="TriageAntecedenteCardiopatia()" type="checkbox" [ngModel]="triageAntecedenteCardiopatia()" (ngModelChange)="triageAntecedenteCardiopatia.set($event)"
+                                    <label
+                                        class="flex items-center space-x-2 text-xs font-bold text-slate-300 cursor-pointer">
+                                        <input aria-label="TriageAntecedenteCardiopatia()" type="checkbox"
+                                            [ngModel]="triageAntecedenteCardiopatia()"
+                                            (ngModelChange)="triageAntecedenteCardiopatia.set($event)"
                                             class="rounded border-white/10 bg-black/40 text-rose-600 focus:ring-rose-500/20">
                                         <span>Cardiopatía</span>
                                     </label>
@@ -568,8 +715,11 @@
                             <!-- Vía Aérea y Ventilación -->
                             <div class="grid grid-cols-2 gap-4">
                                 <div class="space-y-1">
-                                    <span class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Vía Aérea</span>
-                                    <select aria-label="TriageViaAerea()" [ngModel]="triageViaAerea()" (ngModelChange)="triageViaAerea.set($event)"
+                                    <span
+                                        class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Vía
+                                        Aérea</span>
+                                    <select aria-label="TriageViaAerea()" [ngModel]="triageViaAerea()"
+                                        (ngModelChange)="triageViaAerea.set($event)"
                                         class="w-full bg-black/40 border border-white/10 px-3 py-2 rounded-xl text-xs font-black text-white outline-none">
                                         <option value="Permeable">PERMEABLE</option>
                                         <option value="Obstruida">OBSTRUIDA</option>
@@ -577,8 +727,10 @@
                                     </select>
                                 </div>
                                 <div class="space-y-1">
-                                    <span class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Ventilación</span>
-                                    <select aria-label="TriageVentilacion()" [ngModel]="triageVentilacion()" (ngModelChange)="triageVentilacion.set($event)"
+                                    <span
+                                        class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Ventilación</span>
+                                    <select aria-label="TriageVentilacion()" [ngModel]="triageVentilacion()"
+                                        (ngModelChange)="triageVentilacion.set($event)"
                                         class="w-full bg-black/40 border border-white/10 px-3 py-2 rounded-xl text-xs font-black text-white outline-none">
                                         <option value="Normal">NORMAL</option>
                                         <option value="Taquipnea">TAQUIPNEA</option>
@@ -591,16 +743,21 @@
                             <!-- Llenado Capilar y Pupilas -->
                             <div class="grid grid-cols-2 gap-4">
                                 <div class="space-y-1">
-                                    <span class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Llenado Capilar</span>
-                                    <select aria-label="TriageLlenadoCapilar()" [ngModel]="triageLlenadoCapilar()" (ngModelChange)="triageLlenadoCapilar.set($event)"
+                                    <span
+                                        class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Llenado
+                                        Capilar</span>
+                                    <select aria-label="TriageLlenadoCapilar()" [ngModel]="triageLlenadoCapilar()"
+                                        (ngModelChange)="triageLlenadoCapilar.set($event)"
                                         class="w-full bg-black/40 border border-white/10 px-3 py-2 rounded-xl text-xs font-black text-white outline-none">
                                         <option value="< 2 segundos">&lt; 2 SEGUNDOS</option>
                                         <option value="> 2 segundos">&gt; 2 SEGUNDOS</option>
                                     </select>
                                 </div>
                                 <div class="space-y-1">
-                                    <span class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Pupilas</span>
-                                    <select aria-label="TriagePupilas()" [ngModel]="triagePupilas()" (ngModelChange)="triagePupilas.set($event)"
+                                    <span
+                                        class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Pupilas</span>
+                                    <select aria-label="TriagePupilas()" [ngModel]="triagePupilas()"
+                                        (ngModelChange)="triagePupilas.set($event)"
                                         class="w-full bg-black/40 border border-white/10 px-3 py-2 rounded-xl text-xs font-black text-white outline-none">
                                         <option value="Isocóricas">ISOCÓRICAS</option>
                                         <option value="Anisocóricas">ANISOCÓRICAS</option>
@@ -613,7 +770,8 @@
                             <!-- Alergias Conocidas -->
                             <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
                                 <div class="space-y-1 sm:col-span-1">
-                                    <span class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">¿Alergias?</span>
+                                    <span
+                                        class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">¿Alergias?</span>
                                     <div class="grid grid-cols-2 gap-1">
                                         <button type="button" (click)="triageAlergiasNinguna.set(true)"
                                             [class]="triageAlergiasNinguna() ? 'bg-rose-600 text-white border-rose-600' : 'bg-black/40 text-slate-400 border-white/10'"
@@ -624,8 +782,13 @@
                                     </div>
                                 </div>
                                 <div class="space-y-1 sm:col-span-2">
-                                    <span class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Especificar Alergias</span>
-                                    <input aria-label="Ej: Penicilina" type="text" [disabled]="triageAlergiasNinguna()" [ngModel]="triageAlergiasEspecificar()" (ngModelChange)="triageAlergiasEspecificar.set($event)" placeholder="Ej: Penicilina"
+                                    <span
+                                        class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Especificar
+                                        Alergias</span>
+                                    <input aria-label="Ej: Penicilina" type="text" [disabled]="triageAlergiasNinguna()"
+                                        [ngModel]="triageAlergiasEspecificar()"
+                                        (ngModelChange)="triageAlergiasEspecificar.set($event)"
+                                        placeholder="Ej: Penicilina"
                                         class="w-full px-3 py-2 bg-black/40 border border-white/10 rounded-xl focus:border-rose-500/50 focus:outline-none text-xs text-white uppercase disabled:opacity-30">
                                 </div>
                             </div>
@@ -633,7 +796,9 @@
                             <!-- Accesos Venosos -->
                             <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
                                 <div class="space-y-1 sm:col-span-1">
-                                    <span class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">¿Accesos Venosos?</span>
+                                    <span
+                                        class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">¿Accesos
+                                        Venosos?</span>
                                     <div class="grid grid-cols-2 gap-1">
                                         <button type="button" (click)="triageAccesosVenososTrae.set(false)"
                                             [class]="!triageAccesosVenososTrae() ? 'bg-rose-600 text-white border-rose-600' : 'bg-black/40 text-slate-400 border-white/10'"
@@ -644,15 +809,22 @@
                                     </div>
                                 </div>
                                 <div class="space-y-1 sm:col-span-2">
-                                    <span class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Especificar Lugar</span>
-                                    <input aria-label="Ej: Antiguas de MSD" type="text" [disabled]="!triageAccesosVenososTrae()" [ngModel]="triageAccesosVenososLugar()" (ngModelChange)="triageAccesosVenososLugar.set($event)" placeholder="Ej: Antiguas de MSD"
+                                    <span
+                                        class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Especificar
+                                        Lugar</span>
+                                    <input aria-label="Ej: Antiguas de MSD" type="text"
+                                        [disabled]="!triageAccesosVenososTrae()" [ngModel]="triageAccesosVenososLugar()"
+                                        (ngModelChange)="triageAccesosVenososLugar.set($event)"
+                                        placeholder="Ej: Antiguas de MSD"
                                         class="w-full px-3 py-2 bg-black/40 border border-white/10 rounded-xl focus:border-rose-500/50 focus:outline-none text-xs text-white uppercase disabled:opacity-30">
                                 </div>
                             </div>
 
                             <!-- Pertenencias -->
                             <div class="space-y-1">
-                                <span class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Destino Pertenencias</span>
+                                <span
+                                    class="block text-[8px] font-black text-slate-500 uppercase tracking-widest px-1">Destino
+                                    Pertenencias</span>
                                 <div class="grid grid-cols-2 gap-2">
                                     <button type="button" (click)="triagePertenencias.set('Entregadas a familiar')"
                                         [class]="triagePertenencias() === 'Entregadas a familiar' ? 'bg-rose-600 text-white border-rose-600 shadow-md shadow-rose-600/10' : 'bg-black/40 text-slate-400 border-white/10 hover:bg-white/5'"
@@ -671,22 +843,23 @@
                 </div>
 
                 <!-- Mensaje de Error Interno Modal -->
-                <div *ngIf="errorMessage()" class="p-4 bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs font-bold rounded-xl">
+                <div *ngIf="errorMessage()"
+                    class="p-4 bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs font-bold rounded-xl">
                     {{ errorMessage() }}
                 </div>
 
                 <!-- Botones Accion Modal (Responsive Wrap) -->
                 <div class="flex flex-col-reverse sm:flex-row justify-end gap-3 pt-6 border-t border-white/5">
                     <button type="button" (click)="ingresoStep.set(1)"
-                            class="w-full sm:w-auto bg-white/5 hover:bg-white/10 border border-white/5 text-slate-300 px-6 py-3 rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all min-h-[44px]">
+                        class="w-full sm:w-auto bg-white/5 hover:bg-white/10 border border-white/5 text-slate-300 px-6 py-3 rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all min-h-[44px]">
                         ATRÁS
                     </button>
                     <button type="button" (click)="omitirTriageYAbrirCuenta()" [disabled]="isLoading()"
-                            class="w-full sm:w-auto bg-amber-600/20 hover:bg-amber-600/30 border border-amber-500/30 text-amber-300 px-6 py-3 rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all active:scale-95 disabled:opacity-50 min-h-[44px]">
+                        class="w-full sm:w-auto bg-amber-600/20 hover:bg-amber-600/30 border border-amber-500/30 text-amber-300 px-6 py-3 rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all active:scale-95 disabled:opacity-50 min-h-[44px]">
                         ⚡ OMITIR TRIAGE Y ABRIR CUENTA
                     </button>
                     <button type="button" (click)="procesarIngresoEmergenciaCompleto()" [disabled]="isLoading()"
-                            class="w-full sm:w-auto bg-rose-600 hover:bg-rose-500 text-white px-8 py-3 rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all active:scale-95 disabled:opacity-50 min-h-[44px]">
+                        class="w-full sm:w-auto bg-rose-600 hover:bg-rose-500 text-white px-8 py-3 rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all active:scale-95 disabled:opacity-50 min-h-[44px]">
                         {{ isLoading() ? 'PROCESANDO REGISTRO...' : 'REGISTRAR INGRESO Y TRIAGE CLÍNICO' }}
                     </button>
                 </div>
@@ -698,24 +871,29 @@
 
         <!-- MAIN CONTENT COLUMNS GRID -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start">
-            
+
             <!-- LEFT COLUMN (7/12): PACIENTES ACTIVOS LIST -->
             <div class="lg:col-span-7 space-y-4 sm:space-y-6">
                 <!-- Search and Title Row -->
-                <div class="glass-panel p-4 sm:p-6 rounded-2xl sm:rounded-[2rem] border border-white/5 space-y-4 shadow-2xl">
+                <div
+                    class="glass-panel p-4 sm:p-6 rounded-2xl sm:rounded-[2rem] border border-white/5 space-y-4 shadow-2xl">
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div class="flex items-center space-x-2">
-                            <h3 class="text-base sm:text-lg font-black text-white uppercase tracking-tight">Pacientes Activos</h3>
-                            <span class="px-2.5 py-0.5 rounded-full text-[9px] font-black bg-white/5 border border-white/10 text-slate-400 uppercase tracking-widest">
+                            <h3 class="text-base sm:text-lg font-black text-white uppercase tracking-tight">Pacientes
+                                Activos</h3>
+                            <span
+                                class="px-2.5 py-0.5 rounded-full text-[9px] font-black bg-white/5 border border-white/10 text-slate-400 uppercase tracking-widest">
                                 {{ enrichedAccounts().length }} Monitoreados
                             </span>
                         </div>
                         <div class="flex items-center gap-2 flex-wrap sm:flex-nowrap">
-                            <button (click)="abrirModalIngreso()" class="h-9 px-3.5 sm:px-4 bg-rose-600 hover:bg-rose-500 text-white rounded-xl flex items-center gap-2 font-black uppercase text-[9px] tracking-widest active:scale-95 transition-all cursor-pointer shadow-lg shadow-rose-500/10 shrink-0">
+                            <button (click)="abrirModalIngreso()"
+                                class="h-9 px-3.5 sm:px-4 bg-rose-600 hover:bg-rose-500 text-white rounded-xl flex items-center gap-2 font-black uppercase text-[9px] tracking-widest active:scale-95 transition-all cursor-pointer shadow-lg shadow-rose-500/10 shrink-0">
                                 <lucide-icon [name]="icons.Plus" class="w-3.5 h-3.5"></lucide-icon>
                                 <span>Ingresar Paciente</span>
                             </button>
-                            <button (click)="loadOpenAccounts()" class="h-9 px-3 sm:px-4 bg-white/5 hover:bg-white/10 text-white rounded-xl border border-white/10 flex items-center gap-2 font-black uppercase text-[9px] tracking-widest active:scale-95 transition-all cursor-pointer shrink-0">
+                            <button (click)="loadOpenAccounts()"
+                                class="h-9 px-3 sm:px-4 bg-white/5 hover:bg-white/10 text-white rounded-xl border border-white/10 flex items-center gap-2 font-black uppercase text-[9px] tracking-widest active:scale-95 transition-all cursor-pointer shrink-0">
                                 <lucide-icon [name]="icons.RefreshCcw" class="w-3.5 h-3.5"></lucide-icon>
                                 <span class="hidden sm:inline">Sincronizar</span>
                             </button>
@@ -742,10 +920,12 @@
 
                     <!-- Search Bar Inside -->
                     <div class="relative">
-                        <span class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-500">
+                        <span
+                            class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-500">
                             <lucide-icon [name]="icons.Search" class="w-4 h-4"></lucide-icon>
                         </span>
-                        <input aria-label="Buscar paciente por Nombre o Cédula" type="text" [ngModel]="searchTerm()" (ngModelChange)="searchTerm.set($event)"
+                        <input aria-label="Buscar paciente por Nombre o Cédula" type="text" [ngModel]="searchTerm()"
+                            (ngModelChange)="searchTerm.set($event)"
                             placeholder="Buscar paciente por Nombre o Cédula..."
                             class="w-full pl-11 pr-5 py-2.5 sm:py-3 bg-black/40 border border-white/10 rounded-xl text-xs text-white placeholder:text-slate-600 outline-none focus:border-primary/50 focus:ring-4 focus:ring-primary/10 transition-all font-bold">
                     </div>
@@ -753,11 +933,14 @@
 
                 <!-- Patient Cards List -->
                 <div *ngIf="!isLoading() && enrichedAccounts().length > 0" class="space-y-3 sm:space-y-4">
-                    <div (keydown.enter)="selectAccount(acc)" tabindex="0" role="button" aria-label="Acción interactiva" *ngFor="let acc of enrichedAccounts()" (click)="selectAccount(acc)"
+                    <div (keydown.enter)="selectAccount(acc)" tabindex="0" role="button" aria-label="Acción interactiva"
+                        *ngFor="let acc of enrichedAccounts()" (click)="selectAccount(acc)"
                         class="premium-card p-4 sm:p-5 border border-white/5 hover:border-primary/30 cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 group relative overflow-hidden transition-all shadow-xl rounded-2xl">
-                        
+
                         <!-- Left vertical border status indicator -->
-                        <div class="absolute left-0 inset-y-0 w-1 bg-transparent group-hover:bg-primary transition-colors"></div>
+                        <div
+                            class="absolute left-0 inset-y-0 w-1 bg-transparent group-hover:bg-primary transition-colors">
+                        </div>
 
                         <div class="flex items-center space-x-3 sm:space-x-4 min-w-0">
                             <!-- Initials Avatar -->
@@ -765,41 +948,52 @@
                                 [ngClass]="acc.statusClass">
                                 {{ acc.initials }}
                             </div>
-                            
+
                             <!-- Info -->
                             <div class="min-w-0 flex-1">
-                                <h4 class="text-xs sm:text-sm font-black text-white group-hover:text-primary transition-colors leading-tight truncate">
+                                <h4
+                                    class="text-xs sm:text-sm font-black text-white group-hover:text-primary transition-colors leading-tight truncate">
                                     {{ acc.pacienteNombre }}
                                 </h4>
-                                <p class="text-[8px] sm:text-[9px] font-mono font-bold text-slate-500 mt-0.5 sm:mt-1 uppercase truncate">
-                                    ID: {{ acc.pacienteCedula }} • Edad: {{ calcularEdad(patientDetailsMap()[acc.pacienteId] ? patientDetailsMap()[acc.pacienteId]!.fechaNacimiento : null) }}
+                                <p
+                                    class="text-[8px] sm:text-[9px] font-mono font-bold text-slate-500 mt-0.5 sm:mt-1 uppercase truncate">
+                                    ID: {{ acc.pacienteCedula }} • Edad: {{
+                                    calcularEdad(patientDetailsMap()[acc.pacienteId] ?
+                                    patientDetailsMap()[acc.pacienteId]!.fechaNacimiento : null) }}
                                 </p>
-                                <p *ngIf="acc.fechaCarga" class="text-[8px] sm:text-[9px] font-mono text-slate-400 mt-0.5 flex items-center gap-1">
-                                    <lucide-icon [name]="icons.Calendar" class="w-3 h-3 text-rose-400 shrink-0"></lucide-icon>
-                                    <span class="truncate">Ingreso: {{ acc.fechaCarga | date:'dd/MM/yyyy hh:mm a' }}</span>
+                                <p *ngIf="acc.fechaCarga"
+                                    class="text-[8px] sm:text-[9px] font-mono text-slate-400 mt-0.5 flex items-center gap-1">
+                                    <lucide-icon [name]="icons.Calendar"
+                                        class="w-3 h-3 text-rose-400 shrink-0"></lucide-icon>
+                                    <span class="truncate">Ingreso: {{ acc.fechaCarga | date:'dd/MM/yyyy hh:mm a'
+                                        }}</span>
                                 </p>
                             </div>
                         </div>
 
                         <!-- Right details/status (Responsive stack on mobile, row on tablet/desktop) -->
-                        <div class="flex items-center justify-between sm:justify-end space-x-3 sm:space-x-4 w-full sm:w-auto pt-2 sm:pt-0 border-t border-white/5 sm:border-0 shrink-0">
+                        <div
+                            class="flex items-center justify-between sm:justify-end space-x-3 sm:space-x-4 w-full sm:w-auto pt-2 sm:pt-0 border-t border-white/5 sm:border-0 shrink-0">
                             <div class="text-left sm:text-right">
                                 <span class="text-[8px] font-black text-slate-500 uppercase tracking-widest block">
                                     {{ acc.seguroNombre || 'Particular' }}
                                 </span>
-                                <span *ngIf="acc.subAreaClinica || acc.areaClinicaNombre" class="text-[8px] font-bold text-rose-400 uppercase font-mono block">
+                                <span *ngIf="acc.subAreaClinica || acc.areaClinicaNombre"
+                                    class="text-[8px] font-bold text-rose-400 uppercase font-mono block">
                                     {{ acc.subAreaClinica || acc.areaClinicaNombre }}
                                 </span>
                             </div>
 
                             <div class="flex items-center space-x-2">
                                 <!-- Alert Badge -->
-                                <span class="px-2.5 py-1 rounded-md text-[8px] font-black uppercase tracking-wider min-w-[80px] text-center font-mono whitespace-nowrap"
+                                <span
+                                    class="px-2.5 py-1 rounded-md text-[8px] font-black uppercase tracking-wider min-w-[80px] text-center font-mono whitespace-nowrap"
                                     [ngClass]="acc.statusClass">
                                     {{ acc.status }}
                                 </span>
 
-                                <lucide-icon [name]="icons.ChevronRight" class="w-4 h-4 text-slate-500 group-hover:text-primary transition-colors hidden sm:block"></lucide-icon>
+                                <lucide-icon [name]="icons.ChevronRight"
+                                    class="w-4 h-4 text-slate-500 group-hover:text-primary transition-colors hidden sm:block"></lucide-icon>
                             </div>
                         </div>
                     </div>
@@ -808,11 +1002,13 @@
                 <!-- Loading screen -->
                 <div *ngIf="isLoading()" class="flex flex-col items-center justify-center py-20 space-y-4">
                     <div class="h-10 w-10 border-4 border-primary/20 border-t-primary rounded-full animate-spin"></div>
-                    <p class="text-[9px] font-black uppercase text-slate-500 tracking-widest">Cargando pacientes activos...</p>
+                    <p class="text-[9px] font-black uppercase text-slate-500 tracking-widest">Cargando pacientes
+                        activos...</p>
                 </div>
 
                 <!-- No results -->
-                <div *ngIf="!isLoading() && enrichedAccounts().length === 0" class="flex flex-col items-center justify-center py-20 bg-white/[0.01] border border-dashed border-white/5 rounded-[2rem] opacity-40">
+                <div *ngIf="!isLoading() && enrichedAccounts().length === 0"
+                    class="flex flex-col items-center justify-center py-20 bg-white/[0.01] border border-dashed border-white/5 rounded-[2rem] opacity-40">
                     <lucide-icon [name]="icons.User" class="w-12 h-12 text-slate-500 mb-4"></lucide-icon>
                     <h3 class="text-xs font-black uppercase text-white tracking-widest">Sin pacientes activos</h3>
                     <p class="text-[9px] text-slate-500 mt-1">No se encontraron cuentas abiertas en esta área.</p>
@@ -829,10 +1025,13 @@
 
                     <!-- Timeline events -->
                     <div class="space-y-4 max-h-[480px] overflow-y-auto custom-scrollbar pr-2">
-                        <div *ngFor="let act of recentActivities()" class="p-4 rounded-xl bg-white/[0.01] border border-white/5 flex flex-col space-y-2">
+                        <div *ngFor="let act of recentActivities()"
+                            class="p-4 rounded-xl bg-white/[0.01] border border-white/5 flex flex-col space-y-2">
                             <div class="flex items-center justify-between">
-                                <span class="text-[9px] font-mono text-slate-500">{{ act.time }} - {{ act.source }}</span>
-                                <span class="px-2 py-0.5 rounded text-[8px] font-black uppercase tracking-wider font-mono"
+                                <span class="text-[9px] font-mono text-slate-500">{{ act.time }} - {{ act.source
+                                    }}</span>
+                                <span
+                                    class="px-2 py-0.5 rounded text-[8px] font-black uppercase tracking-wider font-mono"
                                     [ngClass]="act.badgeClass">
                                     {{ act.badge }}
                                 </span>
@@ -844,18 +1043,19 @@
                     </div>
                 </div>
             </div>
-            
+
         </div>
-        
+
     </div>
 
 
     <!-- ================= VISTA 2: DETALLE / DASHBOARD DE CIERRE DE CUENTA ================= -->
     <div *ngIf="selectedAccount()" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        
+
         <!-- Botón Volver -->
         <div class="col-span-12">
-            <button (click)="deselectAccount()" class="flex items-center gap-2 text-[10px] font-black text-slate-400 hover:text-white uppercase tracking-widest transition-all">
+            <button (click)="deselectAccount()"
+                class="flex items-center gap-2 text-[10px] font-black text-slate-400 hover:text-white uppercase tracking-widest transition-all">
                 <lucide-icon [name]="icons.ArrowLeft" class="w-4 h-4"></lucide-icon>
                 Volver al Directorio
             </button>
@@ -866,14 +1066,17 @@
             <!-- Tarjeta Info Paciente -->
             <div class="glass-panel p-6 rounded-[2rem] border border-white/5 space-y-6 relative overflow-hidden">
                 <div class="flex items-center gap-4 pb-4 border-b border-white/5">
-                    <div class="w-14 h-14 bg-primary/10 rounded-2xl flex items-center justify-center text-primary border border-primary/20 shadow-inner">
+                    <div
+                        class="w-14 h-14 bg-primary/10 rounded-2xl flex items-center justify-center text-primary border border-primary/20 shadow-inner">
                         <lucide-icon [name]="icons.User" class="w-7 h-7"></lucide-icon>
                     </div>
                     <div>
-                        <h2 class="text-xl font-black text-white tracking-tight">{{ selectedAccount()?.pacienteNombre }}</h2>
+                        <h2 class="text-xl font-black text-white tracking-tight">{{ selectedAccount()?.pacienteNombre }}
+                        </h2>
                         <span class="px-2 py-0.5 border text-[8px] font-black rounded-md tracking-wider uppercase"
                             [ngClass]="selectedAccount()?.estado === 'Facturada' ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400' : 'bg-cyan-500/10 border-cyan-500/20 text-cyan-400'">
-                            {{ selectedAccount()?.estado === 'Facturada' ? 'Cuenta Facturada' : (selectedAccount()?.subAreaClinica || selectedAccount()?.tipoIngreso || 'Internado') }}
+                            {{ selectedAccount()?.estado === 'Facturada' ? 'Cuenta Facturada' :
+                            (selectedAccount()?.subAreaClinica || selectedAccount()?.tipoIngreso || 'Internado') }}
                         </span>
                     </div>
                 </div>
@@ -889,11 +1092,13 @@
                     </div>
                     <div class="flex justify-between py-1.5 border-b border-white/[0.02] items-center">
                         <span class="text-slate-500">Ubicación / Área</span>
-                        <span class="text-white font-mono text-[11px] font-bold uppercase">{{ obtenerUbicacionActual() }}</span>
+                        <span class="text-white font-mono text-[11px] font-bold uppercase">{{ obtenerUbicacionActual()
+                            }}</span>
                     </div>
                     <div class="flex justify-between py-1.5 border-b border-white/[0.02] items-center">
                         <span class="text-slate-500">Cama Asignada</span>
-                        <span class="text-cyan-400 font-mono text-[11px] font-black uppercase">{{ obtenerCamaActual() }}</span>
+                        <span class="text-cyan-400 font-mono text-[11px] font-black uppercase">{{ obtenerCamaActual()
+                            }}</span>
                     </div>
                     <div class="pt-1 pb-1">
                         <button type="button" (click)="abrirModalTraslado()"
@@ -904,27 +1109,35 @@
                     </div>
                     <div class="flex justify-between py-1.5 border-b border-white/[0.02] items-center">
                         <span class="text-slate-500">Médico Tratante</span>
-                        <select aria-label="MedicoTratanteId()" *ngIf="canCollectAndClose()" [ngModel]="medicoTratanteId()" (ngModelChange)="medicoTratanteId.set($event)"
+                        <select aria-label="MedicoTratanteId()" *ngIf="canCollectAndClose()"
+                            [ngModel]="medicoTratanteId()" (ngModelChange)="medicoTratanteId.set($event)"
                             class="bg-black/30 border border-white/10 px-2 py-1 rounded text-white text-[11px] font-bold outline-none focus:border-primary max-w-[150px] truncate">
                             <option [value]="null">NO ASIGNADO</option>
                             <option *ngFor="let m of medicos()" [value]="m.id">{{ m.nombre | uppercase }}</option>
                         </select>
-                        <span *ngIf="!canCollectAndClose()" class="text-white text-[11px] font-bold uppercase truncate max-w-[150px]">{{ obtenerNombreMedico(medicoTratanteId()) }}</span>
+                        <span *ngIf="!canCollectAndClose()"
+                            class="text-white text-[11px] font-bold uppercase truncate max-w-[150px]">{{
+                            obtenerNombreMedico(medicoTratanteId()) }}</span>
                     </div>
                     <div class="flex flex-col gap-1.5 pt-2">
                         <span class="text-slate-500">Diagnóstico Principal</span>
-                        <textarea aria-label="Diagnostico" *ngIf="canCollectAndClose()" [(ngModel)]="diagnostico" class="w-full bg-black/40 border border-white/10 px-3 py-2 rounded-xl text-[10px] font-black text-white outline-none focus:border-primary h-20 uppercase"></textarea>
-                        <p *ngIf="!canCollectAndClose()" class="text-white text-[11px] font-bold uppercase bg-black/25 border border-white/5 px-3 py-2 rounded-xl min-h-[40px]">{{ diagnostico() }}</p>
+                        <textarea aria-label="Diagnostico" *ngIf="canCollectAndClose()" [(ngModel)]="diagnostico"
+                            class="w-full bg-black/40 border border-white/10 px-3 py-2 rounded-xl text-[10px] font-black text-white outline-none focus:border-primary h-20 uppercase"></textarea>
+                        <p *ngIf="!canCollectAndClose()"
+                            class="text-white text-[11px] font-bold uppercase bg-black/25 border border-white/5 px-3 py-2 rounded-xl min-h-[40px]">
+                            {{ diagnostico() }}</p>
                     </div>
 
                     <!-- Widget Reactivo de Vinculación con Cuentas por Cobrar (CxC) -->
                     <div class="mt-4 p-4 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 space-y-2">
                         <div class="flex items-center justify-between">
-                            <span class="text-[9px] font-black text-indigo-400 uppercase tracking-widest flex items-center gap-1.5">
+                            <span
+                                class="text-[9px] font-black text-indigo-400 uppercase tracking-widest flex items-center gap-1.5">
                                 <lucide-icon [name]="icons.DollarSign" class="w-3.5 h-3.5"></lucide-icon>
                                 Vinculación CxC
                             </span>
-                            <a [routerLink]="['/admision/receivables']" [queryParams]="{search: selectedAccount()?.pacienteCedula}"
+                            <a [routerLink]="['/admision/receivables']"
+                                [queryParams]="{search: selectedAccount()?.pacienteCedula}"
                                 class="px-2.5 py-1 rounded-lg bg-indigo-500/20 hover:bg-indigo-500 text-indigo-300 hover:text-white text-[8px] font-black uppercase tracking-wider transition-all inline-flex items-center gap-1"
                                 title="Ir a Cuentas por Cobrar">
                                 <span>Ver en CxC</span>
@@ -933,11 +1146,13 @@
                         </div>
                         <div class="flex justify-between items-baseline pt-1">
                             <span class="text-[9px] font-bold text-slate-400">Total en CxC:</span>
-                            <span class="text-sm font-black text-white font-mono">$ {{ totalGeneral() | number:'1.2-2' }}</span>
+                            <span class="text-sm font-black text-white font-mono">$ {{ totalGeneral() | number:'1.2-2'
+                                }}</span>
                         </div>
                         <div class="flex justify-between items-baseline">
                             <span class="text-[9px] font-bold text-slate-400">Saldo Pendiente:</span>
-                            <span class="text-xs font-black font-mono" [ngClass]="totalAPagarPaciente() > 0.01 ? 'text-rose-400' : 'text-emerald-400'">
+                            <span class="text-xs font-black font-mono"
+                                [ngClass]="totalAPagarPaciente() > 0.01 ? 'text-rose-400' : 'text-emerald-400'">
                                 $ {{ totalAPagarPaciente() | number:'1.2-2' }}
                             </span>
                         </div>
@@ -946,12 +1161,13 @@
                     <!-- Widget de Responsable / Garante de Ingreso -->
                     <div class="mt-4 p-4 rounded-2xl bg-sky-500/10 border border-sky-500/20 space-y-3">
                         <div class="flex items-center justify-between">
-                            <span class="text-[9px] font-black text-sky-400 uppercase tracking-widest flex items-center gap-1.5">
+                            <span
+                                class="text-[9px] font-black text-sky-400 uppercase tracking-widest flex items-center gap-1.5">
                                 <lucide-icon [name]="icons.UserCheck" class="w-3.5 h-3.5"></lucide-icon>
                                 Responsable / Garante
                             </span>
                             <button type="button" (click)="abrirModalEditarResponsable()"
-                                    class="px-2.5 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500 text-sky-300 hover:text-white text-[8px] font-black uppercase tracking-wider transition-all inline-flex items-center gap-1">
+                                class="px-2.5 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500 text-sky-300 hover:text-white text-[8px] font-black uppercase tracking-wider transition-all inline-flex items-center gap-1">
                                 <lucide-icon [name]="icons.Edit" class="w-3 h-3"></lucide-icon>
                                 <span>{{ responsableCuentaActual() ? 'Editar' : 'Asignar' }}</span>
                             </button>
@@ -960,24 +1176,27 @@
                         <div *ngIf="responsableCuentaActual() as resp; else noResponsableTpl" class="space-y-2 text-xs">
                             <div class="flex items-baseline justify-between">
                                 <span class="text-white font-black text-xs uppercase">{{ resp.nombresApellidos }}</span>
-                                <span class="text-[9px] font-bold px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/30">
+                                <span
+                                    class="text-[9px] font-bold px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/30">
                                     {{ resp.parentesco }}
                                 </span>
                             </div>
 
-                            <div *ngIf="resp.cedulaPasaporte && resp.cedulaPasaporte !== 'S/C'" class="flex justify-between py-0.5 border-b border-white/[0.03] text-[10px]">
+                            <div *ngIf="resp.cedulaPasaporte && resp.cedulaPasaporte !== 'S/C'"
+                                class="flex justify-between py-0.5 border-b border-white/[0.03] text-[10px]">
                                 <span class="text-slate-400">Doc / Cédula:</span>
                                 <span class="text-slate-200 font-mono font-bold">{{ resp.cedulaPasaporte }}</span>
                             </div>
 
-                            <div class="flex items-center justify-between py-1 bg-black/30 px-2.5 rounded-lg border border-white/5">
+                            <div
+                                class="flex items-center justify-between py-1 bg-black/30 px-2.5 rounded-lg border border-white/5">
                                 <div class="flex items-center gap-1.5 text-[11px] font-mono font-bold text-white">
                                     <lucide-icon [name]="icons.Phone" class="w-3.5 h-3.5 text-sky-400"></lucide-icon>
                                     <span>{{ resp.telefonoPrincipal }}</span>
                                 </div>
                                 <a [href]="'tel:' + resp.telefonoPrincipal"
-                                   class="px-2 py-0.5 rounded bg-emerald-500/20 hover:bg-emerald-500 text-emerald-300 hover:text-white text-[8px] font-black uppercase tracking-wider transition-all inline-flex items-center gap-1"
-                                   title="Llamar al responsable">
+                                    class="px-2 py-0.5 rounded bg-emerald-500/20 hover:bg-emerald-500 text-emerald-300 hover:text-white text-[8px] font-black uppercase tracking-wider transition-all inline-flex items-center gap-1"
+                                    title="Llamar al responsable">
                                     <span>Llamar</span>
                                 </a>
                             </div>
@@ -988,10 +1207,12 @@
                             </div>
 
                             <div class="flex items-center gap-1.5 pt-1">
-                                <span *ngIf="resp.esGaranteFinanciero" class="px-1.5 py-0.5 text-[8px] font-bold rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                                <span *ngIf="resp.esGaranteFinanciero"
+                                    class="px-1.5 py-0.5 text-[8px] font-bold rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
                                     Garante Financiero
                                 </span>
-                                <span *ngIf="resp.esContactoEmergencia" class="px-1.5 py-0.5 text-[8px] font-bold rounded bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                                <span *ngIf="resp.esContactoEmergencia"
+                                    class="px-1.5 py-0.5 text-[8px] font-bold rounded bg-amber-500/10 text-amber-400 border border-amber-500/20">
                                     Contacto Emergencia
                                 </span>
                             </div>
@@ -1010,7 +1231,7 @@
 
         <!-- COLUMNA DERECHA (8/12): SERVICIOS ACUMULADOS, PAGOS, DESGLOSE -->
         <div class="lg:col-span-8 space-y-6">
-            
+
             <!-- Tabla Servicios Acumulados -->
             <div class="glass-panel p-6 rounded-[2rem] border border-white/5 space-y-4">
                 <div class="flex items-center justify-between pb-3 border-b border-white/5">
@@ -1019,31 +1240,40 @@
                         <h3 class="text-lg font-black text-white tracking-tight uppercase">Servicios Acumulados</h3>
                     </div>
                     <div class="flex items-center space-x-3">
-                        <span class="px-3 py-1 bg-white/5 border border-white/10 rounded-full text-[9px] font-black text-slate-400 uppercase tracking-wider">
+                        <span
+                            class="px-3 py-1 bg-white/5 border border-white/10 rounded-full text-[9px] font-black text-slate-400 uppercase tracking-wider">
                             {{ selectedAccount()?.detalles?.length || 0 }} Items
                         </span>
                         <button (click)="mostrarDetalleItems.set(!mostrarDetalleItems())" type="button"
                             class="flex items-center space-x-1.5 px-3 py-1 bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/20 hover:border-indigo-500/30 rounded-full text-[9px] font-black text-indigo-400 uppercase tracking-wider transition-all">
                             <span>{{ mostrarDetalleItems() ? 'Ocultar Detalle' : 'Ver Detallado' }}</span>
-                            <lucide-icon [name]="icons.ChevronDown" class="w-3.5 h-3.5 transition-transform duration-300" [class.rotate-180]="mostrarDetalleItems()"></lucide-icon>
+                            <lucide-icon [name]="icons.ChevronDown"
+                                class="w-3.5 h-3.5 transition-transform duration-300"
+                                [class.rotate-180]="mostrarDetalleItems()"></lucide-icon>
                         </button>
                     </div>
                 </div>
 
                 <!-- Resumen Simple de Consumos (cuando no está expandido) -->
-                <div *ngIf="!mostrarDetalleItems()" class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white/[0.01] border border-white/5 p-4 rounded-2xl animate-fade-in">
+                <div *ngIf="!mostrarDetalleItems()"
+                    class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white/[0.01] border border-white/5 p-4 rounded-2xl animate-fade-in">
                     <div>
-                        <span class="text-[8px] font-black text-slate-500 uppercase tracking-widest block">Total Acumulado:</span>
-                        <span class="text-xl font-black text-white font-mono">$ {{ totalGeneral() | number:'1.2-2' }}</span>
+                        <span class="text-[8px] font-black text-slate-500 uppercase tracking-widest block">Total
+                            Acumulado:</span>
+                        <span class="text-xl font-black text-white font-mono">$ {{ totalGeneral() | number:'1.2-2'
+                            }}</span>
                     </div>
-                    <span class="text-[10px] font-bold text-slate-400 italic">Haz clic en "Ver Detallado" para consultar el listado completo de servicios y medicamentos.</span>
+                    <span class="text-[10px] font-bold text-slate-400 italic">Haz clic en "Ver Detallado" para consultar
+                        el listado completo de servicios y medicamentos.</span>
                 </div>
 
                 <!-- Tabla de Detalle Completo -->
-                <div *ngIf="mostrarDetalleItems()" class="max-h-[350px] overflow-y-auto pr-2 custom-scrollbar animate-fade-in">
+                <div *ngIf="mostrarDetalleItems()"
+                    class="max-h-[350px] overflow-y-auto pr-2 custom-scrollbar animate-fade-in">
                     <table class="w-full text-left border-collapse">
                         <thead>
-                            <tr class="border-b border-white/5 text-[9px] font-black text-slate-500 uppercase tracking-widest sticky top-0 bg-slate-900/95 backdrop-blur-sm z-10">
+                            <tr
+                                class="border-b border-white/5 text-[9px] font-black text-slate-500 uppercase tracking-widest sticky top-0 bg-slate-900/95 backdrop-blur-sm z-10">
                                 <th class="py-3 px-2">Descripción</th>
                                 <th class="py-3 px-2 text-center">Cant.</th>
                                 <th class="py-3 px-2 text-right">Precio Unit.</th>
@@ -1053,17 +1283,27 @@
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-white/[0.02]">
-                            <tr *ngFor="let item of selectedAccount()?.detalles" class="text-xs text-slate-300 font-bold hover:bg-white/[0.01] transition-colors">
+                            <tr *ngFor="let item of selectedAccount()?.detalles"
+                                class="text-xs text-slate-300 font-bold hover:bg-white/[0.01] transition-colors">
                                 <td class="py-4 px-2">
                                     <span class="text-white block">{{ item.descripcion }}</span>
-                                    <span class="text-[9px] font-black text-slate-500 uppercase tracking-widest mt-0.5">{{ item.tipoServicio }}</span>
+                                    <div class="flex items-center gap-2 mt-0.5">
+                                        <span class="text-[9px] font-black text-slate-500 uppercase tracking-widest">{{
+                                            item.tipoServicio }}</span>
+                                        <span *ngIf="item.areaOrigen"
+                                            class="px-1.5 py-0.5 rounded bg-indigo-500/10 border border-indigo-500/20 text-[8px] font-black text-indigo-300 uppercase tracking-wider">
+                                            {{ item.areaOrigen }}
+                                        </span>
+                                    </div>
                                 </td>
                                 <td class="py-4 px-2 text-center text-white">{{ item.cantidad }}</td>
-                                <td class="py-4 px-2 text-right font-mono text-white">$ {{ item.precio | number:'1.2-2' }}</td>
-                                <td class="py-4 px-2 text-right font-mono text-white">$ {{ (item.precio * item.cantidad) | number:'1.2-2' }}</td>
+                                <td class="py-4 px-2 text-right font-mono text-white">$ {{ item.precio | number:'1.2-2'
+                                    }}</td>
+                                <td class="py-4 px-2 text-right font-mono text-white">$ {{ (item.precio * item.cantidad)
+                                    | number:'1.2-2' }}</td>
                                 <td class="py-4 px-2 text-center">
-                                    <input aria-label="Seleccionar opción" type="checkbox" 
-                                        [checked]="item.incluidoEnTarifaBase" 
+                                    <input aria-label="Seleccionar opción" type="checkbox"
+                                        [checked]="item.incluidoEnTarifaBase"
                                         [disabled]="selectedAccount()?.estado === 'Facturada'"
                                         (change)="toggleCortesiaDetalle(item, !item.incluidoEnTarifaBase)"
                                         class="w-4 h-4 rounded border-white/10 bg-black/40 text-rose-600 focus:ring-rose-500 focus:ring-2 focus:ring-offset-slate-900 transition-all cursor-pointer">
@@ -1071,13 +1311,14 @@
                                 <td class="py-4 px-2 text-center">
                                     <div class="flex items-center justify-center space-x-2">
                                         <!-- Devolución de Insumos Quirófano -->
-                                        <button *ngIf="selectedAccount()?.estado !== 'Facturada' && (item.tipoServicio?.toLowerCase()?.includes('insumo') || item.tipoServicio?.toLowerCase()?.includes('med'))" 
+                                        <button
+                                            *ngIf="selectedAccount()?.estado !== 'Facturada' && (item.tipoServicio?.toLowerCase()?.includes('insumo') || item.tipoServicio?.toLowerCase()?.includes('med'))"
                                             (click)="devolverInsumoQuirofano(item)" type="button"
                                             class="p-1.5 bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/20 hover:border-indigo-500/30 rounded-lg text-indigo-400 hover:text-indigo-300 transition-all font-black uppercase text-[8px] tracking-wider"
                                             title="Devolver Insumo a Quirófano">
                                             <lucide-icon [name]="icons.RefreshCcw" class="w-3 h-3"></lucide-icon>
                                         </button>
-                                        
+
                                         <!-- Modificar/Anular (Solo Admin y cuenta abierta) -->
                                         <ng-container *ngIf="isAdmin() && selectedAccount()?.estado !== 'Facturada'">
                                             <button (click)="iniciarEdicionDetalle(item)" type="button"
@@ -1100,16 +1341,21 @@
             </div>
 
             <!-- Panel Clínico: Cargar Servicio, Consulta o Medicamento (Accesible para toda cuenta abierta en Emergencia, Hospitalización y UCI) -->
-            <div *ngIf="selectedAccount() && selectedAccount()?.estado !== 'Facturada'" class="glass-panel p-6 rounded-[2rem] border border-white/5 space-y-6 relative overflow-visible">
+            <div *ngIf="selectedAccount() && selectedAccount()?.estado !== 'Facturada'"
+                class="glass-panel p-6 rounded-[2rem] border border-white/5 space-y-6 relative overflow-visible">
                 <div class="absolute top-0 right-0 w-64 h-64 bg-rose-500/5 rounded-full -z-10 blur-3xl"></div>
                 <div class="flex items-center justify-between pb-3 border-b border-white/5">
                     <div class="flex items-center space-x-3">
-                        <div class="h-8 w-8 bg-rose-500/10 text-rose-500 rounded-lg flex items-center justify-center border border-rose-500/20">
+                        <div
+                            class="h-8 w-8 bg-rose-500/10 text-rose-500 rounded-lg flex items-center justify-center border border-rose-500/20">
                             <lucide-icon [name]="icons.Plus" class="w-4 h-4"></lucide-icon>
                         </div>
                         <div>
-                            <h3 class="text-sm font-black text-white tracking-tight uppercase">Cargar Servicio o Medicamento</h3>
-                            <p class="text-[8px] font-black text-slate-500 uppercase tracking-widest mt-0.5">Ingreso clínico de consultas (cardiólogo, pediatra, etc.) y medicamentos (morfina, insulina, insumos)</p>
+                            <h3 class="text-sm font-black text-white tracking-tight uppercase">Cargar Servicio o
+                                Medicamento</h3>
+                            <p class="text-[8px] font-black text-slate-500 uppercase tracking-widest mt-0.5">Ingreso
+                                clínico de consultas (cardiólogo, pediatra, etc.) y medicamentos (morfina, insulina,
+                                insumos)</p>
                         </div>
                     </div>
                 </div>
@@ -1121,19 +1367,13 @@
                     <div class="xl:col-span-2 bg-slate-900/20 border border-white/5 rounded-[1.5rem] p-6 space-y-6">
 
                         <!-- WIZARD STEPPER HEADER -->
-                        <app-dynamic-stepper
-                            [currentStep]="currentStep()"
-                            [stepperMode]="activeStepperMode()">
+                        <app-dynamic-stepper [currentStep]="currentStep()" [stepperMode]="activeStepperMode()">
                         </app-dynamic-stepper>
 
                         <!-- PASO 1: BÚSQUEDA -->
-                        <app-step-catalog-search
-                            *ngIf="currentStep() === 1"
-                            [searchTerm]="fastChargeSearchTerm()"
-                            [filteredServices]="filteredServices()"
-                            [soloConStock]="soloConStock()"
-                            [sedeNombre]="selectedSedeNombre()"
-                            (searchChange)="onFastChargeSearchChange($event)"
+                        <app-step-catalog-search *ngIf="currentStep() === 1" [searchTerm]="fastChargeSearchTerm()"
+                            [filteredServices]="filteredServices()" [soloConStock]="soloConStock()"
+                            [sedeNombre]="selectedSedeNombre()" (searchChange)="onFastChargeSearchChange($event)"
                             (itemSelected)="selectCatalogService($event)"
                             (toggleSoloConStock)="onToggleSoloConStock($event)">
                         </app-step-catalog-search>
@@ -1141,54 +1381,38 @@
                         <!-- PASO 2: CONFIGURACIÓN POR MODO -->
                         <app-step-doctor-select
                             *ngIf="currentStep() === 2 && (activeStepperMode() === 'consulta' || activeStepperMode() === 'servicio' || activeStepperMode() === 'procedimiento')"
-                            [medicos]="medicosFiltrados()"
-                            [allMedicos]="medicos()"
-                            [selectedMedicoId]="selectedMedicoId()"
-                            [areasClinicas]="areasClinicas()"
-                            [selectedAreaClinicaId]="selectedAreaClinicaId()"
-                            [customPrecio]="customPrecio()"
-                            [customHonorario]="customHonorario()"
-                            [precioFinalCalculado]="precioFinalCalculado()"
+                            [medicos]="medicosFiltrados()" [allMedicos]="medicos()"
+                            [selectedMedicoId]="selectedMedicoId()" [areasClinicas]="areasClinicas()"
+                            [selectedAreaClinicaId]="selectedAreaClinicaId()" [customPrecio]="customPrecio()"
+                            [customHonorario]="customHonorario()" [precioFinalCalculado]="precioFinalCalculado()"
                             [isDoctorRequired]="activeStepperMode() === 'consulta'"
                             [totalLabel]="activeStepperMode() === 'consulta' ? 'Total Estimado de Consulta' : 'Total Estimado de Servicio'"
-                            (medicoSelected)="onMedicoSelected($event)"
-                            (areaSelected)="onAreaSelected($event)"
-                            (precioChange)="customPrecio.set($event)"
-                            (honorarioChange)="customHonorario.set($event)">
+                            (medicoSelected)="onMedicoSelected($event)" (areaSelected)="onAreaSelected($event)"
+                            (precioChange)="customPrecio.set($event)" (honorarioChange)="customHonorario.set($event)">
                         </app-step-doctor-select>
 
-                        <app-step-lab-rx-price
-                            *ngIf="currentStep() === 2 && activeStepperMode() === 'lab-rx'"
-                            [areasClinicas]="areasClinicas()"
-                            [selectedAreaClinicaId]="selectedAreaClinicaId()"
-                            [medicos]="medicosFiltrados()"
-                            [allMedicos]="medicos()"
-                            [selectedMedicoId]="selectedMedicoId()"
-                            [customPrecio]="customPrecio()"
+                        <app-step-lab-rx-price *ngIf="currentStep() === 2 && activeStepperMode() === 'lab-rx'"
+                            [areasClinicas]="areasClinicas()" [selectedAreaClinicaId]="selectedAreaClinicaId()"
+                            [medicos]="medicosFiltrados()" [allMedicos]="medicos()"
+                            [selectedMedicoId]="selectedMedicoId()" [customPrecio]="customPrecio()"
                             [precioFinalCalculado]="precioFinalCalculado()"
                             [hasHonorario]="(selectedService()?.honorarioBase ?? 0) > 0"
-                            (areaSelected)="onAreaSelected($event)"
-                            (medicoSelected)="onMedicoSelected($event)"
+                            (areaSelected)="onAreaSelected($event)" (medicoSelected)="onMedicoSelected($event)"
                             (precioChange)="customPrecio.set($event)">
                         </app-step-lab-rx-price>
 
-                        <app-step-quantity
-                            *ngIf="currentStep() === 2 && activeStepperMode() === 'medicamento'"
-                            [quantity]="fastChargeQuantity()"
-                            [unitLabel]="selectedService()?.unidadMedida || 'UD'"
+                        <app-step-quantity *ngIf="currentStep() === 2 && activeStepperMode() === 'medicamento'"
+                            [quantity]="fastChargeQuantity()" [unitLabel]="selectedService()?.unidadMedida || 'UD'"
                             [permiteFraccionamiento]="selectedService()?.permiteFraccionamiento ?? false"
                             [stockDisponible]="selectedServiceStockDisponible()"
                             [esInventariable]="selectedService()?.esInventariable ?? false"
-                            [areasClinicas]="areasClinicas()"
-                            [selectedAreaClinicaId]="selectedAreaClinicaId()"
+                            [areasClinicas]="areasClinicas()" [selectedAreaClinicaId]="selectedAreaClinicaId()"
                             [precioFinalCalculado]="precioFinalCalculado()"
-                            (quantityChange)="fastChargeQuantity.set($event)"
-                            (areaSelected)="onAreaSelected($event)">
+                            (quantityChange)="fastChargeQuantity.set($event)" (areaSelected)="onAreaSelected($event)">
                         </app-step-quantity>
 
                         <!-- PASO 3: CONFIRMACIÓN -->
-                        <app-step-confirm
-                            *ngIf="currentStep() === 3"
+                        <app-step-confirm *ngIf="currentStep() === 3"
                             [patientName]="selectedAccount()?.pacienteNombre ?? ''"
                             [patientCedula]="selectedAccount()?.pacienteCedula ?? ''"
                             [itemDescription]="selectedService()?.descripcion ?? ''"
@@ -1196,19 +1420,14 @@
                             [unitLabel]="selectedService()?.unidadMedida || 'UD'"
                             [medicoNombre]="selectedMedicoId() ? getMedicoNombre(selectedMedicoId()) : null"
                             [areaClinicaNombre]="selectedAreaClinicaId() ? getAreaClinicaNombre(selectedAreaClinicaId()) : null"
-                            [precioFinalCalculado]="precioFinalCalculado()"
-                            [activeSuggestions]="activeSuggestions()"
-                            [selectedSuggestions]="selectedSuggestions()"
-                            [classification]="itemClassification()"
+                            [precioFinalCalculado]="precioFinalCalculado()" [activeSuggestions]="activeSuggestions()"
+                            [selectedSuggestions]="selectedSuggestions()" [classification]="itemClassification()"
                             (toggleSuggestion)="toggleSuggestionSelection($event)">
                         </app-step-confirm>
 
                         <!-- NAVEGACIÓN DEL STEPPER -->
                         <div class="flex justify-between items-center pt-4 border-t border-white/5">
-                            <button
-                                type="button"
-                                *ngIf="currentStep() > 1"
-                                (click)="currentStep.set(currentStep() - 1)"
+                            <button type="button" *ngIf="currentStep() > 1" (click)="currentStep.set(currentStep() - 1)"
                                 class="bg-white/5 hover:bg-white/10 border border-white/5 text-white/70 px-6 py-3 rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all active:scale-95">
                                 Atrás
                             </button>
@@ -1218,29 +1437,20 @@
                                 Paso {{ currentStep() }} de 3
                             </span>
 
-                            <button
-                                type="button"
-                                *ngIf="currentStep() === 1"
-                                [disabled]="!selectedService()"
+                            <button type="button" *ngIf="currentStep() === 1" [disabled]="!selectedService()"
                                 (click)="currentStep.set(2)"
                                 class="bg-rose-600 hover:bg-rose-500 text-white px-8 py-3 rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all active:scale-95 disabled:opacity-30">
                                 Siguiente
                             </button>
 
-                            <button
-                                type="button"
-                                *ngIf="currentStep() === 2"
-                                id="btnStep2Next"
+                            <button type="button" *ngIf="currentStep() === 2" id="btnStep2Next"
                                 [disabled]="(activeStepperMode() === 'consulta' && !selectedMedicoId()) || isQuantityExceedingStock()"
                                 (click)="currentStep.set(3)"
                                 class="bg-rose-600 hover:bg-rose-500 text-white px-8 py-3 rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all active:scale-95 disabled:opacity-30">
                                 Siguiente
                             </button>
 
-                            <button
-                                type="button"
-                                id="btnStep3Confirm"
-                                *ngIf="currentStep() === 3"
+                            <button type="button" id="btnStep3Confirm" *ngIf="currentStep() === 3"
                                 (click)="addCurrentItemToCart()"
                                 class="bg-rose-600 hover:bg-rose-500 text-white px-10 py-4 rounded-2xl font-black text-[11px] uppercase tracking-widest transition-all active:scale-95 shadow-lg shadow-rose-500/20">
                                 Confirmar y Agregar al Carro
@@ -1250,13 +1460,9 @@
 
                     <!-- RIGHT: Carrito (30%) -->
                     <div class="xl:col-span-1">
-                        <app-nursing-cart
-                            [items]="cartItems()"
-                            [cartTotalUSD]="cartTotalUSD()"
-                            [isSaving]="isSavingFastCharge()"
-                            [patientName]="selectedAccount()?.pacienteNombre ?? null"
-                            (removeItem)="removeCartItem($event)"
-                            (editItem)="editCartItem($event)"
+                        <app-nursing-cart [items]="cartItems()" [cartTotalUSD]="cartTotalUSD()"
+                            [isSaving]="isSavingFastCharge()" [patientName]="selectedAccount()?.pacienteNombre ?? null"
+                            (removeItem)="removeCartItem($event)" (editItem)="editCartItem($event)"
                             (registerAll)="submitAllCartItems()">
                         </app-nursing-cart>
                     </div>
@@ -1275,17 +1481,19 @@
 
             <!-- Panel de Pago y Cierre Completo (Se despliega tras hacer clic en Proceder) -->
             <div *ngIf="canCollectAndClose() && mostrarSeccionPago()" class="space-y-6 animate-fade-in">
-                
+
                 <!-- Listado de ítems desplazable (para verificar consumos rápidamente) -->
                 <div class="glass-panel p-6 rounded-[2rem] border border-white/5 space-y-4">
                     <div class="flex items-center space-x-3 pb-3 border-b border-white/5">
                         <lucide-icon [name]="icons.Activity" class="w-5 h-5 text-indigo-400"></lucide-icon>
-                        <h3 class="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">Detalle de Servicios y Medicamentos</h3>
+                        <h3 class="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">Detalle de
+                            Servicios y Medicamentos</h3>
                     </div>
                     <div class="max-h-[200px] overflow-y-auto custom-scrollbar pr-2">
                         <table class="w-full text-left border-collapse">
                             <thead>
-                                <tr class="border-b border-white/5 text-[9px] font-black text-slate-500 uppercase tracking-widest">
+                                <tr
+                                    class="border-b border-white/5 text-[9px] font-black text-slate-500 uppercase tracking-widest">
                                     <th class="py-3 px-2">Descripción</th>
                                     <th class="py-3 px-2 text-center">Cant.</th>
                                     <th class="py-3 px-2 text-right">Precio</th>
@@ -1293,14 +1501,25 @@
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-white/[0.02]">
-                                <tr *ngFor="let item of selectedAccount()?.detalles" class="text-xs text-slate-300 font-bold">
+                                <tr *ngFor="let item of selectedAccount()?.detalles"
+                                    class="text-xs text-slate-300 font-bold">
                                     <td class="py-3 px-2">
                                         <span class="text-white block text-[11px]">{{ item.descripcion }}</span>
-                                        <span class="text-[8px] font-black text-slate-500 uppercase tracking-widest">{{ item.tipoServicio }}</span>
+                                        <div class="flex items-center gap-2 mt-0.5">
+                                            <span
+                                                class="text-[8px] font-black text-slate-500 uppercase tracking-widest">{{
+                                                item.tipoServicio }}</span>
+                                            <span *ngIf="item.areaOrigen"
+                                                class="px-1.5 py-0.5 rounded bg-indigo-500/10 border border-indigo-500/20 text-[8px] font-black text-indigo-300 uppercase tracking-wider">
+                                                {{ item.areaOrigen }}
+                                            </span>
+                                        </div>
                                     </td>
                                     <td class="py-3 px-2 text-center text-white">{{ item.cantidad }}</td>
-                                    <td class="py-3 px-2 text-right font-mono text-white">$ {{ item.precio | number:'1.2-2' }}</td>
-                                    <td class="py-3 px-2 text-right font-mono text-white">$ {{ (item.precio * item.cantidad) | number:'1.2-2' }}</td>
+                                    <td class="py-3 px-2 text-right font-mono text-white">$ {{ item.precio |
+                                        number:'1.2-2' }}</td>
+                                    <td class="py-3 px-2 text-right font-mono text-white">$ {{ (item.precio *
+                                        item.cantidad) | number:'1.2-2' }}</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -1311,76 +1530,137 @@
                 <div class="glass-panel p-6 rounded-[2rem] border border-white/5 space-y-4">
                     <div class="flex items-center space-x-3 mb-2">
                         <lucide-icon [name]="icons.CreditCard" class="w-5 h-5 text-emerald-400"></lucide-icon>
-                        <h3 class="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">Abonos / Pagos de Diferencia</h3>
+                        <h3 class="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">Abonos / Pagos de
+                            Diferencia</h3>
+                    </div>
+
+                    <!-- Historial Compartido de Pagos Ya Procesados (Sincronizado con Cuentas por Cobrar) -->
+                    <div *ngIf="selectedAccount()?.pagos && selectedAccount()!.pagos!.length > 0"
+                        class="bg-emerald-500/5 border border-emerald-500/20 rounded-xl p-3 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[9px] font-black text-emerald-400 uppercase tracking-widest">Abonos
+                                Procesados en Caja / CxC ({{ selectedAccount()!.pagos!.length }})</span>
+                            <span class="text-[9px] font-mono font-black text-emerald-400">Total Abonado: $ {{
+                                totalPagadoPrevio() | number:'1.2-2' }} USD</span>
+                        </div>
+                        <div class="max-h-28 overflow-y-auto custom-scrollbar space-y-1">
+                            <div *ngFor="let prev of selectedAccount()!.pagos!"
+                                class="flex items-center justify-between text-[10px] font-bold text-slate-300 bg-black/30 px-2.5 py-1.5 rounded-lg border border-white/5">
+                                <div class="flex items-center gap-2">
+                                    <span class="text-white">{{ prev.metodoPago }}</span>
+                                    <span class="text-slate-500">|</span>
+                                    <span class="font-mono text-slate-400">Ref: {{ prev.referenciaBancaria || 'S/R'
+                                        }}</span>
+                                    <span *ngIf="prev.fechaPago" class="text-[9px] text-slate-500">({{ prev.fechaPago |
+                                        date:'dd/MM HH:mm' }})</span>
+                                </div>
+                                <span class="font-mono text-emerald-400 font-black">$ {{ prev.equivalenteAbonadoBase |
+                                    number:'1.2-2' }}</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Aviso de Sobrepaso cuando el carrito supera el saldo restante (> 0.005 USD) -->
+                    <div *ngIf="avisoSobrepasoPago()"
+                        class="p-3 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-300 text-xs font-bold flex items-center gap-2 animate-fade-in">
+                        <span>{{ avisoSobrepasoPago() }}</span>
                     </div>
 
                     <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
                         <div class="md:col-span-5 space-y-1">
-                            <span class="text-[8px] font-black text-slate-500 uppercase tracking-widest ml-1">Método de Pago</span>
-                            <select aria-label="NuevoPagoMetodo" [(ngModel)]="nuevoPagoMetodo" class="w-full bg-black/40 border border-white/10 px-4 py-3 rounded-xl text-[10px] font-black text-white min-h-[44px]">
+                            <span class="text-[8px] font-black text-slate-500 uppercase tracking-widest ml-1">Método de
+                                Pago</span>
+                            <select aria-label="NuevoPagoMetodo" [(ngModel)]="nuevoPagoMetodo"
+                                class="w-full bg-black/40 border border-white/10 px-4 py-3 rounded-xl text-[10px] font-black text-white min-h-[44px]">
                                 <option *ngFor="let opt of metodosPagoDb()" [value]="opt.nombre || opt.valor">
-                                  [{{ opt.grupoMoneda === 1 ? 'USD' : 'Bs' }}] {{ opt.nombre || opt.valor }}
+                                    [{{ opt.grupoMoneda === 1 ? 'USD' : 'Bs' }}] {{ opt.nombre || opt.valor }}
                                 </option>
                             </select>
                         </div>
                         <div class="md:col-span-3 space-y-1">
-                            <span class="text-[8px] font-black text-slate-500 uppercase tracking-widest ml-1">Referencia</span>
-                            <input aria-label="Ref. Bancaria" type="text" [(ngModel)]="nuevoPagoReferencia" placeholder="Ref. Bancaria" class="w-full bg-black/40 border border-white/10 px-4 py-3 rounded-xl text-[10px] font-black text-white outline-none">
+                            <span
+                                class="text-[8px] font-black text-slate-500 uppercase tracking-widest ml-1">Referencia</span>
+                            <input aria-label="Ref. Bancaria" type="text" [(ngModel)]="nuevoPagoReferencia"
+                                placeholder="Ref. Bancaria"
+                                class="w-full bg-black/40 border border-white/10 px-4 py-3 rounded-xl text-[10px] font-black text-white outline-none">
                         </div>
                         <div class="md:col-span-3 space-y-1">
-                            <span class="text-[8px] font-black text-slate-500 uppercase tracking-widest ml-1">Monto Abonado ({{ simboloMonedaNuevoPago() }})</span>
+                            <span class="text-[8px] font-black text-slate-500 uppercase tracking-widest ml-1">Monto
+                                Abonado ({{ simboloMonedaNuevoPago() }})</span>
                             <div class="relative">
-                                <span class="absolute left-4 top-1/2 -translate-y-1/2 text-[10px] font-black text-emerald-400 pointer-events-none">{{ simboloMonedaNuevoPago() }}</span>
+                                <span
+                                    class="absolute left-4 top-1/2 -translate-y-1/2 text-[10px] font-black text-emerald-400 pointer-events-none">{{
+                                    simboloMonedaNuevoPago() }}</span>
                                 <input aria-label="Monto abonado" type="text" inputmode="decimal"
-                                    [ngModel]="nuevoPagoMontoMoneda() || ''" (ngModelChange)="onMontoNuevoPagoChange($event)"
+                                    [ngModel]="nuevoPagoMontoMoneda() || ''"
+                                    (ngModelChange)="onMontoNuevoPagoChange($event)"
                                     [placeholder]="(restanteEnMonedaNuevoPago() | number:'1.2-2')"
                                     class="w-full bg-black/40 border border-white/10 pl-10 pr-4 py-3 rounded-xl text-[10px] font-black text-white outline-none">
                             </div>
                         </div>
                         <div class="md:col-span-1">
-                            <button type="button" aria-label="Agregar pago" (click)="agregarPago()" class="h-11 w-full bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl flex items-center justify-center shadow-lg active:scale-95 transition-all">
+                            <button type="button" aria-label="Agregar pago" (click)="agregarPago()"
+                                class="h-11 w-full bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl flex items-center justify-center shadow-lg active:scale-95 transition-all">
                                 <lucide-icon [name]="icons.Plus" class="w-5 h-5"></lucide-icon>
                             </button>
                         </div>
                     </div>
 
                     <!-- Equivalencia en USD y restante proyectado del pago en edición -->
-                    <div *ngIf="nuevoPagoMontoMoneda() > 0" class="flex flex-wrap items-center gap-x-6 gap-y-1 px-1 text-[9px] font-black uppercase tracking-widest animate-scale-in">
-                        <span *ngIf="esMetodoNuevoPagoEnBs()" class="text-slate-500">Tasa: <span class="font-mono text-white">{{ tasaCambioDia() | number:'1.2-2' }}</span></span>
-                        <span *ngIf="esMetodoNuevoPagoEnBs()" class="text-slate-500">Equivale a: <span class="font-mono text-emerald-400">$ {{ equivalenteUsdNuevoPago() | number:'1.2-2' }}</span></span>
-                        <span class="text-slate-500">Restante tras este pago: <span class="font-mono" [ngClass]="restanteTrasNuevoPago() > 0.01 ? 'text-amber-400' : 'text-emerald-400'">$ {{ restanteTrasNuevoPago() | number:'1.2-2' }}</span></span>
+                    <div *ngIf="nuevoPagoMontoMoneda() > 0"
+                        class="flex flex-wrap items-center gap-x-6 gap-y-1 px-1 text-[9px] font-black uppercase tracking-widest animate-scale-in">
+                        <span *ngIf="esMetodoNuevoPagoEnBs()" class="text-slate-500">Tasa: <span
+                                class="font-mono text-white">{{ tasaCambioDia() | number:'1.2-2' }}</span></span>
+                        <span *ngIf="esMetodoNuevoPagoEnBs()" class="text-slate-500">Equivale a: <span
+                                class="font-mono text-emerald-400">$ {{ equivalenteUsdNuevoPago() | number:'1.2-2'
+                                }}</span></span>
+                        <span class="text-slate-500">Restante tras este pago: <span class="font-mono"
+                                [ngClass]="restanteTrasNuevoPago() > 0.005 ? 'text-amber-400' : 'text-emerald-400'">$ {{
+                                restanteTrasNuevoPago() | number:'1.2-2' }}</span></span>
                     </div>
 
                     <!-- Configuración Aseguradora Integrada -->
-                    <div *ngIf="nuevoPagoMetodo() === 'Seguro Médico (Convenio)'" class="space-y-4 pt-4 border-t border-white/5 animate-scale-in">
+                    <div *ngIf="nuevoPagoMetodo() === 'Seguro Médico (Convenio)'"
+                        class="space-y-4 pt-4 border-t border-white/5 animate-scale-in">
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div class="space-y-1">
-                                <span class="text-[8px] font-black text-slate-500 uppercase tracking-widest ml-1">Aseguradora / Convenio</span>
-                                <select aria-label="ConvenioSeleccionadoId" [(ngModel)]="convenioSeleccionadoId" class="w-full bg-black/40 border border-white/10 px-4 py-3 rounded-xl text-[10px] font-black text-white min-h-[44px]">
+                                <span
+                                    class="text-[8px] font-black text-slate-500 uppercase tracking-widest ml-1">Aseguradora
+                                    / Convenio</span>
+                                <select aria-label="ConvenioSeleccionadoId" [(ngModel)]="convenioSeleccionadoId"
+                                    class="w-full bg-black/40 border border-white/10 px-4 py-3 rounded-xl text-[10px] font-black text-white min-h-[44px]">
                                     <option [value]="null">--- Seleccionar Convenio ---</option>
                                     <option *ngFor="let c of convenios()" [value]="c.id">{{ c.nombre }}</option>
                                 </select>
                             </div>
                             <div class="space-y-1">
-                                <span class="text-[8px] font-black text-slate-500 uppercase tracking-widest ml-1">Porcentaje Cobertura Aseguradora (%)</span>
-                                <input aria-label="SeguroCoberturaPorcentaje" type="number" [(ngModel)]="seguroCoberturaPorcentaje" class="w-full bg-black/40 border border-white/10 px-4 py-3 rounded-xl text-[10px] font-black text-white">
+                                <span
+                                    class="text-[8px] font-black text-slate-500 uppercase tracking-widest ml-1">Porcentaje
+                                    Cobertura Aseguradora (%)</span>
+                                <input aria-label="SeguroCoberturaPorcentaje" type="number"
+                                    [(ngModel)]="seguroCoberturaPorcentaje"
+                                    class="w-full bg-black/40 border border-white/10 px-4 py-3 rounded-xl text-[10px] font-black text-white">
                             </div>
                         </div>
                     </div>
 
                     <!-- Listado de Pagos Agregados -->
                     <div *ngIf="pagos().length > 0" class="pt-4 border-t border-white/5 space-y-2">
-                        <div *ngFor="let p of pagos(); let idx = index" class="flex items-center justify-between bg-white/[0.02] border border-white/5 p-3 rounded-xl">
+                        <div *ngFor="let p of pagos(); let idx = index"
+                            class="flex items-center justify-between bg-white/[0.02] border border-white/5 p-3 rounded-xl">
                             <div class="flex items-center space-x-3 text-xs font-bold text-slate-300">
                                 <span class="font-mono text-white font-black">#{{ idx + 1 }}</span>
                                 <span class="text-white">{{ p.metodoPago }}</span>
                                 <span class="text-slate-500">|</span>
                                 <span class="font-mono text-slate-400">Ref: {{ p.referenciaBancaria }}</span>
                                 <span class="text-slate-500">|</span>
-                                <span class="font-mono text-emerald-400">Monto: {{ esPagoEnBs(p) ? 'Bs. ' : '$ ' }}{{ p.montoAbonadoMoneda | number:'1.2-2' }}</span>
-                                <span *ngIf="esPagoEnBs(p)" class="font-mono text-slate-400">≈ $ {{ p.equivalenteAbonadoBase | number:'1.2-2' }}</span>
+                                <span class="font-mono text-emerald-400">Monto: {{ esPagoEnBs(p) ? 'Bs. ' : '$ ' }}{{
+                                    p.montoAbonadoMoneda | number:'1.2-2' }}</span>
+                                <span *ngIf="esPagoEnBs(p)" class="font-mono text-slate-400">≈ $ {{
+                                    p.equivalenteAbonadoBase | number:'1.2-2' }}</span>
                             </div>
-                            <button (click)="eliminarPago(idx)" class="p-2 bg-rose-500/10 hover:bg-rose-500/20 text-primary border border-rose-500/20 rounded-lg active:scale-95 transition-all">
+                            <button (click)="eliminarPago(idx)"
+                                class="p-2 bg-rose-500/10 hover:bg-rose-500/20 text-primary border border-rose-500/20 rounded-lg active:scale-95 transition-all">
                                 <lucide-icon [name]="icons.Trash2" class="w-4 h-4"></lucide-icon>
                             </button>
                         </div>
@@ -1390,10 +1670,12 @@
                 <!-- Desglose Final y Botón Cierre -->
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
                     <!-- Desglose Card -->
-                    <div class="glass-panel p-6 rounded-[2rem] border border-white/5 space-y-4 flex flex-col justify-between">
+                    <div
+                        class="glass-panel p-6 rounded-[2rem] border border-white/5 space-y-4 flex flex-col justify-between">
                         <div class="flex items-center space-x-3 pb-3 border-b border-white/5">
                             <lucide-icon [name]="icons.FileText" class="w-5 h-5 text-amber-500"></lucide-icon>
-                            <h3 class="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">Desglose Final</h3>
+                            <h3 class="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">Desglose Final
+                            </h3>
                         </div>
 
                         <div class="space-y-2.5 text-xs font-bold text-slate-300">
@@ -1403,60 +1685,78 @@
                             </div>
                             <div class="flex justify-between py-1 border-b border-white/5">
                                 <span class="text-slate-500">Total General</span>
-                                <span class="font-mono text-white font-black">$ {{ totalGeneral() | number:'1.2-2' }}</span>
+                                <span class="font-mono text-white font-black">$ {{ totalGeneral() | number:'1.2-2'
+                                    }}</span>
                             </div>
                             <div *ngIf="totalPagadoPrevio() > 0" class="flex justify-between">
                                 <span class="text-slate-500">Abonado Previamente</span>
-                                <span class="font-mono text-emerald-400">-$ {{ totalPagadoPrevio() | number:'1.2-2' }}</span>
+                                <span class="font-mono text-emerald-400">-$ {{ totalPagadoPrevio() | number:'1.2-2'
+                                    }}</span>
                             </div>
                             <div *ngIf="totalPagadoLocal() > 0" class="flex justify-between">
                                 <span class="text-slate-500">Abonos de esta Transacción</span>
-                                <span class="font-mono text-emerald-400">-$ {{ totalPagadoLocal() | number:'1.2-2' }}</span>
+                                <span class="font-mono text-emerald-400">-$ {{ totalPagadoLocal() | number:'1.2-2'
+                                    }}</span>
                             </div>
-                            <div *ngIf="nuevoPagoMetodo() === 'Seguro Médico (Convenio)'" class="flex justify-between text-emerald-400">
+                            <div *ngIf="nuevoPagoMetodo() === 'Seguro Médico (Convenio)'"
+                                class="flex justify-between text-emerald-400">
                                 <span>Cobertura Seguro ({{ seguroCoberturaPorcentaje() }}%)</span>
                                 <span class="font-mono font-black">-$ {{ coberturaSeguro() | number:'1.2-2' }}</span>
                             </div>
                         </div>
 
                         <div class="pt-4 border-t border-white/5 flex justify-between items-center">
-                            <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Total a Pagar (Paciente)</span>
-                            <span class="text-2xl font-black text-white font-mono">$ {{ totalAPagarPaciente() | number:'1.2-2' }}</span>
+                            <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Total a Pagar
+                                (Paciente)</span>
+                            <span class="text-2xl font-black text-white font-mono">$ {{ totalAPagarPaciente() |
+                                number:'1.2-2' }}</span>
                         </div>
                     </div>
 
                     <!-- Cierre Accion Card -->
-                    <div class="glass-panel p-6 rounded-[2rem] border border-white/5 flex flex-col justify-between items-stretch">
+                    <div
+                        class="glass-panel p-6 rounded-[2rem] border border-white/5 flex flex-col justify-between items-stretch">
                         <div class="space-y-4">
-                            <h3 class="text-sm font-black text-white uppercase tracking-wider">Finalizar Episodio / Abonar</h3>
+                            <h3 class="text-sm font-black text-white uppercase tracking-wider">Finalizar Episodio /
+                                Abonar</h3>
                             <p class="text-[10px] text-slate-500 font-bold leading-relaxed">
-                                Al abonar o procesar el cierre, el pago se ingresa automáticamente en la caja del usuario activo. Si la cuenta mantiene saldo pendiente y no se marca el cierre definitivo, la cuenta permanecerá Abierta en Cuentas por Cobrar (CxC).
+                                Al abonar o procesar el cierre, el pago se ingresa automáticamente en la caja del
+                                usuario activo. Si la cuenta mantiene saldo pendiente y no se marca el cierre
+                                definitivo, la cuenta permanecerá Abierta en Cuentas por Cobrar (CxC).
                             </p>
 
                             <!-- Checkbox opcional para forzar cierre definitivo con saldo pendiente (CxC) -->
-                            <label *ngIf="totalAPagarPaciente() > 0.01" class="flex items-center space-x-2 cursor-pointer mt-2 bg-white/5 p-3 rounded-xl border border-white/10 hover:border-amber-500/30 transition-all">
-                                <input aria-label="CerrarConSaldoPendiente()" type="checkbox" [ngModel]="cerrarConSaldoPendiente()" (ngModelChange)="cerrarConSaldoPendiente.set($event)" class="accent-rose-500 w-4 h-4 rounded">
+                            <label *ngIf="totalAPagarPaciente() > 0.005"
+                                class="flex items-center space-x-2 cursor-pointer mt-2 bg-white/5 p-3 rounded-xl border border-white/10 hover:border-amber-500/30 transition-all">
+                                <input aria-label="CerrarConSaldoPendiente()" type="checkbox"
+                                    [ngModel]="cerrarConSaldoPendiente()"
+                                    (ngModelChange)="cerrarConSaldoPendiente.set($event)"
+                                    class="accent-rose-500 w-4 h-4 rounded">
                                 <span class="text-[9px] font-black text-amber-400 uppercase tracking-wider">
-                                    Dar Alta / Cerrar Definitivamente registrando Saldo Pendiente en Cuentas por Cobrar (CxC)
+                                    Dar Alta / Cerrar Definitivamente registrando Saldo Pendiente en Cuentas por Cobrar
+                                    (CxC)
                                 </span>
                             </label>
                         </div>
 
                         <!-- Si la cuenta está abierta, mostrar botón dinámico de abono o cierre -->
-                        <button *ngIf="selectedAccount()?.estado !== 'Facturada'" (click)="procesarCierre()" [disabled]="isLoading()"
+                        <button *ngIf="selectedAccount()?.estado !== 'Facturada'" (click)="procesarCierre()"
+                            [disabled]="isLoading()"
                             class="w-full py-5 text-white rounded-[1.5rem] font-black uppercase text-xs tracking-widest shadow-xl active:scale-95 transition-all disabled:opacity-50 min-h-[58px] mt-4"
-                            [ngClass]="totalAPagarPaciente() > 0.01 && !cerrarConSaldoPendiente() ? 'bg-emerald-600 hover:bg-emerald-500 shadow-emerald-600/20' : 'bg-primary hover:bg-rose-600 shadow-primary/20'">
+                            [ngClass]="totalAPagarPaciente() > 0.005 && !cerrarConSaldoPendiente() ? 'bg-emerald-600 hover:bg-emerald-500 shadow-emerald-600/20' : 'bg-primary hover:bg-rose-600 shadow-primary/20'">
                             {{ isLoading() ? 'Procesando...' : (
-                                totalAPagarPaciente() > 0.01 && !cerrarConSaldoPendiente() ?
-                                '💳 REGISTRAR ABONO Y MANTENER CUENTA ABIERTA' :
-                                (type() === 'Emergencia' || type() === 'Hospitalizacion' ? 'Procesar Cierre y Egreso' : 'Procesar Cobro y Cerrar 100%')
+                            totalAPagarPaciente() > 0.005 && !cerrarConSaldoPendiente() ?
+                            '💳 REGISTRAR ABONO Y MANTENER CUENTA ABIERTA' :
+                            (type() === 'Emergencia' || type() === 'Hospitalizacion' ? 'Procesar Cierre y Egreso' :
+                            'Procesar Cobro y Cerrar 100%')
                             ) }}
                         </button>
 
                         <!-- Si la cuenta ya está facturada (checked-out), mostrar banners/reversión -->
                         <div *ngIf="selectedAccount()?.estado === 'Facturada'" class="mt-4 space-y-3">
                             <div class="bg-rose-500/10 border border-rose-500/20 rounded-xl p-3 text-center">
-                                <span class="text-[9px] font-black text-rose-400 uppercase tracking-widest">Cuenta Facturada / Cerrada</span>
+                                <span class="text-[9px] font-black text-rose-400 uppercase tracking-widest">Cuenta
+                                    Facturada / Cerrada</span>
                             </div>
                             <button *ngIf="isAdmin()" (click)="revertirCheckOutActual()" [disabled]="isLoading()"
                                 class="w-full py-5 bg-amber-600 hover:bg-amber-500 text-white rounded-[1.5rem] font-black uppercase text-xs tracking-widest shadow-xl shadow-amber-600/20 active:scale-95 transition-all disabled:opacity-50 min-h-[58px]">
@@ -1468,31 +1768,42 @@
             </div>
 
             <!-- Panel informativo para personal de enfermería / clínico (Oculta botones de cobro/cierre, pero permite procesar egreso/traslado) -->
-            <div *ngIf="!canCollectAndClose()" class="glass-panel p-6 rounded-[2rem] border border-white/5 flex flex-col gap-6 bg-rose-500/5">
+            <div *ngIf="!canCollectAndClose()"
+                class="glass-panel p-6 rounded-[2rem] border border-white/5 flex flex-col gap-6 bg-rose-500/5">
                 <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
                     <div class="flex items-start space-x-4">
-                        <div class="h-10 w-10 mt-0.5 bg-rose-500/10 text-rose-400 border border-rose-500/20 rounded-xl flex items-center justify-center flex-shrink-0 shadow-lg">
+                        <div
+                            class="h-10 w-10 mt-0.5 bg-rose-500/10 text-rose-400 border border-rose-500/20 rounded-xl flex items-center justify-center flex-shrink-0 shadow-lg">
                             <lucide-icon [name]="icons.Info" class="w-5 h-5"></lucide-icon>
                         </div>
                         <div>
-                            <h4 class="text-xs font-black text-white uppercase tracking-wider">Módulo de Carga Clínica ({{ type() === 'Emergencia' ? 'Emergencia' : 'Hospitalización' }})</h4>
+                            <h4 class="text-xs font-black text-white uppercase tracking-wider">Módulo de Carga Clínica
+                                ({{ type() === 'Emergencia' ? 'Emergencia' : 'Hospitalización' }})</h4>
                             <p class="text-[9px] text-slate-400 font-bold leading-normal mt-1 max-w-lg">
-                                Los servicios y medicamentos registrados se acumularán en la cuenta del paciente. El cobro final y la facturación de egreso serán procesados en ventanilla por el personal administrativo.
+                                Los servicios y medicamentos registrados se acumularán en la cuenta del paciente. El
+                                cobro final y la facturación de egreso serán procesados en ventanilla por el personal
+                                administrativo.
                             </p>
                         </div>
                     </div>
                     <div class="text-left md:text-right w-full md:w-auto">
-                        <span class="text-[8px] font-black text-slate-500 uppercase tracking-widest block">Subtotal Acumulado</span>
-                        <span class="text-xl font-black text-white font-mono">$ {{ totalGeneral() | number:'1.2-2' }}</span>
+                        <span class="text-[8px] font-black text-slate-500 uppercase tracking-widest block">Subtotal
+                            Acumulado</span>
+                        <span class="text-xl font-black text-white font-mono">$ {{ totalGeneral() | number:'1.2-2'
+                            }}</span>
                     </div>
                 </div>
 
-                <div *ngIf="type() === 'Emergencia' || type() === 'Hospitalizacion'" class="border-t border-white/5 pt-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                <div *ngIf="type() === 'Emergencia' || type() === 'Hospitalizacion'"
+                    class="border-t border-white/5 pt-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
                     <div class="space-y-1">
-                        <span class="text-[9px] font-black text-rose-400 uppercase tracking-widest block">Condición y Destino Final de Egreso</span>
+                        <span class="text-[9px] font-black text-rose-400 uppercase tracking-widest block">Condición y
+                            Destino Final de Egreso</span>
                         <div class="flex items-center space-x-2">
-                            <label for="destino-paciente-select" class="text-[10px] text-slate-400 font-bold">Destino del Paciente:</label>
-                            <select id="destino-paciente-select" aria-label="Destino del Paciente" [ngModel]="destinoPaciente()" (ngModelChange)="destinoPaciente.set($event)"
+                            <label for="destino-paciente-select" class="text-[10px] text-slate-400 font-bold">Destino
+                                del Paciente:</label>
+                            <select id="destino-paciente-select" aria-label="Destino del Paciente"
+                                [ngModel]="destinoPaciente()" (ngModelChange)="destinoPaciente.set($event)"
                                 class="bg-black/40 border border-white/10 rounded-xl px-3 py-1.5 text-xs text-white uppercase focus:outline-none focus:border-rose-500">
                                 <option value="Alta Médica">Alta Médica</option>
                                 <option value="Hospitalización">Hospitalización</option>
@@ -1513,21 +1824,27 @@
     </div>
 
     <!-- Modal de Edición de Servicio (Admin) - Reubicado a nivel raíz para evitar bloqueo de viewport/grid -->
-    <div *ngIf="selectedDetailToEdit()" class="fixed inset-0 z-[100] flex items-center justify-center p-4 overflow-y-auto">
-        <div (keydown.enter)="cancelarEdicionDetalle()" tabindex="0" role="button" aria-label="Cerrar modal de edición" class="absolute inset-0 bg-slate-950/90 backdrop-blur-md animate-fade-in-slow" (click)="cancelarEdicionDetalle()"></div>
-        <div class="bg-slate-900 border border-white/10 p-6 rounded-[2rem] w-full max-w-md space-y-4 shadow-3xl relative overflow-hidden z-10 animate-scale-in">
+    <div *ngIf="selectedDetailToEdit()"
+        class="fixed inset-0 z-[100] flex items-center justify-center p-4 overflow-y-auto">
+        <div (keydown.enter)="cancelarEdicionDetalle()" tabindex="0" role="button" aria-label="Cerrar modal de edición"
+            class="absolute inset-0 bg-slate-950/90 backdrop-blur-md animate-fade-in-slow"
+            (click)="cancelarEdicionDetalle()"></div>
+        <div
+            class="bg-slate-900 border border-white/10 p-6 rounded-[2rem] w-full max-w-md space-y-4 shadow-3xl relative overflow-hidden z-10 animate-scale-in">
             <div class="flex items-center justify-between pb-3 border-b border-white/5">
                 <div class="flex items-center space-x-2">
                     <lucide-icon [name]="icons.Edit" class="w-4 h-4 text-amber-400"></lucide-icon>
                     <h3 class="text-sm font-black text-white tracking-tight uppercase">Modificar Servicio</h3>
                 </div>
-                <button (click)="cancelarEdicionDetalle()" type="button" aria-label="Cerrar" class="p-1.5 text-slate-500 hover:text-white transition-colors">
+                <button (click)="cancelarEdicionDetalle()" type="button" aria-label="Cerrar"
+                    class="p-1.5 text-slate-500 hover:text-white transition-colors">
                     <lucide-icon [name]="icons.X" class="w-4 h-4"></lucide-icon>
                 </button>
             </div>
 
             <!-- Feedback de Error Contextual Dentro del Modal -->
-            <div *ngIf="modalErrorMessage()" class="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl flex items-center gap-2 text-rose-400 text-xs animate-fade-in">
+            <div *ngIf="modalErrorMessage()"
+                class="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl flex items-center gap-2 text-rose-400 text-xs animate-fade-in">
                 <lucide-icon [name]="icons.Info" class="w-4 h-4 shrink-0"></lucide-icon>
                 <span>{{ modalErrorMessage() }}</span>
             </div>
@@ -1535,23 +1852,30 @@
             <div class="space-y-4">
                 <div>
                     <span class="text-[8px] font-black text-slate-500 uppercase tracking-widest block">Servicio:</span>
-                    <span class="text-xs font-bold text-white block mt-1">{{ selectedDetailToEdit()?.descripcion }}</span>
+                    <span class="text-xs font-bold text-white block mt-1">{{ selectedDetailToEdit()?.descripcion
+                        }}</span>
                 </div>
                 <div class="grid grid-cols-2 gap-4">
                     <div>
-                        <span class="text-[8px] font-black text-slate-500 uppercase tracking-widest block mb-1">Cantidad:</span>
-                        <input aria-label="Cantidad de servicio" type="number" [(ngModel)]="editCantidad" min="1" step="any"
+                        <span
+                            class="text-[8px] font-black text-slate-500 uppercase tracking-widest block mb-1">Cantidad:</span>
+                        <input aria-label="Cantidad de servicio" type="number" [(ngModel)]="editCantidad" min="1"
+                            step="any"
                             class="w-full bg-slate-950 border border-white/10 rounded-xl px-3 py-2 text-xs text-white font-mono focus:outline-none focus:border-indigo-500 transition-colors">
                     </div>
                     <div>
-                        <span class="text-[8px] font-black text-slate-500 uppercase tracking-widest block mb-1">Precio Unit. ($):</span>
-                        <input aria-label="Precio unitario en dólares" type="number" [(ngModel)]="editPrecio" min="0" step="any"
+                        <span class="text-[8px] font-black text-slate-500 uppercase tracking-widest block mb-1">Precio
+                            Unit. ($):</span>
+                        <input aria-label="Precio unitario en dólares" type="number" [(ngModel)]="editPrecio" min="0"
+                            step="any"
                             class="w-full bg-slate-950 border border-white/10 rounded-xl px-3 py-2 text-xs text-white font-mono focus:outline-none focus:border-indigo-500 transition-colors">
                     </div>
                 </div>
                 <div *ngIf="selectedDetailToEdit()?.tipoServicio?.toUpperCase() === 'MEDICO'">
-                    <span class="text-[8px] font-black text-slate-500 uppercase tracking-widest block mb-1">Honorario ($):</span>
-                    <input aria-label="Honorario médico en dólares" type="number" [(ngModel)]="editHonorario" min="0" step="any"
+                    <span class="text-[8px] font-black text-slate-500 uppercase tracking-widest block mb-1">Honorario
+                        ($):</span>
+                    <input aria-label="Honorario médico en dólares" type="number" [(ngModel)]="editHonorario" min="0"
+                        step="any"
                         class="w-full bg-slate-950 border border-white/10 rounded-xl px-3 py-2 text-xs text-white font-mono focus:outline-none focus:border-indigo-500 transition-colors">
                 </div>
             </div>
@@ -1562,7 +1886,8 @@
                 </button>
                 <button (click)="guardarEdicionDetalle()" type="button" [disabled]="isLoading()"
                     class="flex-1 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 rounded-xl text-xs font-bold text-white shadow-lg shadow-indigo-500/20 transition-all uppercase tracking-wider disabled:opacity-50 flex items-center justify-center space-x-2">
-                    <span *ngIf="isLoading()" class="w-3.5 h-3.5 border-2 border-white/20 border-t-white rounded-full animate-spin"></span>
+                    <span *ngIf="isLoading()"
+                        class="w-3.5 h-3.5 border-2 border-white/20 border-t-white rounded-full animate-spin"></span>
                     <span>{{ isLoading() ? 'Guardando...' : 'Guardar Cambios' }}</span>
                 </button>
             </div>
@@ -1570,34 +1895,36 @@
     </div>
 
     <!-- Modal de Traslado de Paciente (Reutiliza TrasladosDestinoComponent) -->
-    <div *ngIf="showTrasladoModal()" class="fixed inset-0 z-[100] flex items-start justify-center p-4 pt-4 md:pt-8 overflow-y-auto">
-        <div (keydown.enter)="cerrarModalTraslado()" tabindex="0" role="button" aria-label="Cerrar modal de traslado" class="absolute inset-0 bg-slate-950/90 backdrop-blur-md animate-fade-in-slow" (click)="cerrarModalTraslado()"></div>
-        <div class="relative bg-surface-card rounded-[2rem] shadow-[0_0_50px_rgba(0,0,0,0.5)] w-full max-w-4xl overflow-hidden border border-white/5 animate-scale-in p-6 sm:p-8 space-y-6">
+    <div *ngIf="showTrasladoModal()"
+        class="fixed inset-0 z-[100] flex items-start justify-center p-4 pt-4 md:pt-8 overflow-y-auto">
+        <div (keydown.enter)="cerrarModalTraslado()" tabindex="0" role="button" aria-label="Cerrar modal de traslado"
+            class="absolute inset-0 bg-slate-950/90 backdrop-blur-md animate-fade-in-slow"
+            (click)="cerrarModalTraslado()"></div>
+        <div
+            class="relative bg-surface-card rounded-[2rem] shadow-[0_0_50px_rgba(0,0,0,0.5)] w-full max-w-4xl overflow-hidden border border-white/5 animate-scale-in p-6 sm:p-8 space-y-6">
             <!-- Header Modal -->
             <div class="flex items-center justify-between pb-4 border-b border-white/5">
                 <div class="flex items-center space-x-4">
-                    <div class="h-12 w-12 rounded-2xl bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center text-cyan-400 shadow-lg shadow-cyan-500/5">
+                    <div
+                        class="h-12 w-12 rounded-2xl bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center text-cyan-400 shadow-lg shadow-cyan-500/5">
                         <lucide-icon [name]="icons.ArrowRight" class="w-6 h-6"></lucide-icon>
                     </div>
                     <div>
                         <h3 class="text-xl font-black text-white tracking-tight uppercase">Traslado de Paciente</h3>
-                        <p class="text-[9px] font-black text-slate-400 uppercase tracking-widest mt-1">Reasignar cama o trasladar a otra área clínica</p>
+                        <p class="text-[9px] font-black text-slate-400 uppercase tracking-widest mt-1">Reasignar cama o
+                            trasladar a otra área clínica</p>
                     </div>
                 </div>
-                <button (click)="cerrarModalTraslado()" type="button" aria-label="Cerrar" class="p-2 text-slate-500 hover:text-white transition-colors">
+                <button (click)="cerrarModalTraslado()" type="button" aria-label="Cerrar"
+                    class="p-2 text-slate-500 hover:text-white transition-colors">
                     <lucide-icon [name]="icons.X" class="w-6 h-6"></lucide-icon>
                 </button>
             </div>
 
             <!-- Componente de Traslados y Destino -->
-            <app-traslados-destino
-                [selectedAccount]="selectedAccount()"
-                [camasDisponibles]="camasDisponibles()"
-                [areasClinicas]="areasClinicas()"
-                [sedes]="sedes()"
-                [medicos]="medicos()"
-                (transferCompleted)="onTrasladoFinalizado($event)"
-                (dischargeCompleted)="onTrasladoFinalizado($event)"
+            <app-traslados-destino [selectedAccount]="selectedAccount()" [camasDisponibles]="camasDisponibles()"
+                [areasClinicas]="areasClinicas()" [sedes]="sedes()" [medicos]="medicos()"
+                (transferCompleted)="onTrasladoFinalizado($event)" (dischargeCompleted)="onTrasladoFinalizado($event)"
                 (actionErrorMessage)="onTrasladoError($event)">
             </app-traslados-destino>
         </div>
@@ -1605,72 +1932,95 @@
 
     <!-- Modal Flotante: Asignar / Editar Responsable de Cuenta -->
     <div *ngIf="showModalAsignarResponsable()" class="fixed inset-0 z-[120] flex items-center justify-center p-4">
-        <div (keydown.enter)="showModalAsignarResponsable.set(false)" tabindex="0" role="button" aria-label="Cerrar modal responsable" class="absolute inset-0 bg-slate-950/80 backdrop-blur-md" (click)="showModalAsignarResponsable.set(false)"></div>
-        <div class="relative bg-surface-card rounded-3xl shadow-2xl w-full max-w-lg overflow-hidden border border-white/10 p-6 space-y-4 animate-scale-in">
+        <div (keydown.enter)="showModalAsignarResponsable.set(false)" tabindex="0" role="button"
+            aria-label="Cerrar modal responsable" class="absolute inset-0 bg-slate-950/80 backdrop-blur-md"
+            (click)="showModalAsignarResponsable.set(false)"></div>
+        <div
+            class="relative bg-surface-card rounded-3xl shadow-2xl w-full max-w-lg overflow-hidden border border-white/10 p-6 space-y-4 animate-scale-in">
             <div class="flex items-center justify-between border-b border-white/10 pb-3">
                 <div class="flex items-center space-x-2">
                     <div class="h-8 w-8 rounded-lg bg-sky-500/20 text-sky-400 flex items-center justify-center">
                         <lucide-icon [name]="icons.UserCheck" class="w-4 h-4"></lucide-icon>
                     </div>
                     <h3 class="text-sm font-black text-white uppercase tracking-wider">
-                        {{ responsableCuentaActual() ? 'Editar Responsable de Cuenta' : 'Asignar Responsable / Acompañante' }}
+                        {{ responsableCuentaActual() ? 'Editar Responsable de Cuenta' : 'Asignar Responsable /
+                        Acompañante' }}
                     </h3>
                 </div>
-                <button type="button" (click)="showModalAsignarResponsable.set(false)" class="text-slate-400 hover:text-white" aria-label="Cerrar">
+                <button type="button" (click)="showModalAsignarResponsable.set(false)"
+                    class="text-slate-400 hover:text-white" aria-label="Cerrar">
                     <lucide-icon [name]="icons.X" class="w-4 h-4"></lucide-icon>
                 </button>
             </div>
 
             <div class="space-y-3">
                 <div>
-                    <span class="block text-[8px] font-black text-slate-400 uppercase tracking-widest px-1 mb-1">Nombres y Apellidos *</span>
-                    <input aria-label="Nombres y Apellidos Responsable" type="text" [(ngModel)]="responsableIngresoData.nombresApellidos" placeholder="Ej: Carmen Gómez"
-                           class="w-full px-3 py-2 bg-black/40 border border-white/10 rounded-xl text-xs text-white uppercase outline-none focus:border-sky-500">
+                    <span class="block text-[8px] font-black text-slate-400 uppercase tracking-widest px-1 mb-1">Nombres
+                        y Apellidos *</span>
+                    <input aria-label="Nombres y Apellidos Responsable" type="text"
+                        [(ngModel)]="responsableIngresoData.nombresApellidos" placeholder="Ej: Carmen Gómez"
+                        class="w-full px-3 py-2 bg-black/40 border border-white/10 rounded-xl text-xs text-white uppercase outline-none focus:border-sky-500">
                 </div>
                 <div class="grid grid-cols-2 gap-3">
                     <div>
-                        <span class="block text-[8px] font-black text-slate-400 uppercase tracking-widest px-1 mb-1">Cédula / Documento</span>
-                        <input aria-label="Cedula Responsable" type="text" [(ngModel)]="responsableIngresoData.cedulaPasaporte" placeholder="Ej: V-12345678"
-                               class="w-full px-3 py-2 bg-black/40 border border-white/10 rounded-xl text-xs font-mono text-white uppercase outline-none focus:border-sky-500">
+                        <span
+                            class="block text-[8px] font-black text-slate-400 uppercase tracking-widest px-1 mb-1">Cédula
+                            / Documento</span>
+                        <input aria-label="Cedula Responsable" type="text"
+                            [(ngModel)]="responsableIngresoData.cedulaPasaporte" placeholder="Ej: V-12345678"
+                            class="w-full px-3 py-2 bg-black/40 border border-white/10 rounded-xl text-xs font-mono text-white uppercase outline-none focus:border-sky-500">
                     </div>
                     <div>
-                        <span class="block text-[8px] font-black text-slate-400 uppercase tracking-widest px-1 mb-1">Parentesco *</span>
+                        <span
+                            class="block text-[8px] font-black text-slate-400 uppercase tracking-widest px-1 mb-1">Parentesco
+                            *</span>
                         <select aria-label="Parentesco Responsable" [(ngModel)]="responsableIngresoData.parentesco"
-                                class="w-full px-3 py-2 bg-black/40 border border-white/10 rounded-xl text-xs text-white outline-none focus:border-sky-500">
+                            class="w-full px-3 py-2 bg-black/40 border border-white/10 rounded-xl text-xs text-white outline-none focus:border-sky-500">
                             <option *ngFor="let p of parentescosComunes" [value]="p">{{ p | uppercase }}</option>
                         </select>
                     </div>
                 </div>
                 <div class="grid grid-cols-2 gap-3">
                     <div>
-                        <span class="block text-[8px] font-black text-slate-400 uppercase tracking-widest px-1 mb-1">Celular Móvil *</span>
+                        <span
+                            class="block text-[8px] font-black text-slate-400 uppercase tracking-widest px-1 mb-1">Celular
+                            Móvil *</span>
                         <div class="flex space-x-1">
                             <select aria-label="Codigo Celular" [(ngModel)]="responsableIngresoData.codigoCelular"
-                                    class="w-16 bg-black/40 border border-white/10 rounded-xl px-1.5 py-2 text-[10px] text-white outline-none">
+                                class="w-16 bg-black/40 border border-white/10 rounded-xl px-1.5 py-2 text-[10px] text-white outline-none">
                                 <option *ngFor="let c of codigosCelular" [value]="c">{{ c }}</option>
                             </select>
-                            <input aria-label="Numero Celular" type="text" [(ngModel)]="responsableIngresoData.celular" placeholder="0000000"
-                                   class="flex-1 px-3 py-2 bg-black/40 border border-white/10 rounded-xl text-xs font-mono text-white outline-none focus:border-sky-500">
+                            <input aria-label="Numero Celular" type="text" [(ngModel)]="responsableIngresoData.celular"
+                                placeholder="0000000"
+                                class="flex-1 px-3 py-2 bg-black/40 border border-white/10 rounded-xl text-xs font-mono text-white outline-none focus:border-sky-500">
                         </div>
                     </div>
                     <div>
-                        <span class="block text-[8px] font-black text-slate-400 uppercase tracking-widest px-1 mb-1">Teléfono Alternativo</span>
-                        <input aria-label="Telefono Alternativo" type="text" [(ngModel)]="responsableIngresoData.telefonoSecundario" placeholder="Ej: 0274-1234567"
-                               class="w-full px-3 py-2 bg-black/40 border border-white/10 rounded-xl text-xs font-mono text-white outline-none focus:border-sky-500">
+                        <span
+                            class="block text-[8px] font-black text-slate-400 uppercase tracking-widest px-1 mb-1">Teléfono
+                            Alternativo</span>
+                        <input aria-label="Telefono Alternativo" type="text"
+                            [(ngModel)]="responsableIngresoData.telefonoSecundario" placeholder="Ej: 0274-1234567"
+                            class="w-full px-3 py-2 bg-black/40 border border-white/10 rounded-xl text-xs font-mono text-white outline-none focus:border-sky-500">
                     </div>
                 </div>
                 <div>
-                    <span class="block text-[8px] font-black text-slate-400 uppercase tracking-widest px-1 mb-1">Dirección de Habitación</span>
-                    <input aria-label="Direccion Habitacion Responsable" type="text" [(ngModel)]="responsableIngresoData.direccionHabitacion" placeholder="Dirección..."
-                           class="w-full px-3 py-2 bg-black/40 border border-white/10 rounded-xl text-xs text-white uppercase outline-none focus:border-sky-500">
+                    <span
+                        class="block text-[8px] font-black text-slate-400 uppercase tracking-widest px-1 mb-1">Dirección
+                        de Habitación</span>
+                    <input aria-label="Direccion Habitacion Responsable" type="text"
+                        [(ngModel)]="responsableIngresoData.direccionHabitacion" placeholder="Dirección..."
+                        class="w-full px-3 py-2 bg-black/40 border border-white/10 rounded-xl text-xs text-white uppercase outline-none focus:border-sky-500">
                 </div>
                 <div class="flex items-center space-x-4 pt-1">
                     <label class="flex items-center space-x-2 cursor-pointer text-[10px] font-bold text-slate-300">
-                        <input type="checkbox" [(ngModel)]="responsableIngresoData.esGaranteFinanciero" class="rounded border-white/20 bg-black/40 text-sky-500 focus:ring-0">
+                        <input type="checkbox" [(ngModel)]="responsableIngresoData.esGaranteFinanciero"
+                            class="rounded border-white/20 bg-black/40 text-sky-500 focus:ring-0">
                         <span>Garante Financiero</span>
                     </label>
                     <label class="flex items-center space-x-2 cursor-pointer text-[10px] font-bold text-slate-300">
-                        <input type="checkbox" [(ngModel)]="responsableIngresoData.esContactoEmergencia" class="rounded border-white/20 bg-black/40 text-sky-500 focus:ring-0">
+                        <input type="checkbox" [(ngModel)]="responsableIngresoData.esContactoEmergencia"
+                            class="rounded border-white/20 bg-black/40 text-sky-500 focus:ring-0">
                         <span>Contacto Emergencia</span>
                     </label>
                 </div>
@@ -1678,11 +2028,11 @@
 
             <div class="flex justify-end space-x-3 pt-3 border-t border-white/10">
                 <button type="button" (click)="showModalAsignarResponsable.set(false)"
-                        class="px-4 py-2 bg-white/5 hover:bg-white/10 text-slate-300 text-xs font-bold rounded-xl uppercase">
+                    class="px-4 py-2 bg-white/5 hover:bg-white/10 text-slate-300 text-xs font-bold rounded-xl uppercase">
                     Cancelar
                 </button>
                 <button type="button" (click)="guardarResponsableParaCuentaActual()" [disabled]="isLoading()"
-                        class="px-5 py-2 bg-sky-600 hover:bg-sky-500 text-white text-xs font-black rounded-xl uppercase tracking-wider transition-all disabled:opacity-50">
+                    class="px-5 py-2 bg-sky-600 hover:bg-sky-500 text-white text-xs font-black rounded-xl uppercase tracking-wider transition-all disabled:opacity-50">
                     {{ isLoading() ? 'Guardando...' : 'Guardar Responsable' }}
                 </button>
             </div>

@@ -7,6 +7,8 @@ export interface ConceptoFacturadoDto {
   descripcion: string;
   montoBase: number;
   mostrarEnCompromiso?: boolean;
+  areaClinicaId?: string;
+  areaOrigen?: string;
 }
 
 export interface PaymentHistoryDto {
@@ -24,6 +26,9 @@ export interface PendingAR {
   pacienteNombre: string;
   pacienteCedula: string;
   tipoIngreso: string;
+  areaClinicaId?: string;
+  areaClinicaNombre?: string;
+  subAreaClinica?: string;
   seguroNombre: string;
   montoTotal: number;
   saldoPendiente: number;

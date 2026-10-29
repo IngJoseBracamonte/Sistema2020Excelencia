@@ -296,4 +296,57 @@ describe('ReceivablesComponent', () => {
     expect(component.isPaymentBs('Pago Móvil')).toBeTrue();
     expect(component.isPaymentBs('Efectivo USD')).toBeFalse();
   });
+
+  it('debe inicializar startDate y endDate vacíos por defecto para no ocultar cuentas pendientes de días previos', () => {
+    expect(component.startDate()).toBe('');
+    expect(component.endDate()).toBe('');
+  });
+
+  it('debe clasificar y filtrar cuentas por cobrar por Área (Hospitalización, Emergencia, Todas)', () => {
+    const arHosp: PendingAR = {
+      ...mockAR,
+      id: 'ar-hosp-1',
+      cuentaId: 'cta-hosp-1',
+      tipoIngreso: 'Hospitalizacion',
+      areaClinicaNombre: 'Hospitalización Piso 1',
+      conceptos: [{ descripcion: 'Habitación Piso 1', montoBase: 450, areaOrigen: 'Hospitalización Piso 1' }]
+    };
+    const arEmg: PendingAR = {
+      ...mockAR,
+      id: 'ar-emg-1',
+      cuentaId: 'cta-emg-1',
+      tipoIngreso: 'Emergencia',
+      areaClinicaNombre: 'Emergencia Adultos',
+      conceptos: [{ descripcion: 'Ingreso Emergencia', montoBase: 120, areaOrigen: 'Emergencia Adultos' }]
+    };
+
+    component.receivables.set([arHosp, arEmg]);
+
+    component.filterArea.set('Todas');
+    expect(component.filteredReceivables()).toHaveSize(2);
+
+    component.filterArea.set('Hospitalización Piso 1');
+    expect(component.filteredReceivables()).toHaveSize(1);
+    expect(component.filteredReceivables()[0].id).toBe('ar-hosp-1');
+
+    component.filterArea.set('Emergencia Adultos');
+    expect(component.filteredReceivables()).toHaveSize(1);
+    expect(component.filteredReceivables()[0].id).toBe('ar-emg-1');
+  });
+
+  it('debe generar aviso de sobrepaso cuando el carrito borrador supera el saldo pendiente por más de 0.005 USD', () => {
+    component.abrirCobro(mockAR); // 522.00 USD
+    expect(component.overpaymentWarningMessage()).toBeNull();
+
+    component.payments.set([{
+      method: 'Efectivo USD',
+      amount: 600.00,
+      amountMoneda: 600.00,
+      tasaAplicada: 1,
+      reference: 'SOBREPASO'
+    }]);
+
+    expect(component.requiresChange()).toBeTrue();
+    expect(component.overpaymentWarningMessage()).toContain('sobrepasa');
+  });
 });

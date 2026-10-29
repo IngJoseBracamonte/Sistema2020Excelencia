@@ -39,13 +39,17 @@ Se implementó `ConsolidarCuentasPorCobrarDuplicadasAsync`:
 - Detecta agrupaciones históricas de `CuentasPorCobrar` con el mismo `CuentaServicioId`.
 - Mantiene el registro principal más reciente, sincroniza el acumulado máximo pagado y elimina las filas duplicadas redundantes sin pérdida de información contable.
 
-### 2.5 Reactividad y Vinculación Bidireccional en Frontend
-- **`cierre-cuenta.component.ts`:**
-  - `subtotalServicios` corregido: evalúa `p * q` respetando `if (d.incluidoEnTarifaBase) return accSum;`.
-- **`cierre-cuenta.component.html`:**
-  - Se incorporó un widget reactivo de **Vinculación CxC** en el panel de información del paciente con los totales en tiempo real y un enlace directo a `/admision/receivables?search={cedula}`.
-- **`receivables.component.html`:**
-  - Se agregó navegación contextual directa hacia `/admision/cierre-cuenta/{tipo}?cedula={cedula}` en cada fila de cuenta por cobrar.
+### 2.5 Reactividad, Clasificación por Área y Sincronización Bidireccional en Tiempo Real
+- **Auto-Hidratación de Cuentas Activas/Huérfanas (`SincronizarCuentasHuerfanasAsync`):**
+  - Tanto `AbrirCuentaClinicaCommandHandler` como `CargarServicioACuentaCommand` y `GetPendingARQueryHandler` garantizan de forma idempotente (verificando `CuentaServicioId`) que toda `CuentaServicios` con saldo $> 0.005\text{ USD}$ posea su registro espejo en `CuentasPorCobrar` desde la apertura de la cuenta.
+  - En `DeduplicarCuentas` de `GetPendingARQueryHandler`, se utiliza `g.Max(x => x.MontoPagadoBase)` en lugar de `Sum` para evitar inflación de pagos acumulados ante cabeceras duplicadas históricas.
+- **Clasificación por Área y Trazabilidad de `AreaOrigen` por Cada Cobro:**
+  - Cada `DetalleServicioCuenta` conserva su `AreaClinicaId` de origen. Aunque un paciente sea trasladado entre áreas (ej. de Emergencia a Hospitalización o UCI), tanto `GetPendingARQueryHandler` (`ConceptoFacturadoDto.AreaOrigen`) como `GetCuentasAdministrativasQueryHandler` (`CuentaAdministrativaDetailDto.AreaOrigen`) proyectan el nombre del área/sede donde se originó cada cobro individual.
+  - En `ReceivablesComponent` (`Cuentas por Cobrar`), se incorporó filtrado reactivo por Área (`Todas las Áreas`, `Hospitalización`, `Emergencia`, etc.), fechas abiertas por defecto para no ocultar cuentas de meses previos y visualización de badges de `areaOrigen` por renglón facturado.
+- **Lista Compartida de Pagos Procesados, Carrito Borrador y Sincronización SignalR (`ReceiveARUpdate`):**
+  - Ambas pantallas administrativas (`Cierre de Cuenta` y `Cuentas por Cobrar`) conservan el patrón de **Carrito Borrador** antes de confirmar y comparten exactamente la misma lista de **Abonos Ya Procesados (`pagos`)** persistida en la base de datos.
+  - Al registrar un abono desde cualquiera de las dos pantallas (`CloseAccountCommandHandler` o `SettleARCommandHandler`), se reconcilian los montos reales y se emite `BroadcastARBalanceUpdateAsync` vía SignalR (`incomingARUpdates`).
+  - Ambas vistas escuchan reactivamente `incomingARUpdates`, actualizan el saldo pendiente al instante y muestran un **Aviso de Sobrepaso** (`> 0.005 USD`) si los montos en el carrito borrador superan el saldo restante tras un pago simultáneo en la otra estación.
 
 ---
 
@@ -56,11 +60,18 @@ Se implementó `ConsolidarCuentasPorCobrarDuplicadasAsync`:
      - `Handle_Should_Not_Create_Duplicate_AR_When_Closing_Account_Multiple_Times`
      - `Handle_Should_Sync_Account_Total_Dynamically_When_Services_Are_Added`
      - `GetPendingAR_Should_Deduplicate_Multiple_AR_Records_And_Calculate_Dynamic_Total`
+     - `GetPendingARQueryHandler_Should_AutoHydrate_OpenAccountFromCierreCuenta_When_No_CuentaPorCobrar_Exists`
+     - `GetPendingARQueryHandler_Should_Include_Partial_Accounts_When_Filtering_By_Pendiente_And_Support_Saldada_And_Todos`
+     - `GetPendingARQueryHandler_Should_Not_DoubleCount_MontoPagadoBase_When_Duplicate_AR_Headers_Exist`
+     - `GetPendingARQueryHandler_Should_Project_AreaOrigen_Per_Concepto_Even_When_Patient_Changes_Area`
    - `SystemDbInitializerTests.cs`:
      - `InitializeAsync_Should_Consolidate_Duplicate_CuentasPorCobrar`
-   - **Resultado:** 221 pruebas ejecutadas exitosamente (0 errores, 0 omitidos).
 
-2. **Terna de Verificación Obligatoria:**
+2. **Pruebas Unitarias de Frontend (Angular / Jasmine):**
+   - `receivables.component.spec.ts`: Filtrado reactivo por Área, fechas vacías por defecto y alerta de sobrepaso ($> 0.005\text{ USD}$).
+   - `cierre-cuenta.component.spec.ts`: Cálculo de `avisoSobrepasoPago()` con tolerancia de $0.005\text{ USD}$ y actualización reactiva de saldos ante eventos SignalR `incomingARUpdates`.
+
+3. **Terna de Verificación Obligatoria:**
    - `dotnet build src/SistemaSatHospitalario.WebAPI/SistemaSatHospitalario.WebAPI.csproj -c Release`: **0 Errores, 0 Advertencias**.
    - `node node_modules/typescript/lib/tsc.js --noEmit`: **0 Errores de Tipos**.
    - `node node_modules/typescript/lib/tsc.js --project tsconfig.spec.json --noEmit`: **0 Errores en Tests**.

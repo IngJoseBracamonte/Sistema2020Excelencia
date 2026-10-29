@@ -1,7 +1,7 @@
 import { Component, inject, signal, computed, effect, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { 
   LucideAngularModule, 
   DollarSign, 
@@ -64,7 +64,9 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
   private readonly catalogService = inject(CatalogService);
   private readonly catalogLookup = inject(CatalogLookupService);
   private readonly signalrService = inject(SignalrService);
+  private readonly route = inject(ActivatedRoute);
   private tasaSubscription?: Subscription;
+  private queryParamsSubscription?: Subscription;
 
   constructor() {
     effect(() => {
@@ -115,16 +117,50 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
   public receivables = signal<PendingAR[]>([]);
   public searchTerm = signal<string>('');
   public filterEstado = signal<string>('Pendiente');
+  public filterArea = signal<string>('Todas');
   public estadosCuentaCatalog = signal<any[]>([
     { id: 'Pendiente', nombre: 'PENDIENTE DE PAGO' },
     { id: 'Saldada', nombre: 'SALDADAS / PAGADAS' },
     { id: 'Todos', nombre: 'TODAS LAS CUENTAS' }
   ]);
-  public startDate = signal<string>(new Date().toISOString().split('T')[0]);
-  public endDate = signal<string>(new Date().toISOString().split('T')[0]);
+  public startDate = signal<string>('');
+  public endDate = signal<string>('');
   public soloCompromiso = signal<boolean>(false);
   public isLoading = signal<boolean>(false);
   public isSettling = signal<boolean>(false);
+
+  public obtenerAreaCuenta(ar: PendingAR): string {
+    return (ar.areaClinicaNombre || ar.subAreaClinica || ar.tipoIngreso || 'General').trim();
+  }
+
+  public areasDisponibles = computed<string[]>(() => {
+    const set = new Set<string>();
+    for (const ar of this.receivables()) {
+      const mainArea = this.obtenerAreaCuenta(ar);
+      if (mainArea) set.add(mainArea);
+      for (const c of (ar.conceptos || [])) {
+        if (c.areaOrigen?.trim()) {
+          set.add(c.areaOrigen.trim());
+        }
+      }
+    }
+    return Array.from(set);
+  });
+
+  public filteredReceivables = computed<PendingAR[]>(() => {
+    const area = this.filterArea();
+    const list = this.receivables();
+    if (!area || area === 'Todas') {
+      return list;
+    }
+    const areaLower = area.toLowerCase();
+    return list.filter(ar => {
+      const mainMatch = this.obtenerAreaCuenta(ar).toLowerCase() === areaLower ||
+                        (ar.tipoIngreso || '').toLowerCase() === areaLower;
+      const conceptMatch = (ar.conceptos || []).some(c => (c.areaOrigen || '').trim().toLowerCase() === areaLower);
+      return mainMatch || conceptMatch;
+    });
+  });
 
   public actionMessage = signal<string | null>(null);
   public errorMessage = signal<string | null>(null);
@@ -210,6 +246,11 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
     return this.requiresChange() ? this.totalPaidUSD() - this.initialDebtUSD() : 0;
   });
 
+  public overpaymentWarningMessage = computed<string | null>(() => {
+    if (!this.requiresChange()) return null;
+    return `¡Atención! El monto acumulado ($ ${this.totalPaidUSD().toFixed(2)}) sobrepasa el saldo pendiente actual ($ ${this.initialDebtUSD().toFixed(2)}) por $ ${this.changeAmountUSD().toFixed(2)}. Verifique si este pago ya fue procesado en otra estación o registre el vuelto correspondiente.`;
+  });
+
   public remainingBalanceUSD = computed(() => {
     const remaining = this.initialDebtUSD() - this.totalPaidUSD();
     return remaining <= 0.005 ? 0 : remaining;
@@ -220,7 +261,17 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
   });
 
   ngOnInit() {
-    this.refresh();
+    this.queryParamsSubscription = this.route.queryParams?.subscribe(params => {
+      const search = params?.['search'] || params?.['cedula'];
+      if (search) {
+        this.searchTerm.set(search);
+        this.filterArea.set('Todas');
+      }
+      this.refresh();
+    });
+    if (!this.route.queryParams) {
+      this.refresh();
+    }
     this.loadPaymentCatalogs();
     // 3FN: cargar catálogo de motivos de autorización para el diálogo de compromisos
     this.catalogLookup.loadMotivosAutorizacion().subscribe();
@@ -261,6 +312,13 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
 
   ngOnDestroy() {
     this.tasaSubscription?.unsubscribe();
+    this.queryParamsSubscription?.unsubscribe();
+  }
+
+  clearDates() {
+    this.startDate.set('');
+    this.endDate.set('');
+    this.refresh();
   }
 
   refresh() {

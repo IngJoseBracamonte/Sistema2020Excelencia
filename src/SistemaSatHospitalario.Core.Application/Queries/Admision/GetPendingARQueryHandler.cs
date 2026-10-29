@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using SistemaSatHospitalario.Core.Application.Common.Interfaces;
 using SistemaSatHospitalario.Core.Application.DTOs.Admision;
 using SistemaSatHospitalario.Core.Domain.Constants;
+using SistemaSatHospitalario.Core.Domain.Entities.Admision;
 
 namespace SistemaSatHospitalario.Core.Application.Queries.Admision
 {
@@ -22,6 +23,8 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
 
         public async Task<List<PendingARDto>> Handle(GetPendingARQuery request, CancellationToken cancellationToken)
         {
+            await SincronizarCuentasHuerfanasAsync(cancellationToken);
+
             var rawList = await ObtenerCuentasBaseAsync(request, cancellationToken);
             if (rawList.Count == 0)
             {
@@ -37,6 +40,104 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
             var pagos = await ObtenerPagosAsync(reciboIds, cancellationToken);
 
             return MapearResultados(request, deduplicatedList, conceptos, recibos, pagos);
+        }
+
+        private async Task SincronizarCuentasHuerfanasAsync(CancellationToken cancellationToken)
+        {
+            if (_context.CuentasServicios == null || _context.CuentasPorCobrar == null || _context.DetallesServicioCuenta == null)
+            {
+                return;
+            }
+
+            var existingArCuentaIds = await _context.CuentasPorCobrar
+                .AsNoTracking()
+                .Select(ar => ar.CuentaServicioId)
+                .Distinct()
+                .ToListAsync(cancellationToken);
+
+            var existingSet = new HashSet<Guid>(existingArCuentaIds);
+
+            var cuentasCandidatas = await _context.CuentasServicios
+                .AsNoTracking()
+                .Where(c => c.EstadoId != EstadoCuentaConstants.AnuladaId)
+                .Select(c => new
+                {
+                    c.Id,
+                    c.PacienteId,
+                    c.ConvenioId
+                })
+                .ToListAsync(cancellationToken);
+
+            var cuentasSinAr = cuentasCandidatas
+                .Where(c => !existingSet.Contains(c.Id))
+                .ToList();
+
+            if (cuentasSinAr.Count == 0)
+            {
+                return;
+            }
+
+            var missingIds = cuentasSinAr.Select(c => c.Id).ToList();
+
+            var detallesMissing = await _context.DetallesServicioCuenta
+                .AsNoTracking()
+                .Where(d => missingIds.Contains(d.CuentaServicioId) && !d.IncluidoEnTarifaBase)
+                .Select(d => new
+                {
+                    d.CuentaServicioId,
+                    Subtotal = d.Precio * d.Cantidad
+                })
+                .ToListAsync(cancellationToken);
+
+            var totalesPorCuenta = detallesMissing
+                .GroupBy(d => d.CuentaServicioId)
+                .ToDictionary(g => g.Key, g => g.Sum(x => x.Subtotal));
+
+            Dictionary<Guid, decimal> pagadoPorCuenta = new();
+            if (_context.RecibosFactura != null && _context.DetallesPago != null)
+            {
+                var recibosMissing = await _context.RecibosFactura
+                    .AsNoTracking()
+                    .Where(r => missingIds.Contains(r.CuentaServicioId) && (r.EstadoFiscalNav == null || r.EstadoFiscalNav.Nombre != EstadoConstants.Anulada))
+                    .Select(r => new { r.Id, r.CuentaServicioId })
+                    .ToListAsync(cancellationToken);
+
+                if (recibosMissing.Count > 0)
+                {
+                    var reciboIds = recibosMissing.Select(r => r.Id).ToList();
+                    var pagosMissing = await _context.DetallesPago
+                        .AsNoTracking()
+                        .Where(dp => reciboIds.Contains(dp.ReciboFacturaId))
+                        .Select(dp => new { dp.ReciboFacturaId, dp.EquivalenteAbonadoBase })
+                        .ToListAsync(cancellationToken);
+
+                    pagadoPorCuenta = (from r in recibosMissing
+                                       join p in pagosMissing on r.Id equals p.ReciboFacturaId
+                                       group p by r.CuentaServicioId into g
+                                       select new { CuentaId = g.Key, Pagado = g.Sum(x => x.EquivalenteAbonadoBase) })
+                                      .ToDictionary(x => x.CuentaId, x => x.Pagado);
+                }
+            }
+
+            bool huboInserciones = false;
+            foreach (var cta in cuentasSinAr)
+            {
+                if (!totalesPorCuenta.TryGetValue(cta.Id, out var totalServicios) || totalServicios <= 0.005m)
+                {
+                    continue;
+                }
+
+                var pagadoPrevio = pagadoPorCuenta.GetValueOrDefault(cta.Id, 0m);
+                var nuevaAr = new CuentaPorCobrar(cta.Id, cta.PacienteId, totalServicios, pagadoPrevio);
+
+                _context.CuentasPorCobrar.Add(nuevaAr);
+                huboInserciones = true;
+            }
+
+            if (huboInserciones)
+            {
+                await _context.SaveChangesAsync(cancellationToken);
+            }
         }
 
         private async Task<List<RawARRecord>> ObtenerCuentasBaseAsync(GetPendingARQuery request, CancellationToken cancellationToken)
@@ -55,6 +156,9 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                                 PacienteNombre = pac.NombreCorto,
                                 PacienteCedula = pac.CedulaPasaporte,
                                 TipoIngreso = cta.TipoIngresoNav != null ? cta.TipoIngresoNav.Nombre : TipoIngresoConstants.ToLegacyString(cta.TipoIngresoId),
+                                AreaClinicaId = cta.AreaClinicaId,
+                                AreaClinicaNombre = cta.AreaClinica != null ? cta.AreaClinica.Nombre : null,
+                                SubAreaClinica = cta.SubAreaClinica,
                                 SeguroNombre = conv != null ? conv.Nombre : EstadoConstants.Particular,
                                 MontoTotal = ar.MontoTotalBase,
                                 MontoPagadoBase = ar.MontoPagadoBase,
@@ -103,7 +207,8 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 .Select(g =>
                 {
                     var primary = g.OrderByDescending(x => x.FechaEmision).First();
-                    var totalPagadoConsolidado = g.Sum(x => x.MontoPagadoBase);
+                    // Solución Riesgo 1: usar Max en lugar de Sum para no duplicar MontoPagadoBase si existen filas repetidas
+                    var totalPagadoConsolidado = g.Max(x => x.MontoPagadoBase);
                     var anyCompromiso = g.Any(x => x.CompromisoGenerado);
                     var anyGarantia = g.Any(x => x.GarantiaGenerada);
                     var anyAudited = g.Any(x => x.IsAudited);
@@ -115,6 +220,9 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                         PacienteNombre = primary.PacienteNombre,
                         PacienteCedula = primary.PacienteCedula,
                         TipoIngreso = primary.TipoIngreso,
+                        AreaClinicaId = primary.AreaClinicaId,
+                        AreaClinicaNombre = primary.AreaClinicaNombre,
+                        SubAreaClinica = primary.SubAreaClinica,
                         SeguroNombre = primary.SeguroNombre,
                         MontoTotal = primary.MontoTotal,
                         MontoPagadoBase = totalPagadoConsolidado,
@@ -149,7 +257,13 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     CuentaServicioId = d.CuentaServicioId,
                     Descripcion = d.Descripcion,
                     MontoBase = d.IncluidoEnTarifaBase ? 0m : d.Precio * d.Cantidad,
-                    MostrarEnCompromiso = d.MostrarEnCompromiso
+                    MostrarEnCompromiso = d.MostrarEnCompromiso,
+                    AreaClinicaId = d.AreaClinicaId,
+                    AreaOrigen = d.AreaClinica != null
+                        ? (d.AreaClinica.Sede != null && !string.IsNullOrEmpty(d.AreaClinica.Sede.Nombre)
+                            ? d.AreaClinica.Sede.Nombre
+                            : d.AreaClinica.Nombre)
+                        : null
                 })
                 .ToListAsync(cancellationToken);
         }
@@ -196,13 +310,19 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
 
             foreach (var ar in deduplicatedList)
             {
+                string fallbackAreaCuenta = !string.IsNullOrWhiteSpace(ar.AreaClinicaNombre)
+                    ? ar.AreaClinicaNombre!
+                    : (!string.IsNullOrWhiteSpace(ar.SubAreaClinica) ? ar.SubAreaClinica! : ar.TipoIngreso);
+
                 var conceptosDeCuenta = conceptos
                     .Where(c => c.CuentaServicioId == ar.CuentaId)
                     .Select(c => new ConceptoFacturadoDto
                     {
                         Descripcion = c.Descripcion,
                         MontoBase = c.MontoBase,
-                        MostrarEnCompromiso = c.MostrarEnCompromiso
+                        MostrarEnCompromiso = c.MostrarEnCompromiso,
+                        AreaClinicaId = c.AreaClinicaId ?? ar.AreaClinicaId,
+                        AreaOrigen = !string.IsNullOrWhiteSpace(c.AreaOrigen) ? c.AreaOrigen : fallbackAreaCuenta
                     })
                     .ToList();
 
@@ -243,6 +363,9 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     PacienteNombre = ar.PacienteNombre,
                     PacienteCedula = ar.PacienteCedula,
                     TipoIngreso = ar.TipoIngreso,
+                    AreaClinicaId = ar.AreaClinicaId,
+                    AreaClinicaNombre = ar.AreaClinicaNombre,
+                    SubAreaClinica = ar.SubAreaClinica,
                     SeguroNombre = ar.SeguroNombre,
                     MontoTotal = montoTotalEfectivo,
                     SaldoPendiente = saldoPendiente,
@@ -286,9 +409,23 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
 
         private static bool CumpleFiltroEstado(string? filtroEstado, string estadoEfectivo)
         {
-            if (string.IsNullOrEmpty(filtroEstado) || string.Equals(filtroEstado, "Todas", StringComparison.OrdinalIgnoreCase))
+            if (string.IsNullOrWhiteSpace(filtroEstado) ||
+                string.Equals(filtroEstado, "Todas", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(filtroEstado, "Todos", StringComparison.OrdinalIgnoreCase))
             {
                 return true;
+            }
+
+            if (string.Equals(filtroEstado, EstadoConstants.Pendiente, StringComparison.OrdinalIgnoreCase))
+            {
+                return string.Equals(estadoEfectivo, EstadoConstants.Pendiente, StringComparison.OrdinalIgnoreCase) ||
+                       string.Equals(estadoEfectivo, EstadoConstants.Parcial, StringComparison.OrdinalIgnoreCase);
+            }
+
+            if (string.Equals(filtroEstado, "Saldada", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(filtroEstado, EstadoConstants.Cobrada, StringComparison.OrdinalIgnoreCase))
+            {
+                return string.Equals(estadoEfectivo, EstadoConstants.Cobrada, StringComparison.OrdinalIgnoreCase);
             }
 
             return string.Equals(estadoEfectivo, filtroEstado, StringComparison.OrdinalIgnoreCase);
@@ -302,6 +439,9 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
         public string PacienteNombre { get; init; } = string.Empty;
         public string PacienteCedula { get; init; } = string.Empty;
         public string TipoIngreso { get; init; } = string.Empty;
+        public Guid? AreaClinicaId { get; init; }
+        public string? AreaClinicaNombre { get; init; }
+        public string? SubAreaClinica { get; init; }
         public string SeguroNombre { get; init; } = string.Empty;
         public decimal MontoTotal { get; init; }
         public decimal MontoPagadoBase { get; init; }
@@ -333,6 +473,8 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
         public string Descripcion { get; init; } = string.Empty;
         public decimal MontoBase { get; init; }
         public bool MostrarEnCompromiso { get; init; }
+        public Guid? AreaClinicaId { get; init; }
+        public string? AreaOrigen { get; init; }
     }
 
     internal sealed class ReciboResumen

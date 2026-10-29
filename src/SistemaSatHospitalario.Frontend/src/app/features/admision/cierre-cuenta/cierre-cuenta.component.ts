@@ -1,4 +1,4 @@
-import { Component, inject, signal, computed, OnInit, OnDestroy } from '@angular/core';
+import { Component, inject, signal, computed, effect, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -9,6 +9,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { PrintService } from '../../../core/services/print.service';
 import { ConveniosService } from '../../../core/services/convenios.service';
 import { SettingsService } from '../../../core/services/settings.service';
+import { SignalrService } from '../../../core/services/signalr.service';
 import { environment } from '../../../../environments/environment';
 import { parseNumeric as parseNumericUtil } from '../../../core/utils/currency.util';
 import { Subscription } from 'rxjs';
@@ -95,6 +96,41 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
   private readonly http = inject(HttpClient);
   private readonly medicoService = inject(MedicoService);
   private readonly multiSedeService = inject(MultiSedeService);
+  private readonly signalrService = inject(SignalrService);
+
+  constructor() {
+    effect(() => {
+      const update = this.signalrService.incomingARUpdates();
+      if (update) {
+        this.accounts.update(list =>
+          list.map(acc =>
+            acc.cuentaId === update.cuentaId
+              ? {
+                  ...acc,
+                  total: update.montoTotal,
+                  totalPagado: update.montoPagado,
+                  saldoPendiente: update.saldoPendiente
+                }
+              : acc
+          )
+        );
+
+        const currentSel = this.selectedAccount();
+        if (currentSel?.cuentaId === update.cuentaId) {
+          this.selectedAccount.set({
+            ...currentSel,
+            total: update.montoTotal,
+            totalPagado: update.montoPagado,
+            saldoPendiente: update.saldoPendiente
+          });
+          this.actionMessage.set(
+            `Actualización en tiempo real: Abono registrado en Caja/CxC (Total abonado: $${update.montoPagado.toFixed(2)} USD).`
+          );
+          setTimeout(() => this.actionMessage.set(null), 5000);
+        }
+      }
+    }, { allowSignalWrites: true });
+  }
 
   readonly icons = {
     Search,
@@ -706,6 +742,19 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
     const abonosLocales = this.totalPagadoLocal();
     const restante = neto - pagadoPrevio - abonosLocales;
     return restante <= 0.005 ? 0 : Math.round(restante * 100) / 100;
+  });
+
+  public avisoSobrepasoPago = computed<string | null>(() => {
+    const total = this.totalGeneral();
+    const cob = this.coberturaSeguro();
+    const pagadoPrevio = this.totalPagadoPrevio();
+    const netoDespuesDePrevios = Math.max(0, total - cob - pagadoPrevio);
+    const abonosLocales = this.totalPagadoLocal();
+    const exceso = abonosLocales - netoDespuesDePrevios;
+    if (exceso > 0.005) {
+      return `⚠️ AVISO DE SOBREPASO: El monto en el carrito ($${abonosLocales.toFixed(2)} USD) supera el saldo restante de la cuenta ($${netoDespuesDePrevios.toFixed(2)} USD) por $${exceso.toFixed(2)} USD. Verifique si otro cajero ya procesó un abono.`;
+    }
+    return null;
   });
 
   // Pago en edición: moneda del método, equivalente USD y proyección del restante
@@ -1455,6 +1504,7 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
           this.actionMessage.set(`¡Cuenta de ${acc.pacienteNombre} cerrada y facturada con éxito${dest}!`);
         }
 
+        this.pagos.set([]);
         this.isLoading.set(false);
 
         // Descarga/Impresión del recibo generado
