@@ -34,7 +34,7 @@ namespace SistemaSatHospitalario.WebAPI.Infrastructure.Json
                 }
 
                 if (DateTime.TryParse(str, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out DateTime dt) ||
-                    DateTime.TryParse(str, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out dt))
+                    DateTime.TryParse(str, CultureInfo.InvariantCulture, DateTimeStyles.None, out dt))
                 {
                     return dt;
                 }
@@ -54,7 +54,14 @@ namespace SistemaSatHospitalario.WebAPI.Infrastructure.Json
         {
             if (value.HasValue)
             {
-                writer.WriteStringValue(value.Value.ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture));
+                if (value.Value.Kind == DateTimeKind.Utc)
+                {
+                    writer.WriteStringValue(value.Value.ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture));
+                }
+                else
+                {
+                    writer.WriteStringValue(value.Value.ToString("yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture));
+                }
             }
             else
             {
@@ -85,7 +92,7 @@ namespace SistemaSatHospitalario.WebAPI.Infrastructure.Json
                 }
 
                 if (DateTime.TryParse(str, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out DateTime dt) ||
-                    DateTime.TryParse(str, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out dt))
+                    DateTime.TryParse(str, CultureInfo.InvariantCulture, DateTimeStyles.None, out dt))
                 {
                     return dt;
                 }
@@ -103,7 +110,14 @@ namespace SistemaSatHospitalario.WebAPI.Infrastructure.Json
 
         public override void Write(Utf8JsonWriter writer, DateTime value, JsonSerializerOptions options)
         {
-            writer.WriteStringValue(value.ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture));
+            if (value.Kind == DateTimeKind.Utc)
+            {
+                writer.WriteStringValue(value.ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture));
+            }
+            else
+            {
+                writer.WriteStringValue(value.ToString("yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture));
+            }
         }
     }
 

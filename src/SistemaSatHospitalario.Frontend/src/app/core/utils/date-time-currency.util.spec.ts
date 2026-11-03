@@ -21,6 +21,7 @@ describe('DateTime & Currency Utils (TDD First)', () => {
       expect(formatHoraRango('08:30')).toBe('08:30 - 09:00');
       expect(formatHoraRango('08:00:00')).toBe('08:00 - 08:30');
       expect(formatHoraRango('2026-09-20T10:15:00')).toBe('10:15 - 10:45');
+      expect(formatHoraRango('2026-11-02T08:00:00.000Z')).toBe('08:00 - 08:30');
       expect(formatHoraRango('')).toBe('--:--');
     });
   });

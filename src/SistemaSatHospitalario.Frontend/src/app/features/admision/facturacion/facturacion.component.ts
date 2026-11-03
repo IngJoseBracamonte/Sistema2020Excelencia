@@ -1017,9 +1017,17 @@ export class FacturacionComponent {
     }
 
     this.isLoading.set(true);
-    // Normalización robusta para evitar desfases de zona horaria o milisegundos
-    const d = new Date(slot.hora);
-    const horaNormalizada = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:00`;
+    // Extracción atómica de Fecha y Hora local sin desfase por huso horario del cliente
+    let horaNormalizada: string;
+    if (typeof slot.hora === 'string' && (slot.hora.includes('T') || slot.hora.includes(' '))) {
+      const separator = slot.hora.includes('T') ? 'T' : ' ';
+      const [datePart, timeRaw] = slot.hora.split(separator);
+      const timePart = timeRaw.substring(0, 5); // "HH:mm"
+      horaNormalizada = `${datePart}T${timePart}:00`;
+    } else {
+      const d = new Date(slot.hora);
+      horaNormalizada = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:00`;
+    }
 
     const payload = {
       medicoId: this.selectedMedicoId()!,

@@ -118,5 +118,37 @@ namespace SistemaSatHospitalario.UnitTests.Infrastructure
             Assert.NotNull(model);
             Assert.Equal(expected, model.IdNullable);
         }
+
+        [Fact]
+        public void DateTimeJsonConverter_Should_Serialize_UnspecifiedDateTime_Without_Z_Suffix()
+        {
+            // Arrange: Fecha local de hospital sin timezone (ej: 08:00 AM)
+            var localDate = new DateTime(2026, 11, 2, 8, 30, 0, DateTimeKind.Unspecified);
+            var model = new TestModel { FechaRequired = localDate, FechaNullable = localDate };
+
+            // Act
+            var json = JsonSerializer.Serialize(model, _options);
+
+            // Assert: No debe contener 'Z' para evitar desfases de huso horario en navegadores
+            Assert.Contains("\"FechaRequired\":\"2026-11-02T08:30:00\"", json);
+            Assert.Contains("\"FechaNullable\":\"2026-11-02T08:30:00\"", json);
+            Assert.DoesNotContain("08:30:00Z", json);
+            Assert.DoesNotContain("08:30:00.000Z", json);
+        }
+
+        [Fact]
+        public void DateTimeJsonConverter_Should_Serialize_UtcDateTime_With_Z_Suffix()
+        {
+            // Arrange: Fecha explícitamente UTC
+            var utcDate = new DateTime(2026, 11, 2, 8, 30, 0, DateTimeKind.Utc);
+            var model = new TestModel { FechaRequired = utcDate, FechaNullable = utcDate };
+
+            // Act
+            var json = JsonSerializer.Serialize(model, _options);
+
+            // Assert: Debe contener 'Z' cuando Kind es Utc
+            Assert.Contains("\"FechaRequired\":\"2026-11-02T08:30:00.000Z\"", json);
+            Assert.Contains("\"FechaNullable\":\"2026-11-02T08:30:00.000Z\"", json);
+        }
     }
 }
