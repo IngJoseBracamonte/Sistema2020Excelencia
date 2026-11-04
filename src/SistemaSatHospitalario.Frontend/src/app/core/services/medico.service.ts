@@ -25,6 +25,7 @@ export interface DoctorHonorariaDto {
 export interface DoctorHonorariumSummaryDto {
   medicoId: string;
   medicoNombre: string;
+  especialidad?: string;
   cantidadServicios: number;
   totalHonorarios: number;
   desglose: HonorarioDesgloseCategoriaDto[];
@@ -65,5 +66,11 @@ export class MedicoService {
 
   getHonorariumSummary(startDate: string, endDate: string): Observable<DoctorHonorariumSummaryDto[]> {
     return this.http.get<DoctorHonorariumSummaryDto[]>(`${this.apiUrl}/reporte/calculo-honorarios?startDate=${startDate}&endDate=${endDate}`);
+  }
+
+  descargarReporteHonorariosPdf(startDate: string, endDate: string): Observable<Blob> {
+    return this.http.get(`${this.apiUrl}/reporte/calculo-honorarios/pdf?startDate=${startDate}&endDate=${endDate}`, {
+      responseType: 'blob'
+    });
   }
 }

@@ -105,11 +105,17 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admin
                 .Where(x => x.Honorario > 0)
                 .ToList();
 
-            // ═══ Paso 4: Nombres de médicos ═══
+            // ═══ Paso 4: Nombres y especialidades de médicos ═══
             var medicoIds = allItems.Select(x => x.MedicoId!.Value).Distinct().ToList();
             var medicos = await _context.Medicos
                 .Where(m => medicoIds.Contains(m.Id))
-                .ToDictionaryAsync(m => m.Id, m => m.Nombre, cancellationToken);
+                .Select(m => new
+                {
+                    m.Id,
+                    m.Nombre,
+                    Especialidad = m.Especialidad != null ? m.Especialidad.Nombre : "Medicina General"
+                })
+                .ToDictionaryAsync(m => m.Id, cancellationToken);
 
             // ═══ Paso 5: Agrupación y resultado ═══
             return allItems
@@ -117,7 +123,8 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admin
                 .Select(g => new DoctorHonorariumSummaryDto
                 {
                     MedicoId = g.Key,
-                    MedicoNombre = medicos.GetValueOrDefault(g.Key, "Médico Desconocido"),
+                    MedicoNombre = medicos.TryGetValue(g.Key, out var med) ? med.Nombre : "Médico Desconocido",
+                    Especialidad = medicos.TryGetValue(g.Key, out var medEsp) ? medEsp.Especialidad : "Medicina General",
                     CantidadServicios = g.Count(),
                     TotalHonorarios = g.Sum(x => x.Honorario * x.Cantidad),
                     Desglose = g.GroupBy(x => x.Categoria)

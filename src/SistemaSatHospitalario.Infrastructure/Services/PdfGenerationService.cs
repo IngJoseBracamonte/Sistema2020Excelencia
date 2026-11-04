@@ -1162,5 +1162,239 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                 });
             });
         }
+
+        public byte[] GenerarReporteHonorariosMedicosPdf(ReporteHonorariosMedicosPdfDto data, string? logoBase64 = null)
+        {
+            return ConstruirDocumentoHonorariosMedicos(data, logoBase64).GeneratePdf();
+        }
+
+        public IDocument ConstruirDocumentoHonorariosMedicos(ReporteHonorariosMedicosPdfDto data, string? logoBase64 = null)
+        {
+            return Document.Create(container =>
+            {
+                container.Page(page =>
+                {
+                    page.Size(PageSizes.A4);
+                    page.Margin(1.5f, Unit.Centimetre);
+                    page.PageColor(Colors.White);
+                    page.DefaultTextStyle(x => x.FontSize(8.5f).FontFamily(Fonts.Verdana).FontColor(Colors.Grey.Darken4));
+
+                    page.Header().Row(row => ComponerHeaderReporteHonorarios(row, data, logoBase64));
+
+                    page.Content().PaddingVertical(8).Column(column =>
+                    {
+                        ComponerFiltrosYMetricasHonorarios(column, data);
+                        ComponerTablaHonorariosMedicos(column, data);
+                        ComponerFirmasAuditoriaHonorarios(column);
+                    });
+
+                    page.Footer().Row(row =>
+                    {
+                        row.RelativeItem().Text(t =>
+                        {
+                            t.Span("CENTRO DIAGNÓSTICO CLÍNICO LA EXCELENCIA, C.A. • Sistema Sat Hospitalario • Control Administrativo de Pagos Médicos")
+                             .FontSize(7f).FontColor(Colors.Grey.Medium);
+                        });
+                        row.RelativeItem().AlignRight().Text(t =>
+                        {
+                            t.Span("Página ").FontSize(7.5f);
+                            t.CurrentPageNumber().FontSize(7.5f);
+                            t.Span(" de ").FontSize(7.5f);
+                            t.TotalPages().FontSize(7.5f);
+                        });
+                    });
+                });
+            });
+        }
+
+        private static void ComponerHeaderReporteHonorarios(RowDescriptor row, ReporteHonorariosMedicosPdfDto data, string? logoBase64)
+        {
+            row.RelativeItem().Column(col =>
+            {
+                var imageBytes = TryGetLogoBytes(logoBase64);
+                if (imageBytes != null)
+                {
+                    col.Item().Height(40).Image(imageBytes);
+                }
+                col.Item().Text("CÁLCULO DE HONORARIOS").FontSize(15).Bold().FontColor(Colors.Blue.Darken4);
+                col.Item().Text("REPORTE ADMINISTRATIVO DE PAGOS MÉDICOS").FontSize(8f).SemiBold().FontColor(Colors.Grey.Darken2);
+                col.Item().PaddingTop(2).Text(t =>
+                {
+                    t.Span("Período: ").SemiBold().FontSize(8f);
+                    t.Span($"{data.PeriodoDesde:dd/MM/yyyy}").Bold().FontSize(8f);
+                    t.Span("  al  ").SemiBold().FontSize(8f);
+                    t.Span($"{data.PeriodoHasta:dd/MM/yyyy}").Bold().FontSize(8f);
+                });
+            });
+
+            row.RelativeItem().AlignRight().Column(col =>
+            {
+                col.Item().Text(ClinicaNombre).FontSize(9.5f).Bold().FontColor(Colors.Blue.Darken4);
+                col.Item().Text(ClinicaRif).FontSize(8f).Bold();
+                col.Item().Text(ClinicaDireccion).FontSize(7f).FontColor(Colors.Grey.Medium);
+                col.Item().PaddingTop(3).Text($"Fecha de Emisión: {data.FechaEmision:dd/MM/yyyy HH:mm}").FontSize(7.8f).SemiBold();
+                if (!string.IsNullOrWhiteSpace(data.GeneradoPor))
+                {
+                    col.Item().Text($"Generado por: {data.GeneradoPor}").FontSize(7.5f).FontColor(Colors.Grey.Darken1);
+                }
+            });
+        }
+
+        private static void ComponerFiltrosYMetricasHonorarios(ColumnDescriptor column, ReporteHonorariosMedicosPdfDto data)
+        {
+            column.Item().PaddingBottom(10).Row(row =>
+            {
+                // Tarjeta 1: Total Médicos
+                row.RelativeItem().Border(0.8f).BorderColor(Colors.Blue.Lighten3).Background(Colors.Blue.Lighten5).Padding(6).Column(c =>
+                {
+                    c.Item().Text("MÉDICOS CON ACTIVIDAD").FontSize(7f).Bold().FontColor(Colors.Blue.Darken3);
+                    c.Item().PaddingTop(2).Text($"{data.TotalMedicos}").FontSize(14).Bold().FontColor(Colors.Blue.Darken4);
+                    c.Item().Text($"Total Servicios: {data.TotalServicios}").FontSize(7.2f).FontColor(Colors.Grey.Darken2);
+                });
+
+                row.ConstantItem(8);
+
+                // Tarjeta 2: Total Acumulado
+                row.RelativeItem().Border(0.8f).BorderColor(Colors.Green.Lighten3).Background(Colors.Green.Lighten5).Padding(6).Column(c =>
+                {
+                    c.Item().Text("TOTAL HONORARIOS ACUMULADOS").FontSize(7f).Bold().FontColor(Colors.Green.Darken3);
+                    c.Item().PaddingTop(2).Text($"$ {data.TotalHonorariosAcumulados:N2}").FontSize(14).Bold().FontColor(Colors.Green.Darken4);
+                    c.Item().Text("Base Persistida USD ($)").FontSize(7.2f).FontColor(Colors.Grey.Darken2);
+                });
+
+                row.ConstantItem(8);
+
+                // Tarjeta 3: Promedio por Servicio
+                row.RelativeItem().Border(0.8f).BorderColor(Colors.Purple.Lighten3).Background(Colors.Purple.Lighten5).Padding(6).Column(c =>
+                {
+                    c.Item().Text("PROMEDIO POR SERVICIO").FontSize(7f).Bold().FontColor(Colors.Purple.Darken3);
+                    c.Item().PaddingTop(2).Text($"$ {data.PromedioPorServicio:N2}").FontSize(14).Bold().FontColor(Colors.Purple.Darken4);
+                    c.Item().Text("Rendimiento por Actividad").FontSize(7.2f).FontColor(Colors.Grey.Darken2);
+                });
+            });
+        }
+
+        private static void ComponerTablaHonorariosMedicos(ColumnDescriptor column, ReporteHonorariosMedicosPdfDto data)
+        {
+            if (data.Medicos == null || data.Medicos.Count == 0)
+            {
+                column.Item().PaddingVertical(20).Border(0.5f).BorderColor(Colors.Grey.Lighten2).Background(Colors.Grey.Lighten5).Padding(15).AlignCenter().Column(c =>
+                {
+                    c.Item().AlignCenter().Text("NO SE REGISTRÓ ACTIVIDAD MÉDICA EN EL PERÍODO SELECCIONADO").FontSize(9).Bold().FontColor(Colors.Grey.Darken1);
+                    c.Item().AlignCenter().Text("No existen citas atendidas ni servicios técnicos facturados con honorarios asignados entre las fechas consultadas.").FontSize(7.5f).FontColor(Colors.Grey.Medium);
+                });
+                return;
+            }
+
+            column.Item().PaddingBottom(12).Table(table =>
+            {
+                table.ColumnsDefinition(columns =>
+                {
+                    columns.ConstantColumn(24);  // N°
+                    columns.RelativeColumn(3);   // Médico
+                    columns.RelativeColumn(2);   // Especialidad
+                    columns.RelativeColumn(3);   // Desglose Categorías
+                    columns.ConstantColumn(60);  // Cant. Servicios
+                    columns.ConstantColumn(80);  // Monto USD
+                });
+
+                table.Header(header =>
+                {
+                    header.Cell().Element(HeaderStyle).AlignCenter().Text("N°");
+                    header.Cell().Element(HeaderStyle).Text("MÉDICO PROFESIONAL");
+                    header.Cell().Element(HeaderStyle).Text("ESPECIALIDAD");
+                    header.Cell().Element(HeaderStyle).Text("DESGLOSE POR CATEGORÍA");
+                    header.Cell().Element(HeaderStyle).AlignCenter().Text("SERVICIOS");
+                    header.Cell().Element(HeaderStyle).AlignRight().Text("MONTO A PAGAR");
+
+                    static IContainer HeaderStyle(IContainer container) => container
+                        .Background(Colors.Blue.Darken4)
+                        .PaddingVertical(4)
+                        .PaddingHorizontal(4)
+                        .DefaultTextStyle(x => x.SemiBold().FontSize(7.5f).FontColor(Colors.White));
+                });
+
+                int index = 1;
+                foreach (var med in data.Medicos)
+                {
+                    var isEven = index % 2 == 0;
+                    var bg = isEven ? Colors.Grey.Lighten4 : Colors.White;
+
+                    table.Cell().Element(c => CellStyle(c, bg)).AlignCenter().Text($"{index}");
+
+                    table.Cell().Element(c => CellStyle(c, bg)).Column(c =>
+                    {
+                        c.Item().Text(med.MedicoNombre).Bold().FontSize(8f).FontColor(Colors.Blue.Darken4);
+                        var idCorto = med.MedicoId != Guid.Empty ? med.MedicoId.ToString()[..8].ToUpperInvariant() : "N/D";
+                        c.Item().Text($"ID: {idCorto}").FontSize(6.5f).FontColor(Colors.Grey.Darken1);
+                    });
+
+                    table.Cell().Element(c => CellStyle(c, bg)).Text(!string.IsNullOrWhiteSpace(med.Especialidad) ? med.Especialidad : "Medicina General").FontSize(7.5f);
+
+                    table.Cell().Element(c => CellStyle(c, bg)).Column(c =>
+                    {
+                        if (med.Desglose != null && med.Desglose.Count > 0)
+                        {
+                            foreach (var d in med.Desglose)
+                            {
+                                c.Item().Text($"{d.Categoria}: {d.Cantidad}  •  $ {d.Total:N2}").FontSize(7f).FontColor(Colors.Grey.Darken3);
+                            }
+                        }
+                        else
+                        {
+                            c.Item().Text("Honorarios Generales").FontSize(7f).FontColor(Colors.Grey.Medium);
+                        }
+                    });
+
+                    table.Cell().Element(c => CellStyle(c, bg)).AlignCenter().Text($"{med.CantidadServicios}").Bold().FontSize(8f);
+                    table.Cell().Element(c => CellStyle(c, bg)).AlignRight().Text($"$ {med.TotalHonorarios:N2}").Bold().FontSize(8.5f).FontColor(Colors.Green.Darken3);
+
+                    index++;
+
+                    static IContainer CellStyle(IContainer container, string background) => container
+                        .Background(background)
+                        .BorderBottom(0.5f)
+                        .BorderColor(Colors.Grey.Lighten2)
+                        .PaddingVertical(3.5f)
+                        .PaddingHorizontal(4);
+                }
+
+                // Fila Totalizadora
+                table.Cell().ColumnSpan(4).Background(Colors.Blue.Lighten5).BorderTop(1.5f).BorderColor(Colors.Blue.Darken4).PaddingVertical(4).PaddingHorizontal(4).AlignRight().Text("TOTAL GENERAL CONSOLIDADO:").Bold().FontSize(8f).FontColor(Colors.Blue.Darken4);
+                table.Cell().Background(Colors.Blue.Lighten5).BorderTop(1.5f).BorderColor(Colors.Blue.Darken4).PaddingVertical(4).PaddingHorizontal(4).AlignCenter().Text($"{data.TotalServicios}").Bold().FontSize(8.5f).FontColor(Colors.Blue.Darken4);
+                table.Cell().Background(Colors.Blue.Lighten5).BorderTop(1.5f).BorderColor(Colors.Blue.Darken4).PaddingVertical(4).PaddingHorizontal(4).AlignRight().Text($"$ {data.TotalHonorariosAcumulados:N2}").Bold().FontSize(9f).FontColor(Colors.Green.Darken4);
+            });
+        }
+
+        private static void ComponerFirmasAuditoriaHonorarios(ColumnDescriptor column)
+        {
+            column.Item().PaddingTop(25).Row(row =>
+            {
+                row.RelativeItem().Column(c =>
+                {
+                    c.Item().LineHorizontal(0.5f).LineColor(Colors.Grey.Darken1);
+                    c.Item().PaddingTop(4).AlignCenter().Text("ELABORADO POR / CONTABILIDAD").FontSize(7.5f).Bold();
+                    c.Item().AlignCenter().Text("Firma y Sello Administrativo").FontSize(6.8f).FontColor(Colors.Grey.Darken1);
+                });
+
+                row.ConstantItem(25);
+
+                row.RelativeItem().Column(c =>
+                {
+                    c.Item().LineHorizontal(0.5f).LineColor(Colors.Grey.Darken1);
+                    c.Item().PaddingTop(4).AlignCenter().Text("REVISADO POR / ADMINISTRACIÓN").FontSize(7.5f).Bold();
+                    c.Item().AlignCenter().Text("Auditoría Interna de Pagos").FontSize(6.8f).FontColor(Colors.Grey.Darken1);
+                });
+
+                row.ConstantItem(25);
+
+                row.RelativeItem().Column(c =>
+                {
+                    c.Item().LineHorizontal(0.5f).LineColor(Colors.Grey.Darken1);
+                    c.Item().PaddingTop(4).AlignCenter().Text("APROBADO POR / GERENCIA GENERAL").FontSize(7.5f).Bold();
+                    c.Item().AlignCenter().Text("Dirección Médica y Finanzas").FontSize(6.8f).FontColor(Colors.Grey.Darken1);
+                });
+            });
+        }
     }
 }
