@@ -1,4 +1,4 @@
-import { getDayFromDate, getDayName, formatHoraRango } from './date-time.util';
+import { getDayFromDate, getDayName, formatHoraRango, normalizarFechaHoraLocal } from './date-time.util';
 import { convertUsdToBs, formatPriceBs, formatPriceUsd, resolveItemPriceBs, resolveItemPriceUsd } from './currency.util';
 
 describe('DateTime & Currency Utils (TDD First)', () => {
@@ -23,6 +23,13 @@ describe('DateTime & Currency Utils (TDD First)', () => {
       expect(formatHoraRango('2026-09-20T10:15:00')).toBe('10:15 - 10:45');
       expect(formatHoraRango('2026-11-02T08:00:00.000Z')).toBe('08:00 - 08:30');
       expect(formatHoraRango('')).toBe('--:--');
+    });
+
+    it('debe normalizar fecha y hora local en formato ISO YYYY-MM-DDTHH:mm:00 sin desfase UTC', () => {
+      expect(normalizarFechaHoraLocal('2026-11-02T08:30:00')).toBe('2026-11-02T08:30:00');
+      expect(normalizarFechaHoraLocal('2026-11-02 08:30:00')).toBe('2026-11-02T08:30:00');
+      expect(normalizarFechaHoraLocal('2026-11-02T08:30')).toBe('2026-11-02T08:30:00');
+      expect(normalizarFechaHoraLocal(null)).toBe('');
     });
   });
 
