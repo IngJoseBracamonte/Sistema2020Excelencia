@@ -83,3 +83,4 @@ namespace SistemaSatHospitalario.Core.Application.Common.Helpers
         }
     }
 }
+
