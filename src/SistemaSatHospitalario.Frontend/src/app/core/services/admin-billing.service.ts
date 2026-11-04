@@ -133,4 +133,10 @@ export class AdminBillingService {
   devolverInsumoCirugia(cuentaId: string, insumoId: string, cantidadRestar: number): Observable<any> {
     return this.http.post(`${this.apiUrl}/devolver-insumo-cirugia`, { cuentaId, insumoId, cantidadRestar });
   }
+
+  descargarCorteCuentaPdf(cuentaId: string): Observable<Blob> {
+    return this.http.get(`${this.apiUrl}/cuentas-administrativas/${cuentaId}/corte-pdf`, {
+      responseType: 'blob'
+    });
+  }
 }

@@ -34,7 +34,7 @@ import { ACCIONES_CIERRE, AccionCierreType } from '../../../core/constants/billi
 import { getDayFromDate, getDayName, formatHoraRango, normalizarFechaHoraLocal } from '../../../core/utils/date-time.util';
 import { resolveItemPriceBs, resolveItemPriceUsd } from '../../../core/utils/currency.util';
 import { openBlobInNewTab } from '../../../core/utils/file-download.util';
-import { buildCompromisoDto } from '../../../core/utils/compromiso-pdf.util';
+import { buildCompromisoDto, formatTelefonoVenezolano } from '../../../core/utils/compromiso-pdf.util';
 import { SupervisorAuthDialogComponent } from '../../../shared/components/supervisor-auth-dialog/supervisor-auth-dialog.component';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { FilterByDayPipe } from '../../../shared/pipes/filter-by-day.pipe';
@@ -425,7 +425,9 @@ export class FacturacionComponent {
     cedulaResponsable: '',
     relacionResponsable: 'Hijo(a)',
     telefonoResponsable: '',
-    direccionResponsable: ''
+    direccionResponsable: '',
+    codigoCelularTitular: '0414',
+    telefonoTitular: ''
   });
 
   public anexarGarantia = signal<boolean>(true);
@@ -459,6 +461,36 @@ export class FacturacionComponent {
     return new Date(Date.now() + (dias * 24 * 60 * 60 * 1000));
   }
 
+  public abrirModalCompromiso(): void {
+    const p: any = this.selectedPatientData();
+    if (p) {
+      const cod = p.codigoCelular || p.CodigoCelular || '0414';
+      const num = p.celular || p.Celular || p.telefono || p.Telefono || '';
+      let resolvedCod = cod;
+      let resolvedNum = num;
+
+      if (num.includes('-')) {
+        const parts = num.split('-');
+        resolvedCod = parts[0] || '0414';
+        resolvedNum = parts[1] || '';
+      } else if (num.length === 11 && (num.startsWith('04') || num.startsWith('02'))) {
+        resolvedCod = num.slice(0, 4);
+        resolvedNum = num.slice(4);
+      } else if (num.length === 10 && (num.startsWith('4') || num.startsWith('2'))) {
+        resolvedCod = '0' + num.slice(0, 3);
+        resolvedNum = num.slice(3);
+      }
+
+      this.docMetadata.update(m => ({
+        ...m,
+        codigoCelularTitular: resolvedCod,
+        telefonoTitular: resolvedNum
+      }));
+    }
+    this.modalErrorMessage.set(null);
+    this.showCompromisoModal.set(true);
+  }
+
   public cancelarCompromisoModal() {
     this.modalErrorMessage.set(null);
     this.showCompromisoModal.set(false);
@@ -489,6 +521,16 @@ export class FacturacionComponent {
       this.modalErrorMessage.set(v.mensaje!);
       return;
     }
+
+    if (this.docMetadata().telefonoTitular) {
+      const p: any = this.selectedPatientData();
+      if (p) {
+        p.codigoCelular = this.docMetadata().codigoCelularTitular;
+        p.celular = this.docMetadata().telefonoTitular;
+        this.selectedPatientData.set({ ...p });
+      }
+    }
+
     this.modalErrorMessage.set(null);
     this.showCompromisoModal.set(false);
     await this.ejecutarOmitirComprobante(true);
@@ -1487,7 +1529,7 @@ export class FacturacionComponent {
         this.actionMessage.set("Esta cuenta no tiene saldo pendiente. Utilice 'Emitir Comprobante Final'.");
         return;
       }
-      this.showCompromisoModal.set(true);
+      this.abrirModalCompromiso();
       return;
     }
 
@@ -1697,7 +1739,9 @@ export class FacturacionComponent {
       cedulaResponsable: '',
       relacionResponsable: 'Hijo(a)',
       telefonoResponsable: '',
-      direccionResponsable: ''
+      direccionResponsable: '',
+      codigoCelularTitular: '0414',
+      telefonoTitular: ''
     });
     this.anexarGarantia.set(true);
 
@@ -1723,18 +1767,41 @@ export class FacturacionComponent {
     const apellidos = p ? (p.apellidos || p.Apellidos || '') : '';
     const cedula = p ? (p.cedula || p.Cedula || '') : (res?.pacienteCedula || '');
     const direccion = p ? (p.direccion || p.Direccion || '') : 'No especificada';
+    const codigoCelular = p ? (p.codigoCelular || p.CodigoCelular || '0414') : '0414';
     const celular = p ? (p.celular || p.Celular || '') : '';
+    const codigoTelefono = p ? (p.codigoTelefono || p.CodigoTelefono || '0273') : '0273';
     const telefono = p ? (p.telefono || p.Telefono || '') : '';
     const fechaNacimiento = p ? (p.fechaNacimiento || p.FechaNacimiento || '') : '';
-    return { nombre, apellidos, cedula, direccion, celular, telefono, fechaNacimiento };
+    const telefonoFormateado = formatTelefonoVenezolano(codigoCelular, celular || telefono);
+    return { 
+      nombre, 
+      apellidos, 
+      cedula, 
+      direccion, 
+      codigoCelular, 
+      celular, 
+      codigoTelefono, 
+      telefono, 
+      telefonoFormateado, 
+      fechaNacimiento 
+    };
   }
 
-  private extractResponsableDataForDoc(pInfo: { nombre: string; apellidos: string; cedula: string; direccion: string; celular: string; telefono: string }, meta: any, isParticularResp: boolean) {
+  private extractResponsableDataForDoc(pInfo: { nombre: string; apellidos: string; cedula: string; direccion: string; celular: string; telefono: string; telefonoFormateado: string; codigoCelular: string }, meta: any, isParticularResp: boolean) {
     const nombreResp = isParticularResp && meta.nombreResponsable ? meta.nombreResponsable.trim() : `${pInfo.nombre} ${pInfo.apellidos}`.trim();
     const cedulaResp = isParticularResp && meta.cedulaResponsable ? meta.cedulaResponsable.trim() : pInfo.cedula;
     const relacionResp = isParticularResp ? meta.relacionResponsable : 'Titular';
     const direccionResp = isParticularResp && meta.direccionResponsable ? meta.direccionResponsable.trim() : (pInfo.direccion || 'No especificada');
-    const telefonoResp = isParticularResp && meta.telefonoResponsable ? meta.telefonoResponsable.trim() : (pInfo.celular || pInfo.telefono || 'No especificado');
+
+    let telefonoResp: string;
+    if (isParticularResp && meta.telefonoResponsable) {
+      telefonoResp = formatTelefonoVenezolano(undefined, meta.telefonoResponsable);
+    } else {
+      telefonoResp = meta.telefonoTitular
+        ? formatTelefonoVenezolano(meta.codigoCelularTitular || '0414', meta.telefonoTitular)
+        : pInfo.telefonoFormateado;
+    }
+
     return { nombreResp, cedulaResp, relacionResp, direccionResp, telefonoResp };
   }
 
@@ -1772,6 +1839,10 @@ export class FacturacionComponent {
       return this.serviciosCargados().map(s => s.descripcion || s.Descripcion).join(', ') || 'Servicios Clínicos y Hospitalarios';
     })();
 
+    const telPacienteFinal = meta.telefonoTitular 
+      ? formatTelefonoVenezolano(meta.codigoCelularTitular || '0414', meta.telefonoTitular)
+      : pInfo.telefonoFormateado;
+
     const dto = buildCompromisoDto({
       cuentaPorCobrarId: res?.cuentaPorCobrarId || null,
       patient: {
@@ -1779,7 +1850,8 @@ export class FacturacionComponent {
         apellidos: pInfo.apellidos,
         cedula: pInfo.cedula || 'N/A',
         direccion: pInfo.direccion,
-        telefono: pInfo.celular || pInfo.telefono,
+        telefono: telPacienteFinal,
+        codigoCelular: meta.codigoCelularTitular || pInfo.codigoCelular,
         fechaNacimiento: pInfo.fechaNacimiento
       },
       responsable: {
@@ -1836,7 +1908,8 @@ export class FacturacionComponent {
         apellidos: pInfo.apellidos,
         cedula: pInfo.cedula,
         direccion: pInfo.direccion,
-        telefono: pInfo.celular || pInfo.telefono,
+        telefono: pInfo.telefonoFormateado,
+        codigoCelular: pInfo.codigoCelular,
         fechaNacimiento: pInfo.fechaNacimiento
       },
       responsable: {
@@ -1844,7 +1917,7 @@ export class FacturacionComponent {
         relacionResp,
         cedulaResp,
         direccionResp: pInfo.direccion,
-        telefonoResp: pInfo.celular || pInfo.telefono
+        telefonoResp: pInfo.telefonoFormateado
       },
       conceptosTexto: this.serviciosCargados().map(s => s.descripcion || s.Descripcion).join(', '),
       montoTotal: this.totalCargadoUSD(),
@@ -1880,6 +1953,10 @@ export class FacturacionComponent {
       const respInfo = this.extractResponsableDataForDoc(pInfo, meta, isParticularResp);
       const validItems = this.garantiasItems().filter(i => i.descripcion && i.descripcion.trim() !== '');
 
+      const telPacienteGarantia = meta.telefonoTitular
+        ? formatTelefonoVenezolano(meta.codigoCelularTitular || '0414', meta.telefonoTitular)
+        : pInfo.telefonoFormateado;
+
       const dto = buildCompromisoDto({
         cuentaPorCobrarId: res.cuentaPorCobrarId,
         patient: {
@@ -1887,7 +1964,8 @@ export class FacturacionComponent {
           apellidos: pInfo.apellidos,
           cedula: pInfo.cedula,
           direccion: pInfo.direccion,
-          telefono: pInfo.celular || pInfo.telefono,
+          telefono: telPacienteGarantia,
+          codigoCelular: meta.codigoCelularTitular || pInfo.codigoCelular,
           fechaNacimiento: pInfo.fechaNacimiento
         },
         responsable: {

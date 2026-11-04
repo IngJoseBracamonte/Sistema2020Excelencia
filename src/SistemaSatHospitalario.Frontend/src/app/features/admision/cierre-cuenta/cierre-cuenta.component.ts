@@ -12,6 +12,7 @@ import { SettingsService } from '../../../core/services/settings.service';
 import { SignalrService } from '../../../core/services/signalr.service';
 import { environment } from '../../../../environments/environment';
 import { parseNumeric as parseNumericUtil } from '../../../core/utils/currency.util';
+import { openBlobInNewTab } from '../../../core/utils/file-download.util';
 import { Subscription } from 'rxjs';
 import { HttpClient } from '@angular/common/http';
 import { MedicoService, Medico } from '../../../core/services/medico.service';
@@ -165,6 +166,7 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
   public isLoading = signal<boolean>(false);
   public actionMessage = signal<string | null>(null);
   public errorMessage = signal<string | null>(null);
+  public isGeneratingCorte = signal<boolean>(false);
 
   // Traslado de Paciente Modal State
   public showTrasladoModal = signal<boolean>(false);
@@ -1449,6 +1451,24 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
     );
 
     this.printService.print(content, `Reporte_Egreso_${acc.pacienteCedula}`);
+  }
+
+  public imprimirCorteCuenta(): void {
+    const acc = this.selectedAccount();
+    if (!acc?.cuentaId) return;
+
+    this.isGeneratingCorte.set(true);
+    this.adminBillingService.descargarCorteCuentaPdf(acc.cuentaId).subscribe({
+      next: (blob) => {
+        openBlobInNewTab(blob);
+        this.isGeneratingCorte.set(false);
+      },
+      error: (err) => {
+        console.error('[CORTE-CUENTA] Error al generar corte de cuenta PDF:', err);
+        this.errorMessage.set('No se pudo generar el documento de Corte de Cuenta en PDF.');
+        this.isGeneratingCorte.set(false);
+      }
+    });
   }
 
   // Close Account Execution / Abono Parcial

@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using SistemaSatHospitalario.Core.Application.Common.Helpers;
 using SistemaSatHospitalario.Core.Application.DTOs.Admision;
 using SistemaSatHospitalario.Core.Domain.Entities.Admision;
 using SistemaSatHospitalario.Core.Domain.Entities.Legacy;
@@ -55,12 +56,14 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 // El paciente ya existe en Legacy, procedemos a Nativizarlo directamente (V11.8)
                 unifiedId = existingLegacy.IdPersona;
                 var fullName = $"{existingLegacy.Nombre} {existingLegacy.Apellidos}".Trim();
-                var mainPhone = !string.IsNullOrEmpty(existingLegacy.Celular) ? existingLegacy.Celular : existingLegacy.Telefono;
+                var rawNum = !string.IsNullOrEmpty(existingLegacy.Celular) ? existingLegacy.Celular : existingLegacy.Telefono;
+                var rawCod = !string.IsNullOrEmpty(existingLegacy.CodigoCelular) ? existingLegacy.CodigoCelular : existingLegacy.CodigoTelefono;
+                var mainPhone = TelefonoVenezolanoHelper.Formatear(rawCod, rawNum);
                 
                 DateTime? dob = null;
                 if (DateTime.TryParse(existingLegacy.Fecha, CultureInfo.InvariantCulture, out var parsedDob)) dob = parsedDob;
 
-                nativePatient = new PacienteAdmision(existingLegacy.Cedula, fullName, mainPhone ?? "", unifiedId, dob, existingLegacy.Direccion);
+                nativePatient = new PacienteAdmision(existingLegacy.Cedula, fullName, mainPhone, unifiedId, dob, existingLegacy.Direccion);
                 await _context.PacientesAdmision.AddAsync(nativePatient, cancellationToken);
                 await _context.SaveChangesAsync(cancellationToken);
             }
@@ -87,12 +90,14 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
 
                 // 4. Crear en Native usando el ID del Legacy para mantener paridad de Relaciones (OS, Facturas)
                 var fullName = $"{request.Nombre} {request.Apellidos}".Trim();
-                var mainPhone = !string.IsNullOrEmpty(request.Celular) ? request.Celular : request.Telefono;
+                var rawNum = !string.IsNullOrEmpty(request.Celular) ? request.Celular : request.Telefono;
+                var rawCod = !string.IsNullOrEmpty(request.CodigoCelular) ? request.CodigoCelular : request.CodigoTelefono;
+                var mainPhone = TelefonoVenezolanoHelper.Formatear(rawCod, rawNum);
 
                 DateTime? dob = null;
                 if (DateTime.TryParse(request.FechaNacimiento, CultureInfo.InvariantCulture, out var parsedDob)) dob = parsedDob;
 
-                nativePatient = new PacienteAdmision(request.Cedula, fullName, mainPhone ?? "", unifiedId, dob, request.Direccion);
+                nativePatient = new PacienteAdmision(request.Cedula, fullName, mainPhone, unifiedId, dob, request.Direccion);
                 await _context.PacientesAdmision.AddAsync(nativePatient, cancellationToken);
                 await _context.SaveChangesAsync(cancellationToken);
             }

@@ -2,6 +2,7 @@ using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
 using QuestPDF.Previewer;
+using SistemaSatHospitalario.Core.Application.Common.Helpers;
 using SistemaSatHospitalario.Core.Application.Common.Interfaces;
 using SistemaSatHospitalario.Core.Application.DTOs.Admision;
 using System;
@@ -504,9 +505,10 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                     ? (!string.IsNullOrWhiteSpace(data.CedulaFiador) ? data.CedulaFiador : data.CedulaResponsable)
                     : (data.CedulaResponsable ?? "N/A");
 
-                var valTelefono = esGarante 
+                var rawTelefono = esGarante 
                     ? (!string.IsNullOrWhiteSpace(data.TelefonoFiador) ? data.TelefonoFiador : data.TelefonoResponsable)
                     : (data.TelefonoResponsable ?? "No especificado");
+                var valTelefono = TelefonoVenezolanoHelper.Formatear(rawTelefono);
 
                 var valDireccion = esGarante 
                     ? (!string.IsNullOrWhiteSpace(data.DireccionFiador) ? data.DireccionFiador : data.DireccionResponsable)
@@ -532,10 +534,12 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                     ? (esMismoPaciente ? "Titular (El Paciente)" : (data.RelacionResponsable ?? "Familiar"))
                     : (esMismoPaciente ? "Titular (El Paciente)" : $"Familiar Responsable ({data.RelacionResponsable ?? "Garante"})");
 
+                var telPacienteFormateado = TelefonoVenezolanoHelper.Formatear(data.TelefonoPaciente);
+
                 table.Cell().Element(LabelStyle).Text(labelRelacion);
                 table.Cell().Element(ValueStyle).Text(valRelacion);
                 table.Cell().Element(LabelStyle).Text("Edad / Teléfono Paciente:");
-                table.Cell().Element(ValueStyle).Text($"{data.EdadPaciente} años / {data.TelefonoPaciente ?? "N/A"}");
+                table.Cell().Element(ValueStyle).Text($"{data.EdadPaciente} años / {telPacienteFormateado}");
 
                 static IContainer LabelStyle(IContainer container) => container.Border(0.5f).BorderColor(Colors.Grey.Lighten2).Background(Colors.Grey.Lighten4).Padding(5).DefaultTextStyle(x => x.Bold().FontSize(8));
                 static IContainer ValueStyle(IContainer container) => container.Border(0.5f).BorderColor(Colors.Grey.Lighten2).Padding(5).DefaultTextStyle(x => x.FontSize(8));
@@ -803,6 +807,360 @@ namespace SistemaSatHospitalario.Infrastructure.Services
             }).GeneratePdf();
 
             return document;
+        }
+
+        public byte[] GenerarCorteCuentaPdf(CorteCuentaPdfDto data)
+        {
+            return ConstruirDocumentoCorteCuenta(data).GeneratePdf();
+        }
+
+        public IEnumerable<byte[]> GenerarCorteCuentaImagenes(CorteCuentaPdfDto data)
+        {
+            return ConstruirDocumentoCorteCuenta(data).GenerateImages();
+        }
+
+        public IDocument ConstruirDocumentoCorteCuenta(CorteCuentaPdfDto data)
+        {
+            return Document.Create(container =>
+            {
+                container.Page(page =>
+                {
+                    page.Size(PageSizes.A4);
+                    page.Margin(1.5f, Unit.Centimetre);
+                    page.PageColor(Colors.White);
+                    page.DefaultTextStyle(x => x.FontSize(8.5f).FontFamily(Fonts.Verdana).FontColor(Colors.Grey.Darken4));
+
+                    page.Header().Row(row => ComponerHeaderCorteCuenta(row, data));
+
+                    page.Content().PaddingVertical(8).Column(column =>
+                    {
+                        ComponerFichaPacienteCorte(column, data);
+                        ComponerTablaConsumosCorte(column, data);
+                        ComponerSeccionFinancieraCorte(column, data);
+
+                        if (data.Pagos != null && data.Pagos.Count > 0)
+                        {
+                            ComponerTablaAbonosCorte(column, data);
+                        }
+
+                        ComponerFirmasCorte(column, data);
+                    });
+
+                    page.Footer().Row(row =>
+                    {
+                        row.RelativeItem().Text(t =>
+                        {
+                            t.Span("CENTRO DIAGNÓSTICO CLÍNICO LA EXCELENCIA, C.A. • Sistema Sat Hospitalario").FontSize(7.5f).FontColor(Colors.Grey.Medium);
+                        });
+                        row.RelativeItem().AlignRight().Text(t =>
+                        {
+                            t.Span("Página ").FontSize(7.5f);
+                            t.CurrentPageNumber().FontSize(7.5f);
+                            t.Span(" de ").FontSize(7.5f);
+                            t.TotalPages().FontSize(7.5f);
+                        });
+                    });
+                });
+            });
+        }
+
+        private static void ComponerHeaderCorteCuenta(RowDescriptor row, CorteCuentaPdfDto data)
+        {
+            row.RelativeItem().Column(col =>
+            {
+                col.Item().Text("CORTE DE CUENTA HOSPITALARIO").FontSize(15).Bold().FontColor(Colors.Blue.Darken4);
+                col.Item().Text("ESTADO DE CUENTA PARCIAL / AUDITORÍA INTERNA").FontSize(8).SemiBold().FontColor(Colors.Grey.Darken1);
+                col.Item().Text($"N° Control: {data.NumeroCorte}").FontSize(9).SemiBold().FontColor(Colors.Blue.Darken2);
+            });
+
+            row.RelativeItem().AlignRight().Column(col =>
+            {
+                col.Item().Text(ClinicaNombre).FontSize(9.5f).Bold().FontColor(Colors.Blue.Darken4);
+                col.Item().Text(ClinicaRif).FontSize(8).Bold();
+                col.Item().Text(ClinicaDireccion).FontSize(7).FontColor(Colors.Grey.Medium);
+                col.Item().PaddingTop(2).Text($"Fecha de Emisión: {data.FechaEmision:dd/MM/yyyy HH:mm}").FontSize(8).SemiBold();
+            });
+        }
+
+        private static void ComponerFichaPacienteCorte(ColumnDescriptor column, CorteCuentaPdfDto data)
+        {
+            column.Item().PaddingBottom(8).Border(0.5f).BorderColor(Colors.Grey.Lighten2).Background(Colors.Grey.Lighten5).Padding(6).Table(table =>
+            {
+                table.ColumnsDefinition(columns =>
+                {
+                    columns.ConstantColumn(105);
+                    columns.RelativeColumn();
+                    columns.ConstantColumn(105);
+                    columns.RelativeColumn();
+                });
+
+                // Fila 1: Paciente y Ubicación / Cama
+                table.Cell().Element(LabelStyle).Text("PACIENTE:");
+                table.Cell().Element(ValueStyle).Text(data.PacienteNombre).Bold();
+                table.Cell().Element(LabelStyle).Text("UBICACIÓN / CAMA:");
+                table.Cell().Element(ValueStyle).Text(!string.IsNullOrWhiteSpace(data.UbicacionCama) ? data.UbicacionCama : "No Asignada").Bold();
+
+                // Fila 2: Cédula y Fecha Ingreso
+                table.Cell().Element(LabelStyle).Text("C.I. / PASAPORTE:");
+                table.Cell().Element(ValueStyle).Text(data.PacienteCedula);
+                table.Cell().Element(LabelStyle).Text("FECHA INGRESO:");
+                table.Cell().Element(ValueStyle).Text(data.FechaIngreso != DateTime.MinValue ? $"{data.FechaIngreso:dd/MM/yyyy HH:mm}" : "N/D");
+
+                // Fila 3: Tipo de Ingreso y Convenio
+                table.Cell().Element(LabelStyle).Text("TIPO DE INGRESO:");
+                table.Cell().Element(ValueStyle).Text(data.TipoIngreso);
+                table.Cell().Element(LabelStyle).Text("CONVENIO / SEGURO:");
+                table.Cell().Element(ValueStyle).Text(data.ConvenioSeguro);
+
+                // Fila 4: Médico Tratante y Diagnóstico
+                table.Cell().Element(LabelStyle).Text("MÉDICO TRATANTE:");
+                table.Cell().Element(ValueStyle).Text(!string.IsNullOrWhiteSpace(data.MedicoTratante) ? data.MedicoTratante : "MÉDICO NO ASIGNADO");
+                table.Cell().Element(LabelStyle).Text("DIAGNÓSTICO:");
+                table.Cell().Element(ValueStyle).Text(!string.IsNullOrWhiteSpace(data.Diagnostico) ? data.Diagnostico : "CONTROL CLÍNICO GENERAL");
+
+                // Fila 5 (Opcional): Responsable / Garante si existe
+                if (!string.IsNullOrWhiteSpace(data.ResponsableNombre))
+                {
+                    table.Cell().Element(LabelStyle).Text("RESPONSABLE:");
+                    table.Cell().ColumnSpan(3).Element(ValueStyle).Text(t =>
+                    {
+                        t.Span($"{data.ResponsableNombre}").Bold();
+                        if (!string.IsNullOrWhiteSpace(data.ResponsableCedula))
+                        {
+                            t.Span($" (C.I.: {data.ResponsableCedula})");
+                        }
+                        if (!string.IsNullOrWhiteSpace(data.ResponsableTelefono))
+                        {
+                            t.Span($" • Telf: {data.ResponsableTelefono}");
+                        }
+                        if (!string.IsNullOrWhiteSpace(data.ResponsableRelacion))
+                        {
+                            t.Span($" • Relación: {data.ResponsableRelacion}");
+                        }
+                    });
+                }
+
+                static IContainer LabelStyle(IContainer container) => container
+                    .PaddingVertical(1.5f)
+                    .DefaultTextStyle(x => x.SemiBold().FontSize(7.5f).FontColor(Colors.Grey.Darken2));
+
+                static IContainer ValueStyle(IContainer container) => container
+                    .PaddingVertical(1.5f)
+                    .DefaultTextStyle(x => x.FontSize(8f));
+            });
+        }
+
+        private static void ComponerTablaConsumosCorte(ColumnDescriptor column, CorteCuentaPdfDto data)
+        {
+            column.Item().PaddingBottom(6).Table(table =>
+            {
+                table.ColumnsDefinition(columns =>
+                {
+                    columns.ConstantColumn(35);
+                    columns.RelativeColumn();
+                    columns.ConstantColumn(110);
+                    columns.ConstantColumn(110);
+                });
+
+                table.Header(header =>
+                {
+                    header.Cell().Element(HeaderStyle).Text("CANT");
+                    header.Cell().Element(HeaderStyle).Text("DESCRIPCIÓN DE CONSUMOS / SERVICIOS");
+                    header.Cell().Element(HeaderStyle).AlignRight().Text("PRECIO UNIT. BS.");
+                    header.Cell().Element(HeaderStyle).AlignRight().Text("SUBTOTAL BS.");
+
+                    static IContainer HeaderStyle(IContainer container) => container
+                        .DefaultTextStyle(x => x.SemiBold().FontSize(8f))
+                        .PaddingVertical(3)
+                        .BorderBottom(1)
+                        .BorderColor(Colors.Black);
+                });
+
+                var grupos = data.Items
+                    .GroupBy(i => string.IsNullOrWhiteSpace(i.Rubro) ? "Servicios Clínicos" : i.Rubro)
+                    .OrderBy(g => g.Key);
+
+                foreach (var grupo in grupos)
+                {
+                    table.Cell().ColumnSpan(4).Element(GrupoStyle).Text(grupo.Key.ToUpperInvariant());
+
+                    static IContainer GrupoStyle(IContainer container) => container
+                        .Background(Colors.Grey.Lighten4)
+                        .PaddingVertical(2.5f)
+                        .PaddingHorizontal(4)
+                        .DefaultTextStyle(x => x.Bold().FontSize(7.5f).FontColor(Colors.Blue.Darken3));
+
+                    foreach (var item in grupo)
+                    {
+                        var cantStr = item.Cantidad % 1 == 0
+                            ? item.Cantidad.ToString("0")
+                            : item.Cantidad.ToString("0.##", CultureInfo.InvariantCulture);
+
+                        var desc = item.Descripcion;
+                        if (item.EsCortesia)
+                        {
+                            desc += " [CORTESÍA / EXENTO]";
+                        }
+
+                        var precioUnitBs = item.PrecioUnitarioBS;
+                        var subtotalBs = item.EsCortesia ? 0m : item.SubtotalBS;
+
+                        table.Cell().Element(ItemStyle).Text(cantStr);
+                        table.Cell().Element(ItemStyle).Text(t =>
+                        {
+                            t.Span(desc);
+                            if (!string.IsNullOrWhiteSpace(item.MedicoNombre))
+                            {
+                                t.Span($" (Méd: {item.MedicoNombre})").FontSize(6.5f).FontColor(Colors.Grey.Darken1);
+                            }
+                        });
+                        table.Cell().Element(ItemStyle).AlignRight().Text(item.EsCortesia ? "0,00 Bs." : $"{precioUnitBs:N2} Bs.");
+                        table.Cell().Element(ItemStyle).AlignRight().Text(item.EsCortesia ? "0,00 Bs." : $"{subtotalBs:N2} Bs.");
+
+                        static IContainer ItemStyle(IContainer container) => container
+                            .DefaultTextStyle(x => x.FontSize(7.2f))
+                            .PaddingVertical(2)
+                            .BorderBottom(0.5f)
+                            .BorderColor(Colors.Grey.Lighten3);
+                    }
+                }
+            });
+        }
+
+        private static void ComponerSeccionFinancieraCorte(ColumnDescriptor column, CorteCuentaPdfDto data)
+        {
+            column.Item().PaddingTop(4).Row(row =>
+            {
+                // Columna Izquierda: Nota Legal y Auditoría
+                row.RelativeItem(5).PaddingRight(15).Column(leftCol =>
+                {
+                    leftCol.Item().Background(Colors.Grey.Lighten5).Border(0.5f).BorderColor(Colors.Grey.Lighten2).Padding(6).Column(c =>
+                    {
+                        c.Item().Text("AVISO IMPORTANTE DE AUDITORÍA").Bold().FontSize(7.5f).FontColor(Colors.Blue.Darken3);
+                        c.Item().PaddingTop(2).Text("El presente corte refleja fielmente el historial de consumos clínicos, hospitalarios, insumos y medicamentos cargados a la cuenta intrahospitalaria hasta el momento de su emisión. Este documento tiene carácter provisional y de auditoría interna; no reemplaza la factura legal de egreso definitivo emitida por el departamento de caja.").FontSize(6.8f).Justify();
+                    });
+                });
+
+                // Columna Derecha: Totales estrictamente en Bolívares (Regla 21)
+                row.RelativeItem(5).Column(totalesCol =>
+                {
+                    totalesCol.Item().Table(table =>
+                    {
+                        table.ColumnsDefinition(cols =>
+                        {
+                            cols.RelativeColumn();
+                            cols.ConstantColumn(120);
+                        });
+
+                        table.Cell().Element(RowStyle).Text("Subtotal Servicios:");
+                        table.Cell().Element(RowStyle).AlignRight().Text($"{data.SubtotalServiciosBS:N2} Bs.");
+
+                        if (data.CortesiasBS > 0)
+                        {
+                            table.Cell().Element(RowStyle).Text("Descuentos / Cortesías:");
+                            table.Cell().Element(RowStyle).AlignRight().Text($"-{data.CortesiasBS:N2} Bs.");
+                        }
+
+                        table.Cell().Element(RowStyle).Text("Total Cargos Netos:").Bold();
+                        table.Cell().Element(RowStyle).AlignRight().Text($"{data.TotalNetoBS:N2} Bs.").Bold();
+
+                        if (data.TotalAbonadoBS > 0)
+                        {
+                            table.Cell().Element(RowStyle).Text("Total Pagos / Abonos Recibidos:").FontColor(Colors.Green.Darken3);
+                            table.Cell().Element(RowStyle).AlignRight().Text($"-{data.TotalAbonadoBS:N2} Bs.").FontColor(Colors.Green.Darken3);
+                        }
+
+                        // Total Saldo Pendiente
+                        table.Cell().Element(TotalDestacadoStyle).Text("SALDO PENDIENTE POR PAGAR:").Bold().FontSize(9f).FontColor(Colors.Blue.Darken4);
+                        table.Cell().Element(TotalDestacadoStyle).AlignRight().Text($"{data.SaldoPendienteBS:N2} Bs.").Bold().FontSize(10f).FontColor(Colors.Blue.Darken4);
+
+                        static IContainer RowStyle(IContainer container) => container
+                            .PaddingVertical(1.5f)
+                            .DefaultTextStyle(x => x.FontSize(7.8f));
+
+                        static IContainer TotalDestacadoStyle(IContainer container) => container
+                            .BorderTop(1)
+                            .BorderBottom(1)
+                            .BorderColor(Colors.Blue.Darken3)
+                            .Background(Colors.Blue.Lighten5)
+                            .PaddingVertical(4)
+                            .PaddingHorizontal(2);
+                    });
+                });
+            });
+        }
+
+        private static void ComponerTablaAbonosCorte(ColumnDescriptor column, CorteCuentaPdfDto data)
+        {
+            column.Item().PaddingTop(8).Column(c =>
+            {
+                c.Item().PaddingBottom(2).Text("HISTORIAL DE ABONOS Y PAGOS REGISTRADOS").Bold().FontSize(8f).FontColor(Colors.Blue.Darken3);
+                c.Item().Table(table =>
+                {
+                    table.ColumnsDefinition(cols =>
+                    {
+                        cols.ConstantColumn(95);
+                        cols.RelativeColumn();
+                        cols.ConstantColumn(120);
+                        cols.ConstantColumn(110);
+                    });
+
+                    table.Header(header =>
+                    {
+                        header.Cell().Element(HeaderStyle).Text("FECHA");
+                        header.Cell().Element(HeaderStyle).Text("MÉTODO DE PAGO");
+                        header.Cell().Element(HeaderStyle).Text("REFERENCIA");
+                        header.Cell().Element(HeaderStyle).AlignRight().Text("MONTO BS.");
+
+                        static IContainer HeaderStyle(IContainer container) => container
+                            .DefaultTextStyle(x => x.SemiBold().FontSize(7.5f))
+                            .PaddingVertical(2)
+                            .BorderBottom(0.5f)
+                            .BorderColor(Colors.Grey.Medium);
+                    });
+
+                    foreach (var p in data.Pagos)
+                    {
+                        table.Cell().Element(RowStyle).Text($"{p.Fecha:dd/MM/yyyy HH:mm}");
+                        table.Cell().Element(RowStyle).Text(p.MetodoPago);
+                        table.Cell().Element(RowStyle).Text(!string.IsNullOrWhiteSpace(p.Referencia) ? p.Referencia : "N/A");
+                        table.Cell().Element(RowStyle).AlignRight().Text($"{p.MontoBS:N2} Bs.");
+
+                        static IContainer RowStyle(IContainer container) => container
+                            .DefaultTextStyle(x => x.FontSize(7.2f))
+                            .PaddingVertical(1.5f)
+                            .BorderBottom(0.5f)
+                            .BorderColor(Colors.Grey.Lighten3);
+                    }
+                });
+            });
+        }
+
+        private static void ComponerFirmasCorte(ColumnDescriptor column, CorteCuentaPdfDto data)
+        {
+            column.Item().PaddingTop(25).Row(row =>
+            {
+                row.RelativeItem().Column(c =>
+                {
+                    c.Item().LineHorizontal(0.5f).LineColor(Colors.Grey.Darken1);
+                    c.Item().PaddingTop(4).AlignCenter().Text("ELABORADO POR / FACTURACIÓN").FontSize(7.8f).Bold();
+                    c.Item().AlignCenter().Text("Firma Autorizada y Sello").FontSize(7.2f).FontColor(Colors.Grey.Darken1);
+                    c.Item().AlignCenter().Text(ClinicaNombre).FontSize(6.8f).FontColor(Colors.Grey.Medium);
+                });
+
+                row.ConstantItem(40);
+
+                row.RelativeItem().Column(c =>
+                {
+                    var nombreFirma = !string.IsNullOrWhiteSpace(data.ResponsableNombre) ? data.ResponsableNombre : data.PacienteNombre;
+                    var cedulaFirma = !string.IsNullOrWhiteSpace(data.ResponsableCedula) ? data.ResponsableCedula : data.PacienteCedula;
+
+                    c.Item().LineHorizontal(0.5f).LineColor(Colors.Grey.Darken1);
+                    c.Item().PaddingTop(4).AlignCenter().Text("PACIENTE / RESPONSABLE").FontSize(7.8f).Bold();
+                    c.Item().AlignCenter().Text(nombreFirma).FontSize(7.5f);
+                    c.Item().AlignCenter().Text($"C.I. / RIF: {cedulaFirma}").FontSize(7f).FontColor(Colors.Grey.Darken1);
+                });
+            });
         }
     }
 }

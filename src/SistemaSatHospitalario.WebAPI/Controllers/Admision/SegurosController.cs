@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using SistemaSatHospitalario.Core.Application.Common.Helpers;
 using SistemaSatHospitalario.Core.Application.Common.Interfaces;
 using SistemaSatHospitalario.Core.Application.DTOs.Admision;
 using System.Linq;
@@ -87,7 +88,14 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
             dto.CedulaPaciente = !string.IsNullOrWhiteSpace(dto.CedulaPaciente) ? dto.CedulaPaciente : "N/A";
             dto.NombreResponsable = !string.IsNullOrWhiteSpace(dto.NombreResponsable) ? dto.NombreResponsable : dto.NombrePaciente;
             dto.CedulaResponsable = !string.IsNullOrWhiteSpace(dto.CedulaResponsable) ? dto.CedulaResponsable : dto.CedulaPaciente;
-            dto.TelefonoResponsable = !string.IsNullOrWhiteSpace(dto.TelefonoResponsable) ? dto.TelefonoResponsable : (dto.TelefonoPaciente ?? "No especificado");
+            dto.TelefonoPaciente = TelefonoVenezolanoHelper.Formatear(dto.TelefonoPaciente);
+            dto.TelefonoResponsable = !string.IsNullOrWhiteSpace(dto.TelefonoResponsable)
+                ? TelefonoVenezolanoHelper.Formatear(dto.TelefonoResponsable)
+                : dto.TelefonoPaciente;
+            if (!string.IsNullOrWhiteSpace(dto.TelefonoFiador))
+            {
+                dto.TelefonoFiador = TelefonoVenezolanoHelper.Formatear(dto.TelefonoFiador);
+            }
             dto.DireccionResponsable = !string.IsNullOrWhiteSpace(dto.DireccionResponsable) ? dto.DireccionResponsable : (dto.DireccionPaciente ?? "No especificada");
             dto.RelacionResponsable = !string.IsNullOrWhiteSpace(dto.RelacionResponsable) ? dto.RelacionResponsable : "Titular";
             dto.Conceptos = !string.IsNullOrWhiteSpace(dto.Conceptos) ? dto.Conceptos : "Servicios Clínicos y Hospitalarios";
@@ -119,6 +127,15 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
         [HttpPost("conformidad-servicios")]
         public async Task<IActionResult> GenerarConformidadServicios([FromBody] CompromisoPagoDto dto)
         {
+            dto.TelefonoPaciente = TelefonoVenezolanoHelper.Formatear(dto.TelefonoPaciente);
+            dto.TelefonoResponsable = !string.IsNullOrWhiteSpace(dto.TelefonoResponsable)
+                ? TelefonoVenezolanoHelper.Formatear(dto.TelefonoResponsable)
+                : dto.TelefonoPaciente;
+            if (!string.IsNullOrWhiteSpace(dto.TelefonoFiador))
+            {
+                dto.TelefonoFiador = TelefonoVenezolanoHelper.Formatear(dto.TelefonoFiador);
+            }
+
             var config = await _context.ConfiguracionGeneral.FirstOrDefaultAsync();
             var logoBase64 = config?.LogoBase64;
 
@@ -140,6 +157,15 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
         [HttpPost("garantia-pago")]
         public async Task<IActionResult> GenerarGarantia([FromBody] CompromisoPagoDto dto)
         {
+            dto.TelefonoPaciente = TelefonoVenezolanoHelper.Formatear(dto.TelefonoPaciente);
+            dto.TelefonoResponsable = !string.IsNullOrWhiteSpace(dto.TelefonoResponsable)
+                ? TelefonoVenezolanoHelper.Formatear(dto.TelefonoResponsable)
+                : dto.TelefonoPaciente;
+            if (!string.IsNullOrWhiteSpace(dto.TelefonoFiador))
+            {
+                dto.TelefonoFiador = TelefonoVenezolanoHelper.Formatear(dto.TelefonoFiador);
+            }
+
             var config = await _context.ConfiguracionGeneral.FirstOrDefaultAsync();
             var logoBase64 = config?.LogoBase64;
 
