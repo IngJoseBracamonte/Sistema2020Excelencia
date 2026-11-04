@@ -31,7 +31,7 @@ import { resolverDetallesInformeServicio, esEstudioTecnico, permiteRepeticionEnC
 import { TipoServicioEnum } from '../../../core/models/tipo-servicio.enum';
 import { TIPO_INGRESO, esTipoIngresoAcumulativo } from '../../../core/constants/tipo-ingreso.constants';
 import { ACCIONES_CIERRE, AccionCierreType } from '../../../core/constants/billing-action.constants';
-import { getDayFromDate, getDayName, formatHoraRango } from '../../../core/utils/date-time.util';
+import { getDayFromDate, getDayName, formatHoraRango, normalizarFechaHoraLocal } from '../../../core/utils/date-time.util';
 import { resolveItemPriceBs, resolveItemPriceUsd } from '../../../core/utils/currency.util';
 import { openBlobInNewTab } from '../../../core/utils/file-download.util';
 import { buildCompromisoDto } from '../../../core/utils/compromiso-pdf.util';
@@ -1017,13 +1017,12 @@ export class FacturacionComponent {
     }
 
     this.isLoading.set(true);
-    // Normalización robusta para evitar desfases de zona horaria o milisegundos
-    const d = new Date(slot.hora);
-    const horaNormalizada = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:00`;
+    // Extracción atómica de Fecha y Hora local sin desfase por huso horario del cliente (SRP & DRY)
+    const horaPautada = normalizarFechaHoraLocal(slot.hora);
 
     const payload = {
       medicoId: this.selectedMedicoId()!,
-      horaPautada: horaNormalizada,
+      horaPautada,
       comentario: (slot.comentario === 'Libre' || slot.comentario === 'Disponible') ? '' : slot.comentario
     };
 
@@ -1035,7 +1034,7 @@ export class FacturacionComponent {
           const horaFormateada = this.getHoraRango(slot.hora);
           console.log("DEBUG-TURNO: Reservado temporalmente:", horaFormateada);
           this.selectedSlot.set(horaFormateada);
-          this.horaCita.set(horaNormalizada);
+          this.horaCita.set(horaPautada);
           this.comentarioCita.set(slot.comentario === 'Disponible' ? '' : slot.comentario);
           this.showScheduleModal.set(false);
           this.isLoading.set(false);

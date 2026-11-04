@@ -347,5 +347,44 @@ namespace SistemaSatHospitalario.UnitTests.Application
             // El insumo sin stock debe haber sido excluido
             Assert.DoesNotContain(result, r => r.Codigo == "INS-002");
         }
+
+        [Fact]
+        public async Task Handle_Should_Return_Only_Emergencia_Stock_And_Not_Total_When_SedeId_Is_Emergencia()
+        {
+            // Arrange
+            var sedeEmergenciaId = Guid.NewGuid();
+            var sedeAlmacenPrincipalId = Guid.NewGuid();
+            var sedeHospitalizacionId = Guid.NewGuid();
+
+            var macrogoteros = new Insumo("CLE00060", "MACROGOTEROS", 0.28m, Core.Domain.Enums.UnidadMedidaEnum.UNIDAD, 0.28m);
+            // Stock distribuido: 10 en Emergencia, 150 en Almacén Principal, 42 en Hospitalización = Total 202
+            macrogoteros.StocksPorSede.Add(new StockSede(macrogoteros.Id, sedeEmergenciaId, 10m));
+            macrogoteros.StocksPorSede.Add(new StockSede(macrogoteros.Id, sedeAlmacenPrincipalId, 150m));
+            macrogoteros.StocksPorSede.Add(new StockSede(macrogoteros.Id, sedeHospitalizacionId, 42m));
+
+            var serviciosList = new List<ServicioClinico>().BuildMockDbSet();
+            var tasas = new List<TasaCambio> { new TasaCambio(36.5m) }.BuildMockDbSet();
+            var preciosConvenio = new List<PrecioServicioConvenio>().BuildMockDbSet();
+            var recetas = new List<ServicioInsumoReceta>().BuildMockDbSet();
+            var insumos = new List<Insumo> { macrogoteros }.BuildMockDbSet();
+
+            _mockContext.Setup(c => c.ServiciosClinicos).Returns(serviciosList.Object);
+            _mockContext.Setup(c => c.TasaCambio).Returns(tasas.Object);
+            _mockContext.Setup(c => c.PreciosServicioConvenio).Returns(preciosConvenio.Object);
+            _mockContext.Setup(c => c.ServiciosInsumoRecetas).Returns(recetas.Object);
+            _mockContext.Setup(c => c.Insumos).Returns(insumos.Object);
+
+            var handler = new GetUnifiedCatalogQueryHandler(_mockContext.Object, _mockLegacyRepository.Object, _mockLogger.Object);
+            var query = new GetUnifiedCatalogQuery { SedeId = sedeEmergenciaId, SoloConStock = true };
+
+            // Act
+            var result = await handler.Handle(query, CancellationToken.None);
+
+            // Assert
+            Assert.NotNull(result);
+            var item = Assert.Single(result, r => r.Codigo == "CLE00060");
+            Assert.Equal(10m, item.StockActual);
+            Assert.NotEqual(202m, item.StockActual);
+        }
     }
 }

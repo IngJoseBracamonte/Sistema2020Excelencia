@@ -182,6 +182,20 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             }
 
             await _context.CuentasServicios.AddAsync(nuevaCuenta, cancellationToken);
+
+            // Sincronización inmediata en CuentasPorCobrar si la cuenta nace con saldo (> 0.005 USD)
+            var totalInicial = nuevaCuenta.CalcularTotal();
+            if (_context.CuentasPorCobrar != null && totalInicial > 0.005m)
+            {
+                var arExistente = await _context.CuentasPorCobrar
+                    .FirstOrDefaultAsync(a => a.CuentaServicioId == nuevaCuenta.Id, cancellationToken);
+                if (arExistente == null)
+                {
+                    var nuevaAr = new CuentaPorCobrar(nuevaCuenta.Id, nuevaCuenta.PacienteId, totalInicial, 0m);
+                    _context.CuentasPorCobrar.Add(nuevaAr);
+                }
+            }
+
             await _context.SaveChangesAsync(cancellationToken);
 
             return nuevaCuenta.Id;

@@ -16,6 +16,16 @@ export interface CuentaAdministrativaDetailDto {
   incluidoEnTarifaBase: boolean;
   medicoResponsableId?: string;
   medicoId?: string;
+  areaClinicaId?: string;
+  areaOrigen?: string;
+}
+
+export interface CuentaAdministrativaPagoDto {
+  fecha: string;
+  metodo: string;
+  referencia: string;
+  montoBase: number;
+  montoCambiario: number;
 }
 
 export interface CuentaAdministrativaDto {
@@ -42,6 +52,7 @@ export interface CuentaAdministrativaDto {
   medicoId?: string;
   medicoNombre?: string;
   detalles: CuentaAdministrativaDetailDto[];
+  pagos?: CuentaAdministrativaPagoDto[];
   [key: string]: any;
 }
 

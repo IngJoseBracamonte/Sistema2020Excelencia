@@ -44,7 +44,7 @@
                     <input aria-label="StartDate()" type="date" [ngModel]="startDate()" (ngModelChange)="startDate.set($event); refresh()"
                         class="absolute inset-0 opacity-0 cursor-pointer z-10">
                     <div class="bg-transparent border-none p-0 text-[10px] font-black text-white uppercase cursor-pointer flex items-center gap-2">
-                        {{ startDate() | date:'dd/MM/yyyy' }}
+                        {{ startDate() ? (startDate() | date:'dd/MM/yyyy') : 'TODAS' }}
                         <lucide-icon [name]="icons.Calendar" class="w-3 h-3 text-rose-500 opacity-40"></lucide-icon>
                     </div>
                 </div>
@@ -54,10 +54,16 @@
                     <input aria-label="EndDate()" type="date" [ngModel]="endDate()" (ngModelChange)="endDate.set($event); refresh()"
                         class="absolute inset-0 opacity-0 cursor-pointer z-10">
                     <div class="bg-transparent border-none p-0 text-[10px] font-black text-white uppercase cursor-pointer flex items-center gap-2">
-                        {{ endDate() | date:'dd/MM/yyyy' }}
+                        {{ endDate() ? (endDate() | date:'dd/MM/yyyy') : 'TODAS' }}
                         <lucide-icon [name]="icons.Calendar" class="w-3 h-3 text-rose-500 opacity-40"></lucide-icon>
                     </div>
                 </div>
+                <button *ngIf="startDate() || endDate()" type="button" (click)="clearDates()"
+                    aria-label="Limpiar filtro de fechas"
+                    class="p-1.5 rounded-lg bg-white/5 hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 transition-colors"
+                    title="Ver todas las fechas">
+                    <lucide-icon [name]="icons.X" class="w-3.5 h-3.5"></lucide-icon>
+                </button>
             </div>
 
             <div class="hidden md:block w-px bg-white/5 my-2"></div>
@@ -91,6 +97,20 @@
                     class="w-4 h-4 animate-spin mx-auto"></lucide-icon>
             </button>
         </div>
+    </div>
+
+    <!-- Clasificación por Área Clínica (Sincronizada con Cierre de Cuenta) -->
+    <div class="flex flex-wrap items-center gap-2 px-1 animate-fade-in">
+        <button type="button" (click)="filterArea.set('Todas')"
+            [ngClass]="filterArea() === 'Todas' ? 'bg-rose-500 text-white border-rose-500 shadow-lg shadow-rose-500/20' : 'bg-white/[0.02] text-slate-400 border-white/10 hover:bg-white/5'"
+            class="px-4 py-2 rounded-xl border text-[9px] font-black uppercase tracking-widest transition-all">
+            Todas las Áreas ({{ receivables().length }})
+        </button>
+        <button type="button" *ngFor="let area of areasDisponibles()" (click)="filterArea.set(area)"
+            [ngClass]="filterArea() === area ? 'bg-rose-500 text-white border-rose-500 shadow-lg shadow-rose-500/20' : 'bg-white/[0.02] text-slate-400 border-white/10 hover:bg-white/5'"
+            class="px-4 py-2 rounded-xl border text-[9px] font-black uppercase tracking-widest transition-all">
+            {{ area }}
+        </button>
     </div>
 
     <!-- Alertas con Estilo Premium -->
@@ -155,7 +175,7 @@
                     </tr>
 
                     <!-- Empty State -->
-                    <tr *ngIf="!isLoading() && receivables().length === 0" class="bg-transparent">
+                    <tr *ngIf="!isLoading() && filteredReceivables().length === 0" class="bg-transparent">
                         <td colspan="7" class="px-6 py-16 text-center opacity-40">
                             <lucide-icon [name]="icons.Info" class="w-8 h-8 text-slate-500 mx-auto mb-4"></lucide-icon>
                             <p class="text-[9px] font-black uppercase tracking-[0.3em] text-slate-500">No hay registros
@@ -164,13 +184,16 @@
                     </tr>
 
                     <!-- Filas de Datos -->
-                    <ng-container *ngFor="let ar of receivables()">
+                    <ng-container *ngFor="let ar of filteredReceivables()">
                         <tr (keydown.enter)="toggleRow(ar.id)" tabindex="0" role="button" aria-label="Acción interactiva" (click)="toggleRow(ar.id)"
                             class="hover:bg-white/[0.04] transition-all group/row cursor-pointer border-l-2 border-transparent"
                             [ngClass]="{'bg-white/[0.03] border-rose-500': isExpanded(ar.id)}">
                             <td class="px-6 py-4">
-                                <div class="flex items-center gap-3">
+                                <div class="flex flex-col gap-1">
                                     <span class="text-[10px] font-black text-white uppercase tracking-tighter">{{ ar.fechaEmision | date:'dd/MM/yyyy' }}</span>
+                                    <span class="inline-flex w-fit px-2 py-0.5 rounded-md bg-indigo-500/10 border border-indigo-500/20 text-[8px] font-black text-indigo-400 uppercase tracking-widest">
+                                        {{ obtenerAreaCuenta(ar) }}
+                                    </span>
                                 </div>
                             </td>
                             <td class="px-6 py-4">
@@ -187,7 +210,7 @@
                                         title="Ver Expediente">
                                         <lucide-icon [name]="icons.Search" class="w-3 h-3"></lucide-icon>
                                     </a>
-                                    <a [routerLink]="['/admision/cierre-cuenta/' + (ar.tipoIngreso.toLowerCase().includes('emerg') ? 'emergencia' : 'hospitalaria')]" [queryParams]="{cedula: ar.pacienteCedula}"
+                                    <a [routerLink]="['/admision/cierre-cuenta/' + (ar.tipoIngreso.toLowerCase().includes('emerg') ? 'Emergencia' : 'Hospitalizacion')]" [queryParams]="{cedula: ar.pacienteCedula}"
                                         class="p-1.5 rounded-lg bg-indigo-500/10 text-indigo-400 opacity-0 group-hover/link:opacity-100 group-hover/link:bg-indigo-500/20 transition-all cursor-pointer"
                                         title="Ver en Cierre de Cuenta">
                                         <lucide-icon [name]="icons.FileText" class="w-3 h-3"></lucide-icon>
@@ -195,8 +218,14 @@
                                 </div>
                             </td>
                             <td class="px-6 py-4">
-                                <span class="text-[10px] font-black text-slate-500 uppercase tracking-tight">{{
-                                    ar.seguroNombre }}</span>
+                                <div class="flex flex-col gap-1">
+                                    <span class="text-[10px] font-black text-slate-500 uppercase tracking-tight">{{
+                                        ar.seguroNombre }}</span>
+                                    <span *ngIf="ar.estado === 'Parcial'"
+                                        class="inline-flex w-fit px-2 py-0.5 rounded-md bg-amber-500/10 border border-amber-500/20 text-[8px] font-black text-amber-400 uppercase tracking-widest">
+                                        Abono Parcial
+                                    </span>
+                                </div>
                             </td>
                             <td class="px-6 py-4 text-right">
                                 <span class="text-xs font-bold text-white/70 font-mono tracking-tighter opacity-80">$ {{
@@ -208,12 +237,12 @@
                             </td>
                             <td class="px-6 py-4 text-right">
                                 <span class="text-sm font-black font-mono tracking-tighter"
-                                    [ngClass]="ar.estado === 'Pendiente' ? 'text-rose-500' : 'text-slate-600'">$ {{
+                                    [ngClass]="(ar.estado === 'Pendiente' || ar.estado === 'Parcial') ? 'text-rose-500' : 'text-slate-600'">$ {{
                                     ar.saldoPendiente | number:'1.2-2' }}</span>
                             </td>
                             <td class="px-6 py-4 text-center">
                                 <div class="flex items-center justify-center gap-2">
-                                    <button *ngIf="ar.estado === 'Pendiente'"
+                                    <button *ngIf="ar.estado === 'Pendiente' || ar.estado === 'Parcial'"
                                         (click)="$event.stopPropagation(); abrirCobro(ar)"
                                         class="inline-flex items-center gap-2 px-6 py-2 bg-rose-500/10 hover:bg-rose-500 border border-rose-500/20 text-rose-500 hover:text-white rounded-xl text-[9px] font-black uppercase tracking-widest transition-all hover:scale-105 active:scale-95 group/btn shadow-lg shadow-rose-500/5">
                                         Liquidar
@@ -222,7 +251,7 @@
                                     </button>
 
                                     <!-- [V12.7] Compromiso de Pago para Particular o Conformidad para Seguro -->
-                                    <button *ngIf="ar.estado === 'Pendiente'"
+                                    <button *ngIf="ar.estado === 'Pendiente' || ar.estado === 'Parcial'"
                                         (click)="$event.stopPropagation(); openCompromiso(ar)"
                                         class="p-2 bg-indigo-500/10 hover:bg-indigo-500 border border-indigo-500/20 text-indigo-500 hover:text-white rounded-xl transition-all hover:scale-110 active:scale-95 group/shield"
                                         [title]="(ar.seguroNombre && ar.seguroNombre !== 'Particular') ? 'Gestionar Conformidad de Servicios' : 'Gestionar Compromiso de Pago'">
@@ -259,63 +288,101 @@
                             </td>
                         </tr>
 
-                        <!-- Accordion Detail: Historial de Pagos -->
+                        <!-- Accordion Detail: Desglose de Cobros por Área + Historial de Pagos -->
                         <tr *ngIf="isExpanded(ar.id)"
                             class="bg-[#0b1120]/50 border-x-2 border-rose-500/10 animate-fade-in">
-                            <td colspan="7" class="px-12 py-8">
-                                <div class="max-w-4xl">
-                                    <div class="flex items-center justify-between mb-6">
-                                        <h5
-                                            class="text-[10px] font-black text-slate-500 uppercase tracking-[0.3em] flex items-center gap-3">
-                                            <lucide-icon [name]="icons.DollarSign"
-                                                class="w-4 h-4 text-rose-500"></lucide-icon>
-                                            Historial de Abonos Registrados
-                                        </h5>
-                                        <span
-                                            class="text-[8px] font-black text-rose-500/50 uppercase tracking-widest italic">Auditoría
-                                            de Transacciones</span>
-                                    </div>
-
-                                    <div class="space-y-3">
-                                        <div *ngFor="let pago of (ar.pagos || [])"
-                                            class="flex items-center justify-between p-4 bg-white/[0.02] border border-white/5 rounded-2xl group/payment hover:bg-white/[0.04] transition-all">
-                                            <div class="flex items-center gap-6">
-                                                <div class="flex flex-col">
-                                                    <span
-                                                        class="text-[7px] font-black text-rose-500 uppercase tracking-widest mb-0.5">Fecha</span>
-                                                    <span class="text-[10px] font-black text-white uppercase">{{
-                                                        pago.fecha | date:'dd/MM/yyyy' }}</span>
-                                                </div>
-                                                <div class="h-8 w-px bg-white/5"></div>
-                                                <div class="flex flex-col">
-                                                    <span
-                                                        class="text-[7px] font-black text-slate-500 uppercase tracking-widest mb-0.5">Método</span>
-                                                    <span class="text-[10px] font-black text-white uppercase">{{
-                                                        pago.metodo }}</span>
-                                                </div>
-                                                <div class="h-8 w-px bg-white/5"></div>
-                                                <div class="flex flex-col">
-                                                    <span
-                                                        class="text-[7px] font-black text-slate-500 uppercase tracking-widest mb-0.5">Ref / Comentario</span>
-                                                    <span class="text-[10px] font-mono text-emerald-400 font-bold uppercase">{{
-                                                        pago.referencia || 'SIN REF' }}</span>
-                                                </div>
-                                            </div>
-                                            <div class="text-right">
-                                                <span
-                                                    class="text-[7px] font-black text-rose-500 uppercase tracking-widest mb-0.5 block">Monto
-                                                    Abonado</span>
-                                                <span class="text-sm font-black text-white font-mono tracking-tighter">$
-                                                    {{ pago.montoBase | number:'1.2-2' }}</span>
-                                            </div>
+                            <td colspan="7" class="px-6 sm:px-12 py-8">
+                                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                                    <!-- Columna 1: Desglose de Cobros Especificando Área de Origen -->
+                                    <div>
+                                        <div class="flex items-center justify-between mb-6">
+                                            <h5
+                                                class="text-[10px] font-black text-slate-500 uppercase tracking-[0.3em] flex items-center gap-3">
+                                                <lucide-icon [name]="icons.FileText"
+                                                    class="w-4 h-4 text-indigo-400"></lucide-icon>
+                                                Desglose de Cobros por Área
+                                            </h5>
+                                            <span
+                                                class="text-[8px] font-black text-indigo-400/60 uppercase tracking-widest italic">Trazabilidad por Área</span>
                                         </div>
 
-                                        <div *ngIf="!ar.pagos || ar.pagos.length === 0"
-                                            class="py-12 text-center border-2 border-dashed border-white/5 rounded-3xl opacity-40">
-                                            <lucide-icon [name]="icons.Info"
-                                                class="w-8 h-8 mx-auto mb-3 text-slate-600"></lucide-icon>
-                                            <p class="text-[9px] font-black text-slate-500 uppercase tracking-[0.2em]">
-                                                No se encontraron pagos registrados para esta cuenta</p>
+                                        <div class="space-y-2.5">
+                                            <div *ngFor="let c of (ar.conceptos || [])"
+                                                class="flex items-center justify-between p-3.5 bg-white/[0.02] border border-white/5 rounded-2xl hover:bg-white/[0.04] transition-all">
+                                                <div class="flex flex-col gap-1 pr-3">
+                                                    <span class="text-[10px] font-black text-white uppercase">{{ c.descripcion }}</span>
+                                                    <span class="inline-flex w-fit px-2 py-0.5 rounded-md bg-indigo-500/10 border border-indigo-500/20 text-[8px] font-black text-indigo-400 uppercase tracking-widest">
+                                                        Área: {{ c.areaOrigen || obtenerAreaCuenta(ar) }}
+                                                    </span>
+                                                </div>
+                                                <div class="text-right shrink-0">
+                                                    <span class="text-xs font-black text-white font-mono">$ {{ c.montoBase | number:'1.2-2' }}</span>
+                                                </div>
+                                            </div>
+
+                                            <div *ngIf="!ar.conceptos || ar.conceptos.length === 0"
+                                                class="py-8 text-center border-2 border-dashed border-white/5 rounded-3xl opacity-40">
+                                                <p class="text-[9px] font-black text-slate-500 uppercase tracking-[0.2em]">
+                                                    Sin cargos detallados</p>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Columna 2: Historial de Abonos Registrados -->
+                                    <div>
+                                        <div class="flex items-center justify-between mb-6">
+                                            <h5
+                                                class="text-[10px] font-black text-slate-500 uppercase tracking-[0.3em] flex items-center gap-3">
+                                                <lucide-icon [name]="icons.DollarSign"
+                                                    class="w-4 h-4 text-rose-500"></lucide-icon>
+                                                Historial de Abonos Registrados
+                                            </h5>
+                                            <span
+                                                class="text-[8px] font-black text-rose-500/50 uppercase tracking-widest italic">Auditoría
+                                                de Transacciones</span>
+                                        </div>
+
+                                        <div class="space-y-3">
+                                            <div *ngFor="let pago of (ar.pagos || [])"
+                                                class="flex items-center justify-between p-4 bg-white/[0.02] border border-white/5 rounded-2xl group/payment hover:bg-white/[0.04] transition-all">
+                                                <div class="flex items-center gap-6">
+                                                    <div class="flex flex-col">
+                                                        <span
+                                                            class="text-[7px] font-black text-rose-500 uppercase tracking-widest mb-0.5">Fecha</span>
+                                                        <span class="text-[10px] font-black text-white uppercase">{{
+                                                            pago.fecha | date:'dd/MM/yyyy' }}</span>
+                                                    </div>
+                                                    <div class="h-8 w-px bg-white/5"></div>
+                                                    <div class="flex flex-col">
+                                                        <span
+                                                            class="text-[7px] font-black text-slate-500 uppercase tracking-widest mb-0.5">Método</span>
+                                                        <span class="text-[10px] font-black text-white uppercase">{{
+                                                            pago.metodo }}</span>
+                                                    </div>
+                                                    <div class="h-8 w-px bg-white/5"></div>
+                                                    <div class="flex flex-col">
+                                                        <span
+                                                            class="text-[7px] font-black text-slate-500 uppercase tracking-widest mb-0.5">Ref / Comentario</span>
+                                                        <span class="text-[10px] font-mono text-emerald-400 font-bold uppercase">{{
+                                                            pago.referencia || 'SIN REF' }}</span>
+                                                    </div>
+                                                </div>
+                                                <div class="text-right">
+                                                    <span
+                                                        class="text-[7px] font-black text-rose-500 uppercase tracking-widest mb-0.5 block">Monto
+                                                        Abonado</span>
+                                                    <span class="text-sm font-black text-white font-mono tracking-tighter">$
+                                                        {{ pago.montoBase | number:'1.2-2' }}</span>
+                                                </div>
+                                            </div>
+
+                                            <div *ngIf="!ar.pagos || ar.pagos.length === 0"
+                                                class="py-12 text-center border-2 border-dashed border-white/5 rounded-3xl opacity-40">
+                                                <lucide-icon [name]="icons.Info"
+                                                    class="w-8 h-8 mx-auto mb-3 text-slate-600"></lucide-icon>
+                                                <p class="text-[9px] font-black text-slate-500 uppercase tracking-[0.2em]">
+                                                    No se encontraron pagos registrados para esta cuenta</p>
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
@@ -412,10 +479,33 @@
                         </div>
                     </div>
 
-                    <!-- Listado de Pagos Agregados -->
+                    <!-- Aviso de Sobrepaso cuando el carrito supera el saldo pendiente (> 0.005) -->
+                    <div *ngIf="overpaymentWarningMessage()"
+                        class="p-4 bg-amber-500/10 border border-amber-500/30 rounded-2xl text-amber-300 text-[10px] font-bold flex items-start gap-3 animate-fade-in">
+                        <lucide-icon [name]="icons.AlertCircle" class="w-5 h-5 text-amber-400 shrink-0 mt-0.5"></lucide-icon>
+                        <span>{{ overpaymentWarningMessage() }}</span>
+                    </div>
+
+                    <!-- Abonos Ya Procesados en BD (Misma lista que Cierre de Cuenta) -->
+                    <div *ngIf="(selectedAR()?.pagos?.length ?? 0) > 0" class="space-y-2">
+                        <h4 class="text-[9px] font-black text-emerald-400 uppercase tracking-[0.2em] ml-2">Abonos Ya Procesados en Cuenta</h4>
+                        <div class="space-y-2 max-h-36 overflow-y-auto custom-scrollbar pr-1">
+                            <div *ngFor="let prev of selectedAR()?.pagos"
+                                class="bg-emerald-500/5 border border-emerald-500/20 px-4 py-2.5 rounded-xl flex items-center justify-between text-xs">
+                                <div class="flex items-center gap-3">
+                                    <span class="text-[9px] font-black text-emerald-400 uppercase">{{ prev.fecha | date:'dd/MM/yyyy' }}</span>
+                                    <span class="text-[10px] font-black text-white uppercase">{{ prev.metodo }}</span>
+                                    <span class="text-[9px] font-mono text-slate-400">REF: {{ prev.referencia || 'S/R' }}</span>
+                                </div>
+                                <span class="text-xs font-black text-emerald-400 font-mono">$ {{ prev.montoBase | number:'1.2-2' }}</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Listado de Pagos Agregados (Carrito Borrador) -->
                     <div class="space-y-3">
                         <h4 class="text-[10px] font-black text-slate-500 uppercase tracking-[0.2em] ml-2">Pagos
-                            Consolidados</h4>
+                            en Borrador (Por Confirmar)</h4>
 
                         <div *ngIf="payments().length === 0"
                             class="p-12 border-2 border-dashed border-white/5 rounded-[2.5rem] flex flex-col items-center justify-center text-center opacity-40 group hover:opacity-100 transition-all">
@@ -569,7 +659,7 @@
                             data-testid="btn-confirmar-liquidacion"
                             [disabled]="isSettling() || payments().length === 0 || requiresChange() || (selectedAR()?.saldoPendiente ?? 0) <= 0.005 || selectedAR()?.estado === 'Cobrada'"
                             class="w-full py-4 rounded-2xl font-black text-[11px] uppercase tracking-[0.2em] shadow-xl transition-all duration-300 active:scale-95 disabled:opacity-50 flex flex-col gap-1 items-center justify-center group overflow-hidden relative"
-                            [ngClass]="(remainingBalanceUSD() > 0 || requiresChange() || (selectedAR()?.saldoPendiente ?? 0) <= 0.005) ? 'bg-slate-700/50 text-slate-400 cursor-not-allowed' : 'bg-rose-600 hover:bg-rose-500 text-white shadow-rose-600/30'">
+                            [ngClass]="(requiresChange() || payments().length === 0 || (selectedAR()?.saldoPendiente ?? 0) <= 0.005) ? 'bg-slate-700/50 text-slate-400 cursor-not-allowed' : 'bg-rose-600 hover:bg-rose-500 text-white shadow-rose-600/30'">
                             <div
                                 class="absolute inset-0 bg-white/10 opacity-0 group-hover:opacity-100 transition-opacity">
                             </div>
@@ -578,8 +668,7 @@
                                 <lucide-icon [name]="icons.Check"
                                     class="w-4 h-4 mr-2 group-hover:scale-125 transition-transform"></lucide-icon>
                                 <ng-container *ngIf="requiresChange()">APLICAR VUELTO REQUERIDO</ng-container>
-                                <ng-container *ngIf="!requiresChange()">{{ remainingBalanceUSD() > 0 ? 'COMPLETAR EL
-                                    SALDO' : 'CONFIRMAR LIQUIDACIÓN' }}</ng-container>
+                                <ng-container *ngIf="!requiresChange()">{{ remainingBalanceUSD() > 0.005 ? 'REGISTRAR ABONO PARCIAL' : 'CONFIRMAR LIQUIDACIÓN' }}</ng-container>
                             </span>
                             <span *ngIf="isSettling()" class="flex items-center z-10">
                                 <lucide-icon [name]="icons.RefreshCcw" class="w-4 h-4 mr-2 animate-spin"></lucide-icon>

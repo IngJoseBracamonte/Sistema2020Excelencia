@@ -44,3 +44,25 @@ export function formatHoraRango(hora: string | null | undefined, duracionMinutos
   const endStr = `${String(endH).padStart(2, '0')}:${String(endM).padStart(2, '0')}`;
   return `${timePart} - ${endStr}`;
 }
+
+/**
+ * Normaliza una fecha y hora al formato ISO local "YYYY-MM-DDTHH:mm:ss"
+ * garantizando cero desfase por zona horaria o UTC en navegadores.
+ */
+export function normalizarFechaHoraLocal(hora: string | Date | null | undefined): string {
+  if (!hora) return '';
+  if (typeof hora === 'string' && (hora.includes('T') || hora.includes(' '))) {
+    const separator = hora.includes('T') ? 'T' : ' ';
+    const [datePart, timeRaw] = hora.split(separator);
+    const timePart = timeRaw.substring(0, 5);
+    return `${datePart}T${timePart}:00`;
+  }
+  const d = typeof hora === 'string' ? new Date(hora) : hora;
+  if (Number.isNaN(d.getTime())) return '';
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const dia = String(d.getDate()).padStart(2, '0');
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  return `${y}-${m}-${dia}T${hh}:${mm}:00`;
+}

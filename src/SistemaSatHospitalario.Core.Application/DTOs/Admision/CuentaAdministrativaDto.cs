@@ -25,8 +25,9 @@ namespace SistemaSatHospitalario.Core.Application.DTOs.Admision
         public string? SubAreaClinica { get; set; }
         public Guid? MedicoId { get; set; }
         public string? MedicoNombre { get; set; }
-        
+
         public List<CuentaAdministrativaDetailDto> Detalles { get; set; } = new();
+        public List<PaymentHistoryDto> Pagos { get; set; } = new();
     }
 
     public class CuentaAdministrativaDetailDto
@@ -42,5 +43,7 @@ namespace SistemaSatHospitalario.Core.Application.DTOs.Admision
         public string? LegacyMappingId { get; set; }
         public bool IncluidoEnTarifaBase { get; set; }
         public Guid? MedicoResponsableId { get; set; }
+        public Guid? AreaClinicaId { get; set; }
+        public string? AreaOrigen { get; set; }
     }
 }

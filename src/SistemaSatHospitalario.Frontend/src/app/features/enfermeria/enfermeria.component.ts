@@ -647,8 +647,10 @@ export class EnfermeriaComponent implements OnInit {
   constructor() {
     effect(() => {
       const list = this.sedesOperativas();
-      if (list.length > 0) {
-        this.selectedSedeId.set(list[0].id);
+      if (list.length > 0 && !this.selectedSedeId()) {
+        const defaultId = list[0].id;
+        this.selectedSedeId.set(defaultId);
+        this.loadCatalogForSede(defaultId);
       }
     });
   }
@@ -699,10 +701,10 @@ export class EnfermeriaComponent implements OnInit {
       return nameNorm.includes(targetNorm) || targetNorm.includes(nameNorm) || codeNorm === targetNorm;
     });
 
-    if (match) {
-      this.selectedSedeId.set(match.id);
-    } else {
-      this.selectedSedeId.set(list[0].id);
+    const targetSedeId = match ? match.id : list[0].id;
+    if (this.selectedSedeId() !== targetSedeId) {
+      this.selectedSedeId.set(targetSedeId);
+      this.loadCatalogForSede(targetSedeId);
     }
   }
 
@@ -770,7 +772,10 @@ export class EnfermeriaComponent implements OnInit {
   }
 
   private loadCatalogAndConvenios(): void {
-    this.loadCatalogForSede(this.selectedSedeId());
+    const currentSede = this.selectedSedeId() || this.currentAreaSedeId();
+    if (currentSede) {
+      this.loadCatalogForSede(currentSede);
+    }
 
     this.http.get<Convenio[]>(`${environment.apiUrl}/api/Convenios`)
       .subscribe({
@@ -787,6 +792,12 @@ export class EnfermeriaComponent implements OnInit {
       next: (res) => {
         const activeSedes = res.filter(s => s.activo);
         this.sedes.set(activeSedes);
+        const list = this.sedesOperativas();
+        const initialSedeId = this.selectedSedeId() || (list.length > 0 ? list[0].id : null);
+        if (initialSedeId) {
+          this.selectedSedeId.set(initialSedeId);
+          this.loadCatalogForSede(initialSedeId);
+        }
       },
       error: (err) => console.error('[ENFERMERIA] Error loading sedes:', err)
     });
@@ -808,6 +819,10 @@ export class EnfermeriaComponent implements OnInit {
     this.esEgreso = false;
 
     this.autoSelectSedeForPatient(account);
+    const targetSede = this.selectedSedeId() || this.currentAreaSedeId();
+    if (targetSede) {
+      this.loadCatalogForSede(targetSede);
+    }
   }
 
   public loadTriageHistory(cuentaId: string): void {
@@ -991,7 +1006,8 @@ export class EnfermeriaComponent implements OnInit {
 
   public onToggleSoloConStock(val: boolean): void {
     this.soloConStock.set(val);
-    this.loadCatalogForSede(this.selectedSedeId(), val);
+    const targetSede = this.selectedSedeId() || this.currentAreaSedeId();
+    this.loadCatalogForSede(targetSede, val);
   }
 
   public reapplySearchFilter(): void {

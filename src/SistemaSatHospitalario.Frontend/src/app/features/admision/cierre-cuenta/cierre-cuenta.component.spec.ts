@@ -543,6 +543,40 @@ describe('CierreCuentaComponent', () => {
       component.nuevoPagoMontoMoneda.set(999.998); // deja 0.002 USD residual
       expect(component.restanteTrasNuevoPago()).toBe(0);
     });
+
+    it('debe mostrar avisoSobrepasoPago cuando los pagos del carrito superan el saldo pendiente en más de 0.005 USD', () => {
+      component.selectAccount({ ...mockAccounts[0], totalPagado: 400 }); // Restante = 600 USD
+      expect(component.avisoSobrepasoPago()).toBeNull();
+
+      component.nuevoPagoMetodo.set('Efectivo Dólar ($)');
+      component.nuevoPagoMontoMoneda.set(600.003); // Dentro de tolerancia <= 0.005
+      component.agregarPago();
+      expect(component.avisoSobrepasoPago()).toBeNull();
+
+      component.nuevoPagoMontoMoneda.set(100); // Total carrito = 700.003 > 600 + 0.005
+      component.agregarPago();
+      expect(component.avisoSobrepasoPago()).toContain('supera el saldo restante');
+    });
+
+    it('debe actualizar reactivamente el saldo y pagos previos cuando SignalrService emite ReceiveARUpdate', () => {
+      component.selectAccount({ ...mockAccounts[0], totalPagado: 0, saldoPendiente: 1000 });
+      const signalr = (component as any).signalrService;
+
+      signalr.incomingARUpdates.set({
+        arId: 'ar-1',
+        cuentaId: 'account-1',
+        montoTotal: 1000,
+        montoPagado: 450,
+        saldoPendiente: 550,
+        estado: 'Parcial'
+      });
+      fixture.detectChanges();
+
+      expect(component.selectedAccount()?.totalPagado).toBe(450);
+      expect(component.selectedAccount()?.saldoPendiente).toBe(550);
+      expect(component.totalAPagarPaciente()).toBe(550);
+      expect(component.actionMessage()).toContain('450.00');
+    });
   });
 });
 

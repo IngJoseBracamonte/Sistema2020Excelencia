@@ -20,6 +20,9 @@ namespace SistemaSatHospitalario.Core.Application.DTOs.Admision
         public string PacienteNombre { get; set; } = string.Empty;
         public string PacienteCedula { get; set; } = string.Empty;
         public string TipoIngreso { get; set; } = string.Empty;
+        public Guid? AreaClinicaId { get; set; }
+        public string? AreaClinicaNombre { get; set; }
+        public string? SubAreaClinica { get; set; }
         public string SeguroNombre { get; set; } = string.Empty;
         public decimal MontoTotal { get; set; }
         public decimal SaldoPendiente { get; set; }

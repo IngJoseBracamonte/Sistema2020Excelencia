@@ -147,10 +147,11 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 decimal stockInSede;
                 if (request.SedeId.HasValue && request.SedeId.Value != Guid.Empty)
                 {
-                    stockInSede = insumo.StocksPorSede
-                        .Where(s => s.SedeId == request.SedeId.Value)
-                        .Select(s => s.StockActual)
-                        .FirstOrDefault();
+                    stockInSede = insumo.StocksPorSede != null
+                        ? insumo.StocksPorSede
+                            .Where(s => s.SedeId == request.SedeId.Value)
+                            .Sum(s => s.StockActual)
+                        : 0m;
                 }
                 else
                 {

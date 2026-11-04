@@ -33,12 +33,15 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
             var query = _context.CuentasServicios
                 .Include(c => c.Detalles)
                     .ThenInclude(d => d.TipoServicioNav)
+                .Include(c => c.Detalles)
+                    .ThenInclude(d => d.AreaClinica)
                 .Include(c => c.Paciente)
                 .Include(c => c.Convenio)
                 .Include(c => c.AreaClinica)
                 .Include(c => c.Medico)
                 .Include(c => c.EstadoNav)
                 .Include(c => c.TipoIngresoNav)
+                .AsSplitQuery()
                 .AsNoTracking();
 
             if (!string.IsNullOrEmpty(request.SearchTerm))
@@ -82,11 +85,21 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     .OrderByDescending(r => r.FechaEmision)
                     .FirstOrDefaultAsync(cancellationToken);
 
-                var totalPagadoRecibos = await _context.RecibosFactura
+                var pagosPrevios = await _context.RecibosFactura
                     .AsNoTracking()
                     .Where(r => r.CuentaServicioId == c.Id && (r.EstadoFiscalNav == null || r.EstadoFiscalNav.Nombre != EstadoConstants.Anulada))
-                    .SelectMany(r => r.DetallesPago)
-                    .SumAsync(dp => (decimal?)dp.EquivalenteAbonadoBase, cancellationToken) ?? 0m;
+                    .SelectMany(r => r.DetallesPago.Select(dp => new PaymentHistoryDto
+                    {
+                        Fecha = r.FechaEmision,
+                        Metodo = dp.MetodoPagoNav != null ? dp.MetodoPagoNav.Nombre : "Pago",
+                        Referencia = dp.ReferenciaBancaria ?? string.Empty,
+                        MontoBase = dp.EquivalenteAbonadoBase,
+                        MontoCambiario = dp.MontoAbonadoMoneda
+                    }))
+                    .OrderByDescending(p => p.Fecha)
+                    .ToListAsync(cancellationToken);
+
+                var totalPagadoRecibos = pagosPrevios.Sum(p => p.MontoBase);
 
                 CuentaPorCobrar? arExistente = null;
                 if (_context.CuentasPorCobrar != null)
@@ -98,9 +111,14 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
 
                 var totalPagado = Math.Max(totalPagadoRecibos, arExistente?.MontoPagadoBase ?? 0m);
                 var totalCuenta = c.CalcularTotal();
-                var saldoPendiente = Math.Max(0m, totalCuenta - totalPagado);
+                var diffSaldo = totalCuenta - totalPagado;
+                var saldoPendiente = diffSaldo <= 0.005m ? 0m : Math.Max(0m, diffSaldo);
 
                 var estadoNombre = c.EstadoNav?.Nombre ?? EstadoCuentaConstants.ToLegacyString(c.EstadoId);
+                var tipoIngresoTexto = c.TipoIngresoNav?.Nombre ?? TipoIngresoConstants.ToLegacyString(c.TipoIngresoId);
+                var fallbackAreaCuenta = !string.IsNullOrWhiteSpace(c.AreaClinica?.Nombre)
+                    ? c.AreaClinica!.Nombre
+                    : (!string.IsNullOrWhiteSpace(c.SubAreaClinica) ? c.SubAreaClinica! : tipoIngresoTexto);
 
                 var dto = new CuentaAdministrativaDto
                 {
@@ -111,7 +129,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     FechaCarga = c.FechaCarga,
                     FechaCierre = c.FechaCierre,
                     Estado = estadoNombre,
-                    TipoIngreso = c.TipoIngresoNav?.Nombre ?? TipoIngresoConstants.ToLegacyString(c.TipoIngresoId),
+                    TipoIngreso = tipoIngresoTexto,
                     ConvenioId = c.ConvenioId,
                     SeguroNombre = c.Convenio?.Nombre ?? "PARTICULAR",
                     Total = totalCuenta,
@@ -124,6 +142,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     SubAreaClinica = c.SubAreaClinica,
                     MedicoId = c.MedicoId ?? c.Detalles.FirstOrDefault(d => d.MedicoResponsableId.HasValue)?.MedicoResponsableId,
                     MedicoNombre = c.Medico?.Nombre,
+                    Pagos = pagosPrevios,
                     Detalles = c.Detalles.Select(d => new CuentaAdministrativaDetailDto
                     {
                         Id = d.Id,
@@ -144,7 +163,11 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                         FechaCarga = d.FechaCarga,
                         LegacyMappingId = d.LegacyMappingId,
                         IncluidoEnTarifaBase = d.IncluidoEnTarifaBase,
-                        MedicoResponsableId = d.MedicoResponsableId
+                        MedicoResponsableId = d.MedicoResponsableId,
+                        AreaClinicaId = d.AreaClinicaId ?? c.AreaClinicaId,
+                        AreaOrigen = d.AreaClinica != null && !string.IsNullOrWhiteSpace(d.AreaClinica.Nombre)
+                            ? d.AreaClinica.Nombre
+                            : fallbackAreaCuenta
                     }).ToList()
                 };
 

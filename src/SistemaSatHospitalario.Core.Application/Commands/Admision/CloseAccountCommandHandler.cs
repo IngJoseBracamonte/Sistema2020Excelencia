@@ -29,6 +29,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
         public ILegacyErrorReportingService Logger => _logger;
         private readonly IOrdenExternaService _ordenExternaService;
         private readonly ICurrentUserService _currentUserService;
+        private readonly INotificationService? _notificationService;
 
         public CloseAccountCommandHandler(
             IApplicationDbContext context,
@@ -37,7 +38,8 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             IBillingRepository billingRepository,
             ILegacyErrorReportingService logger,
             IOrdenExternaService ordenExternaService,
-            ICurrentUserService currentUserService)
+            ICurrentUserService currentUserService,
+            INotificationService? notificationService = null)
         {
             _context = context;
             _legacyRepository = legacyRepository;
@@ -46,6 +48,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             _currentUserService = currentUserService;
             _logger = logger;
             _ordenExternaService = ordenExternaService;
+            _notificationService = notificationService;
         }
 
         public async Task<CloseAccountResult> Handle(CloseAccountCommand request, CancellationToken cancellationToken)
@@ -238,6 +241,29 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
 
             _context.RecibosFactura.Add(recibo);
             await _context.SaveChangesAsync(cancellationToken);
+
+            if (_notificationService != null && ar != null)
+            {
+                try
+                {
+                    await _notificationService.BroadcastARBalanceUpdateAsync(
+                        new ARBalanceUpdateNotificationDto(
+                            ar.Id,
+                            ar.CuentaServicioId,
+                            ar.MontoTotalBase,
+                            ar.MontoPagadoBase,
+                            ar.SaldoPendienteBase,
+                            ar.Estado,
+                            _currentUserService.UserId
+                        ),
+                        cancellationToken
+                    );
+                }
+                catch
+                {
+                    // Notificación en tiempo real protegida para no interrumpir la transacción de cierre
+                }
+            }
 
             if (itemsLab.Any())
             {
