@@ -21,6 +21,7 @@ import { ExpedienteService, ExpedienteFacturacionRow } from '../../../core/servi
 import { FacturacionService } from '../../../core/services/facturacion.service';
 import { TIPO_INGRESO } from '../../../core/constants/tipo-ingreso.constants';
 import { openBlobInNewTab } from '../../../core/utils/file-download.util';
+import { formatTelefonoVenezolano } from '../../../core/utils/compromiso-pdf.util';
 
 @Component({
   selector: 'app-expediente-facturacion',
@@ -92,13 +93,13 @@ export class ExpedienteFacturacionComponent implements OnInit {
       relacionResponsable: 'Titular',
       cedulaResponsable: row.pacienteCedula,
       direccionResponsable: 'No especificada',
-      telefonoResponsable: row.pacienteTelefono,
+      telefonoResponsable: formatTelefonoVenezolano(undefined, row.pacienteTelefono),
       conceptos: row.estudio,
       nombrePaciente: row.pacienteNombre,
       edadPaciente: this.calcularEdad(row.fechaNacimiento),
       cedulaPaciente: row.pacienteCedula,
       direccionPaciente: 'No especificada',
-      telefonoPaciente: row.pacienteTelefono,
+      telefonoPaciente: formatTelefonoVenezolano(undefined, row.pacienteTelefono),
       montoTotal: row.montoUSD,
       diasLiquidar: 21,
       cuotas: 1,

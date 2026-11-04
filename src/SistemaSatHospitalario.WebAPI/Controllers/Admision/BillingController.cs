@@ -24,10 +24,12 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
     public class BillingController : ControllerBase
     {
         private readonly IMediator _mediator;
- 
-        public BillingController(IMediator mediator)
+        private readonly IPdfService _pdfService;
+
+        public BillingController(IMediator mediator, IPdfService pdfService)
         {
             _mediator = mediator;
+            _pdfService = pdfService;
         }
 
         [HttpPost("CargarServicio")]
@@ -379,6 +381,24 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
                 Message = "Responsable de cuenta guardado exitosamente.",
                 Responsable = result
             });
+        }
+
+        [HttpGet("cuentas-administrativas/{cuentaId:guid}/corte-pdf")]
+        [Authorize(Roles = "Admin,Administrador,Supervisor,Asistente Particular,Asistente Seguro,Asistente de Seguros,Asistente Hospitalario,Asistente de Emergencia,Enfermera,Enfermero,Enfermeria,Cajero")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> DescargarCorteCuentaPdf(Guid cuentaId)
+        {
+            var data = await _mediator.Send(new GetCorteCuentaPdfQuery { CuentaId = cuentaId });
+            if (data == null)
+            {
+                return NotFound(new { Message = "La cuenta clínica solicitada no existe." });
+            }
+
+            var pdfBytes = _pdfService.GenerarCorteCuentaPdf(data);
+            var cedulaLimpia = string.IsNullOrWhiteSpace(data.PacienteCedula) ? "PACIENTE" : data.PacienteCedula.Trim();
+            var fileName = $"Corte_Cuenta_{cedulaLimpia}_{DateTime.Now:yyyyMMdd_HHmm}.pdf";
+            return File(pdfBytes, "application/pdf", fileName);
         }
     }
 

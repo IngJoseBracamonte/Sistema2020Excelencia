@@ -60,7 +60,31 @@ Al gestionar el Cierre de Cuenta y emitir un **Compromiso de Pago** (proceso de 
 
 ---
 
-## 4. Verificación y Resultados
-- **Unit Tests:** 99/99 pruebas unitarias aprobadas sin regresiones.
-- **Compilación Backend:** `dotnet build src/SistemaSatHospitalario.WebAPI/SistemaSatHospitalario.WebAPI.csproj -c Release` sin errores.
-- **Compilación Frontend:** `npm run build` sin errores en templates ni en tipado estricto de Angular 19+.
+## 4. Normalización y Formateo Estricto de Teléfonos Venezolanos (0414, 0416, 0424, 0412, etc.)
+
+### Problemática Detectada
+En los documentos legales emitidos (`Compromiso de Pago`, `Conformidad de Servicios` y `Garantía de Pago`), el campo "Edad / Teléfono Paciente" y "Teléfono del Responsable" mostraba números de 7 dígitos locales (ej: `3519889`) sin el código de operadora celular o de área (0414, 0416, 0424, 0412, 0273). Esto impedía identificar a qué operadora correspondía el contacto del deudor o garante.
+
+### Solución Arquitectónica
+1. **Frontend (`compromiso-pdf.util.ts` & `FacturacionComponent`):**
+   - Función unificada `formatTelefonoVenezolano(codigo, numero)` que normaliza números venezolanos:
+     - Si recibe 7 dígitos y código (ej. `0414`, `3519889`) -> produce `0414-3519889`.
+     - Si recibe 7 dígitos sin código -> antepone por defecto el prefijo canonical `0414` (`0414-3519889`).
+     - Si recibe 11 dígitos continuos (ej. `04143519889`) -> formatea como `0414-3519889`.
+     - Si recibe 10 dígitos sin el 0 inicial (ej. `4143519889`) -> formatea como `0414-3519889`.
+     - Si ya viene formateado con guión (`0416-3519889`) -> lo respeta íntegramente.
+   - En el **Modal de Compromiso de Pago** (`facturacion.component.html`), se añadió el Bloque 0: Selector de Código de Operador (`0414`, `0416`, `0424`, `0412`, `0426`, `0273`, etc.) junto al input del número local pre-cargado desde el paciente seleccionado. Permite a la cajera/administradora verificar o cambiar la operadora al instante y sincronizar el cambio con la ficha del paciente.
+
+2. **Backend (`TelefonoVenezolanoHelper.cs`, `PdfGenerationService.cs` & `SegurosController.cs`):**
+   - Helper centralizado `TelefonoVenezolanoHelper` en `SistemaSatHospitalario.Core.Application.Common.Helpers`.
+   - `PdfGenerationService.cs` formatea de forma defensiva `data.TelefonoPaciente`, `data.TelefonoResponsable` y `data.TelefonoFiador`.
+   - `SegurosController.cs` normaliza las entradas antes del procesamiento de auditoría y generación de archivos.
+   - `CreatePatientCommandHandler.cs` y `UpdatePatientCommand.cs` guardan el contacto con el formato `codigo-numero` para evitar truncamiento en la base de datos moderna `PacientesAdmision.TelefonoContact`.
+
+---
+
+## 5. Verificación y Resultados
+- **Unit Tests:** 12/12 pruebas unitarias de formateo de teléfonos venezolanos aprobadas (`TelefonoVenezolanoHelperTests.cs`).
+- **Compilación Backend:** `dotnet build src/SistemaSatHospitalario.WebAPI/SistemaSatHospitalario.WebAPI.csproj -c Release` (0 errores, 0 warnings).
+- **Tipado TypeScript:** `node node_modules/typescript/lib/tsc.js --noEmit` (0 errores en todo el proyecto).
+- **Compilación Frontend:** `npm run build` bundle de producción generado satisfactoriamente.

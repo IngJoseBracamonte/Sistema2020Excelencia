@@ -42,5 +42,22 @@ namespace SistemaSatHospitalario.Core.Application.Common.Interfaces
         /// <param name="logoBase64">Logo opcional en Base64.</param>
         /// <returns>Bytes del archivo PDF generado.</returns>
         byte[] GenerarConformidadServiciosPdf(CompromisoPagoDto data, string? logoBase64);
+
+        /// <summary>
+        /// Genera el documento de Corte de Cuenta Hospitalario (Estado de Cuenta Parcial) en formato PDF.
+        /// Conforme a la Regla 21, todos los montos visibles se proyectan estrictamente en Bolívares (Bs.).
+        /// </summary>
+        /// <param name="data">Datos consolidados del corte de cuenta, paciente y consumos.</param>
+        /// <returns>Bytes del archivo PDF generado.</returns>
+        byte[] GenerarCorteCuentaPdf(CorteCuentaPdfDto data);
+
+        /// <summary>
+        /// Genera el Reporte Administrativo de Cálculo de Honorarios Médicos en formato PDF.
+        /// Presenta la auditoría de servicios por profesional médico y totales acumulados.
+        /// </summary>
+        /// <param name="data">Datos consolidados del reporte de honorarios.</param>
+        /// <param name="logoBase64">Logo opcional en Base64.</param>
+        /// <returns>Bytes del archivo PDF generado.</returns>
+        byte[] GenerarReporteHonorariosMedicosPdf(ReporteHonorariosMedicosPdfDto data, string? logoBase64 = null);
     }
 }

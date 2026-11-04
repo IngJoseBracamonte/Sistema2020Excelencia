@@ -29,7 +29,7 @@ import { CatalogLookupService } from '../../../core/services/catalog-lookup.serv
 import { SignalrService } from '../../../core/services/signalr.service';
 import { extractErrorMessage } from '../../../core/utils/error-handler.util';
 import { openBlobInNewTab } from '../../../core/utils/file-download.util';
-import { buildCompromisoDto } from '../../../core/utils/compromiso-pdf.util';
+import { buildCompromisoDto, formatTelefonoVenezolano } from '../../../core/utils/compromiso-pdf.util';
 import { Subscription } from 'rxjs';
 
 @Component({
@@ -467,7 +467,7 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
     const nombreResp = tieneResponsable ? ar.responsableNombre!.trim() : ar.pacienteNombre;
     const cedulaResp = tieneResponsable ? (ar.responsableCedula?.trim() || 'S/C') : ar.pacienteCedula;
     const relacionResp = tieneResponsable ? (ar.responsableParentesco?.trim() || 'Familiar') : 'Titular';
-    const telResp = tieneResponsable ? (ar.responsableTelefono?.trim() || 'No especificado') : (ar.telefonoContact || 'No especificado');
+    const telResp = formatTelefonoVenezolano(undefined, tieneResponsable ? ar.responsableTelefono : ar.telefonoContact);
     const dirResp = tieneResponsable ? (ar.responsableDireccion?.trim() || 'No especificada') : 'No especificada';
 
     this.compromisoData = {
@@ -614,7 +614,7 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
         nombre: ar.pacienteNombre,
         cedula: ar.pacienteCedula,
         fechaNacimiento: ar.fechaNacimiento,
-        telefono: ar.telefonoContact
+        telefono: formatTelefonoVenezolano(undefined, ar.telefonoContact)
       },
       conceptosTexto: conceptosStr,
       montoTotal: ar.montoTotal,

@@ -3,6 +3,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using SistemaSatHospitalario.Core.Application.Common.Helpers;
 using SistemaSatHospitalario.Core.Domain.Entities.Legacy;
 using SistemaSatHospitalario.Core.Domain.Interfaces.Legacy;
 using SistemaSatHospitalario.Core.Application.Common.Interfaces;
@@ -64,11 +65,11 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             string mainPhone;
             if (!string.IsNullOrEmpty(request.Celular))
             {
-                mainPhone = request.CodigoCelular + request.Celular;
+                mainPhone = TelefonoVenezolanoHelper.Formatear(request.CodigoCelular, request.Celular);
             }
             else if (!string.IsNullOrEmpty(request.Telefono))
             {
-                mainPhone = request.CodigoTelefono + request.Telefono;
+                mainPhone = TelefonoVenezolanoHelper.Formatear(request.CodigoTelefono, request.Telefono);
             }
             else
             {

@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
+import { formatTelefonoVenezolano } from '../../core/utils/compromiso-pdf.util';
 import { LucideAngularModule, Shield, Download, Calendar, Search, RefreshCcw, ChevronRight, Check, AlertTriangle, X } from 'lucide-angular';
 
 @Component({
@@ -405,11 +406,12 @@ export class SegurosDashboardComponent implements OnInit {
       relacionResponsable: 'Titular',
       cedulaResponsable: paciente.pacienteCedula,
       direccionResponsable: 'No especificada',
-      telefonoResponsable: 'No especificado',
+      telefonoResponsable: formatTelefonoVenezolano(paciente.codigoCelular, paciente.telefonoContact || paciente.celular || paciente.telefono),
       conceptos: paciente.conceptos || 'Servicios Médicos Hospitalarios',
       nombrePaciente: paciente.pacienteNombre,
       edadPaciente: 0,
       cedulaPaciente: paciente.pacienteCedula,
+      telefonoPaciente: formatTelefonoVenezolano(paciente.codigoCelular, paciente.telefonoContact || paciente.celular || paciente.telefono),
       montoTotal: paciente.montoTotalBase,
       montoGarantia: 0,
       descripcionGarantia: '',
@@ -453,11 +455,12 @@ export class SegurosDashboardComponent implements OnInit {
       relacionResponsable: 'Titular',
       cedulaResponsable: first.pacienteCedula,
       direccionResponsable: 'No especificada',
-      telefonoResponsable: 'No especificado',
+      telefonoResponsable: formatTelefonoVenezolano(first.codigoCelular, first.telefonoContact || first.celular || first.telefono),
       conceptos: uniqueConceptos || 'Servicios Médicos Hospitalarios',
       nombrePaciente: first.pacienteNombre,
       edadPaciente: 0,
       cedulaPaciente: first.pacienteCedula,
+      telefonoPaciente: formatTelefonoVenezolano(first.codigoCelular, first.telefonoContact || first.celular || first.telefono),
       montoTotal: totalMonto,
       montoGarantia: 0,
       descripcionGarantia: '',

@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MedicoService, DoctorHonorariumSummaryDto } from '../../../core/services/medico.service';
 import { LucideAngularModule } from 'lucide-angular';
+import { openBlobInNewTab } from '../../../core/utils/file-download.util';
 
 @Component({
   selector: 'app-admin-honorariums',
@@ -22,12 +23,14 @@ import { LucideAngularModule } from 'lucide-angular';
                 </div>
             </div>
 
-            <!-- Filtros de Fecha Consolidados -->
+            <!-- Filtros de Fecha Consolidados y Acciones -->
             <div class="flex items-center bg-surface-card/40 backdrop-blur-xl border border-white/5 rounded-2xl p-1.5 gap-2 shadow-2xl">
                 <div class="flex items-center px-4 py-2 gap-4">
                     <div class="flex flex-col relative group">
                         <span class="text-[7px] font-black text-blue-500 uppercase tracking-widest mb-0.5">Desde</span>
-                        <input type="date" [(ngModel)]="startDate" (ngModelChange)="calcular()" class="absolute inset-0 opacity-0 cursor-pointer z-10">
+                        <input type="date" [(ngModel)]="startDate" (ngModelChange)="calcular()" 
+                               aria-label="Fecha de inicio para cálculo de honorarios"
+                               class="absolute inset-0 opacity-0 cursor-pointer z-10">
                         <div class="bg-transparent border-none p-0 text-[10px] font-black text-white uppercase cursor-pointer flex items-center gap-2">
                             {{ startDate() | date:'dd/MM/yyyy' }}
                             <lucide-icon name="calendar" class="w-3 h-3 text-blue-500 opacity-40"></lucide-icon>
@@ -36,7 +39,9 @@ import { LucideAngularModule } from 'lucide-angular';
                     <div class="w-px h-6 bg-white/10"></div>
                     <div class="flex flex-col relative group">
                         <span class="text-[7px] font-black text-blue-500 uppercase tracking-widest mb-0.5">Hasta</span>
-                        <input type="date" [(ngModel)]="endDate" (ngModelChange)="calcular()" class="absolute inset-0 opacity-0 cursor-pointer z-10">
+                        <input type="date" [(ngModel)]="endDate" (ngModelChange)="calcular()" 
+                               aria-label="Fecha de fin para cálculo de honorarios"
+                               class="absolute inset-0 opacity-0 cursor-pointer z-10">
                         <div class="bg-transparent border-none p-0 text-[10px] font-black text-white uppercase cursor-pointer flex items-center gap-2">
                             {{ endDate() | date:'dd/MM/yyyy' }}
                             <lucide-icon name="calendar" class="w-3 h-3 text-blue-500 opacity-40"></lucide-icon>
@@ -44,8 +49,16 @@ import { LucideAngularModule } from 'lucide-angular';
                     </div>
                 </div>
                 <button (click)="calcular()" [disabled]="isLoading()" 
+                    aria-label="Calcular Pagos"
                     class="bg-blue-600 hover:bg-blue-500 text-white px-6 py-3 rounded-xl font-black text-[10px] uppercase tracking-widest transition-all hover:scale-105 active:scale-95 shadow-lg shadow-blue-600/20">
                     {{ isLoading() ? 'Procesando...' : 'Calcular Pagos' }}
+                </button>
+                <button (click)="imprimirReporte()" [disabled]="isLoading() || isGeneratingPdf() || data().length === 0" 
+                    title="Emitir e Imprimir Reporte Administrativo de Honorarios Médicos en PDF"
+                    aria-label="Emitir e Imprimir Reporte de Honorarios"
+                    class="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:hover:scale-100 text-white px-5 py-3 rounded-xl font-black text-[10px] uppercase tracking-widest transition-all hover:scale-105 active:scale-95 shadow-lg shadow-emerald-600/20 flex items-center gap-2">
+                    <lucide-icon [name]="isGeneratingPdf() ? 'loader-2' : 'printer'" [class.animate-spin]="isGeneratingPdf()" class="w-4 h-4"></lucide-icon>
+                    <span>{{ isGeneratingPdf() ? 'Generando...' : 'Imprimir Reporte' }}</span>
                 </button>
             </div>
         </div>
@@ -89,6 +102,10 @@ import { LucideAngularModule } from 'lucide-angular';
                     <tbody class="divide-y divide-white/5">
                         <ng-container *ngFor="let row of data()">
                             <tr (click)="toggleExpand(row.medicoId)" 
+                                (keydown.enter)="toggleExpand(row.medicoId)"
+                                tabindex="0"
+                                role="button"
+                                [attr.aria-label]="'Ver detalle de honorarios de ' + row.medicoNombre"
                                 class="hover:bg-white/10 transition-all cursor-pointer" 
                                 [ngClass]="{'bg-white/10': expandedRow() === row.medicoId}">
                                 <td class="px-8 py-4">
@@ -98,7 +115,10 @@ import { LucideAngularModule } from 'lucide-angular';
                                         </div>
                                         <div>
                                             <div class="text-[11px] font-black text-white uppercase tracking-tight transition-colors leading-none mb-1">{{ row.medicoNombre }}</div>
-                                            <div class="text-[8px] font-mono text-slate-500 tracking-wider">ID: {{ row.medicoId.substring(0,8).toUpperCase() }}</div>
+                                            <div class="text-[8px] font-mono text-slate-500 tracking-wider">
+                                                ID: {{ row.medicoId.substring(0,8).toUpperCase() }}
+                                                <span *ngIf="row.especialidad" class="text-blue-400 font-semibold ml-2">• {{ row.especialidad }}</span>
+                                            </div>
                                         </div>
                                     </div>
                                 </td>
@@ -164,6 +184,7 @@ export class AdminHonorariumsComponent implements OnInit {
   public endDate = signal<string>(new Date().toLocaleDateString('sv-SE'));
   public data = signal<DoctorHonorariumSummaryDto[]>([]);
   public isLoading = signal<boolean>(false);
+  public isGeneratingPdf = signal<boolean>(false);
   public expandedRow = signal<string | null>(null);
 
   ngOnInit() {
@@ -180,6 +201,21 @@ export class AdminHonorariumsComponent implements OnInit {
       error: (err) => {
         console.error('Error al calcular honorarios:', err);
         this.isLoading.set(false);
+      }
+    });
+  }
+
+  imprimirReporte() {
+    if (this.isLoading() || this.isGeneratingPdf() || this.data().length === 0) return;
+    this.isGeneratingPdf.set(true);
+    this.medicoService.descargarReporteHonorariosPdf(this.startDate(), this.endDate()).subscribe({
+      next: (blob) => {
+        openBlobInNewTab(blob);
+        this.isGeneratingPdf.set(false);
+      },
+      error: (err) => {
+        console.error('Error al emitir reporte de honorarios en PDF:', err);
+        this.isGeneratingPdf.set(false);
       }
     });
   }

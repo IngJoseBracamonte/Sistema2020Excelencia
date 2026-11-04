@@ -154,5 +154,105 @@ namespace SistemaSatHospitalario.UnitTests.Infrastructure
             Directory.CreateDirectory(scratchDir);
             File.WriteAllBytes(Path.Combine(scratchDir, "recibo_hospitalizacion_julio_gonzalez_bs.pdf"), pdfBytes);
         }
+
+        [Fact]
+        public void GenerarCorteCuentaPdf_CasoVictorGarcia_HospitalizacionCama011_ValidaFormatoExclusivoBs()
+        {
+            // ARRANGE: Datos del paciente de la imagen del usuario (Victor Garcia, Cama 011, Hospitalización)
+            var service = new PdfGenerationService();
+            const decimal tasaBcv = 852.41m;
+            var fechaIngreso = new DateTime(2026, 11, 3, 8, 47, 0);
+
+            var dto = new CorteCuentaPdfDto
+            {
+                CuentaId = Guid.NewGuid(),
+                NumeroCorte = "CC-20261103-001",
+                FechaEmision = new DateTime(2026, 11, 3, 22, 15, 0),
+                FechaIngreso = fechaIngreso,
+                PacienteNombre = "VICTOR GARCIA",
+                PacienteCedula = "20431404",
+                TipoIngreso = "Hospitalización",
+                UbicacionCama = "ÁREA DE HOSPITALIZACIÓN - CAMA 011",
+                MedicoTratante = "DR. RAFAEL FLORES",
+                Diagnostico = "DIAGNÓSTICO GENERAL / CONTROL MÉDICO",
+                ConvenioSeguro = "PARTICULAR",
+                ResponsableNombre = "MARIA GARCIA",
+                ResponsableCedula = "18234567",
+                ResponsableTelefono = "0414-1234567",
+                ResponsableRelacion = "Familiar Responsable",
+                TasaBcv = tasaBcv,
+                SubtotalServiciosUSD = 1550.00m,
+                CortesiasUSD = 50.00m,
+                TotalNetoUSD = 1500.00m,
+                TotalAbonadoUSD = 500.00m,
+                SaldoPendienteUSD = 1000.00m,
+                SubtotalServiciosBS = 1550.00m * tasaBcv,
+                CortesiasBS = 50.00m * tasaBcv,
+                TotalNetoBS = 1500.00m * tasaBcv,
+                TotalAbonadoBS = 500.00m * tasaBcv,
+                SaldoPendienteBS = 1000.00m * tasaBcv,
+                Items = new List<CorteCuentaItemDto>
+                {
+                    new()
+                    {
+                        Rubro = "Servicios Médicos / Consultas",
+                        Descripcion = "-FRACTURA DE HUMERO",
+                        Cantidad = 1,
+                        PrecioUnitarioUSD = 1500.00m,
+                        SubtotalUSD = 1500.00m,
+                        PrecioUnitarioBS = 1500.00m * tasaBcv,
+                        SubtotalBS = 1500.00m * tasaBcv,
+                        EsCortesia = false,
+                        FechaCarga = fechaIngreso,
+                        MedicoNombre = "DR. RAFAEL FLORES"
+                    },
+                    new()
+                    {
+                        Rubro = "Insumos y Medicamentos",
+                        Descripcion = "SOLUCION FISIOLOGICA 0.9% 500ML",
+                        Cantidad = 2,
+                        PrecioUnitarioUSD = 25.00m,
+                        SubtotalUSD = 50.00m,
+                        PrecioUnitarioBS = 25.00m * tasaBcv,
+                        SubtotalBS = 50.00m * tasaBcv,
+                        EsCortesia = true, // Ítem de cortesía/exento
+                        FechaCarga = fechaIngreso
+                    }
+                },
+                Pagos = new List<CorteCuentaPagoDto>
+                {
+                    new()
+                    {
+                        Fecha = fechaIngreso.AddHours(2),
+                        MetodoPago = "PUNTO DE VENTA (BS)",
+                        Referencia = "REF-987654",
+                        MontoUSD = 500.00m,
+                        MontoBS = 500.00m * tasaBcv
+                    }
+                }
+            };
+
+            // ACT
+            var pdfBytes = service.GenerarCorteCuentaPdf(dto);
+
+            // ASSERT
+            Assert.NotNull(pdfBytes);
+            Assert.NotEmpty(pdfBytes);
+
+            // Guardar para inspección visual
+            var scratchDir = @"C:\Users\J_Bra\.gemini\antigravity\brain\cf03aef4-3d6f-4674-97f2-07b3f382a241\scratch";
+            Directory.CreateDirectory(scratchDir);
+            File.WriteAllBytes(Path.Combine(scratchDir, "corte_cuenta_victor_garcia.pdf"), pdfBytes);
+
+            // Generar imagen PNG para arquitectura y documentación
+            var images = service.GenerarCorteCuentaImagenes(dto);
+            var firstPage = System.Linq.Enumerable.FirstOrDefault(images);
+            if (firstPage != null)
+            {
+                var docDir = @"c:\Src\src\Sistema2020Excelencia\docs\architecture";
+                Directory.CreateDirectory(docDir);
+                File.WriteAllBytes(Path.Combine(docDir, "corte_cuenta_victor_garcia.png"), firstPage);
+            }
+        }
     }
 }

@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using SistemaSatHospitalario.Core.Application.Common.Helpers;
 using SistemaSatHospitalario.Core.Application.DTOs.Admision;
 using SistemaSatHospitalario.Core.Domain.Interfaces.Legacy;
 using SistemaSatHospitalario.Core.Application.Common.Interfaces;
@@ -101,9 +102,9 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                         Correo = p.Correo ?? "",
                         TipoCorreo = p.TipoCorreo ?? "",
                         Celular = p.Celular ?? "",
-                        CodigoCelular = p.CodigoCelular ?? "",
+                        CodigoCelular = !string.IsNullOrWhiteSpace(p.CodigoCelular) ? p.CodigoCelular : "0414",
                         Telefono = p.Telefono ?? "",
-                        CodigoTelefono = p.CodigoTelefono ?? "",
+                        CodigoTelefono = !string.IsNullOrWhiteSpace(p.CodigoTelefono) ? p.CodigoTelefono : "0273",
                         FechaNacimiento = p.Fecha ?? "",
                         Direccion = p.Direccion ?? "",
                         Source = "Legacy",
@@ -156,6 +157,16 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                         continue;
                     }
 
+                    var telFormateado = TelefonoVenezolanoHelper.Formatear(np.TelefonoContact);
+                    var codCel = "0414";
+                    var numCel = np.TelefonoContact ?? "";
+                    if (telFormateado.Contains('-'))
+                    {
+                        var parts = telFormateado.Split('-');
+                        codCel = parts[0];
+                        numCel = parts[1];
+                    }
+
                     results.Add(new PatientDto
                     {
                         Id = np.Id,
@@ -166,10 +177,10 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                         Sexo = "ND",
                         Correo = "",
                         TipoCorreo = "",
-                        Celular = np.TelefonoContact ?? "",
-                        CodigoCelular = "",
-                        Telefono = np.TelefonoContact ?? "",
-                        CodigoTelefono = "",
+                        Celular = numCel,
+                        CodigoCelular = codCel,
+                        Telefono = numCel,
+                        CodigoTelefono = "0273",
                         FechaNacimiento = np.FechaNacimiento?.ToString("yyyy-MM-dd") ?? "",
                         Direccion = np.Direccion ?? "",
                         Source = "Nativo",

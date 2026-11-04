@@ -1156,6 +1156,12 @@
                                 $ {{ totalAPagarPaciente() | number:'1.2-2' }}
                             </span>
                         </div>
+                        <button (click)="imprimirCorteCuenta()" type="button" [disabled]="isGeneratingCorte()"
+                            class="w-full mt-2.5 py-1.5 px-3 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 hover:border-sky-500/50 text-sky-300 hover:text-white text-[9px] font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 disabled:opacity-50"
+                            title="Descargar e Imprimir Estado de Cuenta Parcial en PDF">
+                            <lucide-icon [name]="icons.FileText" class="w-3.5 h-3.5"></lucide-icon>
+                            <span>{{ isGeneratingCorte() ? 'Generando PDF...' : 'Imprimir Corte de Cuenta' }}</span>
+                        </button>
                     </div>
 
                     <!-- Widget de Responsable / Garante de Ingreso -->
@@ -1244,6 +1250,12 @@
                             class="px-3 py-1 bg-white/5 border border-white/10 rounded-full text-[9px] font-black text-slate-400 uppercase tracking-wider">
                             {{ selectedAccount()?.detalles?.length || 0 }} Items
                         </span>
+                        <button (click)="imprimirCorteCuenta()" type="button" [disabled]="isGeneratingCorte()"
+                            class="flex items-center space-x-1.5 px-3 py-1 bg-sky-500/10 hover:bg-sky-500/20 border border-sky-500/20 hover:border-sky-500/40 rounded-full text-[9px] font-black text-sky-400 hover:text-sky-300 uppercase tracking-wider transition-all disabled:opacity-50"
+                            title="Generar e imprimir Corte de Cuenta / Estado de Cuenta Parcial">
+                            <lucide-icon [name]="icons.FileText" class="w-3.5 h-3.5"></lucide-icon>
+                            <span>{{ isGeneratingCorte() ? 'Generando PDF...' : 'Corte de Cuenta' }}</span>
+                        </button>
                         <button (click)="mostrarDetalleItems.set(!mostrarDetalleItems())" type="button"
                             class="flex items-center space-x-1.5 px-3 py-1 bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/20 hover:border-indigo-500/30 rounded-full text-[9px] font-black text-indigo-400 uppercase tracking-wider transition-all">
                             <span>{{ mostrarDetalleItems() ? 'Ocultar Detalle' : 'Ver Detallado' }}</span>
