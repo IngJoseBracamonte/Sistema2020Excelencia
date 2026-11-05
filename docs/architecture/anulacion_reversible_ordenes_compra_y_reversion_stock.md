@@ -54,7 +54,24 @@ sequenceDiagram
 - **Anti-duplicidad Inteligente (`InventoryController.RecordPurchase`)**:
   - Permite volver a registrar el mismo `NumeroFactura` si el registro anterior fue anulado (`!o.Anulada && o.Estado != "Anulada"`).
 
+### 3.3. Modificación de Proveedor con Registro de Auditoría Inmutable
+- **Requerimiento Operativo**: Ante el error humano común de seleccionar un proveedor equivocado (ej: asignar una factura de insumos a un proveedor distinto), se provee una alternativa directa y no destructiva frente a la anulación total.
+- **Entidad de Dominio (`OrdenCompraInventario.ModificarProveedor`)**:
+  - Valida que la orden no esté anulada (`Anulada == false`).
+  - Asigna `ProveedorId = nuevoProveedor.Id`, `Proveedor = nuevoProveedor` y actualiza la relación en BD.
+  - Genera automáticamente una traza de auditoría inmutable en `Observaciones`:
+    `"[AUDITORÍA dd/MM/yyyy HH:mm UTC] Proveedor modificado de '{anterior}' a '{nuevo}' por {usuario}. Motivo: {motivo}"`.
+- **Command CQRS & Endpoint API**:
+  - `ModificarProveedorOrdenCompraCommand(Guid OrdenCompraId, Guid NuevoProveedorId, string? Motivo)` manejado en `ModificarProveedorOrdenCompraCommandHandler`.
+  - Expuesto vía `PUT /api/CuentasPorPagar/ordenes/{id}/proveedor` con DTO `ModificarProveedorOrdenCompraRequest`.
+- **Experiencia de Usuario (UI/UX)**:
+  - Presente en las tablas de `/inventario/compras` y `/inventario/cuentas-por-pagar` mediante el botón `[Cambiar Prov.]` (color celeste/sky con icono `Building2`).
+  - Al abrir el modal, muestra los datos de la factura, el proveedor actual, un dropdown DB-Driven de proveedores activos y un campo obligatorio de motivo de auditoría.
+  - La fila de la tabla renderiza una nota contextual bajo el nombre del proveedor con el icono de información (`Info`) y el texto de auditoría, visible con tooltip y truncado elegante.
+
 ## 4. Security & Reliability Analysis
 - **Guardia de Integridad de Stock**: `AnularOrdenCompraCommandHandler` verifica que el stock actual en la Sede Principal sea suficiente para reversar las unidades ingresadas en la factura. Si el lote ya fue consumido o despachado a otra sub-sede, bloquea la anulación con un mensaje descriptivo dentro del modal.
+- **Auditoría Permanente**: Tanto la anulación/restauración como la modificación de proveedor preservan la identidad del operador y la marca de tiempo, previniendo alteraciones no trazables.
 - **Migración DDL Auto-Curativa**: `SystemDbInitializer` e `InventoryController.EnsureMontoDescuentoColumnAsync` verifican e inyectan en caliente las nuevas columnas en MySQL sin requerir recreación de contenedores.
+
 

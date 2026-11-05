@@ -54,4 +54,8 @@ export class CuentasPorPagarService {
   restaurarOrden(id: string): Observable<OrdenCompraInventario> {
     return this.http.post<OrdenCompraInventario>(`${this.baseUrl}/ordenes/${id}/restaurar`, {});
   }
+
+  modificarProveedor(id: string, nuevoProveedorId: string, motivo?: string): Observable<any> {
+    return this.http.put(`${this.baseUrl}/ordenes/${id}/proveedor`, { nuevoProveedorId, motivo });
+  }
 }

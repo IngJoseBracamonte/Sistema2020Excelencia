@@ -20,3 +20,4 @@ Se identificó y resolvió el problema donde stubs generados automáticamente en
 4. **Pruebas Unitarias (TDD)**:
    - Se crearon pruebas unitarias en `tests/SistemaSatHospitalario.UnitTests/CatalogItemExclusionTests.cs` (3/3 superadas).
    - Terna de verificación obligatoria ejecutada con 0 errores y 0 advertencias.
+

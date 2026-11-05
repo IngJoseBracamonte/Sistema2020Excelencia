@@ -112,6 +112,35 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Inventario
             }
         }
 
+        [HttpPut("ordenes/{id:guid}/proveedor")]
+        public async Task<IActionResult> ModificarProveedor(
+            Guid id,
+            [FromBody] ModificarProveedorOrdenCompraRequest request)
+        {
+            try
+            {
+                var command = new ModificarProveedorOrdenCompraCommand
+                {
+                    OrdenCompraId = id,
+                    NuevoProveedorId = request.NuevoProveedorId,
+                    Motivo = request.Motivo,
+                    UsuarioNombre = User?.Identity?.Name ?? "Administrador"
+                };
+
+                var result = await _mediator.Send(command);
+                if (!result) return NotFound(new { message = "Orden de compra no encontrada." });
+                return Ok(new { success = true });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+            catch (DbUpdateException ex)
+            {
+                return StatusCode(500, new { message = ex.InnerException?.Message ?? ex.Message });
+            }
+        }
+
         [HttpPost("registrar-pago")]
         public async Task<ActionResult<PagoProveedorDto>> RegistrarPago([FromBody] RegistrarPagoProveedorRequest request)
         {

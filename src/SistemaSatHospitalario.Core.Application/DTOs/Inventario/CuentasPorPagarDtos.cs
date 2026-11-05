@@ -64,4 +64,10 @@ namespace SistemaSatHospitalario.Core.Application.DTOs.Inventario
     {
         public string? Motivo { get; set; }
     }
+
+    public class ModificarProveedorOrdenCompraRequest
+    {
+        public Guid NuevoProveedorId { get; set; }
+        public string? Motivo { get; set; }
+    }
 }
