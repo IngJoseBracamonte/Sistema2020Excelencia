@@ -37,4 +37,21 @@ export class CuentasPorPagarService {
 
     return this.http.get<PagoProveedor[]>(`${this.baseUrl}/historial-pagos`, { params });
   }
+
+  getOrdenesAnuladas(busqueda?: string, fechaDesde?: string, fechaHasta?: string): Observable<OrdenCompraInventario[]> {
+    let params = new HttpParams();
+    if (busqueda) params = params.set('busqueda', busqueda);
+    if (fechaDesde) params = params.set('fechaDesde', fechaDesde);
+    if (fechaHasta) params = params.set('fechaHasta', fechaHasta);
+
+    return this.http.get<OrdenCompraInventario[]>(`${this.baseUrl}/ordenes-anuladas`, { params });
+  }
+
+  anularOrden(id: string, motivo: string): Observable<OrdenCompraInventario> {
+    return this.http.post<OrdenCompraInventario>(`${this.baseUrl}/ordenes/${id}/anular`, { motivo });
+  }
+
+  restaurarOrden(id: string): Observable<OrdenCompraInventario> {
+    return this.http.post<OrdenCompraInventario>(`${this.baseUrl}/ordenes/${id}/restaurar`, {});
+  }
 }

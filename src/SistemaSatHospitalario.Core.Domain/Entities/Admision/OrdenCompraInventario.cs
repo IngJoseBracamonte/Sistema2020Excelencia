@@ -25,6 +25,13 @@ public class OrdenCompraInventario
     public decimal MontoIvaRetenidoUSD { get; private set; }
     public decimal MontoTotalFacturaUSD { get; private set; }
 
+    // Auditoría de Anulación Reversible (Soft Delete)
+    public bool Anulada { get; private set; }
+    public DateTime? FechaAnulacion { get; private set; }
+    public Guid? UsuarioAnulacionId { get; private set; }
+    public string? MotivoAnulacion { get; private set; }
+    public string? EstadoPrevioAnulacion { get; private set; }
+
     private readonly List<PagoProveedor> _pagos = [];
     public virtual IReadOnlyCollection<PagoProveedor> Pagos => _pagos.AsReadOnly();
 
@@ -125,6 +132,9 @@ public class OrdenCompraInventario
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(tasaCambio);
         ArgumentException.ThrowIfNullOrWhiteSpace(metodoPago);
 
+        if (Anulada || Estado == "Anulada")
+            throw new InvalidOperationException("No se puede registrar pagos sobre una orden de compra anulada.");
+
         if (Estado == "Pagado" || SaldoPendienteUSD <= 0m)
             throw new InvalidOperationException("La orden de compra ya se encuentra totalmente pagada.");
 
@@ -149,6 +159,34 @@ public class OrdenCompraInventario
         }
 
         return pago;
+    }
+
+    public void Anular(Guid? usuarioId, string motivo)
+    {
+        if (Anulada)
+            throw new InvalidOperationException("La orden de compra ya se encuentra anulada.");
+
+        EstadoPrevioAnulacion = Estado;
+        Anulada = true;
+        Estado = "Anulada";
+        FechaAnulacion = DateTime.UtcNow;
+        UsuarioAnulacionId = usuarioId;
+        MotivoAnulacion = string.IsNullOrWhiteSpace(motivo) ? "Anulación administrativa" : motivo.Trim();
+    }
+
+    public void Restaurar(Guid? usuarioId = null)
+    {
+        if (!Anulada && Estado != "Anulada")
+            throw new InvalidOperationException("La orden de compra no se encuentra anulada.");
+
+        Anulada = false;
+        Estado = !string.IsNullOrWhiteSpace(EstadoPrevioAnulacion)
+            ? EstadoPrevioAnulacion
+            : (SaldoPendienteUSD <= 0.005m ? "Pagado" : "PorPagar");
+        FechaAnulacion = null;
+        UsuarioAnulacionId = null;
+        MotivoAnulacion = null;
+        EstadoPrevioAnulacion = null;
     }
 }
 

@@ -1868,11 +1868,18 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Contexts
                     .OnDelete(DeleteBehavior.Restrict);
 
                 entity.Property(m => m.UsuarioIdentityId).HasColumnType("char(36)");
+                entity.Property(m => m.OrdenCompraId).HasColumnType("char(36)").IsRequired(false);
+
+                entity.HasOne(m => m.OrdenCompra)
+                    .WithMany()
+                    .HasForeignKey(m => m.OrdenCompraId)
+                    .OnDelete(DeleteBehavior.SetNull);
 
                 entity.HasIndex(m => m.InsumoId);
                 entity.HasIndex(m => m.SedeId);
                 entity.HasIndex(m => m.UnidadMedidaOriginalId);
                 entity.HasIndex(m => m.UsuarioIdentityId);
+                entity.HasIndex(m => m.OrdenCompraId);
                 entity.HasIndex(m => m.TipoMovimiento);
                 entity.HasIndex(m => m.Fecha);
                 entity.HasIndex(m => new { m.InsumoId, m.SedeId, m.Fecha });
@@ -2521,6 +2528,11 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Contexts
                 entity.Property(o => o.Estado).IsRequired().HasMaxLength(50);
                 entity.Property(o => o.Observaciones).HasMaxLength(1000);
                 entity.Property(o => o.TasaCambio).IsRequired().HasPrecision(18, 4).HasDefaultValue(1m);
+                entity.Property(o => o.Anulada).IsRequired().HasDefaultValue(false);
+                entity.Property(o => o.FechaAnulacion).IsRequired(false);
+                entity.Property(o => o.UsuarioAnulacionId).HasColumnType("char(36)").IsRequired(false);
+                entity.Property(o => o.MotivoAnulacion).HasMaxLength(500).IsRequired(false);
+                entity.Property(o => o.EstadoPrevioAnulacion).HasMaxLength(50).IsRequired(false);
 
                 entity.Ignore(o => o.TotalAbonadoUSD);
                 entity.Ignore(o => o.SaldoPendienteUSD);

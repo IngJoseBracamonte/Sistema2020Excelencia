@@ -133,6 +133,13 @@ export class ComprasComponent implements OnInit {
   public showPaymentModal = signal<boolean>(false);
   public selectedOrden = signal<OrdenCompraInventario | null>(null);
 
+  // Modal de Anulación (Soft Delete - Borrar)
+  public showAnularOrdenModal = signal<boolean>(false);
+  public ordenParaAnular = signal<OrdenCompraInventario | null>(null);
+  public motivoAnulacionInput = signal<string>('');
+  public isAnulandoOrden = signal<boolean>(false);
+  public anularOrdenErrorMessage = signal<string | null>(null);
+
   // Mensajes de Alerta
   public successMessage = signal<string | null>(null);
   public errorMessage = signal<string | null>(null);
@@ -1020,6 +1027,45 @@ export class ComprasComponent implements OnInit {
 
   onPagoRegistrado() {
     this.cargarOrdenes();
+  }
+
+  openAnularOrdenModal(orden: OrdenCompraInventario) {
+    this.ordenParaAnular.set(orden);
+    this.motivoAnulacionInput.set('');
+    this.anularOrdenErrorMessage.set(null);
+    this.showAnularOrdenModal.set(true);
+  }
+
+  closeAnularOrdenModal() {
+    this.showAnularOrdenModal.set(false);
+    this.ordenParaAnular.set(null);
+    this.motivoAnulacionInput.set('');
+    this.anularOrdenErrorMessage.set(null);
+  }
+
+  confirmarAnularOrden() {
+    const orden = this.ordenParaAnular();
+    if (!orden) return;
+
+    this.isAnulandoOrden.set(true);
+    this.anularOrdenErrorMessage.set(null);
+    const motivo = this.motivoAnulacionInput().trim() || 'Anulada por equivocación administrativa';
+
+    this.cuentasService.anularOrden(orden.id, motivo)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.isAnulandoOrden.set(false);
+          this.closeAnularOrdenModal();
+          this.showSuccess(`Factura N° ${orden.numeroFactura} anulada exitosamente. Puede restaurarla desde Configuración > Anulaciones.`);
+          this.cargarOrdenes();
+          this.loadInsumos();
+        },
+        error: (err) => {
+          this.isAnulandoOrden.set(false);
+          this.anularOrdenErrorMessage.set(err.error?.message || 'Error al anular la orden de compra.');
+        }
+      });
   }
 
   private showSuccess(msg: string) {

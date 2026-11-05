@@ -17,6 +17,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Inventario
         public string? Busqueda { get; set; } // Proveedor o NumeroFactura
         public DateTime? FechaDesde { get; set; }
         public DateTime? FechaHasta { get; set; }
+        public bool SoloAnuladas { get; set; }
     }
 
     public class GetOrdenesCompraQueryHandler : IRequestHandler<GetOrdenesCompraQuery, List<OrdenCompraInventarioDto>>
@@ -39,10 +40,19 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Inventario
                     .AsSplitQuery()
                     .AsQueryable();
 
-                if (!string.IsNullOrWhiteSpace(request.Estado) && !request.Estado.Equals("Todos", StringComparison.OrdinalIgnoreCase))
+                if (request.SoloAnuladas)
                 {
-                    var reqEst = request.Estado.Trim();
-                    query = query.Where(o => o.Estado == reqEst || o.Estado.ToLower() == reqEst.ToLower());
+                    query = query.Where(o => o.Anulada || o.Estado == "Anulada");
+                }
+                else
+                {
+                    query = query.Where(o => !o.Anulada && o.Estado != "Anulada");
+
+                    if (!string.IsNullOrWhiteSpace(request.Estado) && !request.Estado.Equals("Todos", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var reqEst = request.Estado.Trim();
+                        query = query.Where(o => o.Estado == reqEst || o.Estado.ToLower() == reqEst.ToLower());
+                    }
                 }
 
                 if (!string.IsNullOrWhiteSpace(request.Busqueda))
@@ -94,6 +104,11 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Inventario
                         SaldoPendienteBs = o.SaldoPendienteBs,
                         Estado = o.Estado,
                         Observaciones = o.Observaciones,
+                        Anulada = o.Anulada || o.Estado == "Anulada",
+                        FechaAnulacion = o.FechaAnulacion,
+                        UsuarioAnulacionId = o.UsuarioAnulacionId,
+                        MotivoAnulacion = o.MotivoAnulacion,
+                        EstadoPrevioAnulacion = o.EstadoPrevioAnulacion,
                         Pagos = (o.Pagos ?? new List<PagoProveedor>()).Select(p => new PagoProveedorDto
                         {
                             Id = p.Id,

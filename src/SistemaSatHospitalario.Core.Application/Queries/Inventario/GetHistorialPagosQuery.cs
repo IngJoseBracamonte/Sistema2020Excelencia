@@ -31,6 +31,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Inventario
             var query = _context.PagosProveedores
                 .AsNoTracking()
                 .Include(p => p.OrdenCompra.Proveedor)
+                .Where(p => !p.OrdenCompra.Anulada && p.OrdenCompra.Estado != "Anulada")
                 .AsQueryable();
 
             if (!string.IsNullOrWhiteSpace(request.Busqueda))

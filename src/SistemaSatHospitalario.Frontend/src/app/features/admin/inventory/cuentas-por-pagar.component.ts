@@ -5,14 +5,14 @@ import { Subscription } from 'rxjs';
 import { CuentasPorPagarService } from '../../../core/services/cuentas-por-pagar.service';
 import { SettingsService } from '../../../core/services/settings.service';
 import { CatalogService } from '../../../core/services/catalog.service';
-import { OrdenCompraInventario, PagoProveedor, RegistrarPagoRequest, CatalogoMetodoPagoDto, MONEDA_USD_ID, MONEDA_BS_ID } from '../../../core/models/cuentas-por-pagar.model';
-
+import { OrdenCompraInventario, PagoProveedor, CatalogoMetodoPagoDto, MONEDA_USD_ID, MONEDA_BS_ID } from '../../../core/models/cuentas-por-pagar.model';
+import { LucideAngularModule, Trash2, AlertCircle, X } from 'lucide-angular';
 import { ModalPagoProveedorComponent } from '../../../shared/components/modal-pago-proveedor/modal-pago-proveedor.component';
 
 @Component({
   selector: 'app-cuentas-por-pagar',
   standalone: true,
-  imports: [CommonModule, FormsModule, DecimalPipe, DatePipe, ModalPagoProveedorComponent],
+  imports: [CommonModule, FormsModule, DecimalPipe, DatePipe, LucideAngularModule, ModalPagoProveedorComponent],
   templateUrl: './cuentas-por-pagar.component.html'
 })
 export class CuentasPorPagarComponent implements OnInit, OnDestroy {
@@ -43,12 +43,25 @@ export class CuentasPorPagarComponent implements OnInit, OnDestroy {
   public showPaymentModal = signal<boolean>(false);
   public selectedOrden = signal<OrdenCompraInventario | null>(null);
 
+  // Modal de Anulación (Soft Delete - Borrar)
+  public showAnularOrdenModal = signal<boolean>(false);
+  public ordenParaAnular = signal<OrdenCompraInventario | null>(null);
+  public motivoAnulacionInput = signal<string>('');
+  public isAnulandoOrden = signal<boolean>(false);
+  public anularOrdenErrorMessage = signal<string | null>(null);
+
+  readonly icons = {
+    Trash2,
+    AlertCircle,
+    X
+  };
+
   public totalPorPagarUSD = computed(() => 
-    this.ordenes().filter(o => o.estado === 'PorPagar').reduce((acc, o) => acc + o.saldoPendienteUSD, 0)
+    this.ordenes().filter(o => !o.anulada && o.estado === 'PorPagar').reduce((acc, o) => acc + o.saldoPendienteUSD, 0)
   );
 
   public totalPagadoUSD = computed(() => 
-    this.ordenes().reduce((acc, o) => acc + o.totalAbonadoUSD, 0)
+    this.ordenes().filter(o => !o.anulada && o.estado !== 'Anulada').reduce((acc, o) => acc + o.totalAbonadoUSD, 0)
   );
 
   ngOnInit(): void {
@@ -152,6 +165,41 @@ export class CuentasPorPagarComponent implements OnInit, OnDestroy {
 
   onPagoRegistrado(): void {
     this.cargarDatos();
+  }
+
+  openAnularOrdenModal(orden: OrdenCompraInventario): void {
+    this.ordenParaAnular.set(orden);
+    this.motivoAnulacionInput.set('');
+    this.anularOrdenErrorMessage.set(null);
+    this.showAnularOrdenModal.set(true);
+  }
+
+  closeAnularOrdenModal(): void {
+    this.showAnularOrdenModal.set(false);
+    this.ordenParaAnular.set(null);
+    this.motivoAnulacionInput.set('');
+    this.anularOrdenErrorMessage.set(null);
+  }
+
+  confirmarAnularOrden(): void {
+    const orden = this.ordenParaAnular();
+    if (!orden) return;
+
+    this.isAnulandoOrden.set(true);
+    this.anularOrdenErrorMessage.set(null);
+    const motivo = this.motivoAnulacionInput().trim() || 'Anulada por equivocación administrativa';
+
+    this.cuentasService.anularOrden(orden.id, motivo).subscribe({
+      next: () => {
+        this.isAnulandoOrden.set(false);
+        this.closeAnularOrdenModal();
+        this.cargarDatos();
+      },
+      error: (err) => {
+        this.isAnulandoOrden.set(false);
+        this.anularOrdenErrorMessage.set(err.error?.message || 'Error al anular la orden de compra.');
+      }
+    });
   }
 
   ngOnDestroy(): void {

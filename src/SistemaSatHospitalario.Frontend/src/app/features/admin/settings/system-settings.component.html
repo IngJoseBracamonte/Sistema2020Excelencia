@@ -54,6 +54,12 @@
                 class="px-4 lg:px-5 py-2.5 lg:py-3 rounded-[1rem] lg:rounded-[1.5rem] text-[9px] lg:text-[10px] font-black uppercase tracking-wider transition-all flex items-center gap-2 flex-shrink-0">
                 <lucide-icon [name]="icons.Users" class="w-4 h-4"></lucide-icon> Pacientes
             </button>
+
+            <button (click)="activeTab = 'anulaciones'; onTabChange()" 
+                [ngClass]="activeTab === 'anulaciones' ? 'bg-emerald-600 text-white shadow-xl shadow-emerald-600/40 scale-105' : 'text-slate-500 hover:text-white hover:bg-white/5'"
+                class="px-4 lg:px-5 py-2.5 lg:py-3 rounded-[1rem] lg:rounded-[1.5rem] text-[9px] lg:text-[10px] font-black uppercase tracking-wider transition-all flex items-center gap-2 flex-shrink-0">
+                <lucide-icon [name]="icons.RefreshCw" class="w-4 h-4"></lucide-icon> Anulaciones
+            </button>
         </div>
 
         <!-- System Status Indicator (Premium Touch) -->
@@ -413,6 +419,105 @@
                 <div *ngIf="!searchPatientQuery()" class="p-20 text-center border-2 border-dashed border-white/5 rounded-[3rem] opacity-30">
                     <lucide-icon [name]="icons.Search" class="w-12 h-12 mx-auto mb-4 text-slate-500"></lucide-icon>
                     <p class="text-xs font-black text-slate-500 uppercase tracking-widest">Ingrese una cédula o nombre para buscar</p>
+                </div>
+            </div>
+
+            <!-- TAB: ANULACIONES -->
+            <div *ngIf="activeTab === 'anulaciones'" class="space-y-8 animate-fade-in">
+                <div class="flex flex-col md:flex-row md:items-end justify-between border-b border-white/5 pb-6 gap-4">
+                    <div>
+                        <h2 class="text-xl font-black text-white uppercase tracking-tighter">Control de Anulaciones &amp; Reversión</h2>
+                        <p class="text-[9px] text-slate-400 font-bold uppercase tracking-widest mt-1">
+                            Órdenes de compra borradas/anuladas (excluidas del cierre). Puede restaurarlas si fueron anuladas por equivocación.
+                        </p>
+                    </div>
+                    <div class="flex items-center gap-3 w-full md:w-auto">
+                        <div class="relative flex-1 md:w-72">
+                            <input
+                                aria-label="Buscar orden anulada por proveedor o número de factura"
+                                type="text"
+                                [ngModel]="searchAnuladasQuery()"
+                                (ngModelChange)="searchAnuladasQuery.set($event); loadOrdenesAnuladas()"
+                                placeholder="Buscar por Nº Factura o Proveedor..."
+                                class="w-full bg-black/40 border border-white/10 rounded-2xl px-4 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 transition-all"
+                            />
+                        </div>
+                        <button
+                            type="button"
+                            (click)="loadOrdenesAnuladas()"
+                            aria-label="Actualizar lista de órdenes anuladas"
+                            class="px-4 py-2.5 bg-white/5 hover:bg-white/10 border border-white/10 rounded-2xl text-xs font-black uppercase text-slate-300 hover:text-white transition-all flex items-center gap-2">
+                            <lucide-icon [name]="icons.RefreshCw" class="w-4 h-4"></lucide-icon>
+                            Refrescar
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Alerta de Feedback -->
+                <div *ngIf="anulacionesMessage() as msg"
+                     [ngClass]="msg.type === 'success' ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300' : 'bg-rose-500/15 border-rose-500/40 text-rose-300'"
+                     class="p-4 border rounded-2xl text-xs font-bold flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-2.5">
+                        <lucide-icon [name]="msg.type === 'success' ? icons.Check : icons.AlertCircle" class="w-4 h-4 shrink-0"></lucide-icon>
+                        <span>{{ msg.text }}</span>
+                    </div>
+                    <button type="button" (click)="anulacionesMessage.set(null)" aria-label="Cerrar mensaje" class="text-slate-400 hover:text-white">
+                        <lucide-icon [name]="icons.X" class="w-4 h-4"></lucide-icon>
+                    </button>
+                </div>
+
+                <!-- Tabla de Órdenes Anuladas -->
+                <div class="bg-black/40 border border-white/10 rounded-3xl overflow-hidden shadow-2xl">
+                    <div class="overflow-x-auto custom-scrollbar">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-white/5 border-b border-white/10 text-[10px] font-black uppercase tracking-widest text-slate-400">
+                                    <th class="p-4">Nº Orden / Factura</th>
+                                    <th class="p-4">Proveedor</th>
+                                    <th class="p-4">Fecha Emisión</th>
+                                    <th class="p-4">Monto Total</th>
+                                    <th class="p-4">Motivo de Anulación</th>
+                                    <th class="p-4">Fecha Anulación</th>
+                                    <th class="p-4 text-center">Acción</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-white/5 text-xs">
+                                <tr *ngFor="let orden of ordenesAnuladas()" class="hover:bg-white/[0.04] transition-colors">
+                                    <td class="p-4 font-mono font-black text-rose-400">{{ orden.numeroFactura }}</td>
+                                    <td class="p-4 font-bold text-white uppercase">{{ orden.proveedorNombre }}</td>
+                                    <td class="p-4 font-mono text-slate-400">{{ orden.fechaEmision | date:'dd/MM/yyyy' }}</td>
+                                    <td class="p-4">
+                                        <div class="font-black text-white">$ {{ orden.montoTotalUSD | number:'1.2-2' }}</div>
+                                        <div *ngIf="orden.montoTotalBs" class="text-[9px] text-slate-400 font-bold">Bs. {{ orden.montoTotalBs | number:'1.2-2' }}</div>
+                                    </td>
+                                    <td class="p-4 text-slate-300 max-w-xs">
+                                        <span class="px-2.5 py-1 bg-rose-500/10 border border-rose-500/20 text-rose-300 rounded-lg text-[10px] font-bold inline-block">
+                                            {{ orden.motivoAnulacion || 'Anulación administrativa' }}
+                                        </span>
+                                    </td>
+                                    <td class="p-4 font-mono text-slate-400">
+                                        {{ orden.fechaAnulacion ? (orden.fechaAnulacion | date:'dd/MM/yyyy HH:mm') : '—' }}
+                                    </td>
+                                    <td class="p-4 text-center">
+                                        <button
+                                            type="button"
+                                            (click)="restaurarOrdenAnulada(orden)"
+                                            [disabled]="isRestaurandoOrden() === orden.id"
+                                            aria-label="Restaurar y devolver orden de compra anulada"
+                                            class="px-4 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-50 text-white rounded-xl text-xs font-black uppercase tracking-wider shadow-lg shadow-emerald-500/15 inline-flex items-center gap-2 active:scale-95 transition-all">
+                                            <lucide-icon [name]="icons.RefreshCw" class="w-3.5 h-3.5"></lucide-icon>
+                                            {{ isRestaurandoOrden() === orden.id ? 'Restaurando...' : 'Devolver Todo / Restaurar' }}
+                                        </button>
+                                    </td>
+                                </tr>
+                                <tr *ngIf="ordenesAnuladas().length === 0 && !isLoading()">
+                                    <td colspan="7" class="p-12 text-center text-slate-500 font-black uppercase text-xs tracking-widest">
+                                        No existen órdenes de compra anuladas en este momento.
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             </div>
 

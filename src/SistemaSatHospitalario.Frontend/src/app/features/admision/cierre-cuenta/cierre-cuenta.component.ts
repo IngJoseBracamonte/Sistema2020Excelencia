@@ -1877,7 +1877,7 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
   }
 
   public loadCatalogForSede(sedeId?: string | null, soloStock: boolean = this.soloConStock()): void {
-    let url = `${environment.apiUrl}/api/Catalog/unified?soloConStock=${soloStock}`;
+    let url = `${environment.apiUrl}/api/Catalog/unified?soloConStock=${soloStock}&incluirInactivos=false`;
     if (sedeId) {
       url += `&sedeId=${encodeURIComponent(sedeId)}`;
     }
@@ -1894,8 +1894,10 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
     const term = this.fastChargeSearchTerm().trim().toLowerCase();
     if (term.length >= 1) {
       const filtered = this.servicesCatalog().filter(s =>
-        (s.descripcion || '').toLowerCase().includes(term) ||
-        (s.codigo || '').toLowerCase().includes(term)
+        s['activo'] !== false && (
+          (s.descripcion || '').toLowerCase().includes(term) ||
+          (s.codigo || '').toLowerCase().includes(term)
+        )
       ).map(s => {
         if (!s.esInventariable) return s;
         const inCart = this.cartItems()

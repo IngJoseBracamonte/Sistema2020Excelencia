@@ -77,7 +77,10 @@ describe('CuentasPorPagarComponent', () => {
     mockCuentasService = jasmine.createSpyObj('CuentasPorPagarService', [
       'getOrdenes',
       'getHistorialPagos',
-      'registrarPago'
+      'registrarPago',
+      'anularOrden',
+      'restaurarOrden',
+      'getOrdenesAnuladas'
     ]);
     mockSettingsService = jasmine.createSpyObj('SettingsService', [], {
       tasa$: of(50.00)
@@ -146,6 +149,38 @@ describe('CuentasPorPagarComponent', () => {
       spyOn(component, 'cargarDatos');
       component.onPagoRegistrado();
       expect(component.cargarDatos).toHaveBeenCalled();
+    });
+  });
+
+  describe('Soft Delete (Borrar / Anular Orden)', () => {
+    it('debe abrir el modal de anulación y ejecutar anularOrden recargando los datos', () => {
+      const orden = mockOrdenes[0];
+      mockCuentasService.anularOrden.and.returnValue(of({ ...orden, anulada: true, estado: 'Anulada' }));
+      spyOn(component, 'cargarDatos');
+
+      component.openAnularOrdenModal(orden);
+      expect(component.showAnularOrdenModal()).toBeTrue();
+      expect(component.ordenParaAnular()).toEqual(orden);
+
+      component.motivoAnulacionInput.set('Factura duplicada por error');
+      component.confirmarAnularOrden();
+
+      expect(mockCuentasService.anularOrden).toHaveBeenCalledWith('ord-1', 'Factura duplicada por error');
+      expect(component.showAnularOrdenModal()).toBeFalse();
+      expect(component.cargarDatos).toHaveBeenCalled();
+    });
+
+    it('debe mostrar mensaje de error dentro del modal si el backend rechaza la anulación por stock consumido', () => {
+      const orden = mockOrdenes[0];
+      mockCuentasService.anularOrden.and.returnValue(
+        throwError(() => ({ error: { message: 'No se puede anular la compra porque el stock ya fue consumido.' } }))
+      );
+
+      component.openAnularOrdenModal(orden);
+      component.confirmarAnularOrden();
+
+      expect(component.showAnularOrdenModal()).toBeTrue();
+      expect(component.anularOrdenErrorMessage()).toBe('No se puede anular la compra porque el stock ya fue consumido.');
     });
   });
 });

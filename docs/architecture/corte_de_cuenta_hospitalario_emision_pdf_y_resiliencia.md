@@ -1,7 +1,7 @@
 # Emisión Oficial de Corte de Cuenta Hospitalario (Estado de Cuenta Parcial)
 
 ## 1. Executive Summary
-La funcionalidad de emisión del **Corte de Cuenta Hospitalario** permite al personal clínico y administrativo generar con un solo clic el estado de cuenta parcial consolidado de cualquier paciente en Hospitalización, Emergencia o UCI directamente desde la pantalla de Cierre de Cuenta. El documento se vectoriza en el backend mediante el motor de alta fidelidad **QuestPDF**, agrupando consumos clínicos por rubros (Servicios Médicos, Hospitalización, Insumos/Medicamentos y Laboratorio/Imágenes) con soporte para ítems en cortesía y deducción de abonos previos. En estricto cumplimiento de la **Regla 21**, todos los renglones, subtotales, cortesías, abonos y el saldo pendiente se proyectan al 100% en **Bolívares (Bs.)** a la tasa oficial BCV del día, sin mostrar referencias ni símbolos de divisas extranjeras en el documento impreso.
+La funcionalidad de emisión del **Corte de Cuenta Hospitalario** permite al personal clínico y administrativo generar con un solo clic el estado de cuenta parcial consolidado de cualquier paciente en Hospitalización, Emergencia o UCI directamente desde la pantalla de Cierre de Cuenta. El documento se vectoriza en el backend mediante el motor de alta fidelidad **QuestPDF**, agrupando consumos clínicos por rubros (Servicios Médicos, Hospitalización, Insumos/Medicamentos y Laboratorio/Imágenes) con soporte para ítems en cortesía y deducción de abonos previos. Por tratarse de un estado de cuenta parcial de auditoría interna hospitalaria, todos los renglones, subtotales, cortesías, abonos y el saldo pendiente en este reporte específico se expresan **únicamente en divisas (`$` / USD)**, perfectamente encuadrados dentro de los márgenes A4.
 
 ---
 
@@ -52,19 +52,17 @@ sequenceDiagram
 
 ## 3. Core Technical Implementation & Rationale
 
-### A. Cumplimiento de la Regla 21 (Moneda Exclusiva en Bolívares Bs.)
-El sistema persiste todas sus transacciones base en Dólares ($ USD) conforme al dominio base hospitalario, pero la proyección visual del corte de cuenta transforma matemáticamente cada valor:
-$$\text{Monto en Bs.} = \text{Monto en USD} \times \text{Tasa Oficial BCV}$$
+### A. Expresión Exclusiva en Divisas ($ USD) y Alineación Milimétrica en QuestPDF
+El reporte **Corte de Cuenta Hospitalario** expresa directamente los importes en Dólares (`$`), evitando desbordamientos horizontales en las tablas mediante alineación tipográfica interna `Text(t => { t.AlignRight(); t.Span(...); })`:
 
-En el documento PDF maquetado:
-- Cero símbolos `$` o palabras `USD` / `Dólares`.
-- Todo subtotal e importe lleva el sufijo explícito `Bs.` (e.g. `1.278.615,00 Bs.`).
-- En ítems exentos o en cortesía (`IncluidoEnTarifaBase = true`), el subtotal se refleja como `0,00 Bs.` y se adiciona la etiqueta `[CORTESÍA / EXENTO]`.
+- Columnas de consumos: `PRECIO UNIT. ($)` y `SUBTOTAL ($)` (`ConstantColumn(95)`).
+- Totales financieros (`Subtotal Servicios`, `Descuentos / Cortesías`, `Total Cargos Netos`, `Total Pagos / Abonos Recibidos` y `SALDO PENDIENTE POR PAGAR`) expresados en `$`.
+- En ítems exentos o en cortesía (`IncluidoEnTarifaBase = true`), el importe se refleja como `$ 0.00` con la etiqueta `[CORTESÍA / EXENTO]`.
 
 ```csharp
 // PdfGenerationService.cs
-var precioUnitBs = item.PrecioUnitarioBS;
-var subtotalBs = item.EsCortesia ? 0m : item.SubtotalBS;
+var precioUnitUsd = item.PrecioUnitarioUSD;
+var subtotalUsd = item.EsCortesia ? 0m : item.SubtotalUSD;
 
 table.Cell().Element(ItemStyle).Text(cantStr);
 table.Cell().Element(ItemStyle).Text(t =>
@@ -75,8 +73,8 @@ table.Cell().Element(ItemStyle).Text(t =>
         t.Span($" (Méd: {item.MedicoNombre})").FontSize(6.5f).FontColor(Colors.Grey.Darken1);
     }
 });
-table.Cell().Element(ItemStyle).AlignRight().Text(item.EsCortesia ? "0,00 Bs." : $"{precioUnitBs:N2} Bs.");
-table.Cell().Element(ItemStyle).AlignRight().Text(item.EsCortesia ? "0,00 Bs." : $"{subtotalBs:N2} Bs.");
+table.Cell().Element(ItemStyle).Text(t => { t.AlignRight(); t.Span(item.EsCortesia ? "$ 0.00" : $"$ {precioUnitUsd:N2}"); });
+table.Cell().Element(ItemStyle).Text(t => { t.AlignRight(); t.Span(item.EsCortesia ? "$ 0.00" : $"$ {subtotalUsd:N2}"); });
 ```
 
 ### B. Invocación Segura en Frontend sin Bloqueo de Popups
