@@ -29,6 +29,8 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
         // Auditoría e Identidad (3FN Limpio)
         public Guid? UsuarioIdentityId { get; private set; }
         public string? UsuarioId { get; private set; } // Alias legacy opcional
+        public Guid? OrdenCompraId { get; private set; }
+        public virtual OrdenCompraInventario? OrdenCompra { get; private set; }
 
         public DateTime Fecha { get; private set; }
         public string Motivo { get; private set; } = string.Empty;
@@ -45,7 +47,8 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
             MovimientoCantidades cantidades, 
             string motivo, 
             Guid? usuarioIdentityId = null,
-            string? usuarioId = null)
+            string? usuarioId = null,
+            Guid? ordenCompraId = null)
         {
             if (insumoId == Guid.Empty) throw new ArgumentException("El insumo es obligatorio.", nameof(insumoId));
             if (sedeId == Guid.Empty) throw new ArgumentException("La sede es obligatoria.", nameof(sedeId));
@@ -61,9 +64,15 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
             // 3FN: Asignar ID directo o intentar parsear string si vino el alias
             UsuarioIdentityId = usuarioIdentityId ?? (Guid.TryParse(usuarioId, out var parsed) ? parsed : (Guid?)null);
             UsuarioId = usuarioId;
+            OrdenCompraId = ordenCompraId;
 
             Fecha = DateTime.UtcNow;
             Motivo = motivo ?? string.Empty;
+        }
+
+        public void VincularOrdenCompra(Guid ordenCompraId)
+        {
+            OrdenCompraId = ordenCompraId;
         }
 
         public MovimientoInsumo(

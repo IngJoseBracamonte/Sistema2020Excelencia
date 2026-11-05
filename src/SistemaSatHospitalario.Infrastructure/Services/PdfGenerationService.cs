@@ -852,8 +852,9 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                         {
                             t.Span("CENTRO DIAGNÓSTICO CLÍNICO LA EXCELENCIA, C.A. • Sistema Sat Hospitalario").FontSize(7.5f).FontColor(Colors.Grey.Medium);
                         });
-                        row.RelativeItem().AlignRight().Text(t =>
+                        row.RelativeItem().Text(t =>
                         {
+                            t.AlignRight();
                             t.Span("Página ").FontSize(7.5f);
                             t.CurrentPageNumber().FontSize(7.5f);
                             t.Span(" de ").FontSize(7.5f);
@@ -873,12 +874,12 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                 col.Item().Text($"N° Control: {data.NumeroCorte}").FontSize(9).SemiBold().FontColor(Colors.Blue.Darken2);
             });
 
-            row.RelativeItem().AlignRight().Column(col =>
+            row.RelativeItem().Column(col =>
             {
-                col.Item().Text(ClinicaNombre).FontSize(9.5f).Bold().FontColor(Colors.Blue.Darken4);
-                col.Item().Text(ClinicaRif).FontSize(8).Bold();
-                col.Item().Text(ClinicaDireccion).FontSize(7).FontColor(Colors.Grey.Medium);
-                col.Item().PaddingTop(2).Text($"Fecha de Emisión: {data.FechaEmision:dd/MM/yyyy HH:mm}").FontSize(8).SemiBold();
+                col.Item().Text(t => { t.AlignRight(); t.Span(ClinicaNombre).FontSize(9.5f).Bold().FontColor(Colors.Blue.Darken4); });
+                col.Item().Text(t => { t.AlignRight(); t.Span(ClinicaRif).FontSize(8).Bold(); });
+                col.Item().Text(t => { t.AlignRight(); t.Span(ClinicaDireccion).FontSize(7).FontColor(Colors.Grey.Medium); });
+                col.Item().PaddingTop(2).Text(t => { t.AlignRight(); t.Span($"Fecha de Emisión: {data.FechaEmision:dd/MM/yyyy HH:mm}").FontSize(8).SemiBold(); });
             });
         }
 
@@ -958,16 +959,16 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                 {
                     columns.ConstantColumn(35);
                     columns.RelativeColumn();
-                    columns.ConstantColumn(110);
-                    columns.ConstantColumn(110);
+                    columns.ConstantColumn(95);
+                    columns.ConstantColumn(95);
                 });
 
                 table.Header(header =>
                 {
                     header.Cell().Element(HeaderStyle).Text("CANT");
                     header.Cell().Element(HeaderStyle).Text("DESCRIPCIÓN DE CONSUMOS / SERVICIOS");
-                    header.Cell().Element(HeaderStyle).AlignRight().Text("PRECIO UNIT. BS.");
-                    header.Cell().Element(HeaderStyle).AlignRight().Text("SUBTOTAL BS.");
+                    header.Cell().Element(HeaderStyle).Text(t => { t.AlignRight(); t.Span("PRECIO UNIT. ($)"); });
+                    header.Cell().Element(HeaderStyle).Text(t => { t.AlignRight(); t.Span("SUBTOTAL ($)"); });
 
                     static IContainer HeaderStyle(IContainer container) => container
                         .DefaultTextStyle(x => x.SemiBold().FontSize(8f))
@@ -1002,8 +1003,8 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                             desc += " [CORTESÍA / EXENTO]";
                         }
 
-                        var precioUnitBs = item.PrecioUnitarioBS;
-                        var subtotalBs = item.EsCortesia ? 0m : item.SubtotalBS;
+                        var precioUnitUsd = item.PrecioUnitarioUSD;
+                        var subtotalUsd = item.EsCortesia ? 0m : item.SubtotalUSD;
 
                         table.Cell().Element(ItemStyle).Text(cantStr);
                         table.Cell().Element(ItemStyle).Text(t =>
@@ -1014,8 +1015,8 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                                 t.Span($" (Méd: {item.MedicoNombre})").FontSize(6.5f).FontColor(Colors.Grey.Darken1);
                             }
                         });
-                        table.Cell().Element(ItemStyle).AlignRight().Text(item.EsCortesia ? "0,00 Bs." : $"{precioUnitBs:N2} Bs.");
-                        table.Cell().Element(ItemStyle).AlignRight().Text(item.EsCortesia ? "0,00 Bs." : $"{subtotalBs:N2} Bs.");
+                        table.Cell().Element(ItemStyle).Text(t => { t.AlignRight(); t.Span(item.EsCortesia ? "$ 0.00" : $"$ {precioUnitUsd:N2}"); });
+                        table.Cell().Element(ItemStyle).Text(t => { t.AlignRight(); t.Span(item.EsCortesia ? "$ 0.00" : $"$ {subtotalUsd:N2}"); });
 
                         static IContainer ItemStyle(IContainer container) => container
                             .DefaultTextStyle(x => x.FontSize(7.2f))
@@ -1041,7 +1042,7 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                     });
                 });
 
-                // Columna Derecha: Totales estrictamente en Bolívares (Regla 21)
+                // Columna Derecha: Totales en Divisas ($ USD) para el Corte de Cuenta Hospitalario
                 row.RelativeItem(5).Column(totalesCol =>
                 {
                     totalesCol.Item().Table(table =>
@@ -1049,30 +1050,30 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                         table.ColumnsDefinition(cols =>
                         {
                             cols.RelativeColumn();
-                            cols.ConstantColumn(120);
+                            cols.ConstantColumn(105);
                         });
 
                         table.Cell().Element(RowStyle).Text("Subtotal Servicios:");
-                        table.Cell().Element(RowStyle).AlignRight().Text($"{data.SubtotalServiciosBS:N2} Bs.");
+                        table.Cell().Element(RowStyle).Text(t => { t.AlignRight(); t.Span($"$ {data.SubtotalServiciosUSD:N2}"); });
 
-                        if (data.CortesiasBS > 0)
+                        if (data.CortesiasUSD > 0)
                         {
                             table.Cell().Element(RowStyle).Text("Descuentos / Cortesías:");
-                            table.Cell().Element(RowStyle).AlignRight().Text($"-{data.CortesiasBS:N2} Bs.");
+                            table.Cell().Element(RowStyle).Text(t => { t.AlignRight(); t.Span($"-$ {data.CortesiasUSD:N2}"); });
                         }
 
                         table.Cell().Element(RowStyle).Text("Total Cargos Netos:").Bold();
-                        table.Cell().Element(RowStyle).AlignRight().Text($"{data.TotalNetoBS:N2} Bs.").Bold();
+                        table.Cell().Element(RowStyle).Text(t => { t.AlignRight(); t.Span($"$ {data.TotalNetoUSD:N2}").Bold(); });
 
-                        if (data.TotalAbonadoBS > 0)
+                        if (data.TotalAbonadoUSD > 0)
                         {
                             table.Cell().Element(RowStyle).Text("Total Pagos / Abonos Recibidos:").FontColor(Colors.Green.Darken3);
-                            table.Cell().Element(RowStyle).AlignRight().Text($"-{data.TotalAbonadoBS:N2} Bs.").FontColor(Colors.Green.Darken3);
+                            table.Cell().Element(RowStyle).Text(t => { t.AlignRight(); t.Span($"-$ {data.TotalAbonadoUSD:N2}").FontColor(Colors.Green.Darken3); });
                         }
 
                         // Total Saldo Pendiente
-                        table.Cell().Element(TotalDestacadoStyle).Text("SALDO PENDIENTE POR PAGAR:").Bold().FontSize(9f).FontColor(Colors.Blue.Darken4);
-                        table.Cell().Element(TotalDestacadoStyle).AlignRight().Text($"{data.SaldoPendienteBS:N2} Bs.").Bold().FontSize(10f).FontColor(Colors.Blue.Darken4);
+                        table.Cell().Element(TotalDestacadoStyle).Text("SALDO PENDIENTE POR PAGAR:").Bold().FontSize(8.5f).FontColor(Colors.Blue.Darken4);
+                        table.Cell().Element(TotalDestacadoStyle).Text(t => { t.AlignRight(); t.Span($"$ {data.SaldoPendienteUSD:N2}").Bold().FontSize(10f).FontColor(Colors.Blue.Darken4); });
 
                         static IContainer RowStyle(IContainer container) => container
                             .PaddingVertical(1.5f)
@@ -1084,7 +1085,7 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                             .BorderColor(Colors.Blue.Darken3)
                             .Background(Colors.Blue.Lighten5)
                             .PaddingVertical(4)
-                            .PaddingHorizontal(2);
+                            .PaddingHorizontal(4);
                     });
                 });
             });
@@ -1102,7 +1103,7 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                         cols.ConstantColumn(95);
                         cols.RelativeColumn();
                         cols.ConstantColumn(120);
-                        cols.ConstantColumn(110);
+                        cols.ConstantColumn(95);
                     });
 
                     table.Header(header =>
@@ -1110,7 +1111,7 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                         header.Cell().Element(HeaderStyle).Text("FECHA");
                         header.Cell().Element(HeaderStyle).Text("MÉTODO DE PAGO");
                         header.Cell().Element(HeaderStyle).Text("REFERENCIA");
-                        header.Cell().Element(HeaderStyle).AlignRight().Text("MONTO BS.");
+                        header.Cell().Element(HeaderStyle).Text(t => { t.AlignRight(); t.Span("MONTO ($)"); });
 
                         static IContainer HeaderStyle(IContainer container) => container
                             .DefaultTextStyle(x => x.SemiBold().FontSize(7.5f))
@@ -1124,7 +1125,7 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                         table.Cell().Element(RowStyle).Text($"{p.Fecha:dd/MM/yyyy HH:mm}");
                         table.Cell().Element(RowStyle).Text(p.MetodoPago);
                         table.Cell().Element(RowStyle).Text(!string.IsNullOrWhiteSpace(p.Referencia) ? p.Referencia : "N/A");
-                        table.Cell().Element(RowStyle).AlignRight().Text($"{p.MontoBS:N2} Bs.");
+                        table.Cell().Element(RowStyle).Text(t => { t.AlignRight(); t.Span($"$ {p.MontoUSD:N2}"); });
 
                         static IContainer RowStyle(IContainer container) => container
                             .DefaultTextStyle(x => x.FontSize(7.2f))
@@ -1143,9 +1144,9 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                 row.RelativeItem().Column(c =>
                 {
                     c.Item().LineHorizontal(0.5f).LineColor(Colors.Grey.Darken1);
-                    c.Item().PaddingTop(4).AlignCenter().Text("ELABORADO POR / FACTURACIÓN").FontSize(7.8f).Bold();
-                    c.Item().AlignCenter().Text("Firma Autorizada y Sello").FontSize(7.2f).FontColor(Colors.Grey.Darken1);
-                    c.Item().AlignCenter().Text(ClinicaNombre).FontSize(6.8f).FontColor(Colors.Grey.Medium);
+                    c.Item().PaddingTop(4).Text(t => { t.AlignCenter(); t.Span("ELABORADO POR / FACTURACIÓN").FontSize(7.8f).Bold(); });
+                    c.Item().Text(t => { t.AlignCenter(); t.Span("Firma Autorizada y Sello").FontSize(7.2f).FontColor(Colors.Grey.Darken1); });
+                    c.Item().Text(t => { t.AlignCenter(); t.Span(ClinicaNombre).FontSize(6.8f).FontColor(Colors.Grey.Medium); });
                 });
 
                 row.ConstantItem(40);
@@ -1156,9 +1157,9 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                     var cedulaFirma = !string.IsNullOrWhiteSpace(data.ResponsableCedula) ? data.ResponsableCedula : data.PacienteCedula;
 
                     c.Item().LineHorizontal(0.5f).LineColor(Colors.Grey.Darken1);
-                    c.Item().PaddingTop(4).AlignCenter().Text("PACIENTE / RESPONSABLE").FontSize(7.8f).Bold();
-                    c.Item().AlignCenter().Text(nombreFirma).FontSize(7.5f);
-                    c.Item().AlignCenter().Text($"C.I. / RIF: {cedulaFirma}").FontSize(7f).FontColor(Colors.Grey.Darken1);
+                    c.Item().PaddingTop(4).Text(t => { t.AlignCenter(); t.Span("PACIENTE / RESPONSABLE").FontSize(7.8f).Bold(); });
+                    c.Item().Text(t => { t.AlignCenter(); t.Span(nombreFirma).FontSize(7.5f); });
+                    c.Item().Text(t => { t.AlignCenter(); t.Span($"C.I. / RIF: {cedulaFirma}").FontSize(7f).FontColor(Colors.Grey.Darken1); });
                 });
             });
         }
@@ -1195,8 +1196,9 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                             t.Span("CENTRO DIAGNÓSTICO CLÍNICO LA EXCELENCIA, C.A. • Sistema Sat Hospitalario • Control Administrativo de Pagos Médicos")
                              .FontSize(7f).FontColor(Colors.Grey.Medium);
                         });
-                        row.RelativeItem().AlignRight().Text(t =>
+                        row.RelativeItem().Text(t =>
                         {
+                            t.AlignRight();
                             t.Span("Página ").FontSize(7.5f);
                             t.CurrentPageNumber().FontSize(7.5f);
                             t.Span(" de ").FontSize(7.5f);
@@ -1227,15 +1229,15 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                 });
             });
 
-            row.RelativeItem().AlignRight().Column(col =>
+            row.RelativeItem().Column(col =>
             {
-                col.Item().Text(ClinicaNombre).FontSize(9.5f).Bold().FontColor(Colors.Blue.Darken4);
-                col.Item().Text(ClinicaRif).FontSize(8f).Bold();
-                col.Item().Text(ClinicaDireccion).FontSize(7f).FontColor(Colors.Grey.Medium);
-                col.Item().PaddingTop(3).Text($"Fecha de Emisión: {data.FechaEmision:dd/MM/yyyy HH:mm}").FontSize(7.8f).SemiBold();
+                col.Item().Text(t => { t.AlignRight(); t.Span(ClinicaNombre).FontSize(9.5f).Bold().FontColor(Colors.Blue.Darken4); });
+                col.Item().Text(t => { t.AlignRight(); t.Span(ClinicaRif).FontSize(8f).Bold(); });
+                col.Item().Text(t => { t.AlignRight(); t.Span(ClinicaDireccion).FontSize(7f).FontColor(Colors.Grey.Medium); });
+                col.Item().PaddingTop(3).Text(t => { t.AlignRight(); t.Span($"Fecha de Emisión: {data.FechaEmision:dd/MM/yyyy HH:mm}").FontSize(7.8f).SemiBold(); });
                 if (!string.IsNullOrWhiteSpace(data.GeneradoPor))
                 {
-                    col.Item().Text($"Generado por: {data.GeneradoPor}").FontSize(7.5f).FontColor(Colors.Grey.Darken1);
+                    col.Item().Text(t => { t.AlignRight(); t.Span($"Generado por: {data.GeneradoPor}").FontSize(7.5f).FontColor(Colors.Grey.Darken1); });
                 }
             });
         }
@@ -1278,10 +1280,10 @@ namespace SistemaSatHospitalario.Infrastructure.Services
         {
             if (data.Medicos == null || data.Medicos.Count == 0)
             {
-                column.Item().PaddingVertical(20).Border(0.5f).BorderColor(Colors.Grey.Lighten2).Background(Colors.Grey.Lighten5).Padding(15).AlignCenter().Column(c =>
+                column.Item().PaddingVertical(20).Border(0.5f).BorderColor(Colors.Grey.Lighten2).Background(Colors.Grey.Lighten5).Padding(15).Column(c =>
                 {
-                    c.Item().AlignCenter().Text("NO SE REGISTRÓ ACTIVIDAD MÉDICA EN EL PERÍODO SELECCIONADO").FontSize(9).Bold().FontColor(Colors.Grey.Darken1);
-                    c.Item().AlignCenter().Text("No existen citas atendidas ni servicios técnicos facturados con honorarios asignados entre las fechas consultadas.").FontSize(7.5f).FontColor(Colors.Grey.Medium);
+                    c.Item().Text(t => { t.AlignCenter(); t.Span("NO SE REGISTRÓ ACTIVIDAD MÉDICA EN EL PERÍODO SELECCIONADO").FontSize(9).Bold().FontColor(Colors.Grey.Darken1); });
+                    c.Item().Text(t => { t.AlignCenter(); t.Span("No existen citas atendidas ni servicios técnicos facturados con honorarios asignados entre las fechas consultadas.").FontSize(7.5f).FontColor(Colors.Grey.Medium); });
                 });
                 return;
             }
@@ -1300,12 +1302,12 @@ namespace SistemaSatHospitalario.Infrastructure.Services
 
                 table.Header(header =>
                 {
-                    header.Cell().Element(HeaderStyle).AlignCenter().Text("N°");
+                    header.Cell().Element(HeaderStyle).Text(t => { t.AlignCenter(); t.Span("N°"); });
                     header.Cell().Element(HeaderStyle).Text("MÉDICO PROFESIONAL");
                     header.Cell().Element(HeaderStyle).Text("ESPECIALIDAD");
                     header.Cell().Element(HeaderStyle).Text("DESGLOSE POR CATEGORÍA");
-                    header.Cell().Element(HeaderStyle).AlignCenter().Text("SERVICIOS");
-                    header.Cell().Element(HeaderStyle).AlignRight().Text("MONTO A PAGAR");
+                    header.Cell().Element(HeaderStyle).Text(t => { t.AlignCenter(); t.Span("SERVICIOS"); });
+                    header.Cell().Element(HeaderStyle).Text(t => { t.AlignRight(); t.Span("MONTO A PAGAR"); });
 
                     static IContainer HeaderStyle(IContainer container) => container
                         .Background(Colors.Blue.Darken4)
@@ -1320,7 +1322,7 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                     var isEven = index % 2 == 0;
                     var bg = isEven ? Colors.Grey.Lighten4 : Colors.White;
 
-                    table.Cell().Element(c => CellStyle(c, bg)).AlignCenter().Text($"{index}");
+                    table.Cell().Element(c => CellStyle(c, bg)).Text(t => { t.AlignCenter(); t.Span($"{index}"); });
 
                     table.Cell().Element(c => CellStyle(c, bg)).Column(c =>
                     {
@@ -1346,8 +1348,8 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                         }
                     });
 
-                    table.Cell().Element(c => CellStyle(c, bg)).AlignCenter().Text($"{med.CantidadServicios}").Bold().FontSize(8f);
-                    table.Cell().Element(c => CellStyle(c, bg)).AlignRight().Text($"$ {med.TotalHonorarios:N2}").Bold().FontSize(8.5f).FontColor(Colors.Green.Darken3);
+                    table.Cell().Element(c => CellStyle(c, bg)).Text(t => { t.AlignCenter(); t.Span($"{med.CantidadServicios}").Bold().FontSize(8f); });
+                    table.Cell().Element(c => CellStyle(c, bg)).Text(t => { t.AlignRight(); t.Span($"$ {med.TotalHonorarios:N2}").Bold().FontSize(8.5f).FontColor(Colors.Green.Darken3); });
 
                     index++;
 
@@ -1360,9 +1362,9 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                 }
 
                 // Fila Totalizadora
-                table.Cell().ColumnSpan(4).Background(Colors.Blue.Lighten5).BorderTop(1.5f).BorderColor(Colors.Blue.Darken4).PaddingVertical(4).PaddingHorizontal(4).AlignRight().Text("TOTAL GENERAL CONSOLIDADO:").Bold().FontSize(8f).FontColor(Colors.Blue.Darken4);
-                table.Cell().Background(Colors.Blue.Lighten5).BorderTop(1.5f).BorderColor(Colors.Blue.Darken4).PaddingVertical(4).PaddingHorizontal(4).AlignCenter().Text($"{data.TotalServicios}").Bold().FontSize(8.5f).FontColor(Colors.Blue.Darken4);
-                table.Cell().Background(Colors.Blue.Lighten5).BorderTop(1.5f).BorderColor(Colors.Blue.Darken4).PaddingVertical(4).PaddingHorizontal(4).AlignRight().Text($"$ {data.TotalHonorariosAcumulados:N2}").Bold().FontSize(9f).FontColor(Colors.Green.Darken4);
+                table.Cell().ColumnSpan(4).Background(Colors.Blue.Lighten5).BorderTop(1.5f).BorderColor(Colors.Blue.Darken4).PaddingVertical(4).PaddingHorizontal(4).Text(t => { t.AlignRight(); t.Span("TOTAL GENERAL CONSOLIDADO:").Bold().FontSize(8f).FontColor(Colors.Blue.Darken4); });
+                table.Cell().Background(Colors.Blue.Lighten5).BorderTop(1.5f).BorderColor(Colors.Blue.Darken4).PaddingVertical(4).PaddingHorizontal(4).Text(t => { t.AlignCenter(); t.Span($"{data.TotalServicios}").Bold().FontSize(8.5f).FontColor(Colors.Blue.Darken4); });
+                table.Cell().Background(Colors.Blue.Lighten5).BorderTop(1.5f).BorderColor(Colors.Blue.Darken4).PaddingVertical(4).PaddingHorizontal(4).Text(t => { t.AlignRight(); t.Span($"$ {data.TotalHonorariosAcumulados:N2}").Bold().FontSize(9f).FontColor(Colors.Green.Darken4); });
             });
         }
 
@@ -1373,8 +1375,8 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                 row.RelativeItem().Column(c =>
                 {
                     c.Item().LineHorizontal(0.5f).LineColor(Colors.Grey.Darken1);
-                    c.Item().PaddingTop(4).AlignCenter().Text("ELABORADO POR / CONTABILIDAD").FontSize(7.5f).Bold();
-                    c.Item().AlignCenter().Text("Firma y Sello Administrativo").FontSize(6.8f).FontColor(Colors.Grey.Darken1);
+                    c.Item().PaddingTop(4).Text(t => { t.AlignCenter(); t.Span("ELABORADO POR / CONTABILIDAD").FontSize(7.5f).Bold(); });
+                    c.Item().Text(t => { t.AlignCenter(); t.Span("Firma y Sello Administrativo").FontSize(6.8f).FontColor(Colors.Grey.Darken1); });
                 });
 
                 row.ConstantItem(25);
@@ -1382,8 +1384,8 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                 row.RelativeItem().Column(c =>
                 {
                     c.Item().LineHorizontal(0.5f).LineColor(Colors.Grey.Darken1);
-                    c.Item().PaddingTop(4).AlignCenter().Text("REVISADO POR / ADMINISTRACIÓN").FontSize(7.5f).Bold();
-                    c.Item().AlignCenter().Text("Auditoría Interna de Pagos").FontSize(6.8f).FontColor(Colors.Grey.Darken1);
+                    c.Item().PaddingTop(4).Text(t => { t.AlignCenter(); t.Span("REVISADO POR / ADMINISTRACIÓN").FontSize(7.5f).Bold(); });
+                    c.Item().Text(t => { t.AlignCenter(); t.Span("Auditoría Interna de Pagos").FontSize(6.8f).FontColor(Colors.Grey.Darken1); });
                 });
 
                 row.ConstantItem(25);
@@ -1391,8 +1393,8 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                 row.RelativeItem().Column(c =>
                 {
                     c.Item().LineHorizontal(0.5f).LineColor(Colors.Grey.Darken1);
-                    c.Item().PaddingTop(4).AlignCenter().Text("APROBADO POR / GERENCIA GENERAL").FontSize(7.5f).Bold();
-                    c.Item().AlignCenter().Text("Dirección Médica y Finanzas").FontSize(6.8f).FontColor(Colors.Grey.Darken1);
+                    c.Item().PaddingTop(4).Text(t => { t.AlignCenter(); t.Span("APROBADO POR / GERENCIA GENERAL").FontSize(7.5f).Bold(); });
+                    c.Item().Text(t => { t.AlignCenter(); t.Span("Dirección Médica y Finanzas").FontSize(6.8f).FontColor(Colors.Grey.Darken1); });
                 });
             });
         }

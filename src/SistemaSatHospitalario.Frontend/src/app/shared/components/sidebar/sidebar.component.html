@@ -215,6 +215,7 @@
                 <a routerLink="/admision/hospitalizacion" routerLinkActive="active-sublink" class="nav-subitem">Habitaciones</a>
                 <a routerLink="/settings" [queryParams]="{tab: 'convenios'}" routerLinkActive="active-sublink" class="nav-subitem">Convenios</a>
                 <a *ngIf="isAdmin()" routerLink="/settings" [queryParams]="{tab: 'usuarios'}" routerLinkActive="active-sublink" class="nav-subitem">Usuarios y Roles</a>
+                <a *ngIf="isAdmin()" routerLink="/settings" [queryParams]="{tab: 'anulaciones'}" routerLinkActive="active-sublink" class="nav-subitem text-emerald-400 font-bold">Anulaciones</a>
                 <a *ngIf="isAdmin()" routerLink="/admin/reset-requests" routerLinkActive="active-sublink" class="nav-subitem">Solicitudes de Reset</a>
                 <a *ngIf="isAdmin()" routerLink="/tickets" routerLinkActive="active-sublink" class="nav-subitem text-rose-500 font-bold">Tickets de Error</a>
             </div>

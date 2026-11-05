@@ -273,6 +273,12 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
                     await EnsureColumnExistsAsync("OrdenesCompraInventario", "TasaCambio", "20260928173433_AddTasaCambioToOrdenCompraInventario");
                     await EnsureColumnExistsAsync("Proveedores", "PorcentajeRetencionIva", "20260928180607_AddPorcentajeRetencionIvaToProveedor");
                     await EnsureColumnExistsAsync("OrdenesCompraInventario", "MontoDescuentoUSD", "20261013175500_AddMontoDescuentoToOrdenCompraInventario");
+                    await EnsureColumnExistsAsync("OrdenesCompraInventario", "Anulada");
+                    await EnsureColumnExistsAsync("OrdenesCompraInventario", "FechaAnulacion");
+                    await EnsureColumnExistsAsync("OrdenesCompraInventario", "UsuarioAnulacionId");
+                    await EnsureColumnExistsAsync("OrdenesCompraInventario", "MotivoAnulacion");
+                    await EnsureColumnExistsAsync("OrdenesCompraInventario", "EstadoPrevioAnulacion");
+                    await EnsureColumnExistsAsync("MovimientosInsumo", "OrdenCompraId");
                     await EnsureColumnExistsAsync("ServiciosClinicos", "MostrarEnCompromiso");
                     await EnsureColumnExistsAsync("DetallesServicioCuenta", "MostrarEnCompromiso");
 
@@ -516,6 +522,24 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
                     break;
                 case ("DetallesServicioCuenta", "MostrarEnCompromiso"):
                     alterCmd.CommandText = "ALTER TABLE `DetallesServicioCuenta` ADD COLUMN `MostrarEnCompromiso` tinyint(1) NOT NULL DEFAULT 0;"; // NOSONAR
+                    break;
+                case ("OrdenesCompraInventario", "Anulada"):
+                    alterCmd.CommandText = "ALTER TABLE `OrdenesCompraInventario` ADD COLUMN `Anulada` tinyint(1) NOT NULL DEFAULT 0;"; // NOSONAR
+                    break;
+                case ("OrdenesCompraInventario", "FechaAnulacion"):
+                    alterCmd.CommandText = "ALTER TABLE `OrdenesCompraInventario` ADD COLUMN `FechaAnulacion` datetime(6) NULL;"; // NOSONAR
+                    break;
+                case ("OrdenesCompraInventario", "UsuarioAnulacionId"):
+                    alterCmd.CommandText = "ALTER TABLE `OrdenesCompraInventario` ADD COLUMN `UsuarioAnulacionId` char(36) COLLATE ascii_general_ci NULL;"; // NOSONAR
+                    break;
+                case ("OrdenesCompraInventario", "MotivoAnulacion"):
+                    alterCmd.CommandText = "ALTER TABLE `OrdenesCompraInventario` ADD COLUMN `MotivoAnulacion` varchar(500) NULL;"; // NOSONAR
+                    break;
+                case ("OrdenesCompraInventario", "EstadoPrevioAnulacion"):
+                    alterCmd.CommandText = "ALTER TABLE `OrdenesCompraInventario` ADD COLUMN `EstadoPrevioAnulacion` varchar(50) NULL;"; // NOSONAR
+                    break;
+                case ("MovimientosInsumo", "OrdenCompraId"):
+                    alterCmd.CommandText = "ALTER TABLE `MovimientosInsumo` ADD COLUMN `OrdenCompraId` char(36) COLLATE ascii_general_ci NULL;"; // NOSONAR
                     break;
                 default:
                     return false;

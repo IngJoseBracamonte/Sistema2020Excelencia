@@ -29,18 +29,87 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Inventario
             [FromQuery] string? estado,
             [FromQuery] string? busqueda,
             [FromQuery] DateTime? fechaDesde,
-            [FromQuery] DateTime? fechaHasta)
+            [FromQuery] DateTime? fechaHasta,
+            [FromQuery] bool soloAnuladas = false)
         {
             var query = new GetOrdenesCompraQuery
             {
                 Estado = estado,
                 Busqueda = busqueda,
                 FechaDesde = fechaDesde,
-                FechaHasta = fechaHasta
+                FechaHasta = fechaHasta,
+                SoloAnuladas = soloAnuladas
             };
 
             var result = await _mediator.Send(query);
             return Ok(result);
+        }
+
+        [HttpGet("ordenes-anuladas")]
+        public async Task<ActionResult<List<OrdenCompraInventarioDto>>> GetOrdenesAnuladas(
+            [FromQuery] string? busqueda,
+            [FromQuery] DateTime? fechaDesde,
+            [FromQuery] DateTime? fechaHasta)
+        {
+            var query = new GetOrdenesCompraQuery
+            {
+                Busqueda = busqueda,
+                FechaDesde = fechaDesde,
+                FechaHasta = fechaHasta,
+                SoloAnuladas = true
+            };
+
+            var result = await _mediator.Send(query);
+            return Ok(result);
+        }
+
+        [HttpPost("ordenes/{id:guid}/anular")]
+        public async Task<IActionResult> AnularOrden(
+            Guid id,
+            [FromBody] AnularOrdenCompraRequest? request)
+        {
+            try
+            {
+                var command = new AnularOrdenCompraCommand
+                {
+                    OrdenCompraId = id,
+                    Motivo = request?.Motivo ?? "Anulación administrativa de factura de compra"
+                };
+
+                var result = await _mediator.Send(command);
+                return Ok(new { success = result });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+            catch (DbUpdateException ex)
+            {
+                return StatusCode(500, new { message = ex.InnerException?.Message ?? ex.Message });
+            }
+        }
+
+        [HttpPost("ordenes/{id:guid}/restaurar")]
+        public async Task<IActionResult> RestaurarOrden(Guid id)
+        {
+            try
+            {
+                var command = new RestaurarOrdenCompraCommand
+                {
+                    OrdenCompraId = id
+                };
+
+                var result = await _mediator.Send(command);
+                return Ok(new { success = result });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+            catch (DbUpdateException ex)
+            {
+                return StatusCode(500, new { message = ex.InnerException?.Message ?? ex.Message });
+            }
         }
 
         [HttpPost("registrar-pago")]

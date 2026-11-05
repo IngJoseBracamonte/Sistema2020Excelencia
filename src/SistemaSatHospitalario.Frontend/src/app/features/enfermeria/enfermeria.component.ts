@@ -69,6 +69,7 @@ export interface ServicioCatalogo {
   permiteFraccionamiento?: boolean;
   requiereMedico?: boolean;
   esInventariable?: boolean;
+  activo?: boolean;
   stockActual?: number;
   stockDisponible?: number;
   enCarrito?: number;
@@ -756,10 +757,10 @@ export class EnfermeriaComponent implements OnInit {
 
   public loadCatalogForSede(sedeId: string | null, soloStock: boolean = this.soloConStock()): void {
     let url = `${environment.apiUrl}/api/Catalog/unified`;
-    const params: string[] = [];
+    const params: string[] = ['incluirInactivos=false'];
     if (sedeId) params.push(`sedeId=${sedeId}`);
     if (soloStock) params.push(`soloConStock=true`);
-    if (params.length > 0) url += `?${params.join('&')}`;
+    url += `?${params.join('&')}`;
 
     this.http.get<ServicioCatalogo[]>(url)
       .subscribe({
@@ -1030,6 +1031,7 @@ export class EnfermeriaComponent implements OnInit {
           };
         })
         .filter(s => {
+          if (s.activo === false) return false;
           const match = (s.descripcion || '').toLowerCase().includes(term) ||
                         (s.codigo || '').toLowerCase().includes(term);
           if (!match) return false;

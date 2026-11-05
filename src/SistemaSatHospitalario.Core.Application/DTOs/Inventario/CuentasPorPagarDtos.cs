@@ -26,6 +26,11 @@ namespace SistemaSatHospitalario.Core.Application.DTOs.Inventario
         public decimal SaldoPendienteBs { get; set; }
         public string Estado { get; set; } = "PorPagar";
         public string? Observaciones { get; set; }
+        public bool Anulada { get; set; }
+        public DateTime? FechaAnulacion { get; set; }
+        public Guid? UsuarioAnulacionId { get; set; }
+        public string? MotivoAnulacion { get; set; }
+        public string? EstadoPrevioAnulacion { get; set; }
         public List<PagoProveedorDto> Pagos { get; set; } = new();
     }
 
@@ -53,5 +58,10 @@ namespace SistemaSatHospitalario.Core.Application.DTOs.Inventario
         public string MetodoPago { get; set; } = "Transferencia";
         public string Referencia { get; set; } = string.Empty;
         public string? Observaciones { get; set; }
+    }
+
+    public class AnularOrdenCompraRequest
+    {
+        public string? Motivo { get; set; }
     }
 }

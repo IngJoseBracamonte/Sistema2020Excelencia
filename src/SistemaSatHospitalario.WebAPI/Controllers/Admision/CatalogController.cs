@@ -38,7 +38,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
             [FromQuery] int? convenioId, 
             [FromQuery] Guid? sedeId, 
             [FromQuery] bool? soloConStock, 
-            [FromQuery] bool incluirInactivos = true)
+            [FromQuery] bool incluirInactivos = false)
         {
             var query = new GetUnifiedCatalogQuery 
             { 

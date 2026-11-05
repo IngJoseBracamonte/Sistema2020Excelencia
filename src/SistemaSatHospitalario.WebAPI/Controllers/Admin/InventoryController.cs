@@ -867,12 +867,12 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
                 return BadRequest(new { Message = "No hay ítems en la compra." });
             }
 
-            // Anti-duplicidad: Validar que no exista ya una factura registrada para el mismo proveedor
+            // Anti-duplicidad: Validar que no exista ya una factura activa (no anulada) registrada para el mismo proveedor
             var numFacturaClean = dto.NumeroFactura?.Trim();
             if (!string.IsNullOrWhiteSpace(numFacturaClean))
             {
                 var queryExistente = _context.OrdenesCompraInventario
-                    .Where(o => o.NumeroFactura.ToLower() == numFacturaClean.ToLower());
+                    .Where(o => !o.Anulada && o.Estado != "Anulada" && o.NumeroFactura.ToLower() == numFacturaClean.ToLower());
 
                 if (dto.ProveedorId.HasValue && dto.ProveedorId.Value != Guid.Empty)
                 {
@@ -886,7 +886,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
                 if (await queryExistente.AnyAsync(ct))
                 {
                     var provDesc = !string.IsNullOrWhiteSpace(dto.ProveedorNombre) ? $" para el proveedor '{dto.ProveedorNombre}'" : "";
-                    return BadRequest(new { Message = $"Ya existe una factura registrada con el número '{numFacturaClean}'{provDesc}." });
+                    return BadRequest(new { Message = $"Ya existe una factura activa registrada con el número '{numFacturaClean}'{provDesc}." });
                 }
             }
 
@@ -895,6 +895,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
 
             decimal totalBaseImponibleUSD = 0m;
             decimal totalExentoUSD = 0m;
+            var movimientosCreados = new List<MovimientoInsumo>();
 
             foreach (var item in dto.Items)
             {
@@ -961,6 +962,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
                     currentUserId
                 );
                 _context.MovimientosInsumo.Add(mov);
+                movimientosCreados.Add(mov);
             }
 
             // Cálculo y Desglose Tributario (SENIAT)
@@ -1072,15 +1074,20 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
             );
             _context.OrdenesCompraInventario.Add(ordenCompra);
 
-            // Persistencia Atómica Única con resiliencia ante bases de datos sin migración de columna MontoDescuentoUSD
+            foreach (var mov in movimientosCreados)
+            {
+                mov.VincularOrdenCompra(ordenCompra.Id);
+            }
+
+            // Persistencia Atómica Única con resiliencia ante bases de datos sin migración de columnas nuevas
             try
             {
                 await EnsureMontoDescuentoColumnAsync(ct);
                 await _context.SaveChangesAsync(ct);
             }
-            catch (DbUpdateException ex) when (ex.InnerException?.Message.Contains("MontoDescuentoUSD", StringComparison.OrdinalIgnoreCase) == true)
+            catch (DbUpdateException ex) when (ex.InnerException?.Message.Contains("Unknown column", StringComparison.OrdinalIgnoreCase) == true || ex.InnerException?.Message.Contains("MontoDescuentoUSD", StringComparison.OrdinalIgnoreCase) == true)
             {
-                _logger.LogWarning(ex, "Columna MontoDescuentoUSD ausente en BD MySQL. Aplicando remediación DDL automática...");
+                _logger.LogWarning(ex, "Columnas de OrdenesCompraInventario/MovimientosInsumo ausentes en BD MySQL. Aplicando remediación DDL automática...");
                 _montoDescuentoColumnEnsured = false;
                 await EnsureMontoDescuentoColumnAsync(ct);
                 await _context.SaveChangesAsync(ct);
@@ -1104,21 +1111,43 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
                         await connection.OpenAsync(ct);
                     }
 
-                    using var checkCmd = connection.CreateCommand();
-                    checkCmd.CommandText = @"
-                        SELECT COUNT(*) FROM information_schema.COLUMNS 
-                        WHERE TABLE_SCHEMA = DATABASE() 
-                        AND TABLE_NAME = 'OrdenesCompraInventario' 
-                        AND COLUMN_NAME = 'MontoDescuentoUSD';";
-
-                    var countObj = await checkCmd.ExecuteScalarAsync(ct);
-                    var count = Convert.ToInt32(countObj);
-                    if (count == 0)
+                    var ddlColumns = new (string Table, string Column, string Ddl)[]
                     {
-                        using var alterCmd = connection.CreateCommand();
-                        alterCmd.CommandText = "ALTER TABLE `OrdenesCompraInventario` ADD COLUMN `MontoDescuentoUSD` decimal(18,2) NOT NULL DEFAULT 0.00;";
-                        await alterCmd.ExecuteNonQueryAsync(ct);
-                        _logger.LogInformation("Columna MontoDescuentoUSD agregada exitosamente a OrdenesCompraInventario.");
+                        ("OrdenesCompraInventario", "MontoDescuentoUSD", "ALTER TABLE `OrdenesCompraInventario` ADD COLUMN `MontoDescuentoUSD` decimal(18,2) NOT NULL DEFAULT 0.00;"),
+                        ("OrdenesCompraInventario", "Anulada", "ALTER TABLE `OrdenesCompraInventario` ADD COLUMN `Anulada` tinyint(1) NOT NULL DEFAULT 0;"),
+                        ("OrdenesCompraInventario", "FechaAnulacion", "ALTER TABLE `OrdenesCompraInventario` ADD COLUMN `FechaAnulacion` datetime(6) NULL;"),
+                        ("OrdenesCompraInventario", "UsuarioAnulacionId", "ALTER TABLE `OrdenesCompraInventario` ADD COLUMN `UsuarioAnulacionId` char(36) COLLATE ascii_general_ci NULL;"),
+                        ("OrdenesCompraInventario", "MotivoAnulacion", "ALTER TABLE `OrdenesCompraInventario` ADD COLUMN `MotivoAnulacion` varchar(500) NULL;"),
+                        ("OrdenesCompraInventario", "EstadoPrevioAnulacion", "ALTER TABLE `OrdenesCompraInventario` ADD COLUMN `EstadoPrevioAnulacion` varchar(50) NULL;"),
+                        ("MovimientosInsumo", "OrdenCompraId", "ALTER TABLE `MovimientosInsumo` ADD COLUMN `OrdenCompraId` char(36) COLLATE ascii_general_ci NULL;")
+                    };
+
+                    foreach (var (table, col, ddl) in ddlColumns)
+                    {
+                        using var checkCmd = connection.CreateCommand();
+                        checkCmd.CommandText = @"
+                            SELECT COUNT(*) FROM information_schema.COLUMNS 
+                            WHERE TABLE_SCHEMA = DATABASE() 
+                            AND TABLE_NAME = @tName 
+                            AND COLUMN_NAME = @cName;";
+                        var pT = checkCmd.CreateParameter();
+                        pT.ParameterName = "@tName";
+                        pT.Value = table;
+                        checkCmd.Parameters.Add(pT);
+                        var pC = checkCmd.CreateParameter();
+                        pC.ParameterName = "@cName";
+                        pC.Value = col;
+                        checkCmd.Parameters.Add(pC);
+
+                        var countObj = await checkCmd.ExecuteScalarAsync(ct);
+                        var count = Convert.ToInt32(countObj);
+                        if (count == 0)
+                        {
+                            using var alterCmd = connection.CreateCommand();
+                            alterCmd.CommandText = ddl;
+                            await alterCmd.ExecuteNonQueryAsync(ct);
+                            _logger.LogInformation("Columna {Col} agregada exitosamente a {Table}.", col, table);
+                        }
                     }
 
                     _montoDescuentoColumnEnsured = true;
@@ -1130,7 +1159,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex, "Aviso durante la verificación resiliente de MontoDescuentoUSD en OrdenesCompraInventario.");
+                _logger.LogWarning(ex, "Aviso durante la verificación resiliente de columnas en OrdenesCompraInventario.");
             }
         }
 
