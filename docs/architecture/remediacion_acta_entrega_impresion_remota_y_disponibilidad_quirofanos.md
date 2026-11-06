@@ -21,6 +21,18 @@ Se resolvieron dos incidencias críticas de operación clínica y logística hos
   - Al hacer clic en "IMPRIMIR ACTA (A4)", se cierra el modal de captura de personal (`showActaModal.set(false)`) y se invoca de forma directa y asíncrona `window.print()`.
   - El motor nativo de impresión del navegador toma el control inmediato, formateando el documento en A4 con encabezados, tabla de insumos del stock local con paginación limpia (`page-break-inside: avoid`), declarativa legal y firmas dobles (saliente y entrante), sin requerir popups ni pestañas secundarias.
 
+### C. Remediación de Impresión en Blanco en Chrome Print Preview
+- **Causa Raíz:** En `styles.css`, la regla `@media print` incluía el selector:
+  `body:has(.print-only-container) app-enfermeria > div > *:not(app-stock-local-area) { display: none !important; }`
+  Dado que en `enfermeria.component.html` el componente `<app-stock-local-area>` se encuentra anidado dentro de `<div *ngIf="moduleTab() === 'stock'">`, dicho elemento padre es una etiqueta `<div>` (no `<app-stock-local-area>`), por lo que `:not(app-stock-local-area)` evaluaba a `true` y aplicaba `display: none !important;` al contenedor completo del tab. Esto destruía la visibilidad de `<app-stock-local-area>` y de su contenedor hijo `.print-only-container`, generando un documento totalmente blanco en la vista previa de impresión de Chrome/Edge.
+- **Solución Arquitectónica:**
+  1. Se eliminó el selector defectuoso `:not(app-stock-local-area)`.
+  2. Se marcaron con la clase `.no-print` los encabezados, selector de sedes y vistas no imprimibles de `enfermeria.component.html`.
+  3. En `styles.css` y `stock-local-area.component.css`, se definió `.print-only-container` con `position: static !important; width: 100% !important;` en lugar de `position: absolute`, permitiendo que el motor de renderizado de Chrome pagine las tablas largas de inventario ordenadamente a lo largo de varias páginas A4 con encabezados repetidos (`display: table-header-group !important;`).
+  4. Se resetearon las propiedades de scroll y viewport (`h-screen`, `overflow-hidden`, `overflow-y-auto`, `main`, `app-user-layout`) a `height: auto !important; overflow: visible !important;` durante `@media print`, eliminando el corte artificial de páginas.
+  5. Se añadió prueba unitaria en `stock-local-area.component.spec.ts` validando la presencia del membrete, renglones de stock y firmas en `.print-only-container`.
+
+
 ---
 
 ## 3. Implementación Técnica

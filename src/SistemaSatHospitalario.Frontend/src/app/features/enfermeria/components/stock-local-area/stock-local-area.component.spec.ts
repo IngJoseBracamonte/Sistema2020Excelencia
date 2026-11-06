@@ -102,4 +102,24 @@ describe('StockLocalAreaComponent - Acta de Entrega y Stock', () => {
     expect(component.areaNombreSignal()).toContain('CIRUGÍA');
     expect(component.sedeIdSignal()).toBe('10000000-0000-0000-0000-000000000005');
   });
+
+  it('debe renderizar el contenedor de impresión (.print-only-container) con el membrete, tabla y firmas', () => {
+    component.stockItems.set(mockStock);
+    component.usuarioEntregaNombre.set('Lic. Maria Perez');
+    component.usuarioEntregaCedula.set('V-12345678');
+    component.usuarioRecibeNombre.set('Lic. Carlos Gomez');
+    component.usuarioRecibeCedula.set('V-87654321');
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const printContainer = compiled.querySelector('.print-only-container');
+    expect(printContainer).toBeTruthy();
+
+    const text = printContainer?.textContent || '';
+    expect(text).toContain('ACTA DE ENTREGA – RECEPCIÓN DE INVENTARIO DE TURNO');
+    expect(text).toContain('Paracetamol 500mg');
+    expect(text).toContain('Ibuprofeno 400mg');
+    expect(text).toContain('Lic. Maria Perez');
+    expect(text).toContain('Lic. Carlos Gomez');
+  });
 });
