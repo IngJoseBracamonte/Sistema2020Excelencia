@@ -644,13 +644,13 @@
             <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
               <!-- Input de Descuento según Modalidad Seleccionada -->
               <div class="sm:col-span-5">
-                <label for="comprasDescuentoGlobalInput" class="text-[9px] font-bold text-amber-300 uppercase block mb-1">
+                <label [attr.for]="descuentoModo() === 'porcentaje' ? 'comprasDescuentoPorcentajeInput' : 'comprasDescuentoMontoInput'" class="text-[9px] font-bold text-amber-300 uppercase block mb-1">
                   {{ descuentoModo() === 'porcentaje' ? 'Porcentaje de Descuento' : (descuentoModo() === 'montoBs' ? 'Monto Descuento en Bolívares' : 'Monto Descuento en Dólares') }}
                 </label>
                 <div class="relative">
                   <input 
                     *ngIf="descuentoModo() === 'porcentaje'"
-                    id="comprasDescuentoGlobalInput"
+                    id="comprasDescuentoPorcentajeInput"
                     aria-label="Porcentaje de Descuento por Volumen"
                     type="text"
                     [ngModel]="descuentoPorcentaje()" 
@@ -660,7 +660,7 @@
                   />
                   <input 
                     *ngIf="descuentoModo() !== 'porcentaje'"
-                    id="comprasDescuentoGlobalInput"
+                    id="comprasDescuentoMontoInput"
                     [attr.aria-label]="descuentoModo() === 'montoBs' ? 'Monto de Descuento en Bolívares' : 'Monto de Descuento en Dólares'"
                     type="text"
                     [ngModel]="descuentoMontoInput()" 
