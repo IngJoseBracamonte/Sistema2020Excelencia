@@ -11,11 +11,12 @@ import { OrdenCompraInventario, PagoProveedor, CatalogoMetodoPagoDto, MONEDA_USD
 import { LucideAngularModule, Trash2, AlertCircle, X, Building2, Info } from 'lucide-angular';
 import { ModalPagoProveedorComponent } from '../../../shared/components/modal-pago-proveedor/modal-pago-proveedor.component';
 import { ModalModificarProveedorComponent } from '../../../shared/components/modal-modificar-proveedor/modal-modificar-proveedor.component';
+import { ModalAnularOrdenCompraComponent } from '../../../shared/components/modal-anular-orden-compra/modal-anular-orden-compra.component';
 
 @Component({
   selector: 'app-cuentas-por-pagar',
   standalone: true,
-  imports: [CommonModule, FormsModule, DecimalPipe, DatePipe, LucideAngularModule, ModalPagoProveedorComponent, ModalModificarProveedorComponent],
+  imports: [CommonModule, FormsModule, DecimalPipe, DatePipe, LucideAngularModule, ModalPagoProveedorComponent, ModalModificarProveedorComponent, ModalAnularOrdenCompraComponent],
   templateUrl: './cuentas-por-pagar.component.html'
 })
 export class CuentasPorPagarComponent implements OnInit, OnDestroy {
@@ -204,13 +205,13 @@ export class CuentasPorPagarComponent implements OnInit, OnDestroy {
     this.anularOrdenErrorMessage.set(null);
   }
 
-  confirmarAnularOrden(): void {
+  confirmarAnularOrden(motivoFromModal?: string): void {
     const orden = this.ordenParaAnular();
     if (!orden) return;
 
     this.isAnulandoOrden.set(true);
     this.anularOrdenErrorMessage.set(null);
-    const motivo = this.motivoAnulacionInput().trim() || 'Anulada por equivocación administrativa';
+    const motivo = motivoFromModal || this.motivoAnulacionInput().trim() || 'Anulada por equivocación administrativa';
 
     this.cuentasService.anularOrden(orden.id, motivo).subscribe({
       next: () => {

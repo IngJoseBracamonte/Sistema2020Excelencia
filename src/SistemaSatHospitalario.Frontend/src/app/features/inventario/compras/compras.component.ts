@@ -11,6 +11,7 @@ import { OrdenCompraInventario, PagoProveedor, RegistrarPagoRequest, CatalogoMet
 import { SearchFocusDirective } from '../../../shared/directives/search-focus.directive';
 import { ModalPagoProveedorComponent } from '../../../shared/components/modal-pago-proveedor/modal-pago-proveedor.component';
 import { ModalModificarProveedorComponent } from '../../../shared/components/modal-modificar-proveedor/modal-modificar-proveedor.component';
+import { ModalAnularOrdenCompraComponent } from '../../../shared/components/modal-anular-orden-compra/modal-anular-orden-compra.component';
 import { parseNumeric } from '../../../core/utils/currency.util';
 import { 
   LucideAngularModule, 
@@ -52,7 +53,7 @@ interface CartItem {
 @Component({
   selector: 'app-compras',
   standalone: true,
-  imports: [CommonModule, FormsModule, LucideAngularModule, SearchFocusDirective, ModalPagoProveedorComponent, ModalModificarProveedorComponent],
+  imports: [CommonModule, FormsModule, LucideAngularModule, SearchFocusDirective, ModalPagoProveedorComponent, ModalModificarProveedorComponent, ModalAnularOrdenCompraComponent],
   templateUrl: './compras.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
@@ -1052,13 +1053,13 @@ export class ComprasComponent implements OnInit {
     this.anularOrdenErrorMessage.set(null);
   }
 
-  confirmarAnularOrden() {
+  confirmarAnularOrden(motivoFromModal?: string) {
     const orden = this.ordenParaAnular();
     if (!orden) return;
 
     this.isAnulandoOrden.set(true);
     this.anularOrdenErrorMessage.set(null);
-    const motivo = this.motivoAnulacionInput().trim() || 'Anulada por equivocación administrativa';
+    const motivo = motivoFromModal || this.motivoAnulacionInput().trim() || 'Anulada por equivocación administrativa';
 
     this.cuentasService.anularOrden(orden.id, motivo)
       .pipe(takeUntilDestroyed(this.destroyRef))

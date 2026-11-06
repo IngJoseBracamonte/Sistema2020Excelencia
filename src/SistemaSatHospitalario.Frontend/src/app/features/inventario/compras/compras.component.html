@@ -1173,75 +1173,15 @@
   </div>
 </div>
 
-<!-- MODAL: Confirmar Borrado / Anulación de Orden de Compra -->
-<div *ngIf="showAnularOrdenModal() && ordenParaAnular() as ordenAnular" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md animate-fade-in">
-  <div class="w-full max-w-md bg-slate-900/95 border border-rose-500/30 rounded-3xl p-6 shadow-2xl space-y-5 relative overflow-hidden">
-    <div class="flex items-center justify-between border-b border-white/10 pb-3">
-      <h3 class="text-sm font-black uppercase tracking-wider text-white flex items-center gap-2">
-        <lucide-icon [name]="icons.Trash2" class="w-4 h-4 text-rose-400"></lucide-icon>
-        Borrar / Anular Orden de Compra
-      </h3>
-      <button (click)="closeAnularOrdenModal()" type="button" aria-label="Cerrar modal de anulación" class="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-white/5 transition-colors">
-        <lucide-icon [name]="icons.X" class="w-4 h-4"></lucide-icon>
-      </button>
-    </div>
-
-    <div class="space-y-4">
-      <div *ngIf="anularOrdenErrorMessage()" class="p-3 bg-rose-500/20 border border-rose-500/40 rounded-xl text-rose-300 text-xs flex items-center gap-2">
-        <lucide-icon [name]="icons.AlertCircle" class="w-4 h-4 shrink-0"></lucide-icon>
-        <span>{{ anularOrdenErrorMessage() }}</span>
-      </div>
-
-      <div class="p-3.5 bg-black/40 border border-white/10 rounded-2xl space-y-1.5 text-xs">
-        <div class="flex justify-between">
-          <span class="text-slate-400 font-bold uppercase text-[10px]">Nº Factura:</span>
-          <span class="font-mono font-black text-emerald-400">{{ ordenAnular.numeroFactura }}</span>
-        </div>
-        <div class="flex justify-between">
-          <span class="text-slate-400 font-bold uppercase text-[10px]">Proveedor:</span>
-          <span class="font-bold text-white uppercase">{{ ordenAnular.proveedorNombre }}</span>
-        </div>
-        <div class="flex justify-between">
-          <span class="text-slate-400 font-bold uppercase text-[10px]">Monto Total:</span>
-          <span class="font-black text-amber-400">$ {{ ordenAnular.montoTotalUSD | number:'1.2-2' }}</span>
-        </div>
-      </div>
-
-      <p class="text-[11px] text-slate-300 leading-relaxed">
-        Al borrar esta orden de compra se excluirá del cierre y de Cuentas por Pagar, y se reversará el stock ingresado. Si se borra por equivocación, podrá restaurarla desde <strong>Configuración &gt; Anulaciones</strong>.
-      </p>
-
-      <div>
-        <span class="text-[9px] font-black uppercase tracking-wider text-rose-400 block mb-1">Motivo de Anulación</span>
-        <input aria-label="Motivo de anulación de la factura"
-          type="text"
-          [ngModel]="motivoAnulacionInput()"
-          (ngModelChange)="motivoAnulacionInput.set($event)"
-          placeholder="Ej: Factura cargada por equivocación..."
-          class="w-full bg-black/40 border border-white/10 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-rose-500/50"
-        />
-      </div>
-    </div>
-
-    <div class="flex items-center justify-end gap-3 pt-2">
-      <button
-        (click)="closeAnularOrdenModal()"
-        type="button"
-        class="px-4 py-2 text-xs font-bold text-slate-400 hover:text-white transition-colors">
-        Cancelar
-      </button>
-      <button
-        (click)="confirmarAnularOrden()"
-        [disabled]="isAnulandoOrden()"
-        type="button"
-        aria-label="Confirmar borrado de orden de compra"
-        class="px-5 py-2.5 bg-rose-600 hover:bg-rose-500 text-white font-black text-xs uppercase tracking-wider rounded-xl transition-all flex items-center gap-2 shadow-lg shadow-rose-500/20 active:scale-95">
-        <lucide-icon [name]="icons.Trash2" class="w-4 h-4"></lucide-icon>
-        {{ isAnulandoOrden() ? 'Borrando...' : 'Borrar Orden' }}
-      </button>
-    </div>
-  </div>
-</div>
+<!-- MODAL: Confirmar Borrado / Anulación de Orden de Compra (Reutilizable) -->
+<app-modal-anular-orden-compra
+  [isOpen]="showAnularOrdenModal()"
+  [orden]="ordenParaAnular()"
+  [isDeleting]="isAnulandoOrden()"
+  [errorMessage]="anularOrdenErrorMessage()"
+  (confirm)="confirmarAnularOrden($event)"
+  (close)="closeAnularOrdenModal()">
+</app-modal-anular-orden-compra>
 
 <!-- MODAL: Cambiar Proveedor de Factura de Compra (Reutilizable) -->
 <app-modal-modificar-proveedor
