@@ -120,6 +120,21 @@ public class OrdenCompraInventario
         Proveedor = proveedor;
     }
 
+    public void ModificarProveedor(Proveedor nuevoProveedor, string? motivo = null, string? usuarioNombre = null)
+    {
+        ArgumentNullException.ThrowIfNull(nuevoProveedor);
+
+        var provAnterior = Proveedor?.RazonSocial ?? "Proveedor Anterior";
+        ProveedorId = nuevoProveedor.Id;
+        Proveedor = nuevoProveedor;
+
+        var fechaStr = DateTime.UtcNow.ToString("dd/MM/yyyy HH:mm");
+        var logEntry = $"[AUDITORÍA {fechaStr} UTC] Proveedor modificado de '{provAnterior}' a '{nuevoProveedor.RazonSocial}' por {usuarioNombre ?? "Sistema"}. Motivo: {(string.IsNullOrWhiteSpace(motivo) ? "Corrección administrativa" : motivo.Trim())}";
+        Observaciones = string.IsNullOrWhiteSpace(Observaciones) 
+            ? logEntry 
+            : $"{Observaciones} | {logEntry}";
+    }
+
     public PagoProveedor RegistrarAbono(
         decimal montoAbonadoUSD, 
         decimal tasaCambio, 

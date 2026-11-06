@@ -220,8 +220,46 @@ select option {
 /* ==========================================
    REGLAS GLOBALES DE IMPRESIÓN (PRINT A4)
    ========================================== */
+@media screen {
+  .print-only-container,
+  .print-only {
+    display: none !important;
+  }
+}
+
 @media print {
-  /* Ocultar elementos globales de la aplicación */
+  /* 1. Resetear el flujo de scroll y layout para permitir paginación limpia */
+  html,
+  body {
+    height: auto !important;
+    min-height: 100% !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    font-family: Arial, Helvetica, sans-serif !important;
+  }
+
+  /* Resetear contenedores flex/overflow que truncan la impresión en Chrome */
+  app-root,
+  app-user-layout,
+  main,
+  app-enfermeria,
+  app-enfermeria > div,
+  .h-screen,
+  .overflow-hidden,
+  .overflow-y-auto {
+    height: auto !important;
+    min-height: auto !important;
+    overflow: visible !important;
+    max-height: none !important;
+    position: static !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  /* 2. Ocultar todos los elementos de interfaz, navegación y controles no imprimibles */
   app-sidebar,
   header,
   nav,
@@ -231,32 +269,14 @@ select option {
   button,
   .fixed,
   .toast,
-  .header-glass {
+  .header-glass,
+  .glass-card,
+  .glass-panel,
+  .backdrop-blur-3xl {
     display: none !important;
   }
 
-  body {
-    background: #ffffff !important;
-    color: #000000 !important;
-    font-family: Arial, Helvetica, sans-serif !important;
-    margin: 0 !important;
-    padding: 0 !important;
-  }
-
-  /* Si la página contiene un documento de impresión A4 (.print-only-container) */
-  body:has(.print-only-container) app-sidebar,
-  body:has(.print-only-container) header,
-  body:has(.print-only-container) nav,
-  body:has(.print-only-container) aside,
-  body:has(.print-only-container) .glass-card,
-  body:has(.print-only-container) .glass-panel,
-  body:has(.print-only-container) .backdrop-blur-3xl,
-  body:has(.print-only-container) app-enfermeria > div > *:not(app-stock-local-area),
-  body:has(.print-only-container) app-stock-local-area > div > *:not(.print-only-container),
-  body:has(.print-only-container) app-stock-local-area > *:not(.print-only-container) {
-    display: none !important;
-  }
-
+  /* 3. Contenedores exclusivos de impresión (A4) */
   .print-only-container,
   .print-only-container * {
     visibility: visible !important;
@@ -265,14 +285,16 @@ select option {
 
   .print-only-container {
     display: block !important;
-    position: absolute !important;
-    left: 0 !important;
-    top: 0 !important;
+    position: static !important;
     width: 100% !important;
     background: #ffffff !important;
     color: #000000 !important;
-    z-index: 999999 !important;
     padding: 0 !important;
     margin: 0 !important;
+  }
+
+  @page {
+    size: A4 portrait;
+    margin: 12mm 15mm 15mm 15mm;
   }
 }

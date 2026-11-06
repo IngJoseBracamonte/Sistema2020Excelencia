@@ -1,38 +1,30 @@
 /* Estilos de pantalla predeterminados */
+.print-only-container,
 .print-only {
   display: none !important;
 }
 
 /* REGLAS ESTRICTAS DE IMPRESIÓN A4 PORTRAIT */
 @media print {
-  /* Ocultar todo el sitio web excepto el contenedor de impresión */
-  body * {
-    visibility: hidden;
+  :host {
+    display: block !important;
+    width: 100% !important;
   }
-  
-  /* Ocultar elementos de layout global de Angular / App */
-  app-sidebar,
-  header,
-  nav,
-  aside,
+
   .no-print,
-  .glass-panel,
-  .glass-card,
-  .backdrop-blur-3xl,
-  .fixed,
   button {
     display: none !important;
   }
 
-  .print-only-container, .print-only-container * {
+  .print-only-container,
+  .print-only-container * {
     visibility: visible !important;
+    color: #000000 !important;
   }
 
   .print-only-container {
     display: block !important;
-    position: absolute !important;
-    left: 0 !important;
-    top: 0 !important;
+    position: static !important;
     width: 100% !important;
     color: #000000 !important;
     background: #ffffff !important;

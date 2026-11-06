@@ -252,5 +252,61 @@ namespace SistemaSatHospitalario.UnitTests
             Assert.True(anuladas[0].Anulada);
             Assert.Equal("Anulada por error", anuladas[0].MotivoAnulacion);
         }
+
+        [Fact]
+        public void OrdenCompraInventario_ModificarProveedor_DebeActualizarProveedorYRegistrarLogEnObservaciones()
+        {
+            // Arrange
+            var provAnterior = new Proveedor("J-12345678-9", "FARMANATURA, C.A", "dir", "0414-1234567");
+            var orden = new OrdenCompraInventario("00050235", DateTime.UtcNow, 33.15m, provAnterior.Id, "Factura inicial");
+            orden.AsignarProveedor(provAnterior);
+
+            var nuevoProv = new Proveedor("J-98765432-1", "DROGUERIA NIZA, C.A", "dir 2", "0424-9876543");
+
+            // Act
+            orden.ModificarProveedor(nuevoProv, "Error de tipeo al cargar", "Lic. Administradora");
+
+            // Assert
+            Assert.Equal(nuevoProv.Id, orden.ProveedorId);
+            Assert.Equal(nuevoProv, orden.Proveedor);
+            Assert.Contains("Proveedor modificado de 'FARMANATURA, C.A' a 'DROGUERIA NIZA, C.A'", orden.Observaciones);
+            Assert.Contains("Error de tipeo al cargar", orden.Observaciones);
+            Assert.Contains("Lic. Administradora", orden.Observaciones);
+        }
+
+        [Fact]
+        public async Task ModificarProveedorOrdenCompraCommandHandler_DebeActualizarYGuardarEnContexto()
+        {
+            // Arrange
+            var mockContext = new Mock<IApplicationDbContext>();
+            var provAnterior = new Proveedor("J-12345678-9", "FARMANATURA, C.A", "dir", "0414-1234567");
+            var orden = new OrdenCompraInventario("00050235", DateTime.UtcNow, 33.15m, provAnterior.Id);
+            orden.AsignarProveedor(provAnterior);
+
+            var nuevoProv = new Proveedor("J-98765432-1", "DROGUERIA NIZA, C.A", "dir 2", "0424-9876543");
+
+            var ordenesList = new List<OrdenCompraInventario> { orden };
+            var proveedoresList = new List<Proveedor> { provAnterior, nuevoProv };
+
+            mockContext.Setup(c => c.OrdenesCompraInventario).Returns(ordenesList.BuildMockDbSet().Object);
+            mockContext.Setup(c => c.Proveedores).Returns(proveedoresList.BuildMockDbSet().Object);
+
+            var handler = new ModificarProveedorOrdenCompraCommandHandler(mockContext.Object);
+
+            // Act
+            var result = await handler.Handle(new ModificarProveedorOrdenCompraCommand
+            {
+                OrdenCompraId = orden.Id,
+                NuevoProveedorId = nuevoProv.Id,
+                Motivo = "Equivocación en proveedor",
+                UsuarioNombre = "Administrador"
+            }, CancellationToken.None);
+
+            // Assert
+            Assert.True(result);
+            Assert.Equal(nuevoProv.Id, orden.ProveedorId);
+            Assert.Contains("Equivocación en proveedor", orden.Observaciones);
+            mockContext.Verify(c => c.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+        }
     }
 }

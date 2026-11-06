@@ -140,6 +140,14 @@ export class ComprasComponent implements OnInit {
   public isAnulandoOrden = signal<boolean>(false);
   public anularOrdenErrorMessage = signal<string | null>(null);
 
+  // Modal de Modificación de Proveedor (Corrección con Auditoría)
+  public showModificarProveedorModal = signal<boolean>(false);
+  public ordenParaModificarProveedor = signal<OrdenCompraInventario | null>(null);
+  public nuevoProveedorIdSeleccionado = signal<string>('');
+  public motivoModificacionProveedorInput = signal<string>('');
+  public isModificandoProveedor = signal<boolean>(false);
+  public modificarProveedorErrorMessage = signal<string | null>(null);
+
   // Mensajes de Alerta
   public successMessage = signal<string | null>(null);
   public errorMessage = signal<string | null>(null);
@@ -1064,6 +1072,47 @@ export class ComprasComponent implements OnInit {
         error: (err) => {
           this.isAnulandoOrden.set(false);
           this.anularOrdenErrorMessage.set(err.error?.message || 'Error al anular la orden de compra.');
+        }
+      });
+  }
+
+  openModificarProveedorModal(orden: OrdenCompraInventario) {
+    this.ordenParaModificarProveedor.set(orden);
+    this.nuevoProveedorIdSeleccionado.set(orden.proveedorId || '');
+    this.motivoModificacionProveedorInput.set('');
+    this.modificarProveedorErrorMessage.set(null);
+    this.showModificarProveedorModal.set(true);
+  }
+
+  closeModificarProveedorModal() {
+    this.showModificarProveedorModal.set(false);
+    this.ordenParaModificarProveedor.set(null);
+    this.nuevoProveedorIdSeleccionado.set('');
+    this.motivoModificacionProveedorInput.set('');
+    this.modificarProveedorErrorMessage.set(null);
+  }
+
+  confirmarModificarProveedor() {
+    const orden = this.ordenParaModificarProveedor();
+    const nuevoProvId = this.nuevoProveedorIdSeleccionado();
+    if (!orden || !nuevoProvId) return;
+
+    this.isModificandoProveedor.set(true);
+    this.modificarProveedorErrorMessage.set(null);
+    const motivo = this.motivoModificacionProveedorInput().trim() || 'Corrección de proveedor por equivocación';
+
+    this.cuentasService.modificarProveedor(orden.id, nuevoProvId, motivo)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.isModificandoProveedor.set(false);
+          this.closeModificarProveedorModal();
+          this.showSuccess(`Proveedor de la Factura N° ${orden.numeroFactura} actualizado exitosamente.`);
+          this.cargarOrdenes();
+        },
+        error: (err) => {
+          this.isModificandoProveedor.set(false);
+          this.modificarProveedorErrorMessage.set(err.error?.message || 'Error al modificar el proveedor.');
         }
       });
   }

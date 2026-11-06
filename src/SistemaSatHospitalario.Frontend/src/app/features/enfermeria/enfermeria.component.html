@@ -513,7 +513,7 @@
 
     <!-- HEADER GENERAL DE SECCIÓN CON BOTONES DE FILTRO (EMERGENCIA, HOSPITALIZACIÓN, UCI) -->
     <div
-        class="flex flex-col sm:flex-row sm:items-center justify-between bg-surface-card backdrop-blur-3xl p-4 sm:p-5 rounded-2xl sm:rounded-[2rem] border border-white/5 relative overflow-hidden shadow-2xl gap-3 sm:gap-4">
+        class="flex flex-col sm:flex-row sm:items-center justify-between bg-surface-card backdrop-blur-3xl p-4 sm:p-5 rounded-2xl sm:rounded-[2rem] border border-white/5 relative overflow-hidden shadow-2xl gap-3 sm:gap-4 no-print">
         <div class="absolute top-0 right-0 w-64 h-64 bg-primary/5 rounded-full -z-10 blur-3xl"></div>
         <div class="flex items-center space-x-3 sm:space-x-6 min-w-0">
             <div
@@ -552,7 +552,7 @@
     </div>
 
     <!-- MAIN CONTENT VIEW AREA -->
-    <div *ngIf="moduleTab() === 'triage'" class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start animate-fade-in">
+    <div *ngIf="moduleTab() === 'triage'" class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start animate-fade-in no-print">
 
         <!-- LEFT COLUMN (4/12): ACTIVE PATIENT ACCORDION DIRECTORY -->
         <div class="lg:col-span-4 space-y-4 sm:space-y-6">
@@ -1338,7 +1338,7 @@
     </app-modal-alta-medica>
 
     <!-- SECCIONES FULL PAGE -->
-    <div *ngIf="moduleTab() === 'pedidos'" class="animate-fade-in space-y-4">
+    <div *ngIf="moduleTab() === 'pedidos'" class="animate-fade-in space-y-4 no-print">
         <app-pedidos-inter-sede [areaNombre]="nursingAreaFilter()"
             [sedeId]="currentAreaSedeId()"></app-pedidos-inter-sede>
     </div>

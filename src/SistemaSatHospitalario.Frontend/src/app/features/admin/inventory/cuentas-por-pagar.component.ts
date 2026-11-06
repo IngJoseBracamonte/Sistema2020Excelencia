@@ -5,8 +5,10 @@ import { Subscription } from 'rxjs';
 import { CuentasPorPagarService } from '../../../core/services/cuentas-por-pagar.service';
 import { SettingsService } from '../../../core/services/settings.service';
 import { CatalogService } from '../../../core/services/catalog.service';
+import { InventoryService } from '../../../core/services/inventory.service';
+import { Proveedor } from '../../../core/models/inventory.model';
 import { OrdenCompraInventario, PagoProveedor, CatalogoMetodoPagoDto, MONEDA_USD_ID, MONEDA_BS_ID } from '../../../core/models/cuentas-por-pagar.model';
-import { LucideAngularModule, Trash2, AlertCircle, X } from 'lucide-angular';
+import { LucideAngularModule, Trash2, AlertCircle, X, Building2, Info } from 'lucide-angular';
 import { ModalPagoProveedorComponent } from '../../../shared/components/modal-pago-proveedor/modal-pago-proveedor.component';
 
 @Component({
@@ -19,12 +21,14 @@ export class CuentasPorPagarComponent implements OnInit, OnDestroy {
   private readonly cuentasService = inject(CuentasPorPagarService);
   private readonly settingsService = inject(SettingsService);
   private readonly catalogService = inject(CatalogService);
+  private readonly inventoryService = inject(InventoryService);
   private tasaSubscription?: Subscription;
 
   // Estado Principal
   public activeTab = signal<'ordenes' | 'historial'>('ordenes');
   public ordenes = signal<OrdenCompraInventario[]>([]);
   public historialPagos = signal<PagoProveedor[]>([]);
+  public proveedoresList = signal<Proveedor[]>([]);
   public isLoading = signal<boolean>(false);
 
   // Catálogo de Métodos de Pago DB-Driven
@@ -50,9 +54,19 @@ export class CuentasPorPagarComponent implements OnInit, OnDestroy {
   public isAnulandoOrden = signal<boolean>(false);
   public anularOrdenErrorMessage = signal<string | null>(null);
 
+  // Modal de Modificación de Proveedor (Corrección con Auditoría)
+  public showModificarProveedorModal = signal<boolean>(false);
+  public ordenParaModificarProveedor = signal<OrdenCompraInventario | null>(null);
+  public nuevoProveedorIdSeleccionado = signal<string>('');
+  public motivoModificacionProveedorInput = signal<string>('');
+  public isModificandoProveedor = signal<boolean>(false);
+  public modificarProveedorErrorMessage = signal<string | null>(null);
+
   readonly icons = {
     Trash2,
     AlertCircle,
+    Building2,
+    Info,
     X
   };
 
@@ -72,7 +86,15 @@ export class CuentasPorPagarComponent implements OnInit, OnDestroy {
     });
 
     this.cargarMetodosPagoDb();
+    this.cargarProveedores();
     this.cargarDatos();
+  }
+
+  cargarProveedores(): void {
+    this.inventoryService.getProveedores().subscribe({
+      next: (res) => this.proveedoresList.set(res || []),
+      error: (err) => console.error('Error al cargar proveedores en CxP:', err)
+    });
   }
 
   cargarMetodosPagoDb(): void {
@@ -198,6 +220,44 @@ export class CuentasPorPagarComponent implements OnInit, OnDestroy {
       error: (err) => {
         this.isAnulandoOrden.set(false);
         this.anularOrdenErrorMessage.set(err.error?.message || 'Error al anular la orden de compra.');
+      }
+    });
+  }
+
+  openModificarProveedorModal(orden: OrdenCompraInventario): void {
+    this.ordenParaModificarProveedor.set(orden);
+    this.nuevoProveedorIdSeleccionado.set(orden.proveedorId || '');
+    this.motivoModificacionProveedorInput.set('');
+    this.modificarProveedorErrorMessage.set(null);
+    this.showModificarProveedorModal.set(true);
+  }
+
+  closeModificarProveedorModal(): void {
+    this.showModificarProveedorModal.set(false);
+    this.ordenParaModificarProveedor.set(null);
+    this.nuevoProveedorIdSeleccionado.set('');
+    this.motivoModificacionProveedorInput.set('');
+    this.modificarProveedorErrorMessage.set(null);
+  }
+
+  confirmarModificarProveedor(): void {
+    const orden = this.ordenParaModificarProveedor();
+    const nuevoProvId = this.nuevoProveedorIdSeleccionado();
+    if (!orden || !nuevoProvId) return;
+
+    this.isModificandoProveedor.set(true);
+    this.modificarProveedorErrorMessage.set(null);
+    const motivo = this.motivoModificacionProveedorInput().trim() || 'Corrección de proveedor por equivocación';
+
+    this.cuentasService.modificarProveedor(orden.id, nuevoProvId, motivo).subscribe({
+      next: () => {
+        this.isModificandoProveedor.set(false);
+        this.closeModificarProveedorModal();
+        this.cargarDatos();
+      },
+      error: (err) => {
+        this.isModificandoProveedor.set(false);
+        this.modificarProveedorErrorMessage.set(err.error?.message || 'Error al modificar el proveedor.');
       }
     });
   }
