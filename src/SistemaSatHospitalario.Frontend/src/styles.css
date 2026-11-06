@@ -231,14 +231,14 @@ select option {
   /* 1. Resetear el flujo de scroll y layout para permitir paginación limpia */
   html,
   body {
-    height: auto !important;
-    min-height: 100% !important;
-    overflow: visible !important;
+    height: auto;
+    min-height: 100%;
+    overflow: visible;
     background: #ffffff !important;
     color: #000000 !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    font-family: Arial, Helvetica, sans-serif !important;
+    margin: 0;
+    padding: 0;
+    font-family: Arial, Helvetica, sans-serif;
   }
 
   /* Resetear contenedores flex/overflow que truncan la impresión en Chrome */
@@ -250,13 +250,13 @@ select option {
   .h-screen,
   .overflow-hidden,
   .overflow-y-auto {
-    height: auto !important;
-    min-height: auto !important;
-    overflow: visible !important;
-    max-height: none !important;
-    position: static !important;
-    padding: 0 !important;
-    margin: 0 !important;
+    height: auto;
+    min-height: auto;
+    overflow: visible;
+    max-height: none;
+    position: static;
+    padding: 0;
+    margin: 0;
   }
 
   /* 2. Ocultar todos los elementos de interfaz, navegación y controles no imprimibles */
@@ -279,18 +279,18 @@ select option {
   /* 3. Contenedores exclusivos de impresión (A4) */
   .print-only-container,
   .print-only-container * {
-    visibility: visible !important;
-    color: #000000 !important;
+    visibility: visible;
+    color: #000000;
   }
 
   .print-only-container {
-    display: block !important;
-    position: static !important;
-    width: 100% !important;
-    background: #ffffff !important;
-    color: #000000 !important;
-    padding: 0 !important;
-    margin: 0 !important;
+    display: block;
+    position: static;
+    width: 100%;
+    background: #ffffff;
+    color: #000000;
+    padding: 0;
+    margin: 0;
   }
 
   @page {

@@ -10,6 +10,7 @@ import { Insumo, RecordPurchase, PrincipioActivo, Proveedor } from '../../../cor
 import { OrdenCompraInventario, PagoProveedor, RegistrarPagoRequest, CatalogoMetodoPagoDto, MONEDA_USD_ID, MONEDA_BS_ID } from '../../../core/models/cuentas-por-pagar.model';
 import { SearchFocusDirective } from '../../../shared/directives/search-focus.directive';
 import { ModalPagoProveedorComponent } from '../../../shared/components/modal-pago-proveedor/modal-pago-proveedor.component';
+import { ModalModificarProveedorComponent } from '../../../shared/components/modal-modificar-proveedor/modal-modificar-proveedor.component';
 import { parseNumeric } from '../../../core/utils/currency.util';
 import { 
   LucideAngularModule, 
@@ -51,7 +52,7 @@ interface CartItem {
 @Component({
   selector: 'app-compras',
   standalone: true,
-  imports: [CommonModule, FormsModule, LucideAngularModule, SearchFocusDirective, ModalPagoProveedorComponent],
+  imports: [CommonModule, FormsModule, LucideAngularModule, SearchFocusDirective, ModalPagoProveedorComponent, ModalModificarProveedorComponent],
   templateUrl: './compras.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
@@ -1092,14 +1093,14 @@ export class ComprasComponent implements OnInit {
     this.modificarProveedorErrorMessage.set(null);
   }
 
-  confirmarModificarProveedor() {
+  confirmarModificarProveedor(event?: { nuevoProveedorId: string; motivo: string }) {
     const orden = this.ordenParaModificarProveedor();
-    const nuevoProvId = this.nuevoProveedorIdSeleccionado();
+    const nuevoProvId = event?.nuevoProveedorId || this.nuevoProveedorIdSeleccionado();
     if (!orden || !nuevoProvId) return;
 
     this.isModificandoProveedor.set(true);
     this.modificarProveedorErrorMessage.set(null);
-    const motivo = this.motivoModificacionProveedorInput().trim() || 'Corrección de proveedor por equivocación';
+    const motivo = event?.motivo || this.motivoModificacionProveedorInput().trim() || 'Corrección de proveedor por equivocación';
 
     this.cuentasService.modificarProveedor(orden.id, nuevoProvId, motivo)
       .pipe(takeUntilDestroyed(this.destroyRef))

@@ -10,11 +10,12 @@ import { Proveedor } from '../../../core/models/inventory.model';
 import { OrdenCompraInventario, PagoProveedor, CatalogoMetodoPagoDto, MONEDA_USD_ID, MONEDA_BS_ID } from '../../../core/models/cuentas-por-pagar.model';
 import { LucideAngularModule, Trash2, AlertCircle, X, Building2, Info } from 'lucide-angular';
 import { ModalPagoProveedorComponent } from '../../../shared/components/modal-pago-proveedor/modal-pago-proveedor.component';
+import { ModalModificarProveedorComponent } from '../../../shared/components/modal-modificar-proveedor/modal-modificar-proveedor.component';
 
 @Component({
   selector: 'app-cuentas-por-pagar',
   standalone: true,
-  imports: [CommonModule, FormsModule, DecimalPipe, DatePipe, LucideAngularModule, ModalPagoProveedorComponent],
+  imports: [CommonModule, FormsModule, DecimalPipe, DatePipe, LucideAngularModule, ModalPagoProveedorComponent, ModalModificarProveedorComponent],
   templateUrl: './cuentas-por-pagar.component.html'
 })
 export class CuentasPorPagarComponent implements OnInit, OnDestroy {
@@ -240,14 +241,14 @@ export class CuentasPorPagarComponent implements OnInit, OnDestroy {
     this.modificarProveedorErrorMessage.set(null);
   }
 
-  confirmarModificarProveedor(): void {
+  confirmarModificarProveedor(event?: { nuevoProveedorId: string; motivo: string }): void {
     const orden = this.ordenParaModificarProveedor();
-    const nuevoProvId = this.nuevoProveedorIdSeleccionado();
+    const nuevoProvId = event?.nuevoProveedorId || this.nuevoProveedorIdSeleccionado();
     if (!orden || !nuevoProvId) return;
 
     this.isModificandoProveedor.set(true);
     this.modificarProveedorErrorMessage.set(null);
-    const motivo = this.motivoModificacionProveedorInput().trim() || 'Corrección de proveedor por equivocación';
+    const motivo = event?.motivo || this.motivoModificacionProveedorInput().trim() || 'Corrección de proveedor por equivocación';
 
     this.cuentasService.modificarProveedor(orden.id, nuevoProvId, motivo).subscribe({
       next: () => {

@@ -171,7 +171,7 @@
                   <!-- Botón Modificar Proveedor -->
                   <button type="button"
                     (click)="openModificarProveedorModal(orden)"
-                    aria-label="Cambiar proveedor de la factura"
+                    aria-label="Cambiar Prov."
                     title="Corregir proveedor asignado a esta factura"
                     class="px-2.5 py-1.5 bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-sky-300 rounded-xl text-xs font-black uppercase tracking-wider inline-flex items-center gap-1 active:scale-95 transition-all">
                     <lucide-icon [name]="icons.Building2" class="w-3.5 h-3.5"></lucide-icon>
@@ -337,95 +337,15 @@
     </div>
   </div>
 
-  <!-- MODAL: Cambiar Proveedor de Factura de Compra (Corrección con Auditoría) -->
-  <div *ngIf="showModificarProveedorModal() && ordenParaModificarProveedor() as ordenMod" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md animate-fade-in">
-    <div class="w-full max-w-md bg-slate-900/95 border border-sky-500/30 rounded-3xl p-6 shadow-2xl space-y-5 relative overflow-hidden">
-      <div class="flex items-center justify-between border-b border-white/10 pb-3">
-        <h3 class="text-sm font-black uppercase tracking-wider text-white flex items-center gap-2">
-          <lucide-icon [name]="icons.Building2" class="w-4 h-4 text-sky-400"></lucide-icon>
-          Cambiar Proveedor de Factura
-        </h3>
-        <button (click)="closeModificarProveedorModal()" type="button" aria-label="Cerrar modal de modificación de proveedor" class="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-white/5 transition-colors">
-          <lucide-icon [name]="icons.X" class="w-4 h-4"></lucide-icon>
-        </button>
-      </div>
-
-      <div class="space-y-4">
-        <div *ngIf="modificarProveedorErrorMessage()" class="p-3 bg-rose-500/20 border border-rose-500/40 rounded-xl text-rose-300 text-xs flex items-center gap-2">
-          <lucide-icon [name]="icons.AlertCircle" class="w-4 h-4 shrink-0"></lucide-icon>
-          <span>{{ modificarProveedorErrorMessage() }}</span>
-        </div>
-
-        <div class="p-3.5 bg-black/40 border border-white/10 rounded-2xl space-y-1.5 text-xs">
-          <div class="flex justify-between">
-            <span class="text-slate-400 font-bold uppercase text-[10px]">Nº Factura:</span>
-            <span class="font-mono font-black text-emerald-400">{{ ordenMod.numeroFactura }}</span>
-          </div>
-          <div class="flex justify-between">
-            <span class="text-slate-400 font-bold uppercase text-[10px]">Proveedor Actual:</span>
-            <span class="font-bold text-rose-300 uppercase">{{ ordenMod.proveedorNombre }}</span>
-          </div>
-          <div class="flex justify-between">
-            <span class="text-slate-400 font-bold uppercase text-[10px]">Monto Total:</span>
-            <span class="font-black text-amber-400">$ {{ ordenMod.montoTotalUSD | number:'1.2-2' }}</span>
-          </div>
-        </div>
-
-        <div>
-          <label for="selectNuevoProveedorCxp" class="text-[9px] font-black uppercase tracking-wider text-sky-400 block mb-1">
-            Nuevo Proveedor Correcto *
-          </label>
-          <select
-            id="selectNuevoProveedorCxp"
-            aria-label="Seleccionar nuevo proveedor para la factura"
-            [ngModel]="nuevoProveedorIdSeleccionado()"
-            (ngModelChange)="nuevoProveedorIdSeleccionado.set($event)"
-            class="w-full bg-black/40 border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-500/50">
-            <option value="" disabled class="bg-slate-900 text-slate-400">-- Seleccione el proveedor correcto --</option>
-            <option *ngFor="let p of proveedoresList()" [value]="p.id" class="bg-slate-900 text-white">
-              {{ p.razonSocial }} ({{ p.rif }})
-            </option>
-          </select>
-        </div>
-
-        <div>
-          <label for="inputMotivoCambioProveedorCxp" class="text-[9px] font-black uppercase tracking-wider text-slate-400 block mb-1">
-            Motivo del Cambio (para auditoría)
-          </label>
-          <input
-            id="inputMotivoCambioProveedorCxp"
-            aria-label="Motivo del cambio de proveedor"
-            type="text"
-            [ngModel]="motivoModificacionProveedorInput()"
-            (ngModelChange)="motivoModificacionProveedorInput.set($event)"
-            placeholder="Ej: Se seleccionó Farmanatura por error en lugar de..."
-            class="w-full bg-black/40 border border-white/10 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-500/50"
-          />
-        </div>
-
-        <p class="text-[10px] text-slate-400 italic">
-          Esta acción actualizará la factura y el historial contable, dejando asentado un registro de auditoría permanente con el usuario y la fecha del cambio.
-        </p>
-      </div>
-
-      <div class="flex items-center justify-end gap-3 pt-2">
-        <button
-          (click)="closeModificarProveedorModal()"
-          type="button"
-          class="px-4 py-2 text-xs font-bold text-slate-400 hover:text-white transition-colors">
-          Cancelar
-        </button>
-        <button
-          (click)="confirmarModificarProveedor()"
-          [disabled]="isModificandoProveedor() || !nuevoProveedorIdSeleccionado() || nuevoProveedorIdSeleccionado() === ordenMod.proveedorId"
-          type="button"
-          aria-label="Guardar cambio de proveedor"
-          class="px-5 py-2.5 bg-sky-600 hover:bg-sky-500 disabled:opacity-40 text-white font-black text-xs uppercase tracking-wider rounded-xl transition-all flex items-center gap-2 shadow-lg shadow-sky-500/20 active:scale-95">
-          <lucide-icon [name]="icons.Building2" class="w-4 h-4"></lucide-icon>
-          {{ isModificandoProveedor() ? 'Guardando...' : 'Actualizar Proveedor' }}
-        </button>
-      </div>
-    </div>
-  </div>
+  <!-- MODAL: Cambiar Proveedor de Factura de Compra (Reutilizable) -->
+  <app-modal-modificar-proveedor
+    [isOpen]="showModificarProveedorModal()"
+    [orden]="ordenParaModificarProveedor()"
+    [proveedores]="proveedoresList()"
+    [isSaving]="isModificandoProveedor()"
+    [errorMessage]="modificarProveedorErrorMessage()"
+    (confirm)="confirmarModificarProveedor($event)"
+    (close)="closeModificarProveedorModal()">
+  </app-modal-modificar-proveedor>
 
 </div>

@@ -1,38 +1,38 @@
 /* Estilos de pantalla predeterminados */
 .print-only-container,
 .print-only {
-  display: none !important;
+  display: none;
 }
 
 /* REGLAS ESTRICTAS DE IMPRESIÓN A4 PORTRAIT */
 @media print {
   :host {
-    display: block !important;
-    width: 100% !important;
+    display: block;
+    width: 100%;
   }
 
   .no-print,
   button {
-    display: none !important;
+    display: none;
   }
 
   .print-only-container,
   .print-only-container * {
-    visibility: visible !important;
-    color: #000000 !important;
+    visibility: visible;
+    color: #000000;
   }
 
   .print-only-container {
-    display: block !important;
-    position: static !important;
-    width: 100% !important;
-    color: #000000 !important;
-    background: #ffffff !important;
+    display: block;
+    position: static;
+    width: 100%;
+    color: #000000;
+    background: #ffffff;
     font-family: Arial, Helvetica, sans-serif;
     font-size: 11pt;
     line-height: 1.4;
-    padding: 0 !important;
-    margin: 0 !important;
+    padding: 0;
+    margin: 0;
   }
 
   @page {
