@@ -33,11 +33,6 @@ export class EditServicioComponent extends BaseCatalogEditComponent implements O
 
   public readonly esServicioInforme = computed(() => this.tipoServicioId() === 6);
   public readonly isImagingService = computed(() => this.tipoServicioId() === 3 || this.tipoServicioId() === 4);
-  
-  // Validaciones reactivas en tiempo real (Invariante: PrecioBase >= HonorarioBase para Informes)
-  public readonly isPriceLessThanHonorarium = computed(() => {
-    return this.esServicioInforme() && (this.precioBaseUsd() < this.honorarioBase());
-  });
 
   public readonly mappedTipo = computed(() => {
     switch (this.tipoServicioId()) {
@@ -143,10 +138,6 @@ export class EditServicioComponent extends BaseCatalogEditComponent implements O
   }
 
   public override save(): void {
-    if (this.isPriceLessThanHonorarium()) {
-      this.errorMessage.set(`El precio base del informe ($${this.precioBaseUsd()}) no puede ser inferior al honorario del médico ($${this.honorarioBase()}).`);
-      return;
-    }
     super.save();
   }
 }

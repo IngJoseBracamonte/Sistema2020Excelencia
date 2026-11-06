@@ -80,9 +80,13 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
 
         public void ValidarInvariantes()
         {
-            if ((TipoServicioId == TipoServicioConstants.Informe || EsServicioInforme) && PrecioBase < HonorarioBase)
+            if (PrecioBase < 0)
             {
-                throw new InvalidOperationException($"El precio base del informe (${PrecioBase:F2}) no puede ser inferior al honorario asignado al médico (${HonorarioBase:F2}).");
+                throw new InvalidOperationException($"El precio base (${PrecioBase:F2}) no puede ser negativo.");
+            }
+            if (HonorarioBase < 0)
+            {
+                throw new InvalidOperationException($"El honorario base (${HonorarioBase:F2}) no puede ser negativo.");
             }
         }
 
