@@ -1011,14 +1011,7 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                         var subtotalUsd = item.EsCortesia ? 0m : item.SubtotalUSD;
 
                         table.Cell().Element(ItemStyle).Text(cantStr);
-                        table.Cell().Element(ItemStyle).Text(t =>
-                        {
-                            t.Span(desc);
-                            if (!string.IsNullOrWhiteSpace(item.MedicoNombre))
-                            {
-                                t.Span($" (Méd: {item.MedicoNombre})").FontSize(6.5f).FontColor(Colors.Grey.Darken1);
-                            }
-                        });
+                        table.Cell().Element(ItemStyle).Text(desc);
                         table.Cell().Element(ItemStyle).Text(t => { t.AlignRight(); t.Span(item.EsCortesia ? "$ 0.00" : $"$ {precioUnitUsd:N2}"); });
                         table.Cell().Element(ItemStyle).Text(t => { t.AlignRight(); t.Span(item.EsCortesia ? "$ 0.00" : $"$ {subtotalUsd:N2}"); });
 

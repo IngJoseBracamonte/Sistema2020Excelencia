@@ -130,7 +130,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     SubtotalBS = subtotalBs,
                     EsCortesia = esCortesia,
                     FechaCarga = VenezuelaTimeHelper.ToVenezuelaTime(d.FechaCarga),
-                    MedicoNombre = cuenta.Medico?.Nombre,
+                    MedicoNombre = null,
                     AreaOrigen = d.AreaClinica?.Nombre ?? cuenta.AreaClinica?.Nombre ?? cuenta.SubAreaClinica
                 });
             }

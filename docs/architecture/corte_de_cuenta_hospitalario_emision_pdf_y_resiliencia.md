@@ -58,6 +58,7 @@ El reporte **Corte de Cuenta Hospitalario** expresa directamente los importes en
 - Columnas de consumos: `PRECIO UNIT. ($)` y `SUBTOTAL ($)` (`ConstantColumn(95)`).
 - Totales financieros (`Subtotal Servicios`, `Descuentos / Cortesías`, `Total Cargos Netos`, `Total Pagos / Abonos Recibidos` y `SALDO PENDIENTE POR PAGAR`) expresados en `$`.
 - En ítems exentos o en cortesía (`IncluidoEnTarifaBase = true`), el importe se refleja como `$ 0.00` con la etiqueta `[CORTESÍA / EXENTO]`.
+- **No Arrastre del Médico Tratante en Renglones:** El médico tratante de la cuenta (`cuenta.Medico.Nombre`) se muestra **únicamente** en el bloque de encabezado del paciente (`MÉDICO TRATANTE:`) y nunca se concatena `(Méd: ...)` en los renglones de consumos, evitando arrastrar el médico tratante a servicios de laboratorio, estancias de UCI o interconsultas con otros especialistas.
 
 ```csharp
 // PdfGenerationService.cs
@@ -65,14 +66,7 @@ var precioUnitUsd = item.PrecioUnitarioUSD;
 var subtotalUsd = item.EsCortesia ? 0m : item.SubtotalUSD;
 
 table.Cell().Element(ItemStyle).Text(cantStr);
-table.Cell().Element(ItemStyle).Text(t =>
-{
-    t.Span(desc);
-    if (!string.IsNullOrWhiteSpace(item.MedicoNombre))
-    {
-        t.Span($" (Méd: {item.MedicoNombre})").FontSize(6.5f).FontColor(Colors.Grey.Darken1);
-    }
-});
+table.Cell().Element(ItemStyle).Text(desc);
 table.Cell().Element(ItemStyle).Text(t => { t.AlignRight(); t.Span(item.EsCortesia ? "$ 0.00" : $"$ {precioUnitUsd:N2}"); });
 table.Cell().Element(ItemStyle).Text(t => { t.AlignRight(); t.Span(item.EsCortesia ? "$ 0.00" : $"$ {subtotalUsd:N2}"); });
 ```
