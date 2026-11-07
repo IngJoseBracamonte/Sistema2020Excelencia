@@ -5,6 +5,7 @@ using QuestPDF.Previewer;
 using SistemaSatHospitalario.Core.Application.Common.Helpers;
 using SistemaSatHospitalario.Core.Application.Common.Interfaces;
 using SistemaSatHospitalario.Core.Application.DTOs.Admision;
+using SistemaSatHospitalario.Core.Domain.Common;
 using System;
 using System.Linq;
 using System.Globalization;
@@ -101,8 +102,9 @@ namespace SistemaSatHospitalario.Infrastructure.Services
 
             row.RelativeItem().AlignRight().Column(col =>
             {
+                var fechaLocal = VenezuelaTimeHelper.ToVenezuelaTime(data.FechaEmision);
                 col.Item().Text("SISTEMA SAT HOSPITALARIO").FontSize(11).SemiBold();
-                col.Item().Text($"Fecha: {data.FechaEmision:dd/MM/yyyy HH:mm}").FontSize(8);
+                col.Item().Text($"Fecha: {fechaLocal:dd/MM/yyyy HH:mm}").FontSize(8);
             });
         }
 
@@ -876,10 +878,11 @@ namespace SistemaSatHospitalario.Infrastructure.Services
 
             row.RelativeItem().Column(col =>
             {
+                var fechaEmisionLocal = VenezuelaTimeHelper.ToVenezuelaTime(data.FechaEmision);
                 col.Item().Text(t => { t.AlignRight(); t.Span(ClinicaNombre).FontSize(9.5f).Bold().FontColor(Colors.Blue.Darken4); });
                 col.Item().Text(t => { t.AlignRight(); t.Span(ClinicaRif).FontSize(8).Bold(); });
                 col.Item().Text(t => { t.AlignRight(); t.Span(ClinicaDireccion).FontSize(7).FontColor(Colors.Grey.Medium); });
-                col.Item().PaddingTop(2).Text(t => { t.AlignRight(); t.Span($"Fecha de Emisión: {data.FechaEmision:dd/MM/yyyy HH:mm}").FontSize(8).SemiBold(); });
+                col.Item().PaddingTop(2).Text(t => { t.AlignRight(); t.Span($"Fecha de Emisión: {fechaEmisionLocal:dd/MM/yyyy HH:mm}").FontSize(8).SemiBold(); });
             });
         }
 
@@ -902,10 +905,11 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                 table.Cell().Element(ValueStyle).Text(!string.IsNullOrWhiteSpace(data.UbicacionCama) ? data.UbicacionCama : "No Asignada").Bold();
 
                 // Fila 2: Cédula y Fecha Ingreso
+                var fechaIngresoLocal = VenezuelaTimeHelper.ToVenezuelaTime(data.FechaIngreso);
                 table.Cell().Element(LabelStyle).Text("C.I. / PASAPORTE:");
                 table.Cell().Element(ValueStyle).Text(data.PacienteCedula);
                 table.Cell().Element(LabelStyle).Text("FECHA INGRESO:");
-                table.Cell().Element(ValueStyle).Text(data.FechaIngreso != DateTime.MinValue ? $"{data.FechaIngreso:dd/MM/yyyy HH:mm}" : "N/D");
+                table.Cell().Element(ValueStyle).Text(fechaIngresoLocal != DateTime.MinValue ? $"{fechaIngresoLocal:dd/MM/yyyy HH:mm}" : "N/D");
 
                 // Fila 3: Tipo de Ingreso y Convenio
                 table.Cell().Element(LabelStyle).Text("TIPO DE INGRESO:");
@@ -1122,7 +1126,8 @@ namespace SistemaSatHospitalario.Infrastructure.Services
 
                     foreach (var p in data.Pagos)
                     {
-                        table.Cell().Element(RowStyle).Text($"{p.Fecha:dd/MM/yyyy HH:mm}");
+                        var fechaPagoLocal = VenezuelaTimeHelper.ToVenezuelaTime(p.Fecha);
+                        table.Cell().Element(RowStyle).Text($"{fechaPagoLocal:dd/MM/yyyy HH:mm}");
                         table.Cell().Element(RowStyle).Text(p.MetodoPago);
                         table.Cell().Element(RowStyle).Text(!string.IsNullOrWhiteSpace(p.Referencia) ? p.Referencia : "N/A");
                         table.Cell().Element(RowStyle).Text(t => { t.AlignRight(); t.Span($"$ {p.MontoUSD:N2}"); });
@@ -1231,10 +1236,11 @@ namespace SistemaSatHospitalario.Infrastructure.Services
 
             row.RelativeItem().Column(col =>
             {
+                var fechaEmisionLocal = VenezuelaTimeHelper.ToVenezuelaTime(data.FechaEmision);
                 col.Item().Text(t => { t.AlignRight(); t.Span(ClinicaNombre).FontSize(9.5f).Bold().FontColor(Colors.Blue.Darken4); });
                 col.Item().Text(t => { t.AlignRight(); t.Span(ClinicaRif).FontSize(8f).Bold(); });
                 col.Item().Text(t => { t.AlignRight(); t.Span(ClinicaDireccion).FontSize(7f).FontColor(Colors.Grey.Medium); });
-                col.Item().PaddingTop(3).Text(t => { t.AlignRight(); t.Span($"Fecha de Emisión: {data.FechaEmision:dd/MM/yyyy HH:mm}").FontSize(7.8f).SemiBold(); });
+                col.Item().PaddingTop(3).Text(t => { t.AlignRight(); t.Span($"Fecha de Emisión: {fechaEmisionLocal:dd/MM/yyyy HH:mm}").FontSize(7.8f).SemiBold(); });
                 if (!string.IsNullOrWhiteSpace(data.GeneradoPor))
                 {
                     col.Item().Text(t => { t.AlignRight(); t.Span($"Generado por: {data.GeneradoPor}").FontSize(7.5f).FontColor(Colors.Grey.Darken1); });

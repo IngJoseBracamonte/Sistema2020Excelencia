@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using SistemaSatHospitalario.Core.Domain.Common;
 using SistemaSatHospitalario.Core.Domain.Constants;
 
 namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
@@ -54,7 +55,7 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
             MontoVueltoUSD = montos.MontoVueltoUSD;
             EstadoFiscalId = EstadoFiscalConstants.FromLegacyString(estadoFiscal);
             FechaEmision = DateTime.UtcNow;
-            NumeroRecibo = $"REC-{DateTime.Now:yyyyMMdd}-{Id.ToString().Substring(0, 8)}";
+            NumeroRecibo = $"REC-{VenezuelaTimeHelper.Now():yyyyMMdd}-{Id.ToString().Substring(0, 8)}";
             NumeroComprobante = numeroComprobante;
         }
 

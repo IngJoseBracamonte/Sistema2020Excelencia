@@ -36,3 +36,4 @@ Una implementación anterior asumió erróneamente que el `HonorarioBase` se des
      - Que servicios con `PrecioBase < HonorarioBase` se validen y persistan correctamente (34/34 tests aprobados).
      - Que valores negativos sean rechazados adecuadamente.
    - Se añadió prueba unitaria en `edit-servicio.component.spec.ts` validando el guardado exitoso en el frontend.
+

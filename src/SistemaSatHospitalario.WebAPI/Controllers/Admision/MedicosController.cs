@@ -10,6 +10,7 @@ using SistemaSatHospitalario.Core.Application.DTOs.Admision;
 using SistemaSatHospitalario.Core.Application.Queries;
 using SistemaSatHospitalario.Core.Application.Queries.Admin;
 using SistemaSatHospitalario.Core.Application.Queries.Admision;
+using SistemaSatHospitalario.Core.Domain.Common;
 using SistemaSatHospitalario.Core.Domain.Constants;
 
 namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
@@ -83,7 +84,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
             {
                 PeriodoDesde = startDate,
                 PeriodoHasta = endDate,
-                FechaEmision = DateTime.Now,
+                FechaEmision = VenezuelaTimeHelper.Now(),
                 GeneradoPor = User?.Identity?.Name ?? "Administración",
                 Medicos = medicos ?? new List<DoctorHonorariumSummaryDto>()
             };

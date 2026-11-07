@@ -508,6 +508,7 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Contexts
                 entity.Property(p => p.NombreCorto).IsRequired().HasMaxLength(150);
                 entity.Property(p => p.TelefonoContact).HasMaxLength(30);
                 entity.Property(p => p.Direccion).HasMaxLength(300);
+                entity.Property(p => p.FechaNacimiento).HasConversion<SistemaSatHospitalario.Infrastructure.Persistence.Conventions.NullableLocalDateTimeZeroConverter>();
 
                 entity.HasIndex(p => p.CedulaPasaporte).IsUnique();
                 entity.HasIndex(p => p.IdPacienteLegacy).IsUnique();
@@ -582,8 +583,8 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Contexts
 
                 entity.Property(i => i.Tipo).HasConversion<int>();
                 entity.Property(i => i.Descripcion).IsRequired().HasMaxLength(500);
-                entity.Property(i => i.Inicio).IsRequired();
-                entity.Property(i => i.Fin).IsRequired();
+                entity.Property(i => i.Inicio).IsRequired().HasConversion<SistemaSatHospitalario.Infrastructure.Persistence.Conventions.LocalDateTimeZeroConverter>();
+                entity.Property(i => i.Fin).IsRequired().HasConversion<SistemaSatHospitalario.Infrastructure.Persistence.Conventions.LocalDateTimeZeroConverter>();
                 entity.Property(i => i.FechaCreacion).IsRequired();
 
                 entity.HasOne<Medico>()
@@ -780,7 +781,7 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Contexts
                 entity.HasKey(c => c.Id);
 
                 entity.Property(c => c.Comentario).HasMaxLength(500);
-                entity.Property(c => c.HoraPautada).IsRequired();
+                entity.Property(c => c.HoraPautada).IsRequired().HasConversion<SistemaSatHospitalario.Infrastructure.Persistence.Conventions.LocalDateTimeZeroConverter>();
                 entity.Property(c => c.FechaRegistro).IsRequired();
 
                 entity.HasOne(c => c.Medico)
@@ -1149,7 +1150,7 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Contexts
                 entity.HasKey(t => t.Id);
 
                 entity.Property(t => t.Monto).HasPrecision(18, 4).IsRequired();
-                entity.Property(t => t.Fecha).IsRequired();
+                entity.Property(t => t.Fecha).IsRequired().HasConversion<SistemaSatHospitalario.Infrastructure.Persistence.Conventions.LocalDateTimeZeroConverter>();
                 entity.Property(t => t.Activo).IsRequired().HasDefaultValue(true);
 
                 entity.HasIndex(t => t.Fecha);
@@ -1208,7 +1209,7 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Contexts
                 entity.HasKey(r => r.Id);
 
                 entity.Property(r => r.Comentario).HasMaxLength(500);
-                entity.Property(r => r.HoraPautada).IsRequired();
+                entity.Property(r => r.HoraPautada).IsRequired().HasConversion<SistemaSatHospitalario.Infrastructure.Persistence.Conventions.LocalDateTimeZeroConverter>();
                 entity.Property(r => r.ExpiracionUtc).IsRequired();
 
                 entity.HasOne<Medico>()
@@ -1234,7 +1235,7 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Contexts
                 entity.HasKey(b => b.Id);
 
                 entity.Property(b => b.Motivo).IsRequired().HasMaxLength(500);
-                entity.Property(b => b.HoraPautada).IsRequired();
+                entity.Property(b => b.HoraPautada).IsRequired().HasConversion<SistemaSatHospitalario.Infrastructure.Persistence.Conventions.LocalDateTimeZeroConverter>();
                 entity.Property(b => b.FechaRegistro).IsRequired();
 
                 entity.HasOne<Medico>()
@@ -1658,6 +1659,7 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Contexts
                 entity.Property(i => i.PermiteFraccionamiento).IsRequired().HasDefaultValue(true);
                 entity.Property(i => i.IsDeleted).IsRequired().HasDefaultValue(false);
                 entity.Property(i => i.OcultoEnTraslados).IsRequired().HasDefaultValue(false);
+                entity.Property(i => i.FechaVencimiento).HasConversion<SistemaSatHospitalario.Infrastructure.Persistence.Conventions.NullableLocalDateTimeZeroConverter>();
 
                 entity.HasOne(i => i.UnidadMedidaNav)
                     .WithMany()
@@ -2296,6 +2298,7 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Contexts
             {
                 entity.ToTable("OrdenesCirugia");
                 entity.HasKey(o => o.Id);
+                entity.Property(o => o.FechaHoraProgramada).HasConversion<SistemaSatHospitalario.Infrastructure.Persistence.Conventions.LocalDateTimeZeroConverter>();
 
                 entity.Ignore(o => o.CurrentState);
 
@@ -2516,7 +2519,7 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Contexts
                 entity.HasKey(o => o.Id);
 
                 entity.Property(o => o.NumeroFactura).IsRequired().HasMaxLength(100);
-                entity.Property(o => o.FechaEmision).IsRequired();
+                entity.Property(o => o.FechaEmision).IsRequired().HasConversion<SistemaSatHospitalario.Infrastructure.Persistence.Conventions.LocalDateTimeZeroConverter>();
                 entity.Property(o => o.MontoTotalUSD).IsRequired().HasPrecision(18, 2);
                 entity.Property(o => o.MontoBaseImponibleUSD).IsRequired().HasPrecision(18, 2).HasDefaultValue(0m);
                 entity.Property(o => o.MontoExentoUSD).IsRequired().HasPrecision(18, 2).HasDefaultValue(0m);

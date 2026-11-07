@@ -7,6 +7,7 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using SistemaSatHospitalario.Core.Application.Common.Interfaces;
 using SistemaSatHospitalario.Core.Application.DTOs.Admision;
+using SistemaSatHospitalario.Core.Domain.Common;
 using SistemaSatHospitalario.Core.Domain.Constants;
 using SistemaSatHospitalario.Core.Domain.Entities.Admision;
 
@@ -76,7 +77,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 {
                     pagosList.Add(new CorteCuentaPagoDto
                     {
-                        Fecha = r.FechaEmision,
+                        Fecha = VenezuelaTimeHelper.ToVenezuelaTime(r.FechaEmision),
                         MetodoPago = dp.MetodoPagoNav?.Nombre ?? "Pago / Abono",
                         Referencia = dp.ReferenciaBancaria ?? string.Empty,
                         MontoUSD = dp.EquivalenteAbonadoBase,
@@ -128,7 +129,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     PrecioUnitarioBS = precioBs,
                     SubtotalBS = subtotalBs,
                     EsCortesia = esCortesia,
-                    FechaCarga = d.FechaCarga,
+                    FechaCarga = VenezuelaTimeHelper.ToVenezuelaTime(d.FechaCarga),
                     MedicoNombre = cuenta.Medico?.Nombre,
                     AreaOrigen = d.AreaClinica?.Nombre ?? cuenta.AreaClinica?.Nombre ?? cuenta.SubAreaClinica
                 });
@@ -145,18 +146,19 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 ? cuenta.AreaClinica.Nombre
                 : (!string.IsNullOrWhiteSpace(cuenta.SubAreaClinica) ? cuenta.SubAreaClinica : tipoIngresoTexto);
 
-            var numeroCorte = $"CC-{cuenta.FechaCarga:yyyyMMdd}-{cuenta.Id.ToString()[..6].ToUpperInvariant()}";
+            var fechaIngresoLocal = VenezuelaTimeHelper.ToVenezuelaTime(cuenta.FechaCarga);
+            var numeroCorte = $"CC-{fechaIngresoLocal:yyyyMMdd}-{cuenta.Id.ToString()[..6].ToUpperInvariant()}";
 
             return new CorteCuentaPdfDto
             {
                 CuentaId = cuenta.Id,
                 NumeroCorte = numeroCorte,
-                FechaEmision = DateTime.Now,
-                FechaIngreso = cuenta.FechaCarga,
+                FechaEmision = VenezuelaTimeHelper.Now(),
+                FechaIngreso = fechaIngresoLocal,
                 PacienteNombre = cuenta.Paciente?.NombreCorto ?? "PACIENTE NO REGISTRADO",
                 PacienteCedula = cuenta.Paciente?.CedulaPasaporte ?? "N/A",
                 PacienteEdad = cuenta.Paciente?.FechaNacimiento.HasValue == true
-                    ? $"{(int)((DateTime.Today - cuenta.Paciente.FechaNacimiento.Value).TotalDays / 365.25)} Años"
+                    ? $"{(int)((VenezuelaTimeHelper.Today() - cuenta.Paciente.FechaNacimiento.Value).TotalDays / 365.25)} Años"
                     : null,
                 TipoIngreso = tipoIngresoTexto,
                 UbicacionCama = ubicacionCama,

@@ -1,4 +1,5 @@
 using System;
+using SistemaSatHospitalario.Core.Domain.Common;
 
 namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
 {
@@ -14,7 +15,7 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
         public TasaCambio(decimal monto)
         {
             Id = Guid.NewGuid();
-            Fecha = DateTime.Now;
+            Fecha = VenezuelaTimeHelper.Now();
             Monto = monto;
             Activo = true;
         }

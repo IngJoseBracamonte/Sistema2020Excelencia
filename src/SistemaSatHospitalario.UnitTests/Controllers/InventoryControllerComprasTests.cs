@@ -97,7 +97,7 @@ namespace SistemaSatHospitalario.UnitTests.Controllers
             var badRequest = Assert.IsType<BadRequestObjectResult>(result);
             Assert.NotNull(badRequest.Value);
             var responseString = badRequest.Value.ToString();
-            Assert.Contains("Ya existe una factura registrada con el número '00019988'", responseString);
+            Assert.Contains("Ya existe una factura activa registrada con el número '00019988'", responseString);
             _mockContext.Verify(c => c.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never());
         }
 

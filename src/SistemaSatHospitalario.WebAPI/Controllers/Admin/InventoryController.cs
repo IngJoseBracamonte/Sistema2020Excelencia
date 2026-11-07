@@ -9,6 +9,7 @@ using SistemaSatHospitalario.Core.Application.Common.Services;
 using SistemaSatHospitalario.Core.Domain.Entities.Admision;
 using SistemaSatHospitalario.Core.Domain.Enums;
 using SistemaSatHospitalario.Core.Domain.Constants;
+using SistemaSatHospitalario.Core.Domain.Common;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -1029,7 +1030,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
                 totalMontoIvaUSD = ivaAcumulado;
             }
 
-            var numFact = !string.IsNullOrWhiteSpace(numFacturaClean) ? numFacturaClean : $"FAC-{DateTime.Now:yyyyMMddHHmmss}";
+            var numFact = !string.IsNullOrWhiteSpace(numFacturaClean) ? numFacturaClean : $"FAC-{VenezuelaTimeHelper.Now():yyyyMMddHHmmss}";
             var retencion = dto.PorcentajeRetencionIva ?? 75.00m; // Default estándar SENIAT 75%
             var desglose = new DesgloseTributario(totalBaseImponibleUSD, totalExentoUSD, totalMontoIvaUSD, retencion, descuento);
 
@@ -1066,7 +1067,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
 
             var ordenCompra = new OrdenCompraInventario(
                 numFact,
-                DateTime.Now,
+                VenezuelaTimeHelper.Now(),
                 desglose,
                 proveedorIdValido,
                 obs,
