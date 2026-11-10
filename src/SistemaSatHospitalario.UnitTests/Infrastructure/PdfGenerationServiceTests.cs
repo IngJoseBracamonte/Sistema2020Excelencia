@@ -203,8 +203,7 @@ namespace SistemaSatHospitalario.UnitTests.Infrastructure
                         PrecioUnitarioBS = 1500.00m * tasaBcv,
                         SubtotalBS = 1500.00m * tasaBcv,
                         EsCortesia = false,
-                        FechaCarga = fechaIngreso,
-                        MedicoNombre = "DR. RAFAEL FLORES"
+                        FechaCarga = fechaIngreso
                     },
                     new()
                     {

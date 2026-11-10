@@ -9,6 +9,7 @@ using SistemaSatHospitalario.Core.Domain.Common;
 using System;
 using System.Linq;
 using System.Globalization;
+using System.Text.RegularExpressions;
 
 namespace SistemaSatHospitalario.Infrastructure.Services
 {
@@ -1001,7 +1002,12 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                             ? item.Cantidad.ToString("0")
                             : item.Cantidad.ToString("0.##", CultureInfo.InvariantCulture);
 
-                        var desc = item.Descripcion;
+                        var desc = Regex.Replace(
+                            item.Descripcion ?? string.Empty,
+                            @"\s*\(M[eé]d:\s*[^)]+\)",
+                            string.Empty,
+                            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
+                            TimeSpan.FromMilliseconds(100)).Trim();
                         if (item.EsCortesia)
                         {
                             desc += " [CORTESÍA / EXENTO]";

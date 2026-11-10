@@ -50,7 +50,6 @@ namespace SistemaSatHospitalario.Core.Application.DTOs.Admision
         public decimal SubtotalBS { get; set; }
         public bool EsCortesia { get; set; }
         public DateTime FechaCarga { get; set; }
-        public string? MedicoNombre { get; set; }
         public string? AreaOrigen { get; set; }
     }
 

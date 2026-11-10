@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using MediatR;
@@ -122,7 +123,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 itemsList.Add(new CorteCuentaItemDto
                 {
                     Rubro = rubro,
-                    Descripcion = d.Descripcion,
+                    Descripcion = LimpiarSufijoMedicoParentesis(d.Descripcion),
                     Cantidad = d.Cantidad,
                     PrecioUnitarioUSD = precioUnitarioUsd,
                     SubtotalUSD = subtotalUsd,
@@ -130,7 +131,6 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     SubtotalBS = subtotalBs,
                     EsCortesia = esCortesia,
                     FechaCarga = VenezuelaTimeHelper.ToVenezuelaTime(d.FechaCarga),
-                    MedicoNombre = null,
                     AreaOrigen = d.AreaClinica?.Nombre ?? cuenta.AreaClinica?.Nombre ?? cuenta.SubAreaClinica
                 });
             }
@@ -183,6 +183,21 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 Items = itemsList,
                 Pagos = pagosList
             };
+        }
+
+        private static string LimpiarSufijoMedicoParentesis(string? descripcion)
+        {
+            if (string.IsNullOrWhiteSpace(descripcion))
+            {
+                return string.Empty;
+            }
+
+            return Regex.Replace(
+                descripcion,
+                @"\s*\(M[eé]d:\s*[^)]+\)",
+                string.Empty,
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
+                TimeSpan.FromMilliseconds(100)).Trim();
         }
 
         private static string DeterminarRubro(DetalleServicioCuenta d)

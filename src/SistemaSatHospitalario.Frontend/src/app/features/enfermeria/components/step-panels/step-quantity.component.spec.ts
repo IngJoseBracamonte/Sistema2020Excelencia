@@ -136,5 +136,20 @@ describe('StepQuantityComponent', () => {
       component.decrement();
       expect(component.quantityChange.emit).toHaveBeenCalledWith(1);
     });
+
+    it('should allow incrementing and typing quantities even when stockDisponible is 0 or negative (salida en negativo)', () => {
+      component.esInventariable = true;
+      component.stockDisponible = 0;
+      component.permiteFraccionamiento = false;
+      component.unitLabel = 'UNIDAD';
+      component.quantity = 1;
+
+      spyOn(component.quantityChange, 'emit');
+      component.increment();
+      expect(component.quantityChange.emit).toHaveBeenCalledWith(2);
+
+      component.onInputChange('5');
+      expect(component.quantityChange.emit).toHaveBeenCalledWith(5);
+    });
   });
 });

@@ -28,8 +28,8 @@ namespace SistemaSatHospitalario.UnitTests
             typeof(CuentaServicios).GetProperty(nameof(CuentaServicios.Paciente))?.SetValue(cuenta, paciente);
             typeof(CuentaServicios).GetProperty(nameof(CuentaServicios.Medico))?.SetValue(cuenta, medicoTratante);
 
-            cuenta.AgregarServicio(Guid.NewGuid(), "Cargo por Traslado / Estancia Unidad de Cuidados Intensivos (Unidad de Cuidados Intensivos - 24h) - Obs: MANEJO CLINICO", new ServicioItemPrecios(800.00m, 0m, 1m));
-            cuenta.AgregarServicio(Guid.NewGuid(), "SERVICIOS DE LABORATORIOS", new ServicioItemPrecios(120.00m, 0m, 1m), new DetalleServicioConfig(TipoServicioId: TipoServicioConstants.Laboratorio));
+            cuenta.AgregarServicio(Guid.NewGuid(), "Cargo por Traslado / Estancia Unidad de Cuidados Intensivos (Unidad de Cuidados Intensivos - 24h) - Obs: MANEJO CLINICO (Méd: DR.JEPHERSON ANGEL)", new ServicioItemPrecios(800.00m, 0m, 1m));
+            cuenta.AgregarServicio(Guid.NewGuid(), "SERVICIOS DE LABORATORIOS (Méd: DR.RAFAEL DAVILA)", new ServicioItemPrecios(120.00m, 0m, 1m), new DetalleServicioConfig(TipoServicioId: TipoServicioConstants.Laboratorio));
             cuenta.AgregarServicio(Guid.NewGuid(), "INFECTOLOGO", new ServicioItemPrecios(100.00m, 0m, 1m), new DetalleServicioConfig(TipoServicioId: TipoServicioConstants.Medico));
 
             var cuentasMock = new List<CuentaServicios> { cuenta }.BuildMockDbSet();
@@ -52,7 +52,8 @@ namespace SistemaSatHospitalario.UnitTests
             Assert.NotNull(result);
             Assert.Equal("DR.RAFAEL DAVILA", result!.MedicoTratante);
             Assert.Equal(3, result.Items.Count);
-            Assert.All(result.Items, item => Assert.Null(item.MedicoNombre));
+            Assert.All(result.Items, item => Assert.DoesNotContain("(Méd:", item.Descripcion, StringComparison.OrdinalIgnoreCase));
+            Assert.Null(typeof(CorteCuentaItemDto).GetProperty("MedicoNombre"));
         }
 
         [Fact]
@@ -98,8 +99,7 @@ namespace SistemaSatHospitalario.UnitTests
                         PrecioUnitarioBS = 1500.00m * 852.41m,
                         SubtotalBS = 1500.00m * 852.41m,
                         EsCortesia = false,
-                        FechaCarga = fechaIngreso,
-                        MedicoNombre = "DR.RAFAEL FLORES"
+                        FechaCarga = fechaIngreso
                     }
                 },
                 Pagos = new List<CorteCuentaPagoDto>()
@@ -129,6 +129,107 @@ namespace SistemaSatHospitalario.UnitTests
                     File.WriteAllBytes(Path.Combine(dir, "corte_cuenta_victor_garcia.pdf"), pdfBytes);
                     File.WriteAllBytes(Path.Combine(dir, "corte_cuenta_victor_garcia.png"), images[0]);
                 }
+            }
+        }
+
+        [Fact]
+        public void GenerarCorteCuentaPdf_CasoAlbertoRamos_SinMedicoEnParentesisEnRenglones()
+        {
+            // Arrange
+            var service = new PdfGenerationService();
+            var fechaIngreso = new DateTime(2026, 11, 8, 10, 15, 0);
+
+            var dto = new CorteCuentaPdfDto
+            {
+                CuentaId = Guid.NewGuid(),
+                NumeroCorte = "CC-20261108-9CE103",
+                FechaEmision = new DateTime(2026, 11, 9, 21, 30, 0),
+                FechaIngreso = fechaIngreso,
+                PacienteNombre = "ALBERTO RAMOS",
+                PacienteCedula = "13832740",
+                TipoIngreso = "UCI",
+                UbicacionCama = "CAMA 02 UCI",
+                MedicoTratante = "DR.JEPHERSON ANGEL",
+                Diagnostico = "DIAGNÓSTICO GENERAL / CONTROL MÉDICO",
+                ConvenioSeguro = "PARTICULAR",
+                TasaBcv = 852.41m,
+                SubtotalServiciosUSD = 1975.00m,
+                CortesiasUSD = 0.00m,
+                TotalNetoUSD = 1975.00m,
+                TotalAbonadoUSD = 0.00m,
+                SaldoPendienteUSD = 1975.00m,
+                Items = new List<CorteCuentaItemDto>
+                {
+                    new()
+                    {
+                        Rubro = "Insumos y Medicamentos",
+                        Descripcion = "Cargo por Traslado / Estancia Unidad de Cuidados Intensivos (Unidad de Cuidados Intensivos - 24h) - Obs: MANEJO CLINICO",
+                        Cantidad = 2,
+                        PrecioUnitarioUSD = 800.00m,
+                        SubtotalUSD = 1600.00m,
+                        FechaCarga = fechaIngreso
+                    },
+                    new()
+                    {
+                        Rubro = "Insumos y Medicamentos",
+                        Descripcion = "GLUCERNA LIQUIDO",
+                        Cantidad = 2,
+                        PrecioUnitarioUSD = 12.50m,
+                        SubtotalUSD = 25.00m,
+                        FechaCarga = fechaIngreso
+                    },
+                    new()
+                    {
+                        Rubro = "Laboratorio e Imágenes",
+                        Descripcion = "GASES ARTERIALES",
+                        Cantidad = 2,
+                        PrecioUnitarioUSD = 35.00m,
+                        SubtotalUSD = 70.00m,
+                        FechaCarga = fechaIngreso
+                    },
+                    new()
+                    {
+                        Rubro = "Laboratorio e Imágenes",
+                        Descripcion = "SERVICIOS DE LABORATORIOS",
+                        Cantidad = 1,
+                        PrecioUnitarioUSD = 120.00m,
+                        SubtotalUSD = 120.00m,
+                        FechaCarga = fechaIngreso
+                    },
+                    new()
+                    {
+                        Rubro = "Servicios Médicos / Consultas",
+                        Descripcion = "ATENCION DE EMERGENCIA",
+                        Cantidad = 1,
+                        PrecioUnitarioUSD = 60.00m,
+                        SubtotalUSD = 60.00m,
+                        FechaCarga = fechaIngreso
+                    },
+                    new()
+                    {
+                        Rubro = "Servicios Médicos / Consultas",
+                        Descripcion = "VIA CENTRAL",
+                        Cantidad = 1,
+                        PrecioUnitarioUSD = 100.00m,
+                        SubtotalUSD = 100.00m,
+                        FechaCarga = fechaIngreso
+                    }
+                },
+                Pagos = new List<CorteCuentaPagoDto>()
+            };
+
+            // Act
+            var pdfBytes = service.GenerarCorteCuentaPdf(dto);
+            var images = service.GenerarCorteCuentaImagenes(dto).ToList();
+
+            // Assert
+            Assert.NotNull(pdfBytes);
+            Assert.NotEmpty(images);
+
+            var artifactDir = @"C:\Users\J_Bra\.gemini\antigravity\brain\f9385eb1-140e-4190-adcf-ad61086507a1";
+            if (Directory.Exists(artifactDir))
+            {
+                File.WriteAllBytes(Path.Combine(artifactDir, "corte_cuenta_alberto_ramos_preview.png"), images[0]);
             }
         }
     }
