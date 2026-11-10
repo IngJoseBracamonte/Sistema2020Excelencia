@@ -72,15 +72,13 @@ import { LucideAngularModule, Plus, Minus, AlertTriangle, CheckCircle, Package }
             (keydown)="onKeyDown($event)"
             [step]="isFractionable ? '0.01' : '1'"
             [min]="isFractionable ? '0.01' : '1'"
-            [max]="esInventariable && stockDisponible !== undefined ? stockDisponible : null"
             class="w-24 text-center bg-slate-950 border border-slate-800 rounded-xl py-2 text-lg font-mono font-bold text-slate-200 focus:outline-none focus:border-indigo-500"
           />
 
           <button 
             type="button"
             (click)="increment()"
-            [disabled]="esInventariable && stockDisponible !== undefined && quantity >= stockDisponible"
-            class="w-10 h-10 rounded-xl bg-slate-800 border border-slate-700 text-slate-200 hover:bg-slate-700 hover:border-slate-600 active:scale-95 transition-all flex items-center justify-center font-bold text-lg disabled:opacity-30 disabled:pointer-events-none"
+            class="w-10 h-10 rounded-xl bg-slate-800 border border-slate-700 text-slate-200 hover:bg-slate-700 hover:border-slate-600 active:scale-95 transition-all flex items-center justify-center font-bold text-lg"
           >
             <lucide-icon [name]="icons.Plus" class="w-4 h-4"></lucide-icon>
           </button>
@@ -89,11 +87,11 @@ import { LucideAngularModule, Plus, Minus, AlertTriangle, CheckCircle, Package }
           <span class="text-[10px] font-bold text-slate-400 mt-2 uppercase tracking-wide">Unidad: {{ unitLabel }}</span>
         }
 
-        <!-- Alerta de Exceso de Existencia -->
+        <!-- Aviso Informativo de Salida en Negativo -->
         @if (esInventariable && stockDisponible !== undefined && quantity > stockDisponible) {
-          <div class="mt-3 px-3 py-1.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-400 text-[11px] font-bold flex items-center gap-1.5">
+          <div class="mt-3 px-3 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-300 text-[11px] font-bold flex items-center gap-1.5">
             <lucide-icon [name]="icons.AlertTriangle" class="w-3.5 h-3.5 shrink-0"></lucide-icon>
-            <span>La cantidad ({{ quantity }}) excede la existencia disponible ({{ stockDisponible }}).</span>
+            <span>La cantidad ({{ quantity }}) supera la existencia disponible ({{ stockDisponible }}); se registrará salida en negativo.</span>
           </div>
         }
       </div>
@@ -148,10 +146,6 @@ export class StepQuantityComponent {
       num = Number.parseFloat(num.toFixed(2));
     }
 
-    if (this.esInventariable && this.stockDisponible !== undefined && num > this.stockDisponible) {
-      num = this.stockDisponible;
-    }
-
     this.quantityChange.emit(num);
   }
 
@@ -161,9 +155,6 @@ export class StepQuantityComponent {
       ? Number.parseFloat((this.quantity + step).toFixed(2))
       : Math.round(this.quantity + 1);
 
-    if (this.esInventariable && this.stockDisponible !== undefined && nextVal > this.stockDisponible) {
-      return;
-    }
     this.quantityChange.emit(nextVal);
   }
 

@@ -58,7 +58,8 @@ El reporte **Corte de Cuenta Hospitalario** expresa directamente los importes en
 - Columnas de consumos: `PRECIO UNIT. ($)` y `SUBTOTAL ($)` (`ConstantColumn(95)`).
 - Totales financieros (`Subtotal Servicios`, `Descuentos / Cortesías`, `Total Cargos Netos`, `Total Pagos / Abonos Recibidos` y `SALDO PENDIENTE POR PAGAR`) expresados en `$`.
 - En ítems exentos o en cortesía (`IncluidoEnTarifaBase = true`), el importe se refleja como `$ 0.00` con la etiqueta `[CORTESÍA / EXENTO]`.
-- **No Arrastre del Médico Tratante en Renglones:** El médico tratante de la cuenta (`cuenta.Medico.Nombre`) se muestra **únicamente** en el bloque de encabezado del paciente (`MÉDICO TRATANTE:`) y nunca se concatena `(Méd: ...)` en los renglones de consumos, evitando arrastrar el médico tratante a servicios de laboratorio, estancias de UCI o interconsultas con otros especialistas.
+- **No Arrastre del Médico Tratante en Renglones:** El médico tratante de la cuenta (`cuenta.Medico.Nombre`) se muestra **únicamente** en el bloque de encabezado del paciente (`MÉDICO TRATANTE:`). La propiedad `MedicoNombre` fue eliminada de `CorteCuentaItemDto` y tanto `GetCorteCuentaPdfQueryHandler` como `PdfGenerationService` aplican sanitización defensiva (`LimpiarSufijoMedicoParentesis` con `TimeSpan.FromMilliseconds(100)`) para remover cualquier sufijo `(Méd: ...)` embebido, evitando arrastrar el médico tratante a servicios de laboratorio, estancias de UCI o interconsultas con otros especialistas.
+- **Habilitación de Salida de Inventario en Negativo (Paso 2 - Cantidad):** En `StepQuantityComponent`, `Enfermería` y `Cierre de Cuenta`, se eliminó el bloqueo `isQuantityExceedingStock()` sobre el botón `SIGUIENTE` (`#btnStep2Next`) y sobre el selector de cantidad (`+` / input numérico), mostrando un aviso informativo ámbar cuando la cantidad supera el stock disponible para permitir el cargo inmediato en negativo.
 
 ```csharp
 // PdfGenerationService.cs
