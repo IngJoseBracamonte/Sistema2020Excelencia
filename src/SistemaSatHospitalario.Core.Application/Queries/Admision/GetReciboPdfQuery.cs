@@ -7,6 +7,7 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using SistemaSatHospitalario.Core.Application.DTOs.Admision;
 using SistemaSatHospitalario.Core.Application.Common.Interfaces;
+using SistemaSatHospitalario.Core.Domain.Common;
 using SistemaSatHospitalario.Core.Domain.Constants;
 
 namespace SistemaSatHospitalario.Core.Application.Queries.Admision
@@ -48,7 +49,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 Id = recibo.Id,
                 NumeroRecibo = recibo.NumeroRecibo,
                 NumeroComprobante = recibo.NumeroComprobante,
-                FechaEmision = recibo.FechaEmision,
+                FechaEmision = VenezuelaTimeHelper.ToVenezuelaTime(recibo.FechaEmision),
                 PacienteNombre = recibo.PacienteId == Guid.Empty ? EstadoConstants.Particular : (paciente?.NombreCorto ?? EstadoConstants.Desconocido),
                 PacienteCedula = paciente?.CedulaPasaporte ?? EstadoConstants.Desconocido,
                 TipoIngreso = cuenta?.TipoIngresoNav?.Nombre ?? EstadoConstants.Particular,

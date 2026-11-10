@@ -13,6 +13,7 @@ services:
     entrypoint: ["dotnet", "watch", "run", "--no-launch-profile", "--urls", "http://0.0.0.0:8080"]
     command: []
     environment:
+      - TZ=America/Caracas
       - ASPNETCORE_ENVIRONMENT=Development
       - DOTNET_USE_POLLING_FILE_WATCHER=1
       - ConnectionStrings__mysql-system=server=${MYSQL_HOST:-host.docker.internal};port=${MYSQL_PORT:-3306};database=${MYSQL_SYSTEM_DB:-SatHospitalario};user=${MYSQL_USER:-root};password=${MYSQL_PASSWORD};AllowPublicKeyRetrieval=True;SslMode=None;ConvertZeroDateTime=True

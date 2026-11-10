@@ -2,7 +2,15 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using MockQueryable.Moq;
+using Moq;
+using SistemaSatHospitalario.Core.Application.Common.Interfaces;
 using SistemaSatHospitalario.Core.Application.DTOs.Admision;
+using SistemaSatHospitalario.Core.Application.Queries.Admision;
+using SistemaSatHospitalario.Core.Domain.Constants;
+using SistemaSatHospitalario.Core.Domain.Entities.Admision;
 using SistemaSatHospitalario.Infrastructure.Services;
 using Xunit;
 
@@ -10,6 +18,43 @@ namespace SistemaSatHospitalario.UnitTests
 {
     public class CorteCuentaPdfCuadreTests
     {
+        [Fact]
+        public async Task GetCorteCuentaPdfQueryHandler_NoArrastraMedicoTratanteEnRenglonesDeConsumos()
+        {
+            // Arrange
+            var paciente = new PacienteAdmision("12206961", "MARIELBA RANGEL", "04140000000");
+            var medicoTratante = new Medico("DR.RAFAEL DAVILA", Guid.NewGuid(), 50m);
+            var cuenta = new CuentaServicios(paciente.Id, "UCI", subAreaClinica: "CAMA 03 UCI", medicoId: medicoTratante.Id);
+            typeof(CuentaServicios).GetProperty(nameof(CuentaServicios.Paciente))?.SetValue(cuenta, paciente);
+            typeof(CuentaServicios).GetProperty(nameof(CuentaServicios.Medico))?.SetValue(cuenta, medicoTratante);
+
+            cuenta.AgregarServicio(Guid.NewGuid(), "Cargo por Traslado / Estancia Unidad de Cuidados Intensivos (Unidad de Cuidados Intensivos - 24h) - Obs: MANEJO CLINICO", new ServicioItemPrecios(800.00m, 0m, 1m));
+            cuenta.AgregarServicio(Guid.NewGuid(), "SERVICIOS DE LABORATORIOS", new ServicioItemPrecios(120.00m, 0m, 1m), new DetalleServicioConfig(TipoServicioId: TipoServicioConstants.Laboratorio));
+            cuenta.AgregarServicio(Guid.NewGuid(), "INFECTOLOGO", new ServicioItemPrecios(100.00m, 0m, 1m), new DetalleServicioConfig(TipoServicioId: TipoServicioConstants.Medico));
+
+            var cuentasMock = new List<CuentaServicios> { cuenta }.BuildMockDbSet();
+            var tasaMock = new List<TasaCambio> { new(852.41m) }.BuildMockDbSet();
+            var recibosMock = new List<ReciboFactura>().BuildMockDbSet();
+            var responsablesMock = new List<ResponsableIngreso>().BuildMockDbSet();
+
+            var mockContext = new Mock<IApplicationDbContext>();
+            mockContext.Setup(c => c.CuentasServicios).Returns(cuentasMock.Object);
+            mockContext.Setup(c => c.TasaCambio).Returns(tasaMock.Object);
+            mockContext.Setup(c => c.RecibosFactura).Returns(recibosMock.Object);
+            mockContext.Setup(c => c.ResponsablesIngreso).Returns(responsablesMock.Object);
+
+            var handler = new GetCorteCuentaPdfQueryHandler(mockContext.Object);
+
+            // Act
+            var result = await handler.Handle(new GetCorteCuentaPdfQuery { CuentaId = cuenta.Id }, CancellationToken.None);
+
+            // Assert
+            Assert.NotNull(result);
+            Assert.Equal("DR.RAFAEL DAVILA", result!.MedicoTratante);
+            Assert.Equal(3, result.Items.Count);
+            Assert.All(result.Items, item => Assert.Null(item.MedicoNombre));
+        }
+
         [Fact]
         public void GenerarCorteCuentaPdf_CasoVictorGarcia_DebeGenerarDocumentoCuadradoEnDivisasUSD()
         {

@@ -106,17 +106,6 @@
                 <p class="text-[11px] text-slate-500 mt-1">Si el operador activa "Requiere Informe Médico", el sistema cargará automáticamente este ítem vinculado.</p>
               </div>
             }
-
-            <!-- Banner de Advertencia de Invariantes (PrecioBase >= HonorarioBase para Informes) -->
-            @if (isPriceLessThanHonorarium()) {
-              <div class="mt-4 p-3 bg-amber-500/10 border border-amber-500/30 rounded-xl flex items-center gap-3 text-amber-300 text-xs">
-                <lucide-icon [img]="icons.AlertCircle" [size]="20" class="flex-shrink-0 text-amber-400" />
-                <div>
-                  <p class="font-semibold">Violación de Invariante de Dominio</p>
-                  <p class="text-[11px] text-amber-300/80">El precio base del informe (${{ precioBaseUsd() }}) no puede ser inferior al honorario asignado al médico (${{ honorarioBase() }}).</p>
-                </div>
-              </div>
-            }
           </fieldset>
 
           <!-- Honorarios Médicos Específicos -->

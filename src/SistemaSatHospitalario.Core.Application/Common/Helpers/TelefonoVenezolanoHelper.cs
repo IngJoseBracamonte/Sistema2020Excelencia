@@ -9,6 +9,7 @@ namespace SistemaSatHospitalario.Core.Application.Common.Helpers
     public static class TelefonoVenezolanoHelper
     {
         public const string PrefijoDefault = "0414";
+        private static readonly TimeSpan DefaultRegexTimeout = TimeSpan.FromMilliseconds(500);
 
         public static string Formatear(string? codigo, string? numero)
         {
@@ -26,12 +27,12 @@ namespace SistemaSatHospitalario.Core.Application.Common.Helpers
             }
 
             // Si el número ya viene con formato código-número (ej: 0414-3519889)
-            if (Regex.IsMatch(numRaw, @"^0(414|424|412|416|426|422|273|274|251|212|281|241)-\d{7}$"))
+            if (Regex.IsMatch(numRaw, @"^0(414|424|412|416|426|422|273|274|251|212|281|241)-\d{7}$", RegexOptions.None, DefaultRegexTimeout))
             {
                 return numRaw;
             }
 
-            var cleanDigits = Regex.Replace(numRaw, @"\D", "");
+            var cleanDigits = Regex.Replace(numRaw, @"\D", "", RegexOptions.None, DefaultRegexTimeout);
 
             // Si el número ya contiene los 11 dígitos con prefijo (ej: 04143519889)
             if (cleanDigits.Length == 11 && (cleanDigits.StartsWith("04") || cleanDigits.StartsWith("02")))

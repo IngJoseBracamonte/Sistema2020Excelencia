@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using SistemaSatHospitalario.Core.Application.Commands.Admision;
 using SistemaSatHospitalario.Core.Application.Common.Interfaces;
 using SistemaSatHospitalario.Core.Application.Common.Notifications;
+using SistemaSatHospitalario.Core.Domain.Common;
 using SistemaSatHospitalario.Core.Domain.Constants;
 using SistemaSatHospitalario.Core.Domain.Entities.Admision;
 using SistemaSatHospitalario.Core.Domain.Entities;
@@ -91,8 +92,8 @@ namespace SistemaSatHospitalario.Core.Application.Common.Strategies
             }
             else if (request.MedicoId.HasValue)
             {
-                // Desde Enfermería o atención interna sin bloque de hora prefijado: se registra CitaMedica activa con hora actual para cola de evaluación médica
-                var cita = new CitaMedica(request.MedicoId.Value, paciente.Id, cuenta.Id, DateTime.Now, "Atención Interna / Por Demanda", citaAreaClinicaId);
+                // Desde Enfermería o atención interna sin bloque de hora prefijado: se registra CitaMedica activa con hora actual de Venezuela para cola de evaluación médica
+                var cita = new CitaMedica(request.MedicoId.Value, paciente.Id, cuenta.Id, VenezuelaTimeHelper.Now(), "Atención Interna / Por Demanda", citaAreaClinicaId);
                 await _repository.AgregarCitaMedicaAsync(cita, cancellationToken);
             }
             else if (request.TipoIngreso == EstadoConstants.Particular || request.TipoIngreso == EstadoConstants.Seguro)

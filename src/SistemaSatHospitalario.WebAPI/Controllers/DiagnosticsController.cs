@@ -50,7 +50,8 @@ namespace SistemaSatHospitalario.WebAPI.Controllers
                 IsProduction = _env.IsProduction(),
                 Runtime = RuntimeInformation.FrameworkDescription,
                 OS = RuntimeInformation.OSDescription,
-                ServerTime = DateTime.UtcNow
+                ServerTime = _dateTime.HospitalNow,
+                ServerTimeUtc = _dateTime.UtcNow
             });
         }
 

@@ -100,7 +100,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 item.TipoServicioId = request.TipoServicioId.Value;
             }
 
-            // Validar Invariantes de Dominio (ej: PrecioBase >= HonorarioBase para Informes)
+            // Validar Invariantes de Dominio (precios no negativos)
             item.ValidarInvariantes();
 
             await _context.ServiciosClinicos.AddAsync(item, cancellationToken);

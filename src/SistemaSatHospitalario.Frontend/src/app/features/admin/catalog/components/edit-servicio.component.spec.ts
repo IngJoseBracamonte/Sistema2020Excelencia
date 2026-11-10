@@ -97,4 +97,31 @@ describe('EditServicioComponent (Base Service Catalog Editor)', () => {
     }));
     expect(component.saved.emit).toHaveBeenCalled();
   });
+
+  it('debería permitir guardar un servicio informe con precio base menor al honorario médico porque se suman al facturar', () => {
+    spyOn(component.saved, 'emit');
+    spyOn(component.closed, 'emit');
+
+    component.tipoServicioId.set(6); // Informe Médico
+    component.nombre.set('ECOGRAFIA ABDOMINAL');
+    component.codigo.set('SRV-4068');
+    component.precioBaseUsd.set(20);
+    component.honorarioBase.set(30);
+    component.activo.set(true);
+
+    component.save();
+
+    expect(component.errorMessage()).toBeNull();
+    expect(mockCatalogService.createItem).toHaveBeenCalledWith(jasmine.objectContaining({
+      descripcion: 'ECOGRAFIA ABDOMINAL',
+      codigo: 'SRV-4068',
+      precioUsd: 20,
+      honorarioBase: 30,
+      tipo: 'INFORME',
+      tipoServicioId: 6,
+      esServicioInforme: true,
+      activo: true
+    }));
+    expect(component.saved.emit).toHaveBeenCalled();
+  });
 });
