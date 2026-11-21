@@ -1,5 +1,6 @@
 using System.Threading.Tasks;
 using SistemaSatHospitalario.Core.Application.DTOs.Admision;
+using SistemaSatHospitalario.Core.Application.DTOs.Inventario;
 
 namespace SistemaSatHospitalario.Core.Application.Common.Interfaces
 {
@@ -59,5 +60,13 @@ namespace SistemaSatHospitalario.Core.Application.Common.Interfaces
         /// <param name="logoBase64">Logo opcional en Base64.</param>
         /// <returns>Bytes del archivo PDF generado.</returns>
         byte[] GenerarReporteHonorariosMedicosPdf(ReporteHonorariosMedicosPdfDto data, string? logoBase64 = null);
+
+        /// <summary>
+        /// Genera el Reporte de Inventario en formato PDF (Horizontal) con filtros por sede, división/categoría y existencia.
+        /// </summary>
+        /// <param name="data">Datos consolidados del reporte de inventario.</param>
+        /// <param name="logoBase64">Logo opcional en Base64.</param>
+        /// <returns>Bytes del archivo PDF generado.</returns>
+        byte[] GenerarReporteInventarioPdf(ReporteInventarioPdfDto data, string? logoBase64 = null);
     }
 }

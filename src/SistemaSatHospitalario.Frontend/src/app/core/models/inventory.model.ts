@@ -30,6 +30,8 @@ export interface Insumo {
   permiteFraccionamiento?: boolean;
   categoria?: string;
   categoriaInsumoId?: string;
+  servicioClinicoId?: string | null;
+  servicioClinicoCodigo?: string | null;
   isDeleted?: boolean;
   fechaInactivacion?: string;
   ocultoEnTraslados?: boolean;

@@ -90,7 +90,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     .Where(r => r.CuentaServicioId == c.Id && (r.EstadoFiscalNav == null || r.EstadoFiscalNav.Nombre != EstadoConstants.Anulada))
                     .SelectMany(r => r.DetallesPago.Select(dp => new PaymentHistoryDto
                     {
-                        Fecha = r.FechaEmision,
+                        Fecha = dp.FechaPago != default ? dp.FechaPago : r.FechaEmision,
                         Metodo = dp.MetodoPagoNav != null ? dp.MetodoPagoNav.Nombre : "Pago",
                         Referencia = dp.ReferenciaBancaria ?? string.Empty,
                         MontoBase = dp.EquivalenteAbonadoBase,

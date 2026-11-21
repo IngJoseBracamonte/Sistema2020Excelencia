@@ -1,5 +1,6 @@
 using ClosedXML.Excel;
 using SistemaSatHospitalario.Core.Application.Common.Interfaces;
+using SistemaSatHospitalario.Core.Domain.Common;
 using System;
 using System.Collections.Generic;
 using System.Data;
@@ -108,7 +109,11 @@ namespace SistemaSatHospitalario.Infrastructure.Services
 
                         foreach (dynamic pago in item.Pagos)
                         {
-                            worksheet.Cell(currentRow, 2).Value = $"   • {pago.Metodo} - Ref: {pago.Referencia}";
+                            var fechaPago = ((object)pago).GetType().GetProperty("FechaPago")?.GetValue((object)pago) as DateTime?;
+                            var fechaTexto = fechaPago.HasValue && fechaPago.Value != default
+                                ? $" [{VenezuelaTimeHelper.ToVenezuelaTime(fechaPago.Value):dd/MM/yyyy HH:mm}]"
+                                : string.Empty;
+                            worksheet.Cell(currentRow, 2).Value = $"   • {pago.Metodo} - Ref: {pago.Referencia}{fechaTexto}";
                             worksheet.Cell(currentRow, 4).Value = pago.MontoBase;
                             worksheet.Cell(currentRow, 4).Style.NumberFormat.Format = CurrencyFormatUsd;
                             worksheet.Cell(currentRow, 4).Style.Font.FontColor = XLColor.Gray;

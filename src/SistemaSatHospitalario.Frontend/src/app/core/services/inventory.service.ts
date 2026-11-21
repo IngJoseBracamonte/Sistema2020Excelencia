@@ -12,7 +12,7 @@ export class InventoryService {
 
   public reposicionesHistorial = signal<TransferenciaReposicionItem[]>([]);
 
-  getInsumos(excludeHidden?: boolean, search?: string, sedeId?: string): Observable<Insumo[]> {
+  getInsumos(excludeHidden?: boolean, search?: string, sedeId?: string, categoriaInsumoId?: string): Observable<Insumo[]> {
     let params: any = {};
     if (excludeHidden !== undefined) {
       params.excludeHidden = excludeHidden.toString();
@@ -23,7 +23,22 @@ export class InventoryService {
     if (sedeId) {
       params.sedeId = sedeId;
     }
+    if (categoriaInsumoId && categoriaInsumoId !== 'TODAS') {
+      params.categoriaInsumoId = categoriaInsumoId;
+    }
     return this.http.get<Insumo[]>(`${this.apiUrl}/insumos`, { params });
+  }
+
+  exportarReporteInventario(
+    formato: 'excel' | 'pdf',
+    filtros?: { sedeId?: string; categoriaInsumoId?: string; soloConExistencia?: boolean; search?: string }
+  ): Observable<Blob> {
+    let params = new HttpParams().set('formato', formato);
+    if (filtros?.sedeId && filtros.sedeId !== 'TODAS') params = params.set('sedeId', filtros.sedeId);
+    if (filtros?.categoriaInsumoId && filtros.categoriaInsumoId !== 'TODAS') params = params.set('categoriaInsumoId', filtros.categoriaInsumoId);
+    if (filtros?.soloConExistencia) params = params.set('soloConExistencia', 'true');
+    if (filtros?.search?.trim()) params = params.set('search', filtros.search.trim());
+    return this.http.get(`${this.apiUrl}/reporte/exportar`, { params, responseType: 'blob' });
   }
 
   getInsumoById(id: string): Observable<Insumo> {

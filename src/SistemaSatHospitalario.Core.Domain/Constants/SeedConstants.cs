@@ -63,6 +63,7 @@ namespace SistemaSatHospitalario.Core.Domain.Constants
         public static readonly Guid UbicacionId_Box2 = new Guid("20000000-0000-0000-0000-000000000002");
         public static readonly Guid UbicacionId_Box3 = new Guid("20000000-0000-0000-0000-000000000003");
         public static readonly Guid UbicacionId_SalaReanimacion1 = new Guid("20000000-0000-0000-0000-000000000004");
+        public static readonly Guid UbicacionId_Traumashock = new Guid("20000000-0000-0000-0000-000000000007");
 
         // — Hospitalización: Habitaciones —
         public static readonly Guid UbicacionId_Hab101 = new Guid("20000000-0000-0000-0000-000000000010");

@@ -51,8 +51,13 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admin
                 .FirstOrDefaultAsync(h => h.ServicioId == detalle.ServicioId && h.MedicoId == request.MedicoId, cancellationToken);
 
             decimal honorarioAsignado = customHonorarium?.MontoHonorario ?? detalle.Honorario;
+            if (honorarioAsignado <= 0 && detalle.TipoServicioId == TipoServicioConstants.Medico && medico.HonorarioBase > 0)
+            {
+                honorarioAsignado = medico.HonorarioBase;
+            }
 
             detalle.AsignarMedicoResponsable(request.MedicoId, honorarioAsignado);
+            detalle.MarcarRealizado(_currentUser.UserId);
 
             var log = new LogAsignacionHonorario(
                 request.DetalleServicioId, detalle.Descripcion, tipoAccion,

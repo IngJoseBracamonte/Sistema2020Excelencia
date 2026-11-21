@@ -3,6 +3,8 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { InventoryService } from '../../../core/services/inventory.service';
 import { MultiSedeService, Sede } from '../../../core/services/multi-sede.service';
+import { CategoriaInsumo } from '../../../core/models/inventory.model';
+import { openBlobInNewTab, triggerFileDownload } from '../../../core/utils/file-download.util';
 import { 
   LucideAngularModule, 
   Package, 
@@ -14,7 +16,10 @@ import {
   AlertTriangle, 
   XCircle, 
   Filter, 
-  Layers
+  Layers,
+  FileSpreadsheet,
+  AlertCircle,
+  X
 } from 'lucide-angular';
 
 export interface StockSedeItem {
@@ -27,6 +32,9 @@ export interface StockSedeItem {
   stockMaximo?: number;
   reactivosCombinados?: string;
   sedeNombre?: string;
+  categoria?: string;
+  categoriaInsumoId?: string;
+  servicioClinicoCodigo?: string;
 }
 
 @Component({
@@ -42,10 +50,15 @@ export class StockMultisedeComponent implements OnInit {
   public activeTab = signal<'stock' | 'kardex'>('stock');
 
   public sedes = signal<Sede[]>([]);
+  public categorias = signal<CategoriaInsumo[]>([]);
   public insumosCatalog = signal<any[]>([]);
   public selectedSedeId = signal<string>('TODAS');
+  public selectedCategoriaId = signal<string>('TODAS');
+  public soloConExistencia = signal<boolean>(false);
   public stockItems = signal<StockSedeItem[]>([]);
   public isLoading = signal<boolean>(false);
+  public isExporting = signal<boolean>(false);
+  public exportError = signal<string | null>(null);
   public searchTerm = signal<string>('');
 
   // Signals para Kárdex con Rango de Fechas
@@ -66,7 +79,10 @@ export class StockMultisedeComponent implements OnInit {
     AlertTriangle,
     XCircle,
     Filter,
-    Layers
+    Layers,
+    FileSpreadsheet,
+    AlertCircle,
+    X
   };
 
   public selectedSedeObj = computed(() => {
@@ -77,11 +93,21 @@ export class StockMultisedeComponent implements OnInit {
 
   public filteredStock = computed(() => {
     const term = this.searchTerm().trim().toLowerCase();
-    const items = this.stockItems();
+    const catId = this.selectedCategoriaId();
+    const soloExist = this.soloConExistencia();
+    let items = this.stockItems();
+
+    if (catId && catId !== 'TODAS') {
+      items = items.filter(i => i.categoriaInsumoId === catId);
+    }
+    if (soloExist) {
+      items = items.filter(i => i.stockActual > 0);
+    }
     if (!term) return items;
     return items.filter(i => 
       (i.nombre?.toLowerCase().includes(term)) ||
-      (i.codigo?.toLowerCase().includes(term))
+      (i.codigo?.toLowerCase().includes(term)) ||
+      (i.servicioClinicoCodigo?.toLowerCase().includes(term))
     );
   });
 
@@ -92,7 +118,14 @@ export class StockMultisedeComponent implements OnInit {
 
   ngOnInit(): void {
     this.cargarSedes();
+    this.cargarCategorias();
     this.cargarInsumosCatalog();
+  }
+
+  public cargarCategorias(): void {
+    this.inventoryService.getCategorias().subscribe({
+      next: (cats) => this.categorias.set(cats || [])
+    });
   }
 
   public cargarInsumosCatalog(): void {
@@ -133,7 +166,10 @@ export class StockMultisedeComponent implements OnInit {
             unidadMedidaBase: i.unidadMedidaBase,
             stockActual: i.stockActual,
             stockMinimo: i.stockMinimo || 5,
-            sedeNombre: 'Consolidado Global'
+            sedeNombre: 'Consolidado Global',
+            categoria: i.categoria,
+            categoriaInsumoId: i.categoriaInsumoId,
+            servicioClinicoCodigo: i.servicioClinicoCodigo
           }));
           this.stockItems.set(mapped);
           this.isLoading.set(false);
@@ -187,7 +223,31 @@ export class StockMultisedeComponent implements OnInit {
     }
   }
 
+  public exportarReporte(formato: 'excel' | 'pdf'): void {
+    this.exportError.set(null);
+    this.isExporting.set(true);
+    this.inventoryService.exportarReporteInventario(formato, {
+      sedeId: this.selectedSedeId(),
+      categoriaInsumoId: this.selectedCategoriaId(),
+      soloConExistencia: this.soloConExistencia(),
+      search: this.searchTerm()
+    }).subscribe({
+      next: (blob) => {
+        if (formato === 'pdf') {
+          openBlobInNewTab(blob);
+        } else {
+          triggerFileDownload(blob, `Reporte_Inventario_${new Date().toLocaleDateString('sv-SE')}.xlsx`);
+        }
+        this.isExporting.set(false);
+      },
+      error: () => {
+        this.exportError.set('Error al generar el reporte de inventario.');
+        this.isExporting.set(false);
+      }
+    });
+  }
+
   public imprimirReporte(): void {
-    window.print();
+    this.exportarReporte('pdf');
   }
 }

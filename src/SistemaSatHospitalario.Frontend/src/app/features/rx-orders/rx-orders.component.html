@@ -20,6 +20,11 @@
             </div>
             
             <div class="flex items-center gap-3 w-full sm:w-auto justify-end">
+                <button type="button" (click)="exportarExcel()" [disabled]="isExportingExcel()"
+                        class="w-full sm:w-auto bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/20 px-4 py-2.5 sm:py-3 rounded-xl sm:rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all active:scale-95 flex items-center justify-center gap-2 disabled:opacity-50">
+                    <lucide-icon [name]="isExportingExcel() ? icons.RefreshCcw : icons.FileSpreadsheet" [class.animate-spin]="isExportingExcel()" class="w-4 h-4"></lucide-icon>
+                    <span>Exportar Excel</span>
+                </button>
                 <button (click)="logout()"
                         class="w-full sm:w-auto bg-white/5 hover:bg-white/10 text-white/70 border border-white/5 px-5 py-2.5 sm:py-3 rounded-xl sm:rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all active:scale-95">
                     CERRAR SESIÓN
@@ -101,13 +106,24 @@
         </div>
     </div>
 
-    <!-- Banner Acciones Realizadas -->
+    <!-- Banner Acciones Realizadas / Errores -->
     <div *ngIf="actionMessage()"
          class="bg-emerald-500/10 backdrop-blur-md p-4 rounded-xl border border-emerald-500/20 text-emerald-400 font-bold text-sm flex items-center justify-between shadow-sm animate-fade-in">
         <div class="flex items-center space-x-3">
             <lucide-icon [name]="icons.Check" class="w-4 h-4"></lucide-icon>
             <span class="uppercase tracking-widest text-[11px] font-black">{{ actionMessage() }}</span>
         </div>
+    </div>
+
+    <div *ngIf="errorMessage()" role="alert"
+         class="bg-rose-500/10 backdrop-blur-md p-4 rounded-xl border border-rose-500/20 text-rose-400 font-bold text-sm flex items-center justify-between shadow-sm animate-fade-in">
+        <div class="flex items-center space-x-3">
+            <lucide-icon [name]="icons.AlertCircle" class="w-4 h-4"></lucide-icon>
+            <span class="uppercase tracking-widest text-[11px] font-black">{{ errorMessage() }}</span>
+        </div>
+        <button type="button" (click)="errorMessage.set(null)" aria-label="Cerrar alerta" class="p-1 hover:bg-rose-500/20 rounded-lg">
+            <lucide-icon [name]="icons.X" class="w-4 h-4"></lucide-icon>
+        </button>
     </div>
 
     <!-- Tabla de Ordenes -->

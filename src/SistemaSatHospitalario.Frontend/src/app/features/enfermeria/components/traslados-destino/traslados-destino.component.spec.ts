@@ -160,14 +160,22 @@ describe('TrasladosDestinoComponent - Relación 1:N y Exclusión de Área Actual
     expect(camasUci[0].camaId).toBe('cama-uci-01');
   });
 
-  it('debe filtrar y disponibilizar quirófanos al seleccionar Área de Cirugía como destino y sugerir tarifa quirúrgica', () => {
+  it('debe filtrar y disponibilizar quirófanos al seleccionar Área de Cirugía, ocultar input editable de monto y delegar tarifa al backend', () => {
     component.selectedAccount = {
       cuentaId: 'cuenta-100',
       tipoIngreso: 'Emergencia',
       subAreaClinica: 'Área de Emergencia',
-      areaClinicaId: 'cama-emg-01'
+      areaClinicaId: 'cama-emg-01',
+      total: 0,
+      totalPagado: 0
     };
     fixture.detectChanges();
+
+    // Verifica que no exista input editable de monto en enfermería
+    const montoInput = fixture.nativeElement.querySelector('input[placeholder="450.00"]');
+    expect(montoInput).toBeNull();
+    const tarifaBanner = fixture.nativeElement.querySelector('[data-testid="tarifa-estancia-auto"]');
+    expect(tarifaBanner).toBeTruthy();
 
     // Selecciona Cirugía (sede-cirugia-5)
     component.onAreaDestinoChange('sede-cirugia-5');
@@ -177,7 +185,12 @@ describe('TrasladosDestinoComponent - Relación 1:N y Exclusión de Área Actual
     expect(quirofanos).toHaveSize(1);
     expect(quirofanos[0].camaId).toBe('cama-qf-01');
     expect(quirofanos[0].codigo).toBe('QUIROFANO-1');
-    expect(component.montoTrasladoInput()).toBe(450);
+
+    component.solicitarTraslado();
+    const req = httpMock.expectOne(`${component['environment'].apiUrl}/api/Enfermeria/TrasladoArea`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body.montoACobrarUsd).toBe(0);
+    req.flush({ exitoso: true });
   });
 
   it('debe hacer fallback a areasClinicas activas cuando camasDisponibles no contiene quirófanos para el área de Cirugía', () => {

@@ -52,6 +52,7 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
                 await SeedCategoriasInsumoAsync();
                 await ConsolidarCuentasPorCobrarDuplicadasAsync();
                 await EnsureQuirofanosBaseAsync();
+                await EnsureTraumashockEmergenciaAsync();
                 // Invoca aquí solo los seeds que NO tengas en HasData()
 
                 _logger.LogInformation("Base de datos inicializada correctamente.");
@@ -710,6 +711,53 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
             catch (Exception ex)
             {
                 _logger.LogWarning(ex, "Aviso al asegurar quirófanos base en SystemDbInitializer.");
+            }
+        }
+
+        private async Task EnsureTraumashockEmergenciaAsync()
+        {
+            try
+            {
+                var emergenciaSede = await _context.Sedes
+                    .FirstOrDefaultAsync(s => s.Id == SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.SedeId_Emergencia);
+
+                if (emergenciaSede == null)
+                {
+                    emergenciaSede = new Sede(
+                        "SEDE-EMERGENCIA",
+                        "Área de Emergencia",
+                        esPrincipal: false,
+                        SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.SedeId_Emergencia);
+                    _context.Sedes.Add(emergenciaSede);
+                    await _context.SaveChangesAsync();
+                }
+
+                var traumashockExiste = await _context.AreasClinicas
+                    .AnyAsync(a =>
+                        a.SedeId == SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.SedeId_Emergencia &&
+                        a.Activo &&
+                        (a.Id == SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.UbicacionId_Traumashock ||
+                         a.Codigo.ToUpper() == "TRAUMASHOCK" ||
+                         a.Nombre.ToUpper().Contains("TRAUMASHOCK")));
+
+                if (!traumashockExiste)
+                {
+                    var traumashock = new AreaClinica(
+                        SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.SedeId_Emergencia,
+                        "TRAUMASHOCK",
+                        "Traumashock (Emergencia)",
+                        esAreaAdmision: true,
+                        id: SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.UbicacionId_Traumashock,
+                        clasificacionId: SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.ClasificacionId_Cama);
+
+                    _context.AreasClinicas.Add(traumashock);
+                    await _context.SaveChangesAsync();
+                    _logger.LogInformation("Garantizada ubicación Traumashock en Área de Emergencia.");
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Aviso al asegurar ubicación Traumashock en SystemDbInitializer.");
             }
         }
     }

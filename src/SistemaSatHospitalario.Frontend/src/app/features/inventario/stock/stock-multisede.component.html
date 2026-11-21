@@ -18,11 +18,11 @@
             </div>
         </div>
 
-        <!-- COMBOBOX DE SELECCIÓN DE SEDE / ÁREA -->
-        <div class="mt-4 md:mt-0 flex items-center gap-3">
+        <!-- COMBOBOX DE SELECCIÓN DE SEDE / ÁREA Y EXPORTACIÓN -->
+        <div class="mt-4 md:mt-0 flex flex-wrap items-center gap-3">
             <div class="flex items-center gap-2 bg-black/40 p-2 rounded-2xl border border-white/10 shadow-inner">
                 <lucide-icon [name]="icons.Filter" class="w-4 h-4 text-indigo-400 ml-1"></lucide-icon>
-                <select aria-label="SelectedSedeId()" [ngModel]="selectedSedeId()" (ngModelChange)="onSedeChange($event)"
+                <select aria-label="Seleccionar sede" [ngModel]="selectedSedeId()" (ngModelChange)="onSedeChange($event)"
                         class="bg-transparent text-xs font-black text-white uppercase tracking-wider outline-none cursor-pointer pr-4">
                     <option value="TODAS" class="bg-slate-900 text-white font-bold">🌐 Todas las Sedes (Consolidado)</option>
                     <option *ngFor="let s of sedes()" [value]="s.id" class="bg-slate-900 text-white font-bold">
@@ -31,12 +31,29 @@
                 </select>
             </div>
 
-            <button (click)="imprimirReporte()" 
-                    class="h-10 px-4 bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 rounded-xl flex items-center gap-2 font-black uppercase text-[9px] tracking-widest transition-all active:scale-95 shadow-md">
+            <button type="button" (click)="exportarReporte('excel')" [disabled]="isExporting()"
+                    class="h-10 px-4 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-400 rounded-xl flex items-center gap-2 font-black uppercase text-[9px] tracking-widest transition-all active:scale-95 shadow-md disabled:opacity-50">
+                <lucide-icon [name]="isExporting() ? icons.RefreshCcw : icons.FileSpreadsheet" [class.animate-spin]="isExporting()" class="w-3.5 h-3.5"></lucide-icon>
+                <span class="hidden sm:inline">Exportar Excel</span>
+            </button>
+
+            <button type="button" (click)="imprimirReporte()" [disabled]="isExporting()"
+                    class="h-10 px-4 bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 rounded-xl flex items-center gap-2 font-black uppercase text-[9px] tracking-widest transition-all active:scale-95 shadow-md disabled:opacity-50">
                 <lucide-icon [name]="icons.Printer" class="w-3.5 h-3.5"></lucide-icon>
-                <span class="hidden sm:inline">Imprimir Reporte</span>
+                <span class="hidden sm:inline">Exportar PDF</span>
             </button>
         </div>
+    </div>
+
+    <div *ngIf="exportError()" role="alert"
+         class="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs font-bold flex items-center justify-between">
+        <div class="flex items-center gap-2">
+            <lucide-icon [name]="icons.AlertCircle" class="w-4 h-4"></lucide-icon>
+            <span>{{ exportError() }}</span>
+        </div>
+        <button type="button" (click)="exportError.set(null)" aria-label="Cerrar alerta de exportación" class="p-1 hover:bg-rose-500/20 rounded-lg">
+            <lucide-icon [name]="icons.X" class="w-4 h-4"></lucide-icon>
+        </button>
     </div>
 
     <!-- PESTAÑAS DE NAVEGACIÓN: EXISTENCIAS VS KÁRDEX -->
@@ -108,19 +125,35 @@
 
     <!-- BUSCADOR & TABLA DE INVENTARIO -->
     <div class="glass-panel p-6 rounded-[2rem] border border-white/5 space-y-4">
-        <div class="flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div class="relative w-full sm:w-80">
-                <lucide-icon [name]="icons.Search" class="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></lucide-icon>
-                <input aria-label="Filtrar insumo por código o nombre" type="text" [ngModel]="searchTerm()" (ngModelChange)="searchTerm.set($event)"
-                       placeholder="Filtrar insumo por código o nombre..."
-                       class="w-full pl-10 pr-4 py-2.5 bg-black/40 border border-white/10 rounded-xl text-xs text-white placeholder-slate-500 outline-none focus:border-indigo-500/50 transition-all" />
+        <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-3 flex-1">
+                <div class="relative w-full sm:w-80">
+                    <lucide-icon [name]="icons.Search" class="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></lucide-icon>
+                    <input aria-label="Filtrar insumo por código, código maestro o nombre" type="text" [ngModel]="searchTerm()" (ngModelChange)="searchTerm.set($event)"
+                           placeholder="Filtrar por código, cód. maestro o nombre..."
+                           class="w-full pl-10 pr-4 py-2.5 bg-black/40 border border-white/10 rounded-xl text-xs text-white placeholder-slate-500 outline-none focus:border-indigo-500/50 transition-all" />
+                </div>
+
+                <select aria-label="Filtrar por división o categoría" [ngModel]="selectedCategoriaId()" (ngModelChange)="selectedCategoriaId.set($event)"
+                        class="px-3.5 py-2.5 bg-black/40 border border-white/10 rounded-xl text-xs font-bold text-white outline-none cursor-pointer">
+                    <option value="TODAS" class="bg-slate-900">Todas las Divisiones</option>
+                    @for (cat of categorias(); track cat.id) {
+                        <option [value]="cat.id" class="bg-slate-900">{{ cat.nombre }}</option>
+                    }
+                </select>
+
+                <button type="button" (click)="soloConExistencia.set(!soloConExistencia())"
+                        [ngClass]="soloConExistencia() ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30' : 'bg-white/5 text-slate-400 border-white/10'"
+                        class="px-3.5 py-2.5 rounded-xl border text-[10px] font-black uppercase tracking-wider transition-all">
+                    {{ soloConExistencia() ? 'Solo con Existencia' : 'Incluir Agotados' }}
+                </button>
             </div>
 
             <div class="flex items-center gap-2">
                 <button (click)="cargarStock()" [disabled]="isLoading()"
                         class="h-9 px-3.5 bg-white/5 hover:bg-white/10 text-slate-300 rounded-xl flex items-center gap-2 font-black uppercase text-[9px] tracking-widest transition-all">
                     <lucide-icon [name]="icons.RefreshCcw" class="w-3.5 h-3.5" [class.animate-spin]="isLoading()"></lucide-icon>
-                    <span>Actualizar Kárdex</span>
+                    <span>Actualizar Stock</span>
                 </button>
             </div>
         </div>
@@ -130,7 +163,7 @@
             <table class="w-full text-left border-collapse">
                 <thead>
                     <tr class="border-b border-white/5 bg-white/[0.02] text-[9px] font-black text-slate-400 uppercase tracking-widest">
-                        <th class="p-4">Código</th>
+                        <th class="p-4">Código / Cód. Maestro</th>
                         <th class="p-4">Nombre del Insumo / Material</th>
                         <th class="p-4">Medida</th>
                         <th class="p-4">Ubicación / Sede</th>
@@ -140,7 +173,12 @@
                 </thead>
                 <tbody class="divide-y divide-white/5 text-xs text-slate-300">
                     <tr *ngFor="let item of filteredStock()" class="hover:bg-white/[0.02] transition-colors">
-                        <td class="p-4 font-mono font-bold text-slate-400">{{ item.codigo }}</td>
+                        <td class="p-4 font-mono font-bold text-slate-400">
+                            <div>{{ item.codigo }}</div>
+                            <span *ngIf="item.servicioClinicoCodigo" class="inline-block mt-1 px-1.5 py-0.5 rounded bg-indigo-500/10 text-indigo-300 border border-indigo-500/20 text-[9px]">
+                                {{ item.servicioClinicoCodigo }}
+                            </span>
+                        </td>
                         <td class="p-4 font-bold text-white max-w-xs truncate">{{ item.nombre }}</td>
                         <td class="p-4 text-slate-400 font-bold uppercase text-[10px]">{{ item.unidadMedidaBase }}</td>
                         <td class="p-4">

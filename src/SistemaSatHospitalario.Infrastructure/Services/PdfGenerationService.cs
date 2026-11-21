@@ -5,6 +5,7 @@ using QuestPDF.Previewer;
 using SistemaSatHospitalario.Core.Application.Common.Helpers;
 using SistemaSatHospitalario.Core.Application.Common.Interfaces;
 using SistemaSatHospitalario.Core.Application.DTOs.Admision;
+using SistemaSatHospitalario.Core.Application.DTOs.Inventario;
 using SistemaSatHospitalario.Core.Domain.Common;
 using System;
 using System.Linq;
@@ -1190,7 +1191,11 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                     {
                         ComponerFiltrosYMetricasHonorarios(column, data);
                         ComponerTablaHonorariosMedicos(column, data);
-                        ComponerFirmasAuditoriaHonorarios(column);
+                        if (data.EsIndividual && data.Medicos.Count == 1 && data.Medicos[0].Detalles != null && data.Medicos[0].Detalles.Count > 0)
+                        {
+                            ComponerDetalleServiciosIndividual(column, data.Medicos[0]);
+                        }
+                        ComponerFirmasAuditoriaHonorarios(column, data);
                     });
 
                     page.Footer().Row(row =>
@@ -1222,8 +1227,13 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                 {
                     col.Item().Height(40).Image(imageBytes);
                 }
-                col.Item().Text("CÁLCULO DE HONORARIOS").FontSize(15).Bold().FontColor(Colors.Blue.Darken4);
-                col.Item().Text("REPORTE ADMINISTRATIVO DE PAGOS MÉDICOS").FontSize(8f).SemiBold().FontColor(Colors.Grey.Darken2);
+                var titulo = data.EsIndividual ? "LIQUIDACIÓN INDIVIDUAL DE HONORARIOS" : "CÁLCULO DE HONORARIOS";
+                var subtitulo = data.EsIndividual && !string.IsNullOrWhiteSpace(data.MedicoNombreFiltro)
+                    ? $"PROFESIONAL: {data.MedicoNombreFiltro.ToUpperInvariant()}"
+                    : "REPORTE ADMINISTRATIVO CONSOLIDADO TOTAL";
+
+                col.Item().Text(titulo).FontSize(15).Bold().FontColor(Colors.Blue.Darken4);
+                col.Item().Text(subtitulo).FontSize(8f).SemiBold().FontColor(Colors.Grey.Darken2);
                 col.Item().PaddingTop(2).Text(t =>
                 {
                     t.Span("Período: ").SemiBold().FontSize(8f);
@@ -1373,7 +1383,65 @@ namespace SistemaSatHospitalario.Infrastructure.Services
             });
         }
 
-        private static void ComponerFirmasAuditoriaHonorarios(ColumnDescriptor column)
+        private static void ComponerDetalleServiciosIndividual(ColumnDescriptor column, DoctorHonorariumSummaryDto medico)
+        {
+            column.Item().PaddingBottom(12).Column(c =>
+            {
+                c.Item().PaddingBottom(4).Text("DETALLE DE SERVICIOS Y PACIENTES ATENDIDOS").Bold().FontSize(8.5f).FontColor(Colors.Blue.Darken4);
+                c.Item().Table(table =>
+                {
+                    table.ColumnsDefinition(columns =>
+                    {
+                        columns.ConstantColumn(82);  // Fecha
+                        columns.RelativeColumn(2.5f); // Paciente
+                        columns.ConstantColumn(65);  // C.I.
+                        columns.RelativeColumn(3f);  // Servicio
+                        columns.ConstantColumn(65);  // Categoría
+                        columns.ConstantColumn(70);  // Honorario ($)
+                    });
+
+                    table.Header(header =>
+                    {
+                        header.Cell().Element(HeaderStyle).Text("FECHA");
+                        header.Cell().Element(HeaderStyle).Text("PACIENTE");
+                        header.Cell().Element(HeaderStyle).Text("C.I.");
+                        header.Cell().Element(HeaderStyle).Text("DESCRIPCIÓN DEL SERVICIO");
+                        header.Cell().Element(HeaderStyle).Text(t => { t.AlignCenter(); t.Span("CATEGORÍA"); });
+                        header.Cell().Element(HeaderStyle).Text(t => { t.AlignRight(); t.Span("HONORARIO ($)"); });
+
+                        static IContainer HeaderStyle(IContainer container) => container
+                            .Background(Colors.Grey.Darken3)
+                            .PaddingVertical(3.5f)
+                            .PaddingHorizontal(4)
+                            .DefaultTextStyle(x => x.SemiBold().FontSize(7f).FontColor(Colors.White));
+                    });
+
+                    int idx = 0;
+                    foreach (var det in medico.Detalles)
+                    {
+                        var bg = idx % 2 == 1 ? Colors.Grey.Lighten5 : Colors.White;
+                        var fechaLocal = VenezuelaTimeHelper.ToVenezuelaTime(det.Fecha);
+
+                        table.Cell().Element(cell => CellStyle(cell, bg)).Text($"{fechaLocal:dd/MM/yyyy HH:mm}").FontSize(6.8f);
+                        table.Cell().Element(cell => CellStyle(cell, bg)).Text(det.PacienteNombre).FontSize(7f).SemiBold();
+                        table.Cell().Element(cell => CellStyle(cell, bg)).Text(det.PacienteCedula).FontSize(7f);
+                        table.Cell().Element(cell => CellStyle(cell, bg)).Text(det.Descripcion).FontSize(7f);
+                        table.Cell().Element(cell => CellStyle(cell, bg)).Text(t => { t.AlignCenter(); t.Span(det.Categoria).FontSize(6.8f); });
+                        table.Cell().Element(cell => CellStyle(cell, bg)).Text(t => { t.AlignRight(); t.Span($"$ {det.MontoHonorario:N2}").Bold().FontSize(7.2f).FontColor(Colors.Green.Darken3); });
+                        idx++;
+
+                        static IContainer CellStyle(IContainer container, string background) => container
+                            .Background(background)
+                            .BorderBottom(0.5f)
+                            .BorderColor(Colors.Grey.Lighten3)
+                            .PaddingVertical(2.5f)
+                            .PaddingHorizontal(4);
+                    }
+                });
+            });
+        }
+
+        private static void ComponerFirmasAuditoriaHonorarios(ColumnDescriptor column, ReporteHonorariosMedicosPdfDto data)
         {
             column.Item().PaddingTop(25).Row(row =>
             {
@@ -1395,12 +1463,209 @@ namespace SistemaSatHospitalario.Infrastructure.Services
 
                 row.ConstantItem(25);
 
-                row.RelativeItem().Column(c =>
+                if (data.EsIndividual && data.Medicos.Count == 1)
                 {
-                    c.Item().LineHorizontal(0.5f).LineColor(Colors.Grey.Darken1);
-                    c.Item().PaddingTop(4).Text(t => { t.AlignCenter(); t.Span("APROBADO POR / GERENCIA GENERAL").FontSize(7.5f).Bold(); });
-                    c.Item().Text(t => { t.AlignCenter(); t.Span("Dirección Médica y Finanzas").FontSize(6.8f).FontColor(Colors.Grey.Darken1); });
+                    row.RelativeItem().Column(c =>
+                    {
+                        c.Item().LineHorizontal(0.5f).LineColor(Colors.Grey.Darken1);
+                        c.Item().PaddingTop(4).Text(t => { t.AlignCenter(); t.Span("RECIBIDO CONFORME / MÉDICO").FontSize(7.5f).Bold(); });
+                        c.Item().Text(t => { t.AlignCenter(); t.Span(data.Medicos[0].MedicoNombre).FontSize(6.8f).FontColor(Colors.Grey.Darken1); });
+                    });
+                }
+                else
+                {
+                    row.RelativeItem().Column(c =>
+                    {
+                        c.Item().LineHorizontal(0.5f).LineColor(Colors.Grey.Darken1);
+                        c.Item().PaddingTop(4).Text(t => { t.AlignCenter(); t.Span("APROBADO POR / GERENCIA GENERAL").FontSize(7.5f).Bold(); });
+                        c.Item().Text(t => { t.AlignCenter(); t.Span("Dirección Médica y Finanzas").FontSize(6.8f).FontColor(Colors.Grey.Darken1); });
+                    });
+                }
+            });
+        }
+
+        public byte[] GenerarReporteInventarioPdf(ReporteInventarioPdfDto data, string? logoBase64 = null)
+        {
+            return ConstruirDocumentoReporteInventario(data, logoBase64).GeneratePdf();
+        }
+
+        public IDocument ConstruirDocumentoReporteInventario(ReporteInventarioPdfDto data, string? logoBase64 = null)
+        {
+            return Document.Create(container =>
+            {
+                container.Page(page =>
+                {
+                    page.Size(PageSizes.A4.Landscape());
+                    page.Margin(1.2f, Unit.Centimetre);
+                    page.PageColor(Colors.White);
+                    page.DefaultTextStyle(x => x.FontSize(8f).FontFamily(Fonts.Verdana).FontColor(Colors.Grey.Darken4));
+
+                    page.Header().Row(row => ComponerHeaderReporteInventario(row, data, logoBase64));
+
+                    page.Content().PaddingVertical(8).Column(column =>
+                    {
+                        ComponerMetricasInventario(column, data);
+                        ComponerTablaReporteInventario(column, data);
+                    });
+
+                    page.Footer().Row(row =>
+                    {
+                        row.RelativeItem().Text(t =>
+                        {
+                            t.Span($"{ClinicaNombre} • Sistema Sat Hospitalario • Control de Inventario y Divisiones")
+                             .FontSize(7f).FontColor(Colors.Grey.Medium);
+                        });
+                        row.RelativeItem().Text(t =>
+                        {
+                            t.AlignRight();
+                            t.Span("Página ").FontSize(7.5f);
+                            t.CurrentPageNumber().FontSize(7.5f);
+                            t.Span(" de ").FontSize(7.5f);
+                            t.TotalPages().FontSize(7.5f);
+                        });
+                    });
                 });
+            });
+        }
+
+        private static void ComponerHeaderReporteInventario(RowDescriptor row, ReporteInventarioPdfDto data, string? logoBase64)
+        {
+            row.RelativeItem().Column(col =>
+            {
+                var imageBytes = TryGetLogoBytes(logoBase64);
+                if (imageBytes != null)
+                {
+                    col.Item().Height(36).Image(imageBytes);
+                }
+
+                col.Item().Text("REPORTE DE INVENTARIO").FontSize(15).Bold().FontColor(Colors.Blue.Darken4);
+                col.Item().Text($"SEDE: {data.SedeFiltro.ToUpperInvariant()}  •  DIVISIÓN: {data.CategoriaFiltro.ToUpperInvariant()}")
+                    .FontSize(8f).SemiBold().FontColor(Colors.Grey.Darken2);
+                var filtroExistencia = data.SoloConExistencia ? "Solo insumos con existencia (> 0)" : "Todos los insumos registrados";
+                var filtroBusqueda = !string.IsNullOrWhiteSpace(data.Busqueda) ? $"  •  Búsqueda: \"{data.Busqueda}\"" : string.Empty;
+                col.Item().PaddingTop(2).Text($"{filtroExistencia}{filtroBusqueda}").FontSize(7.2f).FontColor(Colors.Grey.Darken1);
+            });
+
+            row.RelativeItem().Column(col =>
+            {
+                var fechaLocal = VenezuelaTimeHelper.ToVenezuelaTime(data.FechaEmision);
+                col.Item().Text(t => { t.AlignRight(); t.Span(ClinicaNombre).FontSize(9.5f).Bold().FontColor(Colors.Blue.Darken4); });
+                col.Item().Text(t => { t.AlignRight(); t.Span(ClinicaRif).FontSize(8f).Bold(); });
+                col.Item().Text(t => { t.AlignRight(); t.Span(ClinicaDireccion).FontSize(7f).FontColor(Colors.Grey.Medium); });
+                col.Item().PaddingTop(3).Text(t => { t.AlignRight(); t.Span($"Fecha de Emisión: {fechaLocal:dd/MM/yyyy HH:mm}").FontSize(7.8f).SemiBold(); });
+            });
+        }
+
+        private static void ComponerMetricasInventario(ColumnDescriptor column, ReporteInventarioPdfDto data)
+        {
+            column.Item().PaddingBottom(8).Row(row =>
+            {
+                row.RelativeItem().Border(0.8f).BorderColor(Colors.Blue.Lighten3).Background(Colors.Blue.Lighten5).Padding(6).Column(c =>
+                {
+                    c.Item().Text("TOTAL INSUMOS").FontSize(7f).Bold().FontColor(Colors.Blue.Darken3);
+                    c.Item().PaddingTop(2).Text($"{data.TotalItems}").FontSize(13).Bold().FontColor(Colors.Blue.Darken4);
+                    c.Item().Text($"Disponibles: {data.ItemsDisponibles} | Stock Bajo: {data.ItemsStockBajo}").FontSize(6.8f).FontColor(Colors.Grey.Darken2);
+                });
+
+                row.ConstantItem(8);
+
+                row.RelativeItem().Border(0.8f).BorderColor(Colors.Red.Lighten3).Background(Colors.Red.Lighten5).Padding(6).Column(c =>
+                {
+                    c.Item().Text("INSUMOS AGOTADOS").FontSize(7f).Bold().FontColor(Colors.Red.Darken3);
+                    c.Item().PaddingTop(2).Text($"{data.ItemsAgotados}").FontSize(13).Bold().FontColor(Colors.Red.Darken4);
+                    c.Item().Text("Existencia <= 0").FontSize(6.8f).FontColor(Colors.Grey.Darken2);
+                });
+
+                row.ConstantItem(8);
+
+                row.RelativeItem().Border(0.8f).BorderColor(Colors.Green.Lighten3).Background(Colors.Green.Lighten5).Padding(6).Column(c =>
+                {
+                    c.Item().Text("VALOR TOTAL INVENTARIO").FontSize(7f).Bold().FontColor(Colors.Green.Darken3);
+                    c.Item().PaddingTop(2).Text($"$ {data.ValorTotalUSD:N2}").FontSize(13).Bold().FontColor(Colors.Green.Darken4);
+                    c.Item().Text("Valoración USD ($)").FontSize(6.8f).FontColor(Colors.Grey.Darken2);
+                });
+            });
+        }
+
+        private static void ComponerTablaReporteInventario(ColumnDescriptor column, ReporteInventarioPdfDto data)
+        {
+            if (data.Items == null || data.Items.Count == 0)
+            {
+                column.Item().PaddingTop(12).Border(1).BorderColor(Colors.Grey.Lighten2).Padding(16).Column(c =>
+                {
+                    c.Item().Text(t => { t.AlignCenter(); t.Span("No existen insumos que coincidan con los filtros seleccionados.").FontSize(8f).FontColor(Colors.Grey.Medium); });
+                });
+                return;
+            }
+
+            column.Item().Table(table =>
+            {
+                table.ColumnsDefinition(columns =>
+                {
+                    columns.ConstantColumn(58);  // Código
+                    columns.ConstantColumn(62);  // Cód. Maestro
+                    columns.RelativeColumn(2.4f); // Insumo
+                    columns.RelativeColumn(1.4f); // División
+                    columns.RelativeColumn(1.3f); // Sede
+                    columns.ConstantColumn(44);  // Unidad
+                    columns.ConstantColumn(48);  // Stock
+                    columns.ConstantColumn(56);  // Costo USD
+                    columns.ConstantColumn(62);  // Valor USD
+                    columns.ConstantColumn(56);  // Estado
+                });
+
+                table.Header(header =>
+                {
+                    header.Cell().Element(HeaderStyle).Text("CÓDIGO");
+                    header.Cell().Element(HeaderStyle).Text("CÓD. MAESTRO");
+                    header.Cell().Element(HeaderStyle).Text("INSUMO / MATERIAL");
+                    header.Cell().Element(HeaderStyle).Text("DIVISIÓN");
+                    header.Cell().Element(HeaderStyle).Text("SEDE");
+                    header.Cell().Element(HeaderStyle).Text(t => { t.AlignCenter(); t.Span("UNIDAD"); });
+                    header.Cell().Element(HeaderStyle).Text(t => { t.AlignRight(); t.Span("STOCK"); });
+                    header.Cell().Element(HeaderStyle).Text(t => { t.AlignRight(); t.Span("COSTO ($)"); });
+                    header.Cell().Element(HeaderStyle).Text(t => { t.AlignRight(); t.Span("VALOR ($)"); });
+                    header.Cell().Element(HeaderStyle).Text(t => { t.AlignCenter(); t.Span("ESTADO"); });
+
+                    static IContainer HeaderStyle(IContainer container) => container
+                        .Background(Colors.Blue.Darken4)
+                        .PaddingVertical(3.5f)
+                        .PaddingHorizontal(3)
+                        .DefaultTextStyle(x => x.SemiBold().FontSize(6.8f).FontColor(Colors.White));
+                });
+
+                int idx = 0;
+                foreach (var item in data.Items)
+                {
+                    var bg = idx % 2 == 1 ? Colors.Grey.Lighten4 : Colors.White;
+
+                    table.Cell().Element(c => CellStyle(c, bg)).Text(item.Codigo).FontSize(6.8f).SemiBold();
+                    table.Cell().Element(c => CellStyle(c, bg)).Text(item.CodigoMaestroServicios).FontSize(6.6f).FontColor(Colors.Blue.Darken2);
+                    table.Cell().Element(c => CellStyle(c, bg)).Text(item.Nombre).FontSize(7f);
+                    table.Cell().Element(c => CellStyle(c, bg)).Text(item.Categoria).FontSize(6.6f);
+                    table.Cell().Element(c => CellStyle(c, bg)).Text(item.SedeNombre).FontSize(6.6f);
+                    table.Cell().Element(c => CellStyle(c, bg)).Text(t => { t.AlignCenter(); t.Span(item.UnidadMedida).FontSize(6.6f); });
+                    table.Cell().Element(c => CellStyle(c, bg)).Text(t => { t.AlignRight(); t.Span($"{item.StockActual:N2}").FontSize(7f).Bold(); });
+                    table.Cell().Element(c => CellStyle(c, bg)).Text(t => { t.AlignRight(); t.Span($"$ {item.CostoUnitarioUSD:N2}").FontSize(6.8f); });
+                    table.Cell().Element(c => CellStyle(c, bg)).Text(t => { t.AlignRight(); t.Span($"$ {item.ValorTotalUSD:N2}").FontSize(7f).SemiBold().FontColor(Colors.Green.Darken3); });
+                    table.Cell().Element(c => CellStyle(c, bg)).Text(t => { t.AlignCenter(); t.Span(item.Estado).FontSize(6.5f).Bold(); });
+
+                    idx++;
+
+                    static IContainer CellStyle(IContainer container, string background) => container
+                        .Background(background)
+                        .BorderBottom(0.5f)
+                        .BorderColor(Colors.Grey.Lighten2)
+                        .PaddingVertical(2.5f)
+                        .PaddingHorizontal(3);
+                }
+
+                table.Cell().ColumnSpan(8).Background(Colors.Blue.Lighten5).BorderTop(1.5f).BorderColor(Colors.Blue.Darken4).PaddingVertical(4).PaddingHorizontal(4)
+                    .Text(t => { t.AlignRight(); t.Span("VALOR TOTAL INVENTARIO:").Bold().FontSize(7.8f).FontColor(Colors.Blue.Darken4); });
+                table.Cell().Background(Colors.Blue.Lighten5).BorderTop(1.5f).BorderColor(Colors.Blue.Darken4).PaddingVertical(4).PaddingHorizontal(4)
+                    .Text(t => { t.AlignRight(); t.Span($"$ {data.ValorTotalUSD:N2}").Bold().FontSize(8.2f).FontColor(Colors.Green.Darken4); });
+                table.Cell().Background(Colors.Blue.Lighten5).BorderTop(1.5f).BorderColor(Colors.Blue.Darken4).PaddingVertical(4).PaddingHorizontal(4)
+                    .Text(t => { t.AlignCenter(); t.Span($"{data.TotalItems} ítems").FontSize(7f).SemiBold(); });
             });
         }
     }

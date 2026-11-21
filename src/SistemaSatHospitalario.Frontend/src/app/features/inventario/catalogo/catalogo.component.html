@@ -327,6 +327,22 @@
         </div>
       </div>
 
+      <!-- División de Inventario por Categoría -->
+      <div class="flex flex-wrap items-center gap-2 pb-2 border-b border-white/5">
+        <button type="button" (click)="selectedCategoriaId.set('TODAS')"
+          [ngClass]="selectedCategoriaId() === 'TODAS' ? 'bg-indigo-600 text-white border-indigo-500' : 'bg-white/5 text-slate-400 border-white/10 hover:text-white'"
+          class="px-3 py-1.5 rounded-xl border text-[10px] font-black uppercase tracking-wider transition-all">
+          Todas ({{ insumos().length }})
+        </button>
+        @for (cat of categoriasInsumoList(); track cat.id) {
+          <button type="button" (click)="selectedCategoriaId.set(cat.id)"
+            [ngClass]="selectedCategoriaId() === cat.id ? 'bg-indigo-600 text-white border-indigo-500' : 'bg-white/5 text-slate-400 border-white/10 hover:text-white'"
+            class="px-3 py-1.5 rounded-xl border text-[10px] font-black uppercase tracking-wider transition-all">
+            {{ cat.nombre }} ({{ contarPorCategoria(cat.id) }})
+          </button>
+        }
+      </div>
+
       <!-- Lista del Catálogo -->
       <div class="space-y-3 max-h-[600px] overflow-y-auto pr-1">
         <div 
@@ -340,6 +356,10 @@
                 <span class="text-xs font-black text-white">{{ item.nombre }}</span>
                 <span class="text-[9px] font-black uppercase px-2 py-0.5 rounded bg-white/5 text-slate-400 border border-white/5">
                   {{ item.codigo }}
+                </span>
+                <span class="text-[9px] font-black uppercase px-2 py-0.5 rounded bg-indigo-500/10 text-indigo-300 border border-indigo-500/20"
+                  title="Código vinculado en Maestro de Servicios">
+                  Cód. Maestro: {{ item.servicioClinicoCodigo || 'Sin código maestro' }}
                 </span>
 
                 <!-- Badge Fraccionamiento con Tooltip -->

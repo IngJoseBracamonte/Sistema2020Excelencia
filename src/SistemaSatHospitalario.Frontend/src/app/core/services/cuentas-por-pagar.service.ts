@@ -58,4 +58,14 @@ export class CuentasPorPagarService {
   modificarProveedor(id: string, nuevoProveedorId: string, motivo?: string): Observable<any> {
     return this.http.put(`${this.baseUrl}/ordenes/${id}/proveedor`, { nuevoProveedorId, motivo });
   }
+
+  exportarExcel(estado?: string, busqueda?: string, fechaDesde?: string, fechaHasta?: string, soloAnuladas?: boolean): Observable<Blob> {
+    let params = new HttpParams();
+    if (estado) params = params.set('estado', estado);
+    if (busqueda) params = params.set('busqueda', busqueda);
+    if (fechaDesde) params = params.set('fechaDesde', fechaDesde);
+    if (fechaHasta) params = params.set('fechaHasta', fechaHasta);
+    if (soloAnuladas) params = params.set('soloAnuladas', 'true');
+    return this.http.get(`${this.baseUrl}/exportar-excel`, { params, responseType: 'blob' });
+  }
 }

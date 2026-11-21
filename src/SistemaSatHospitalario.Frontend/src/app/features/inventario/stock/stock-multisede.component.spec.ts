@@ -16,6 +16,8 @@ describe('StockMultisedeComponent', () => {
       getInsumos: jasmine.createSpy('getInsumos').and.returnValue(of([
         { id: '1', codigo: 'INS01', nombre: 'Gasas Esteriles', stockActual: 10, unidadMedidaBase: 'UNIDAD' }
       ])),
+      getCategorias: jasmine.createSpy('getCategorias').and.returnValue(of([])),
+      exportarReporteInventario: jasmine.createSpy('exportarReporteInventario').and.returnValue(of(new Blob())),
       getStockConsolidado: jasmine.createSpy('getStockConsolidado').and.returnValue(of([
         { insumoId: '1', codigo: 'INS01', nombre: 'Gasas Esteriles', stockActual: 25, unidadMedidaBase: 'UNIDAD', stockMinimo: 5 }
       ])),

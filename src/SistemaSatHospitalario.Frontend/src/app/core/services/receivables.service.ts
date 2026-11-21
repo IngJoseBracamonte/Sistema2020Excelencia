@@ -19,6 +19,11 @@ export interface PaymentHistoryDto {
   montoCambiario: number;
 }
 
+export interface GarantiaItemDto {
+  descripcion: string;
+  valorEstimado: number;
+}
+
 export interface PendingAR {
   id: string;
   cuentaId: string;
@@ -26,6 +31,7 @@ export interface PendingAR {
   pacienteNombre: string;
   pacienteCedula: string;
   tipoIngreso: string;
+  convenioId?: number | null;
   areaClinicaId?: string;
   areaClinicaNombre?: string;
   subAreaClinica?: string;
@@ -47,6 +53,8 @@ export interface PendingAR {
   responsableParentesco?: string;
   responsableTelefono?: string;
   responsableDireccion?: string;
+  garantiasItems?: GarantiaItemDto[];
+  montoTotalGarantias?: number;
   conceptos: ConceptoFacturadoDto[];
   pagos: PaymentHistoryDto[];
 }
@@ -71,8 +79,17 @@ export interface PaymentItemDto {
 export class ReceivablesService {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = `${environment.apiUrl}/api/Receivables`;
+  private readonly reportsUrl = `${environment.apiUrl}/api/Reports`;
 
-  getPending(searchTerm?: string, estado?: string, startDate?: string, endDate?: string, soloCompromiso?: boolean): Observable<PendingAR[]> {
+  getPending(
+    searchTerm?: string,
+    estado?: string,
+    startDate?: string,
+    endDate?: string,
+    soloCompromiso?: boolean,
+    tipoCartera?: string,
+    soloGarantia?: boolean
+  ): Observable<PendingAR[]> {
     let params = new HttpParams();
     if (searchTerm) params = params.set('searchTerm', searchTerm);
     
@@ -83,6 +100,8 @@ export class ReceivablesService {
     if (startDate) params = params.set('startDate', startDate);
     if (endDate) params = params.set('endDate', endDate);
     if (soloCompromiso !== undefined) params = params.set('soloCompromiso', soloCompromiso.toString());
+    if (tipoCartera && tipoCartera !== 'TODOS') params = params.set('tipoCartera', tipoCartera);
+    if (soloGarantia !== undefined) params = params.set('soloGarantia', soloGarantia.toString());
     
     return this.http.get<PendingAR[]>(`${this.baseUrl}/Pending`, { params });
   }
@@ -93,5 +112,31 @@ export class ReceivablesService {
 
   audit(arId: string): Observable<any> {
     return this.http.post(`${this.baseUrl}/Audit`, { arId });
+  }
+
+  exportarReporteCxCExcel(
+    startDate?: string,
+    endDate?: string,
+    tipoCartera?: string,
+    soloCompromiso?: boolean,
+    soloGarantia?: boolean,
+    auditMode = false
+  ): Observable<Blob> {
+    let params = new HttpParams();
+    if (startDate) params = params.set('startDate', startDate);
+    if (endDate) params = params.set('endDate', endDate);
+    if (tipoCartera && tipoCartera !== 'TODOS') params = params.set('tipoCartera', tipoCartera);
+    if (soloCompromiso) params = params.set('soloCompromiso', 'true');
+    if (soloGarantia) params = params.set('soloGarantia', 'true');
+    if (auditMode) params = params.set('auditMode', 'true');
+    return this.http.get(`${this.reportsUrl}/financial`, { params, responseType: 'blob' });
+  }
+
+  exportarReporteGarantiasExcel(startDate?: string, endDate?: string, auditMode = false): Observable<Blob> {
+    let params = new HttpParams();
+    if (startDate) params = params.set('startDate', startDate);
+    if (endDate) params = params.set('endDate', endDate);
+    if (auditMode) params = params.set('auditMode', 'true');
+    return this.http.get(`${this.reportsUrl}/guarantees`, { params, responseType: 'blob' });
   }
 }

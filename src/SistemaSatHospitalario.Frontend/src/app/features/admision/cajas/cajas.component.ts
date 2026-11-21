@@ -79,33 +79,67 @@ export class CajasComponent implements OnInit, OnDestroy {
 
   // Estados de Declaración (Fase 1)
   public paymentMethods = signal<any[]>([]);
+  public vueltoMethods = signal<any[]>([]);
   public filterState = signal<string>('TODAS');
   public selectedCajaId = signal<string | null>(null);
+
+  // Confirmación inline de acciones administrativas (sin confirm/alert nativos)
+  public pendingCajaConfirm = signal<{ tipo: 'consolidar' | 'forzar'; caja?: any } | null>(null);
 
   // Cierre de caja en progreso (modal/auditoría)
   public selectedCajaParaAuditar = signal<any>(null);
 
+  private extraerTokensMetodo(item: any): Set<string> {
+    const raw = `${item?.value || ''} ${item?.name || ''}`;
+    const ignore = new Set(['VUELTO', 'USD', 'BS', 'DE', 'EN', 'BOLIVARES', 'BOLIVAR', 'DOLAR', 'DOLARES']);
+    return new Set(
+      raw
+        .toUpperCase()
+        .split(/[\s\-_()/.,$]+/)
+        .map(t => t.trim())
+        .filter(t => t.length >= 2 && !ignore.has(t))
+    );
+  }
+
+  private coincidenciaMonedaCatalogo(metodo: any, vuelto: any): boolean {
+    if (metodo.grupoMoneda !== undefined && vuelto.grupoMoneda !== undefined) {
+      return metodo.grupoMoneda === vuelto.grupoMoneda;
+    }
+    return Boolean(metodo.isUSD) === Boolean(vuelto.isUSD);
+  }
+
   // Cómputo de la tabla de cierre (En caliente)
   public tableRows = computed(() => {
     const methods = this.paymentMethods();
+    const vueltosCatalogo = this.vueltoMethods();
     const report = this.personalReport();
-    const tasa = this.tasaCambio();
+    const vueltosUsados = new Set<string>();
 
-    return methods.map(m => {
-      // Encontrar el esperado en el reporte personal
-      const esperadoIngreso = report?.desgloseMetodos?.find(d => d.metodo === m.value)?.montoMonedaOriginal || 0;
-      
-      // Encontrar el vuelto asociado dinámicamente
-      const normName = (m.name || m.value || '').toUpperCase();
-      const matchingVuelto = report?.desgloseMetodos?.find(d => {
-        const dNorm = (d.metodo || '').toUpperCase();
-        if (!dNorm.includes('VUELTO')) return false;
-        if (m.isUSD && (dNorm.includes('USD') || dNorm.includes('DOLAR') || dNorm.includes('$'))) return true;
-        if (!m.isUSD && (dNorm.includes('BS') || dNorm.includes('BOLIVAR') || dNorm.includes('MOVIL'))) return true;
-        return dNorm.includes(normName);
+    return methods.map((m, idx) => {
+      const esperadoIngreso = report?.desgloseMetodos?.find(
+        d => d.metodo === m.value || d.metodo === m.name
+      )?.montoMonedaOriginal || 0;
+
+      const disponiblesMismaMoneda = vueltosCatalogo.filter(
+        v => !vueltosUsados.has(v.value || v.name) && this.coincidenciaMonedaCatalogo(m, v)
+      );
+      const tokensMetodo = this.extraerTokensMetodo(m);
+      let vueltosAsociados = disponiblesMismaMoneda.filter(v => {
+        const tokensV = this.extraerTokensMetodo(v);
+        return Array.from(tokensV).some(t => tokensMetodo.has(t));
       });
-      const esperadoVuelto = matchingVuelto?.montoMonedaOriginal || 0;
-      const esperadoVueltoAbs = Math.abs(esperadoVuelto);
+
+      const restantesMismaMoneda = methods.slice(idx).filter(x => this.coincidenciaMonedaCatalogo(m, x)).length;
+      if (vueltosAsociados.length === 0 && restantesMismaMoneda === 1 && disponiblesMismaMoneda.length === 1) {
+        vueltosAsociados = disponiblesMismaMoneda;
+      }
+
+      vueltosAsociados.forEach(v => vueltosUsados.add(v.value || v.name));
+
+      const esperadoVueltoAbs = vueltosAsociados.reduce((acc, v) => {
+        const match = report?.desgloseMetodos?.find(d => d.metodo === v.value || d.metodo === v.name);
+        return acc + Math.abs(match?.montoMonedaOriginal || 0);
+      }, 0);
 
       const totalEsperado = esperadoIngreso - esperadoVueltoAbs;
 
@@ -193,7 +227,9 @@ export class CajasComponent implements OnInit, OnDestroy {
     this.catalogService.getPaymentMethods().subscribe({
       next: (res) => {
         const methods = res.filter(x => !x.isVuelto);
+        const vueltos = res.filter(x => x.isVuelto);
         this.paymentMethods.set(methods);
+        this.vueltoMethods.set(vueltos);
       }
     });
   }
@@ -245,34 +281,51 @@ export class CajasComponent implements OnInit, OnDestroy {
   }
 
   consolidarCajas() {
-    if (!confirm('¿Está seguro de que desea realizar el cierre total consolidado de todas las cajas en conjunto?')) return;
-    
-    this.isLoading.set(true);
     this.errorMessage.set(null);
-    this.actionMessage.set(null);
-
-    this.cajaService.consolidarTodasLasCajas().subscribe({
-      next: (res: any) => {
-        this.actionMessage.set(`¡Cierre Total Consolidado Ejecutado! Total Recaudado: $${res.totalRecaudado.toFixed(2)} USD.`);
-        this.refrescarAdmin();
-        this.isLoading.set(false);
-      },
-      error: (err: any) => {
-        this.errorMessage.set(err.error?.Error || err.error?.error || 'Error al consolidar las cajas.');
-        this.isLoading.set(false);
-      }
-    });
+    this.pendingCajaConfirm.set({ tipo: 'consolidar' });
   }
 
   forzarCierre(caja: any) {
-    if (!confirm(`¿Está seguro de que desea FORZAR el cierre de la caja del usuario "${caja.usuario}"?`)) return;
-    
+    this.errorMessage.set(null);
+    this.pendingCajaConfirm.set({ tipo: 'forzar', caja });
+  }
+
+  cancelarAccionCaja() {
+    this.pendingCajaConfirm.set(null);
+  }
+
+  confirmarAccionCaja() {
+    const pending = this.pendingCajaConfirm();
+    if (!pending) return;
+
+    this.pendingCajaConfirm.set(null);
     this.isLoading.set(true);
     this.errorMessage.set(null);
     this.actionMessage.set(null);
 
+    if (pending.tipo === 'consolidar') {
+      this.cajaService.consolidarTodasLasCajas().subscribe({
+        next: (res: any) => {
+          this.actionMessage.set(`¡Cierre Total Consolidado Ejecutado! Total Recaudado: $${res.totalRecaudado.toFixed(2)} USD.`);
+          this.refrescarAdmin();
+          this.isLoading.set(false);
+        },
+        error: (err: any) => {
+          this.errorMessage.set(err.error?.Error || err.error?.error || 'Error al consolidar las cajas.');
+          this.isLoading.set(false);
+        }
+      });
+      return;
+    }
+
+    const caja = pending.caja;
+    if (!caja) {
+      this.isLoading.set(false);
+      return;
+    }
+
     this.cajaService.forzarCierreCaja(caja.id).subscribe({
-      next: (res: any) => {
+      next: () => {
         this.actionMessage.set(`¡Cierre forzado exitosamente para la caja de ${caja.usuario}!`);
         this.refrescarAdmin();
         this.isLoading.set(false);
@@ -287,9 +340,10 @@ export class CajasComponent implements OnInit, OnDestroy {
   auditarCaja(caja: any) {
     const desglose = this.obtenerDesglose(caja);
     if (desglose.length === 0) {
-      alert("Esta caja no cuenta con una declaración detallada (es un cierre del sistema anterior o incompleto).");
+      this.errorMessage.set("Esta caja no cuenta con una declaración detallada (es un cierre del sistema anterior o incompleto).");
       return;
     }
+    this.errorMessage.set(null);
     this.selectedCajaParaAuditar.set({
       ...caja,
       desglose

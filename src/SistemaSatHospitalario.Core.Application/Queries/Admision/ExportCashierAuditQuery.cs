@@ -1,6 +1,7 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using SistemaSatHospitalario.Core.Application.Common.Interfaces;
+using SistemaSatHospitalario.Core.Domain.Common;
 using SistemaSatHospitalario.Core.Domain.Constants;
 using SistemaSatHospitalario.Core.Domain.Entities.Admision;
 using SistemaSatHospitalario.Core.Domain.Interfaces;
@@ -40,7 +41,9 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
             var end = start.AddDays(1).AddTicks(-1);
 
             var users = await _identityService.GetUsersAsync();
-            var userMap = users.ToDictionary(u => u.Id.ToString(), u => u.FullName);
+            var userMap = users.ToDictionary(
+                u => u.Id.ToString(),
+                u => !string.IsNullOrWhiteSpace(u.FullName) ? u.FullName : u.Username);
             var usernameMap = users.ToDictionary(u => u.Id.ToString(), u => u.Username);
 
             // 1. Obtener todas las cajas para el día seleccionado
@@ -82,6 +85,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 .ToDictionary(g => g.Key, g => g.ToList());
             var recibos = await _context.RecibosFactura.AsNoTracking()
                 .Include(r => r.DetallesPago)
+                    .ThenInclude(dp => dp.MetodoPagoNav)
                 .Include(r => r.CuentaServicio.Paciente)
                 .Where(r => r.CajaDiariaId.HasValue && cajaIds.Contains(r.CajaDiariaId.Value) && r.EstadoFiscalNav.Nombre != EstadoConstants.Anulada)
                 .ToListAsync(cancellationToken);
@@ -97,7 +101,20 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 var userRecibos = receiptsByCaja.TryGetValue(caja.Id, out var rList) ? rList : new List<ReciboFactura>();
                 var allPayments = userRecibos.SelectMany(r => r.DetallesPago).ToList();
 
-                var pagosDetallados = ObtenerPagosDetallados(userRecibos,catalogoMetodos);
+                string cajeroUsername = "Sistema";
+                if (caja.UsuarioIdentityId.HasValue && usernameMap.TryGetValue(caja.UsuarioIdentityId.Value.ToString(), out var uname))
+                {
+                    cajeroUsername = uname;
+                }
+
+                string cajeroFullName = cajeroUsername;
+                if (caja.UsuarioIdentityId.HasValue && userMap.TryGetValue(caja.UsuarioIdentityId.Value.ToString(), out var name))
+                {
+                    cajeroFullName = name;
+                }
+
+                var cajeroFallback = !string.IsNullOrWhiteSpace(cajeroFullName) ? cajeroFullName : cajeroUsername;
+                var pagosDetallados = ObtenerPagosDetallados(userRecibos, catalogoMetodos, userMap, cajeroFallback);
 
                 List<MetodoDeclaradoDto>? declarados = declaracionesPorCajaId
                     .GetValueOrDefault(caja.Id)?
@@ -116,18 +133,6 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     declarados,
                     out decimal totalCajaCobrado,
                     out decimal totalCajaIngresado);
-
-                string cajeroUsername = "Sistema";
-                if (caja.UsuarioIdentityId.HasValue && usernameMap.TryGetValue(caja.UsuarioIdentityId.Value.ToString(), out var uname))
-                {
-                    cajeroUsername = uname;
-                }
-
-                string cajeroFullName = cajeroUsername;
-                if (caja.UsuarioIdentityId.HasValue && userMap.TryGetValue(caja.UsuarioIdentityId.Value.ToString(), out var name))
-                {
-                    cajeroFullName = name;
-                }
 
                 string estadoCajaDesc = caja.EstadoId switch
                 {
@@ -155,9 +160,11 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
             return _excelService.GenerateDetailedCashierReport(cajerosReport, grandTotalEsperado, grandTotalRecaudado);
         }
 
-        private List<PagoDetalladoDto> ObtenerPagosDetallados(
-      List<ReciboFactura> userRecibos,
-      List<CatalogoMetodoPago> catalogoMetodos)
+        private static List<PagoDetalladoDto> ObtenerPagosDetallados(
+            List<ReciboFactura> userRecibos,
+            List<CatalogoMetodoPago> catalogoMetodos,
+            Dictionary<string, string> userMap,
+            string cajeroFallback)
         {
             if (userRecibos == null || userRecibos.Count == 0)
                 return [];
@@ -177,10 +184,11 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 // Cálculos a nivel de recibo (se calculan una sola vez por recibo)
                 decimal totalPagadoRecibo = r.DetallesPago.Sum(dp => dp.EquivalenteAbonadoBase);
                 decimal vueltoRecibo = r.MontoVueltoUSD;
-                decimal pendienteRecibo = Math.Max(0, r.TotalFacturadoUSD - totalPagadoRecibo);
+                var diffPendiente = r.TotalFacturadoUSD - totalPagadoRecibo;
+                decimal pendienteRecibo = diffPendiente <= 0.005m ? 0m : Math.Max(0m, diffPendiente);
 
-                string pacienteNombre = r.CuentaServicio?.Paciente?.NombreCorto;
-                string pacienteCedula = r.CuentaServicio?.Paciente?.CedulaPasaporte;
+                string pacienteNombre = r.CuentaServicio?.Paciente?.NombreCorto ?? string.Empty;
+                string pacienteCedula = r.CuentaServicio?.Paciente?.CedulaPasaporte ?? string.Empty;
 
                 foreach (var p in r.DetallesPago.Where(x => x.MontoAbonadoMoneda > 0))
                 {
@@ -188,14 +196,19 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                      ? catalogoDict.GetValueOrDefault(p.MetodoPagoId.Value)
                      : null;
 
-                    bool isUSD = metodoCatalogObj?.EsUSD ?? false;
+                    bool isUSD = metodoCatalogObj?.EsUSD ?? p.MetodoPagoNav?.EsUSD ?? false;
                     string nombreMetodo = metodoCatalogObj?.Nombre
                         ?? p.MetodoPagoNav?.Nombre
                         ?? "Desconocido";
 
+                    string ingresadoPor = p.UsuarioCargaId.HasValue && p.UsuarioCargaId.Value != Guid.Empty &&
+                                          userMap.TryGetValue(p.UsuarioCargaId.Value.ToString(), out var nombreUsuario)
+                        ? nombreUsuario
+                        : cajeroFallback;
+
                     pagosDetallados.Add(new PagoDetalladoDto
                     {
-                        Fecha = p.FechaPago,
+                        Fecha = VenezuelaTimeHelper.ToVenezuelaTime(p.FechaPago),
                         PacienteNombre = pacienteNombre,
                         PacienteCedula = pacienteCedula,
                         Concepto = $"Recibo: {r.NumeroRecibo}",
@@ -203,8 +216,8 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                         Moneda = isUSD ? "$" : "Bs.",
                         MontoMonedaOriginal = p.MontoAbonadoMoneda,
                         EquivalenteUSD = p.EquivalenteAbonadoBase,
-                        IngresadoPor = p.UsuarioCargaId.ToString(),
-                        VueltoDadoPor = p.UsuarioCargaId.ToString(),
+                        IngresadoPor = ingresadoPor,
+                        VueltoDadoPor = vueltoRecibo > 0 ? ingresadoPor : "-",
                         TotalCuentaUSD = r.TotalFacturadoUSD,
                         PendienteCuentaUSD = pendienteRecibo,
                         VueltoUSD = vueltoRecibo
@@ -214,7 +227,55 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
 
             return pagosDetallados;
         }
-        private List<DesgloseMetodoDto> CalcularDesgloseMetodos(
+
+        private static readonly HashSet<string> VueltoStopWords = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "VUELTO", "USD", "BS", "DE", "EN", "BOLIVARES", "BOLIVAR", "DOLAR", "DOLARES"
+        };
+
+        private static HashSet<string> ExtractDescriptorTokens(CatalogoMetodoPago item)
+        {
+            var raw = $"{item.Valor} {item.Nombre}";
+            return raw.Split(new[] { ' ', '-', '_', '(', ')', '/', '.', ',', '$' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(t => t.Trim())
+                .Where(t => t.Length >= 2 && !VueltoStopWords.Contains(t))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        }
+
+        private static List<CatalogoMetodoPago> ResolverVueltosParaMetodo(
+            CatalogoMetodoPago metodo,
+            List<CatalogoMetodoPago> metodosVuelto,
+            HashSet<Guid> vueltosAsignados,
+            int totalPrincipalesRestantesMismaMoneda)
+        {
+            var candidatosDisponibles = metodosVuelto
+                .Where(v => !vueltosAsignados.Contains(v.Id) && v.GrupoMoneda == metodo.GrupoMoneda && v.EsUSD == metodo.EsUSD)
+                .ToList();
+
+            if (candidatosDisponibles.Count == 0)
+            {
+                return [];
+            }
+
+            var metodoTokens = ExtractDescriptorTokens(metodo);
+            var matched = candidatosDisponibles
+                .Where(v => ExtractDescriptorTokens(v).Overlaps(metodoTokens))
+                .ToList();
+
+            if (matched.Count == 0 && totalPrincipalesRestantesMismaMoneda == 1 && candidatosDisponibles.Count == 1)
+            {
+                matched = candidatosDisponibles;
+            }
+
+            foreach (var v in matched)
+            {
+                vueltosAsignados.Add(v.Id);
+            }
+
+            return matched;
+        }
+
+        private static List<DesgloseMetodoDto> CalcularDesgloseMetodos(
             List<ReciboFactura> userRecibos,
             List<DetallePago> allPayments,
             List<CatalogoMetodoPago> catalogoMetodos,
@@ -227,22 +288,45 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
             totalCajaIngresado = 0;
 
             var metodosPrincipales = catalogoMetodos.Where(m => !m.EsVuelto).ToList();
-            foreach (var metodo in metodosPrincipales)
-            {
-                string vueltoMetodoValor = string.Empty;
-                if (metodo.Valor == "Dolar Efectivo") vueltoMetodoValor = "Vuelto Efectivo USD";
-                else if (metodo.Valor == "Efectivo BS") vueltoMetodoValor = "Vuelto Efectivo BS";
-                else if (metodo.Valor == "Pago Movil") vueltoMetodoValor = "Vuelto Pago Movil";
+            var metodosVuelto = catalogoMetodos.Where(m => m.EsVuelto).ToList();
+            var vueltosAsignados = new HashSet<Guid>();
+            var tasaCambioCaja = userRecibos.FirstOrDefault(r => r.TasaCambioDia > 0)?.TasaCambioDia ?? 1m;
 
-                var pagosMetodo = allPayments.Where(p => p.MetodoPagoNav.Nombre == metodo.Valor && p.MontoAbonadoMoneda > 0).ToList();
+            for (int i = 0; i < metodosPrincipales.Count; i++)
+            {
+                var metodo = metodosPrincipales[i];
+                int restantesMismaMoneda = metodosPrincipales
+                    .Skip(i)
+                    .Count(m => m.GrupoMoneda == metodo.GrupoMoneda && m.EsUSD == metodo.EsUSD);
+
+                var vueltosCatalogoMetodo = ResolverVueltosParaMetodo(metodo, metodosVuelto, vueltosAsignados, restantesMismaMoneda);
+                var vueltoIds = vueltosCatalogoMetodo.Select(v => v.Id).ToHashSet();
+                var vueltoNames = vueltosCatalogoMetodo
+                    .SelectMany(v => new[] { v.Valor, v.Nombre })
+                    .Where(n => !string.IsNullOrWhiteSpace(n))
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+                var pagosMetodo = allPayments.Where(p =>
+                    p.MontoAbonadoMoneda > 0 &&
+                    (p.MetodoPagoId == metodo.Id ||
+                     (!p.MetodoPagoId.HasValue && p.MetodoPagoNav != null &&
+                      (string.Equals(p.MetodoPagoNav.Valor, metodo.Valor, StringComparison.OrdinalIgnoreCase) ||
+                       string.Equals(p.MetodoPagoNav.Nombre, metodo.Nombre, StringComparison.OrdinalIgnoreCase)))))
+                    .ToList();
+
                 decimal esperadoIngresoOriginal = pagosMetodo.Sum(p => p.MontoAbonadoMoneda);
                 decimal esperadoIngresoBase = pagosMetodo.Sum(p => p.EquivalenteAbonadoBase);
 
                 decimal esperadoVueltosOriginal = 0;
                 decimal esperadoVueltosBase = 0;
-                if (!string.IsNullOrEmpty(vueltoMetodoValor))
+                if (vueltosCatalogoMetodo.Count > 0)
                 {
-                    var vueltosMetodo = allPayments.Where(p => p.MetodoPagoNav.Nombre == vueltoMetodoValor).ToList();
+                    var vueltosMetodo = allPayments.Where(p =>
+                        (p.MetodoPagoId.HasValue && vueltoIds.Contains(p.MetodoPagoId.Value)) ||
+                        (!p.MetodoPagoId.HasValue && p.MetodoPagoNav != null &&
+                         (vueltoNames.Contains(p.MetodoPagoNav.Valor) || vueltoNames.Contains(p.MetodoPagoNav.Nombre))))
+                        .ToList();
+
                     esperadoVueltosOriginal = Math.Abs(vueltosMetodo.Sum(p => p.MontoAbonadoMoneda));
                     esperadoVueltosBase = Math.Abs(vueltosMetodo.Sum(p => p.EquivalenteAbonadoBase));
                 }
@@ -253,7 +337,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 decimal declaradoNetoOriginal = esperadoNetoOriginal;
                 if (declarados != null)
                 {
-                    var dec = declarados.FirstOrDefault(d => d.MetodoPago == metodo.Valor);
+                    var dec = declarados.FirstOrDefault(d => string.Equals(d.MetodoPago, metodo.Valor, StringComparison.OrdinalIgnoreCase));
                     if (dec != null)
                     {
                         declaradoNetoOriginal = dec.MontoIngreso - dec.MontoVueltos;
@@ -264,16 +348,9 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
 
                 totalCajaCobrado += esperadoNetoBase;
 
-                decimal tasaCambioCaja = userRecibos.FirstOrDefault(r => r.TasaCambioDia > 0)?.TasaCambioDia ?? 1;
-                decimal declaradoNetoBase;
-                if (metodo.EsUSD)
-                {
-                    declaradoNetoBase = declaradoNetoOriginal;
-                }
-                else
-                {
-                    declaradoNetoBase = tasaCambioCaja > 0 ? declaradoNetoOriginal / tasaCambioCaja : 0;
-                }
+                decimal declaradoNetoBase = metodo.EsUSD
+                    ? declaradoNetoOriginal
+                    : (tasaCambioCaja > 0 ? declaradoNetoOriginal / tasaCambioCaja : 0);
                 totalCajaIngresado += declaradoNetoBase;
 
                 desgloseMetodos.Add(new DesgloseMetodoDto

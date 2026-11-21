@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using SistemaSatHospitalario.Core.Application.Common.Interfaces;
 using SistemaSatHospitalario.Core.Application.DTOs.Admision;
 using SistemaSatHospitalario.Core.Domain.Constants;
+using SistemaSatHospitalario.Core.Domain.Entities.Admision;
 using SistemaSatHospitalario.Core.Domain.Interfaces;
 using System;
 using System.Collections.Generic;
@@ -48,6 +49,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                         from ar in arGroup.DefaultIfEmpty()
                         join cita in _context.CitasMedicas on c.Id equals cita.CuentaServicioId into citaGroup
                         from cita in citaGroup.DefaultIfEmpty()
+                        where c.EstadoId != EstadoCuentaConstants.AnuladaId
                         select new { d, c, p, rf, sm, ar, CitaEstado = cita != null ? EstadoCitaConstants.ToLegacyString(cita.EstadoId) : null };
 
             if (request.StartDate.HasValue)
@@ -93,6 +95,16 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
 
             var results = await query.OrderByDescending(x => x.d.FechaCarga).ToListAsync(cancellationToken);
 
+            var cuentaIds = results.Select(x => x.c.Id).Distinct().ToList();
+            var responsablesPorCuenta = cuentaIds.Count > 0 && _context.ResponsablesIngreso != null
+                ? (await _context.ResponsablesIngreso
+                    .AsNoTracking()
+                    .Where(r => cuentaIds.Contains(r.CuentaServicioId))
+                    .ToListAsync(cancellationToken))
+                    .GroupBy(r => r.CuentaServicioId)
+                    .ToDictionary(g => g.Key, g => g.First())
+                : new Dictionary<Guid, ResponsableIngreso>();
+
             // Fetch users for Biller/Role logic (Joseph Bracamonte, Asistente Particular)
             var users = await _identityService.GetUsersAsync();
             var userMap = users.ToDictionary(u => u.Id.ToString(), u => u);
@@ -135,6 +147,8 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     estadoFacturacion = "Pendiente";
                 }
 
+                responsablesPorCuenta.TryGetValue(x.c.Id, out var resp);
+
                 return new ExpedienteFacturacionDto
                 {
                     Id = x.d.Id,
@@ -156,7 +170,12 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     InformacionAdicional = x.ar?.InformacionAdicional,
                     CompromisoGenerado = x.ar?.CompromisoGenerado ?? false,
                     GarantiaGenerada = x.ar?.GarantiaGenerada ?? false,
-                    FechaNacimiento = x.p.FechaNacimiento
+                    FechaNacimiento = x.p.FechaNacimiento,
+                    ResponsableNombre = resp?.NombresApellidos,
+                    ResponsableCedula = resp?.CedulaPasaporte,
+                    ResponsableParentesco = resp?.Parentesco,
+                    ResponsableTelefono = resp?.TelefonoPrincipal,
+                    ResponsableDireccion = resp?.DireccionHabitacion
                 };
             }).ToList();
         }

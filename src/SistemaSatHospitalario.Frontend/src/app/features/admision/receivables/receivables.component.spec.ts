@@ -38,8 +38,16 @@ describe('ReceivablesComponent', () => {
   };
 
   beforeEach(async () => {
-    arServiceSpy = jasmine.createSpyObj('ReceivablesService', ['getPending', 'settle', 'audit']);
-    facturacionServiceSpy = jasmine.createSpyObj('FacturacionService', ['generarCompromisoPago', 'descargarDocumentoCompromiso']);
+    arServiceSpy = jasmine.createSpyObj('ReceivablesService', ['getPending', 'settle', 'audit', 'exportarReporteCxCExcel', 'exportarReporteGarantiasExcel']);
+    facturacionServiceSpy = jasmine.createSpyObj('FacturacionService', [
+      'generarCompromisoPago',
+      'descargarDocumentoCompromiso',
+      'getGarantiasItems',
+      'guardarGarantiasItems',
+      'generarCompromisoPdf',
+      'generarConformidadPdf',
+      'generarGarantiaPdf'
+    ]);
     settingsServiceSpy = jasmine.createSpyObj('SettingsService', ['refreshTasa'], {
       tasa$: of(852.41)
     });
@@ -348,5 +356,96 @@ describe('ReceivablesComponent', () => {
 
     expect(component.requiresChange()).toBeTrue();
     expect(component.overpaymentWarningMessage()).toContain('sobrepasa');
+  });
+
+  it('debe filtrar cartera entre Particulares, Seguros y aseguradora específica y calcular resumenCartera correctamente', () => {
+    const arPart: PendingAR = {
+      ...mockAR,
+      id: 'ar-part-1',
+      tipoIngreso: 'Particular',
+      seguroNombre: 'Particular',
+      convenioId: null,
+      montoTotal: 200,
+      saldoPendiente: 150,
+      garantiaGenerada: true
+    };
+    const arSeg1: PendingAR = {
+      ...mockAR,
+      id: 'ar-seg-1',
+      tipoIngreso: 'Seguro',
+      seguroNombre: 'Mercantil Seguros',
+      convenioId: 5,
+      montoTotal: 500,
+      saldoPendiente: 400,
+      garantiaGenerada: false
+    };
+    const arSeg2: PendingAR = {
+      ...mockAR,
+      id: 'ar-seg-2',
+      tipoIngreso: 'Seguro',
+      seguroNombre: 'PDVSA',
+      convenioId: 8,
+      montoTotal: 300,
+      saldoPendiente: 300,
+      garantiaGenerada: false
+    };
+
+    component.receivables.set([arPart, arSeg1, arSeg2]);
+
+    component.filterCartera.set('TODOS');
+    expect(component.filteredReceivables()).toHaveSize(3);
+    expect(component.segurosDisponibles()).toEqual(['Mercantil Seguros', 'PDVSA']);
+    expect(component.resumenCartera().totalFacturado).toBe(1000);
+    expect(component.resumenCartera().totalAbonado).toBe(150);
+    expect(component.resumenCartera().totalSaldo).toBe(850);
+    expect(component.resumenCartera().particularesSaldo).toBe(150);
+    expect(component.resumenCartera().segurosSaldo).toBe(700);
+    expect(component.resumenCartera().garantiasCount).toBe(1);
+
+    component.filterCartera.set('PARTICULAR');
+    expect(component.filteredReceivables().map(x => x.id)).toEqual(['ar-part-1']);
+
+    component.filterCartera.set('SEGURO');
+    expect(component.filteredReceivables().map(x => x.id)).toEqual(['ar-seg-1', 'ar-seg-2']);
+
+    component.filterSeguro.set('PDVSA');
+    expect(component.filteredReceivables().map(x => x.id)).toEqual(['ar-seg-2']);
+  });
+
+  it('debe validar ítems de garantía en guardarGarantias y poblar insuranceModalError sin llamar alert', () => {
+    spyOn(window, 'alert');
+    component.isGarantia.set(true);
+    component.compromisoData = { cuentaPorCobrarId: 'ar-1', anexarGarantia: true };
+    component.garantiasItems.set([]);
+
+    component.guardarGarantias();
+    expect(component.insuranceModalError()).toContain('al menos un objeto');
+    expect(facturacionServiceSpy.guardarGarantiasItems).not.toHaveBeenCalled();
+
+    component.garantiasItems.set([{ descripcion: 'Laptop Dell', valorEstimado: 0 }]);
+    component.guardarGarantias();
+    expect(component.insuranceModalError()).toContain('mayor a $0.00');
+    expect(facturacionServiceSpy.guardarGarantiasItems).not.toHaveBeenCalled();
+    expect(window.alert).not.toHaveBeenCalled();
+  });
+
+  it('debe invocar exportarReporteCxCExcel y exportarReporteGarantiasExcel respetando los filtros', () => {
+    const blob = new Blob(['test'], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    arServiceSpy.exportarReporteCxCExcel.and.returnValue(of(blob));
+    arServiceSpy.exportarReporteGarantiasExcel.and.returnValue(of(blob));
+    spyOn(window.URL, 'createObjectURL').and.returnValue('blob:mock');
+    spyOn(window.URL, 'revokeObjectURL');
+
+    component.startDate.set('2026-11-01');
+    component.endDate.set('2026-11-20');
+    component.filterCartera.set('SEGURO');
+    component.exportarReporteCxC();
+
+    expect(arServiceSpy.exportarReporteCxCExcel).toHaveBeenCalledWith('2026-11-01', '2026-11-20', 'SEGURO', undefined, undefined);
+    expect(component.isExportingReport()).toBeFalse();
+
+    component.exportarReporteGarantias();
+    expect(arServiceSpy.exportarReporteGarantiasExcel).toHaveBeenCalledWith('2026-11-01', '2026-11-20');
+    expect(component.isExportingReport()).toBeFalse();
   });
 });

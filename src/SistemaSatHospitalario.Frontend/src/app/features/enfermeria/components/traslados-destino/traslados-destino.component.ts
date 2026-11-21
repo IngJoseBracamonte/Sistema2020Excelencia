@@ -518,13 +518,13 @@ export class TrasladosDestinoComponent implements OnInit {
         cambiaMedicoTratante: Boolean(this.cambiaMedico()),
         nuevoMedicoId: nuevoMedicoIdSaneado,
         observacion: (this.observacionTraslado() || '').trim(),
-        montoACobrarUsd: Number(this.montoTrasladoInput()) || 0
+        montoACobrarUsd: 0
       };
 
       this.http.post(`${environment.apiUrl}/api/Enfermeria/TrasladoArea`, payload).subscribe({
         next: () => {
           this.isSavingTransfer.set(false);
-          const msg = `Traslado a ${areaDestinoNombre} procesado con éxito ($${this.montoTrasladoInput()} USD).`;
+          const msg = `Traslado a ${areaDestinoNombre} procesado con éxito.`;
           this.transferCompleted.emit(msg);
           this.trasladoCompletado.emit(msg);
         },

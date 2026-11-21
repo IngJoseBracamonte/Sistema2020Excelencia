@@ -7,8 +7,10 @@ import {
   Insumo, 
   MovimientoInsumo, 
   CreateInsumo, 
-  RecordMovement 
+  RecordMovement,
+  CategoriaInsumo
 } from '../../../core/models/inventory.model';
+import { openBlobInNewTab, triggerFileDownload } from '../../../core/utils/file-download.util';
 import { 
   LucideAngularModule, 
   Package, 
@@ -22,7 +24,10 @@ import {
   Check, 
   AlertCircle, 
   TrendingUp,
-  DollarSign
+  DollarSign,
+  FileSpreadsheet,
+  Printer,
+  RefreshCcw
 } from 'lucide-angular';
 
 @Component({
@@ -38,6 +43,7 @@ export class InventoryDashboardComponent implements OnInit {
   // Lists
   public sedes = signal<Sede[]>([]);
   public selectedSede = signal<Sede | null>(null);
+  public categorias = signal<CategoriaInsumo[]>([]);
   public insumos = signal<Insumo[]>([]);
   public movements = signal<MovimientoInsumo[]>([]);
 
@@ -45,7 +51,10 @@ export class InventoryDashboardComponent implements OnInit {
   public activeTab = signal<'stock' | 'movement' | 'closing' | 'audit'>('stock');
   public isLoading = signal<boolean>(false);
   public isSubmitting = signal<boolean>(false);
+  public isExporting = signal<boolean>(false);
+  public exportError = signal<string | null>(null);
   public soloConExistencia = signal<boolean>(false);
+  public selectedCategoriaId = signal<string>('TODAS');
 
   // Search queries
   public searchQuery = signal<string>('');
@@ -92,7 +101,10 @@ export class InventoryDashboardComponent implements OnInit {
     Check,
     AlertCircle,
     TrendingUp,
-    DollarSign
+    DollarSign,
+    FileSpreadsheet,
+    Printer,
+    RefreshCcw
   };
 
   // Computeds for filtering
@@ -101,12 +113,21 @@ export class InventoryDashboardComponent implements OnInit {
     if (this.soloConExistencia()) {
       list = list.filter(i => (i.stockActual ?? 0) > 0);
     }
+    const catId = this.selectedCategoriaId();
+    if (catId && catId !== 'TODAS') {
+      list = list.filter(i => i.categoriaInsumoId === catId);
+    }
     const query = this.searchQuery().toLowerCase().trim();
     if (!query) return list;
     return list.filter(i => 
       i.nombre.toLowerCase().includes(query) || 
-      i.codigo.toLowerCase().includes(query)
+      i.codigo.toLowerCase().includes(query) ||
+      (i.servicioClinicoCodigo || '').toLowerCase().includes(query)
     );
+  });
+
+  public alertasStockCount = computed(() => {
+    return this.insumos().filter(i => (i.stockActual ?? 0) <= 5).length;
   });
 
 
@@ -128,6 +149,10 @@ export class InventoryDashboardComponent implements OnInit {
   });
 
   ngOnInit() {
+    this.inventoryService.getCategorias().subscribe({
+      next: (cats) => this.categorias.set(cats || [])
+    });
+
     this.multiSedeService.getSedes().subscribe({
       next: (res) => {
         const activeSedes = res.filter(s => s.activo);
@@ -142,6 +167,30 @@ export class InventoryDashboardComponent implements OnInit {
       error: (err) => {
         console.error("Error loading sedes", err);
         this.loadAllData();
+      }
+    });
+  }
+
+  exportarReporte(formato: 'excel' | 'pdf') {
+    this.exportError.set(null);
+    this.isExporting.set(true);
+    this.inventoryService.exportarReporteInventario(formato, {
+      sedeId: this.selectedSede()?.id,
+      categoriaInsumoId: this.selectedCategoriaId(),
+      soloConExistencia: this.soloConExistencia(),
+      search: this.searchQuery()
+    }).subscribe({
+      next: (blob) => {
+        if (formato === 'pdf') {
+          openBlobInNewTab(blob);
+        } else {
+          triggerFileDownload(blob, `Reporte_Inventario_${new Date().toLocaleDateString('sv-SE')}.xlsx`);
+        }
+        this.isExporting.set(false);
+      },
+      error: () => {
+        this.exportError.set('Error al generar el reporte de inventario.');
+        this.isExporting.set(false);
       }
     });
   }

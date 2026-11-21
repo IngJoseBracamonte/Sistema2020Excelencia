@@ -38,8 +38,10 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
             var recibos = await ObtenerRecibosAsync(cuentaIds, cancellationToken);
             var reciboIds = recibos.Select(r => r.Id).Distinct().ToList();
             var pagos = await ObtenerPagosAsync(reciboIds, cancellationToken);
+            var arIds = deduplicatedList.Select(r => r.ArId).Distinct().ToList();
+            var garantiasPorAr = await ObtenerGarantiasPorArAsync(arIds, cancellationToken);
 
-            return MapearResultados(request, deduplicatedList, conceptos, recibos, pagos);
+            return MapearResultados(request, deduplicatedList, conceptos, recibos, pagos, garantiasPorAr);
         }
 
         private async Task SincronizarCuentasHuerfanasAsync(CancellationToken cancellationToken)
@@ -149,6 +151,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                             from conv in convJoin.DefaultIfEmpty()
                             join resp in _context.ResponsablesIngreso.AsNoTracking() on cta.Id equals resp.CuentaServicioId into respJoin
                             from resp in respJoin.DefaultIfEmpty()
+                            where cta.EstadoId != EstadoCuentaConstants.AnuladaId
                             select new RawARRecord
                             {
                                 ArId = ar.Id,
@@ -195,6 +198,20 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
             if (request.SoloCompromiso.HasValue && request.SoloCompromiso.Value)
             {
                 baseQuery = baseQuery.Where(ar => ar.CompromisoGenerado && ar.SeguroNombre == EstadoConstants.Particular);
+            }
+
+            if (string.Equals(request.TipoCartera, "PARTICULAR", StringComparison.OrdinalIgnoreCase))
+            {
+                baseQuery = baseQuery.Where(ar => ar.ConvenioId == null);
+            }
+            else if (string.Equals(request.TipoCartera, "SEGURO", StringComparison.OrdinalIgnoreCase))
+            {
+                baseQuery = baseQuery.Where(ar => ar.ConvenioId != null);
+            }
+
+            if (request.SoloGarantia.HasValue && request.SoloGarantia.Value)
+            {
+                baseQuery = baseQuery.Where(ar => ar.GarantiaGenerada);
             }
 
             return await baseQuery.OrderByDescending(ar => ar.FechaEmision).ToListAsync(cancellationToken);
@@ -294,9 +311,39 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     MetodoNombre = dp.MetodoPagoNav != null ? dp.MetodoPagoNav.Nombre : "Pago",
                     ReferenciaBancaria = dp.ReferenciaBancaria,
                     EquivalenteAbonadoBase = dp.EquivalenteAbonadoBase,
-                    MontoAbonadoMoneda = dp.MontoAbonadoMoneda
+                    MontoAbonadoMoneda = dp.MontoAbonadoMoneda,
+                    FechaPago = dp.FechaPago
                 })
                 .ToListAsync(cancellationToken);
+        }
+
+        private async Task<Dictionary<Guid, List<GarantiaItemDto>>> ObtenerGarantiasPorArAsync(List<Guid> arIds, CancellationToken cancellationToken)
+        {
+            if (_context.GarantiasItems == null || arIds.Count == 0)
+            {
+                return new Dictionary<Guid, List<GarantiaItemDto>>();
+            }
+
+            var items = await _context.GarantiasItems
+                .AsNoTracking()
+                .Where(g => arIds.Contains(g.CuentaPorCobrarId))
+                .Select(g => new
+                {
+                    g.CuentaPorCobrarId,
+                    g.Descripcion,
+                    g.ValorEstimado
+                })
+                .ToListAsync(cancellationToken);
+
+            return items
+                .GroupBy(g => g.CuentaPorCobrarId)
+                .ToDictionary(
+                    g => g.Key,
+                    g => g.Select(x => new GarantiaItemDto
+                    {
+                        Descripcion = x.Descripcion,
+                        ValorEstimado = x.ValorEstimado
+                    }).ToList());
         }
 
         private static List<PendingARDto> MapearResultados(
@@ -304,7 +351,8 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
             List<ConsolidatedARRecord> deduplicatedList,
             List<ConceptoResumen> conceptos,
             List<ReciboResumen> recibos,
-            List<PagoResumen> pagos)
+            List<PagoResumen> pagos,
+            Dictionary<Guid, List<GarantiaItemDto>> garantiasPorAr)
         {
             var result = new List<PendingARDto>();
 
@@ -332,9 +380,11 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 var pagosDeCuenta = (from dp in pagos
                                      join r in recibos on dp.ReciboFacturaId equals r.Id
                                      where r.CuentaServicioId == ar.CuentaId
+                                     let fechaPagoReal = dp.FechaPago != default ? dp.FechaPago : r.FechaEmision
+                                     orderby fechaPagoReal
                                      select new PaymentHistoryDto
                                      {
-                                         Fecha = r.FechaEmision,
+                                         Fecha = fechaPagoReal,
                                          Metodo = dp.MetodoNombre,
                                          Referencia = dp.ReferenciaBancaria ?? string.Empty,
                                          MontoBase = dp.EquivalenteAbonadoBase,
@@ -354,6 +404,8 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 }
 
                 var ultimoReciboId = recibos.FirstOrDefault(r => r.CuentaServicioId == ar.CuentaId)?.Id;
+                var garantiasItems = garantiasPorAr.GetValueOrDefault(ar.ArId, new List<GarantiaItemDto>());
+                var montoTotalGarantias = garantiasItems.Sum(g => g.ValorEstimado);
 
                 result.Add(new PendingARDto
                 {
@@ -367,6 +419,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     AreaClinicaNombre = ar.AreaClinicaNombre,
                     SubAreaClinica = ar.SubAreaClinica,
                     SeguroNombre = ar.SeguroNombre,
+                    ConvenioId = ar.ConvenioId,
                     MontoTotal = montoTotalEfectivo,
                     SaldoPendiente = saldoPendiente,
                     FechaEmision = ar.FechaEmision,
@@ -376,7 +429,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     DoctorProcedimiento = ar.DoctorProcedimiento,
                     InformacionAdicional = ar.InformacionAdicional,
                     CompromisoGenerado = ar.CompromisoGenerado,
-                    GarantiaGenerada = ar.GarantiaGenerada,
+                    GarantiaGenerada = ar.GarantiaGenerada || garantiasItems.Count > 0,
                     FechaNacimiento = ar.FechaNacimiento,
                     TelefonoContact = ar.TelefonoContact ?? string.Empty,
                     ResponsableNombre = ar.ResponsableNombre,
@@ -384,6 +437,8 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     ResponsableParentesco = ar.ResponsableParentesco,
                     ResponsableTelefono = ar.ResponsableTelefono,
                     ResponsableDireccion = ar.ResponsableDireccion,
+                    GarantiasItems = garantiasItems,
+                    MontoTotalGarantias = montoTotalGarantias,
                     Conceptos = conceptosDeCuenta,
                     Pagos = pagosDeCuenta
                 });
@@ -491,5 +546,6 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
         public string? ReferenciaBancaria { get; init; }
         public decimal EquivalenteAbonadoBase { get; init; }
         public decimal MontoAbonadoMoneda { get; init; }
+        public DateTime FechaPago { get; init; }
     }
 }

@@ -31,7 +31,9 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
             [FromQuery] string? estado,
             [FromQuery] DateTime? startDate,
             [FromQuery] DateTime? endDate,
-            [FromQuery] bool? soloCompromiso)
+            [FromQuery] bool? soloCompromiso,
+            [FromQuery] string? tipoCartera = null,
+            [FromQuery] bool? soloGarantia = null)
         {
             // Senior Fix: Si el parámetro es nulo, blanco o "Todas", no filtramos por estado en el handler.
             string? filterEstado = string.IsNullOrWhiteSpace(estado) || estado.Equals("Todas", StringComparison.OrdinalIgnoreCase)
@@ -44,7 +46,9 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
                 Estado = filterEstado,
                 StartDate = startDate,
                 EndDate = endDate,
-                SoloCompromiso = soloCompromiso
+                SoloCompromiso = soloCompromiso,
+                TipoCartera = tipoCartera,
+                SoloGarantia = soloGarantia
             };
             var results = await _mediator.Send(query);
             return Ok(results);

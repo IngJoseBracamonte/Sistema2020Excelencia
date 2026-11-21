@@ -41,6 +41,9 @@ namespace SistemaSatHospitalario.Core.Application.DTOs.Admision
         public string? ResponsableParentesco { get; set; }
         public string? ResponsableTelefono { get; set; }
         public string? ResponsableDireccion { get; set; }
+        public int? ConvenioId { get; set; }
+        public List<GarantiaItemDto> GarantiasItems { get; set; } = new();
+        public decimal MontoTotalGarantias { get; set; }
         public List<ConceptoFacturadoDto> Conceptos { get; set; } = new();
         public List<PaymentHistoryDto> Pagos { get; set; } = new();
     }

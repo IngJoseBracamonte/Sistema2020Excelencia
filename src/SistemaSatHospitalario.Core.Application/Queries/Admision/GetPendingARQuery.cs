@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using MediatR;
 using SistemaSatHospitalario.Core.Application.DTOs.Admision;
@@ -11,5 +12,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
         public DateTime? StartDate { get; set; }
         public DateTime? EndDate { get; set; }
         public bool? SoloCompromiso { get; set; }
+        public string? TipoCartera { get; set; } // TODOS, PARTICULAR, SEGURO
+        public bool? SoloGarantia { get; set; }
     }
 }

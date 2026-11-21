@@ -19,7 +19,8 @@ import {
   Download,
   Calendar,
   FileText,
-  ShieldCheck
+  ShieldCheck,
+  FileSpreadsheet
 } from 'lucide-angular';
 import { ReceivablesService, PendingAR, SettleARRequest, PaymentItemDto, ConceptoFacturadoDto } from '../../../core/services/receivables.service';
 import { FacturacionService } from '../../../core/services/facturacion.service';
@@ -28,8 +29,8 @@ import { CatalogService } from '../../../core/services/catalog.service';
 import { CatalogLookupService } from '../../../core/services/catalog-lookup.service';
 import { SignalrService } from '../../../core/services/signalr.service';
 import { extractErrorMessage } from '../../../core/utils/error-handler.util';
-import { openBlobInNewTab } from '../../../core/utils/file-download.util';
-import { buildCompromisoDto, formatTelefonoVenezolano } from '../../../core/utils/compromiso-pdf.util';
+import { openBlobInNewTab, triggerFileDownload } from '../../../core/utils/file-download.util';
+import { buildCompromisoDto, formatTelefonoVenezolano, ResponsableDocInfo } from '../../../core/utils/compromiso-pdf.util';
 import { Subscription } from 'rxjs';
 
 @Component({
@@ -56,7 +57,8 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
     Download,
     Calendar,
     FileText,
-    ShieldCheck
+    ShieldCheck,
+    FileSpreadsheet
   };
   private readonly arService = inject(ReceivablesService);
   private readonly facturacionService = inject(FacturacionService);
@@ -126,8 +128,30 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
   public startDate = signal<string>('');
   public endDate = signal<string>('');
   public soloCompromiso = signal<boolean>(false);
+  public soloGarantia = signal<boolean>(false);
+  public filterCartera = signal<'TODOS' | 'PARTICULAR' | 'SEGURO'>('TODOS');
+  public filterSeguro = signal<string>('Todos');
   public isLoading = signal<boolean>(false);
   public isSettling = signal<boolean>(false);
+  public isExportingReport = signal<boolean>(false);
+
+  public esCuentaSeguro(ar: PendingAR): boolean {
+    if ((ar.convenioId ?? 0) > 0) return true;
+    const tipo = (ar.tipoIngreso || '').trim().toUpperCase();
+    const seg = (ar.seguroNombre || '').trim().toUpperCase();
+    if (tipo === 'SEGURO' || tipo === 'CONVENIO') return true;
+    return !!seg && seg !== 'PARTICULAR' && seg !== 'N/A';
+  }
+
+  public segurosDisponibles = computed<string[]>(() => {
+    const set = new Set<string>();
+    for (const ar of this.receivables()) {
+      if (this.esCuentaSeguro(ar) && ar.seguroNombre?.trim()) {
+        set.add(ar.seguroNombre.trim());
+      }
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  });
 
   public obtenerAreaCuenta(ar: PendingAR): string {
     return (ar.areaClinicaNombre || ar.subAreaClinica || ar.tipoIngreso || 'General').trim();
@@ -149,7 +173,30 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
 
   public filteredReceivables = computed<PendingAR[]>(() => {
     const area = this.filterArea();
-    const list = this.receivables();
+    const cartera = this.filterCartera();
+    const seguro = this.filterSeguro();
+    const onlyGarantia = this.soloGarantia();
+    let list = this.receivables();
+
+    if (cartera === 'PARTICULAR') {
+      list = list.filter(ar => !this.esCuentaSeguro(ar));
+    } else if (cartera === 'SEGURO') {
+      list = list.filter(ar => this.esCuentaSeguro(ar));
+    }
+
+    if (seguro && seguro !== 'Todos') {
+      const segLower = seguro.toLowerCase();
+      list = list.filter(ar => (ar.seguroNombre || '').trim().toLowerCase() === segLower);
+    }
+
+    if (onlyGarantia) {
+      list = list.filter(ar =>
+        !!ar.garantiaGenerada ||
+        (ar.garantiasItems?.length ?? 0) > 0 ||
+        (ar.montoTotalGarantias ?? 0) > 0
+      );
+    }
+
     if (!area || area === 'Todas') {
       return list;
     }
@@ -162,9 +209,51 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
     });
   });
 
+  public resumenCartera = computed(() => {
+    const list = this.filteredReceivables();
+    let totalFacturado = 0;
+    let totalAbonado = 0;
+    let totalSaldo = 0;
+    let particularesCount = 0;
+    let particularesSaldo = 0;
+    let segurosCount = 0;
+    let segurosSaldo = 0;
+    let garantiasCount = 0;
+
+    for (const ar of list) {
+      const saldo = Number(ar.saldoPendiente || 0);
+      totalFacturado += Number(ar.montoTotal || 0);
+      totalAbonado += this.montoAbonado(ar);
+      totalSaldo += saldo;
+      if (this.esCuentaSeguro(ar)) {
+        segurosCount++;
+        segurosSaldo += saldo;
+      } else {
+        particularesCount++;
+        particularesSaldo += saldo;
+      }
+      if (ar.garantiaGenerada || (ar.garantiasItems && ar.garantiasItems.length > 0) || (ar.montoTotalGarantias ?? 0) > 0) {
+        garantiasCount++;
+      }
+    }
+
+    return {
+      totalCount: list.length,
+      totalFacturado,
+      totalAbonado,
+      totalSaldo,
+      particularesCount,
+      particularesSaldo,
+      segurosCount,
+      segurosSaldo,
+      garantiasCount
+    };
+  });
+
   public actionMessage = signal<string | null>(null);
   public errorMessage = signal<string | null>(null);
   public settlementErrorMessage = signal<string | null>(null);
+  public insuranceModalError = signal<string | null>(null);
 
   // Gestión de Seguros (V12.1 Integration)
   public showInsuranceModal = signal(false);
@@ -321,9 +410,27 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
     this.refresh();
   }
 
+  setCartera(cartera: 'TODOS' | 'PARTICULAR' | 'SEGURO') {
+    this.filterCartera.set(cartera);
+    if (cartera === 'PARTICULAR') {
+      this.filterSeguro.set('Todos');
+    }
+    this.refresh();
+  }
+
   refresh() {
     this.isLoading.set(true);
-    this.arService.getPending(this.searchTerm(), this.filterEstado(), this.startDate(), this.endDate(), this.soloCompromiso()).subscribe({
+    const cartera = this.filterCartera();
+    const soloGar = this.soloGarantia() ? true : undefined;
+    this.arService.getPending(
+      this.searchTerm(),
+      this.filterEstado(),
+      this.startDate(),
+      this.endDate(),
+      this.soloCompromiso(),
+      cartera === 'TODOS' ? undefined : cartera,
+      soloGar
+    ).subscribe({
       next: (res: PendingAR[]) => {
         this.receivables.set(res);
         this.isLoading.set(false);
@@ -331,6 +438,47 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
       error: () => {
         this.errorMessage.set("Error al cargar cuentas por cobrar.");
         this.isLoading.set(false);
+      }
+    });
+  }
+
+  exportarReporteCxC() {
+    this.errorMessage.set(null);
+    this.isExportingReport.set(true);
+    const cartera = this.filterCartera();
+    this.arService.exportarReporteCxCExcel(
+      this.startDate() || undefined,
+      this.endDate() || undefined,
+      cartera === 'TODOS' ? undefined : cartera,
+      this.soloCompromiso() || undefined,
+      this.soloGarantia() || undefined
+    ).subscribe({
+      next: (blob) => {
+        const sufijo = cartera === 'TODOS' ? 'General' : cartera;
+        triggerFileDownload(blob, `Reporte_CxC_${sufijo}_${new Date().toLocaleDateString('sv-SE')}.xlsx`);
+        this.isExportingReport.set(false);
+      },
+      error: () => {
+        this.errorMessage.set('Error al exportar el reporte de Cuentas por Cobrar.');
+        this.isExportingReport.set(false);
+      }
+    });
+  }
+
+  exportarReporteGarantias() {
+    this.errorMessage.set(null);
+    this.isExportingReport.set(true);
+    this.arService.exportarReporteGarantiasExcel(
+      this.startDate() || undefined,
+      this.endDate() || undefined
+    ).subscribe({
+      next: (blob) => {
+        triggerFileDownload(blob, `Reporte_Garantias_${new Date().toLocaleDateString('sv-SE')}.xlsx`);
+        this.isExportingReport.set(false);
+      },
+      error: () => {
+        this.errorMessage.set('Error al exportar el reporte de Garantías.');
+        this.isExportingReport.set(false);
       }
     });
   }
@@ -461,6 +609,7 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
     const futureDate = new Date();
     futureDate.setDate(futureDate.getDate() + 30);
 
+    this.insuranceModalError.set(null);
     this.isGarantia.set(garantia);
     const isCobrada = ar.estado === 'Cobrada';
     const tieneResponsable = !!ar.responsableNombre?.trim();
@@ -472,6 +621,8 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
 
     this.compromisoData = {
       cuentaPorCobrarId: ar.id,
+      tipoIngreso: ar.tipoIngreso,
+      convenioId: ar.convenioId,
       nombreResponsable: nombreResp,
       relacionResponsable: relacionResp,
       cedulaResponsable: cedulaResp,
@@ -479,7 +630,7 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
       telefonoResponsable: telResp,
       conceptos: this.obtenerConceptosCompromiso(ar.conceptos),
       nombrePaciente: ar.pacienteNombre,
-      edadPaciente: 0,
+      edadPaciente: this.calcularEdad(ar.fechaNacimiento),
       cedulaPaciente: ar.pacienteCedula,
       montoTotal: ar.montoTotal,
       diasLiquidar: 30,
@@ -499,7 +650,11 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
     // Cargar items de garantía guardados desde el backend
     this.facturacionService.getGarantiasItems(ar.id).subscribe({
       next: (items) => {
-        this.garantiasItems.set(items || []);
+        const list = items || [];
+        this.garantiasItems.set(list);
+        if (list.length > 0 && !garantia) {
+          this.compromisoData.anexarGarantia = true;
+        }
         this.showInsuranceModal.set(true);
       },
       error: () => {
@@ -509,22 +664,48 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
     });
   }
 
+  private validarGarantias(items: { descripcion: string; valorEstimado: number }[]): string | null {
+    if (items.length === 0) {
+      return 'Debe registrar al menos un bien u objeto en garantía con descripción.';
+    }
+    if (items.some(i => (i.valorEstimado ?? 0) <= 0)) {
+      return 'Cada objeto en garantía debe tener un valor estimado mayor a $0.00.';
+    }
+    return null;
+  }
+
   generarPdfSeguro() {
-    this.isGenerating.set(true);
-    
-    const futureDate = new Date(this.compromisoData.fechaCompromiso);
-    futureDate.setDate(futureDate.getDate() + this.compromisoData.diasLiquidar);
-    this.compromisoData.fechaVencimiento = futureDate.toISOString();
+    this.insuranceModalError.set(null);
+
+    const isInsurance =
+      (this.compromisoData.convenioId ?? 0) > 0 ||
+      (this.compromisoData.tipoIngreso || '').toUpperCase() === 'SEGURO' ||
+      (this.compromisoData.seguroNombre &&
+        this.compromisoData.seguroNombre.toUpperCase() !== 'PARTICULAR' &&
+        this.compromisoData.seguroNombre.toUpperCase() !== 'N/A');
 
     // Map list inputs
     const validItems = (this.isGarantia() || this.compromisoData.anexarGarantia ? this.garantiasItems() : [])
       .filter(i => i.descripcion && i.descripcion.trim() !== '');
 
+    const requiresGarantia = !isInsurance && (this.isGarantia() || !!this.compromisoData.anexarGarantia);
+    if (requiresGarantia) {
+      const errMsg = this.validarGarantias(validItems);
+      if (errMsg) {
+        this.insuranceModalError.set(errMsg);
+        return;
+      }
+    }
+
+    this.isGenerating.set(true);
+
+    const futureDate = new Date(this.compromisoData.fechaCompromiso);
+    futureDate.setDate(futureDate.getDate() + this.compromisoData.diasLiquidar);
+    this.compromisoData.fechaVencimiento = futureDate.toISOString();
+
     this.compromisoData.garantiasItems = validItems;
     this.compromisoData.montoGarantia = validItems.reduce((acc, curr) => acc + (curr.valorEstimado || 0), 0);
     this.compromisoData.descripcionGarantia = validItems.map(i => i.descripcion).join(', ');
-
-    const isInsurance = this.compromisoData.tipoIngreso === 'Seguro' || (this.compromisoData.seguroNombre && this.compromisoData.seguroNombre !== 'Particular');
 
     let request;
     if (isInsurance) {
@@ -537,8 +718,7 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
 
     request.subscribe({
       next: (blob) => {
-        const url = window.URL.createObjectURL(blob);
-        window.open(url, '_blank');
+        openBlobInNewTab(blob);
         this.isGenerating.set(false);
         this.showInsuranceModal.set(false);
         let msg = 'Compromiso de pago generado con éxito';
@@ -550,8 +730,8 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
         this.actionMessage.set(msg);
         this.refresh();
       },
-      error: () => {
-        this.errorMessage.set('Error al generar el documento PDF');
+      error: (err) => {
+        this.insuranceModalError.set(extractErrorMessage(err, 'Error al generar el documento PDF'));
         this.isGenerating.set(false);
       }
     });
@@ -559,11 +739,18 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
 
   guardarGarantias() {
     if (!this.compromisoData.cuentaPorCobrarId) return;
+    this.insuranceModalError.set(null);
 
-    this.isGenerating.set(true);
     const items = (this.isGarantia() || this.compromisoData.anexarGarantia ? this.garantiasItems() : [])
       .filter(i => i.descripcion && i.descripcion.trim() !== '');
 
+    const validationError = this.validarGarantias(items);
+    if (validationError) {
+      this.insuranceModalError.set(validationError);
+      return;
+    }
+
+    this.isGenerating.set(true);
     this.facturacionService.guardarGarantiasItems(this.compromisoData.cuentaPorCobrarId, items).subscribe({
       next: () => {
         this.isGenerating.set(false);
@@ -573,9 +760,8 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
         this.refresh();
       },
       error: (err) => {
-        const serverError = err.error?.Error || err.error?.error || 'Error al guardar las garantías';
-        this.errorMessage.set(serverError);
-        setTimeout(() => this.errorMessage.set(null), 5000);
+        const serverError = extractErrorMessage(err, 'Error al guardar las garantías');
+        this.insuranceModalError.set(serverError);
         this.isGenerating.set(false);
       }
     });
@@ -607,6 +793,16 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
   private createDocDto(ar: PendingAR, items?: any[], garantias: boolean = false) {
     const conceptosStr = this.obtenerConceptosCompromiso(ar.conceptos);
     const validItems = (items || []).filter((i: any) => i.descripcion && i.descripcion.trim() !== '');
+    const tieneResponsable = !!ar.responsableNombre?.trim();
+    const responsable: ResponsableDocInfo | undefined = tieneResponsable
+      ? {
+          nombreResp: ar.responsableNombre!.trim(),
+          relacionResp: ar.responsableParentesco?.trim() || 'Familiar',
+          cedulaResp: ar.responsableCedula?.trim() || 'S/C',
+          direccionResp: ar.responsableDireccion?.trim() || 'No especificada',
+          telefonoResp: formatTelefonoVenezolano(undefined, ar.responsableTelefono || ar.telefonoContact)
+        }
+      : undefined;
 
     return buildCompromisoDto({
       cuentaPorCobrarId: ar.id,
@@ -616,6 +812,7 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
         fechaNacimiento: ar.fechaNacimiento,
         telefono: formatTelefonoVenezolano(undefined, ar.telefonoContact)
       },
+      responsable,
       conceptosTexto: conceptosStr,
       montoTotal: ar.montoTotal,
       diasLiquidar: 21,
@@ -631,11 +828,12 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
   }
 
   reimprimirCompromiso(ar: PendingAR) {
-    if (ar.tipoIngreso === 'Seguro' || (ar.seguroNombre && ar.seguroNombre !== 'Particular')) {
+    if (this.esCuentaSeguro(ar)) {
       this.reimprimirConformidad(ar);
       return;
     }
 
+    this.errorMessage.set(null);
     this.isGenerating.set(true);
     this.facturacionService.getGarantiasItems(ar.id).subscribe({
       next: (items: any[]) => {
@@ -646,21 +844,20 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
             this.isGenerating.set(false);
           },
           error: (err) => {
-            console.error(err);
-            alert('Error al generar compromiso de pago');
+            this.errorMessage.set(extractErrorMessage(err, 'Error al generar compromiso de pago'));
             this.isGenerating.set(false);
           }
         });
       },
       error: (err) => {
-        console.error(err);
         this.isGenerating.set(false);
-        alert('Error al cargar ítems de garantía');
+        this.errorMessage.set(extractErrorMessage(err, 'Error al cargar ítems de garantía'));
       }
     });
   }
 
   reimprimirConformidad(ar: PendingAR) {
+    this.errorMessage.set(null);
     this.isGenerating.set(true);
     const dto = this.createDocDto(ar);
     this.facturacionService.generarConformidadPdf(dto).subscribe({
@@ -669,14 +866,14 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
         this.isGenerating.set(false);
       },
       error: (err) => {
-        console.error(err);
-        alert('Error al generar conformidad de servicios');
+        this.errorMessage.set(extractErrorMessage(err, 'Error al generar conformidad de servicios'));
         this.isGenerating.set(false);
       }
     });
   }
 
   reimprimirGarantia(ar: PendingAR) {
+    this.errorMessage.set(null);
     this.isGenerating.set(true);
     this.facturacionService.getGarantiasItems(ar.id).subscribe({
       next: (items: any[]) => {
@@ -687,16 +884,14 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
             this.isGenerating.set(false);
           },
           error: (err) => {
-            console.error(err);
-            alert('Error al generar garantía de pago');
+            this.errorMessage.set(extractErrorMessage(err, 'Error al generar garantía de pago'));
             this.isGenerating.set(false);
           }
         });
       },
       error: (err) => {
-        console.error(err);
         this.isGenerating.set(false);
-        alert('Error al cargar ítems de garantía');
+        this.errorMessage.set(extractErrorMessage(err, 'Error al cargar ítems de garantía'));
       }
     });
   }

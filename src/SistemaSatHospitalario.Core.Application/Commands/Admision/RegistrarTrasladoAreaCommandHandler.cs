@@ -112,6 +112,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
 
             // 5. Vincular al Servicio de Catálogo (Maestro de Servicios - HOSPITALARIO) para Métricas y Facturación
             Guid? detalleId = null;
+            decimal montoEfectivo = request.MontoACobrarUsd;
             if (request.MontoACobrarUsd >= 0)
             {
                 ServicioClinico? servicioCatalogo = null;
@@ -145,13 +146,17 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                     // Si no existe ningún servicio hospitalario, persistir uno por defecto para garantizar integridad referencial
                     if (servicioCatalogo == null)
                     {
-                        servicioCatalogo = new ServicioClinico(codigoServicioTarget, $"Estancia / Traslado a {request.AreaDestino}", request.MontoACobrarUsd, "Hospitalario")
+                        servicioCatalogo = new ServicioClinico(codigoServicioTarget, $"Estancia / Traslado a {request.AreaDestino}", Math.Max(0m, request.MontoACobrarUsd), "Hospitalario")
                         {
                             HonorariumCategory = "HOSPITALARIO"
                         };
                         await _context.ServiciosClinicos.AddAsync(servicioCatalogo, cancellationToken);
                     }
                 }
+
+                montoEfectivo = request.MontoACobrarUsd > 0
+                    ? request.MontoACobrarUsd
+                    : (servicioCatalogo?.PrecioBase ?? 0m);
 
                 Guid servicioId = servicioCatalogo.Id;
                 string descripcionCargo = $"{servicioCatalogo.Descripcion} ({request.AreaDestino} - {request.CantidadHoras}h)";
@@ -164,7 +169,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 var nuevoDetalle = cuenta.AgregarServicio(
                     servicioId,
                     descripcionCargo,
-                    new ServicioItemPrecios(request.MontoACobrarUsd, 0m, 1m),
+                    new ServicioItemPrecios(montoEfectivo, 0m, 1m),
                     new DetalleServicioConfig(
                         UsuarioCargaId: _currentUserService.UserId,
                         LegacyMappingId: servicioCatalogo?.LegacyMappingId,
@@ -184,7 +189,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 UsuarioIdentityId = Guid.TryParse(request.UsuarioTraslado, out var uid) ? uid : (Guid?)null,
                 ActionType = "TRASLADO_AREA",
                 OldValue = $"AreaOrigen: {cuenta.SubAreaClinica ?? "N/A"}",
-                NewValue = $"AreaDestino: {sedeNombre}, Cama: {camaNombre}, Monto: ${request.MontoACobrarUsd:F2}",
+                NewValue = $"AreaDestino: {sedeNombre}, Cama: {camaNombre}, Monto: ${montoEfectivo:F2}",
                 IpAddress = "127.0.0.1",
                 Timestamp = DateTime.UtcNow
             };
@@ -207,7 +212,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 CuentaId = cuenta.Id,
                 CamaDestinoId = camaDestino.Id,
                 DetalleCargoId = detalleId,
-                MontoCargadoUsd = request.MontoACobrarUsd,
+                MontoCargadoUsd = montoEfectivo,
                 Exitoso = true
             };
         }

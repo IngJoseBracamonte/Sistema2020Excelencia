@@ -76,9 +76,10 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
             {
                 foreach (var dp in r.DetallesPago)
                 {
+                    var fechaPagoReal = dp.FechaPago != default ? dp.FechaPago : r.FechaEmision;
                     pagosList.Add(new CorteCuentaPagoDto
                     {
-                        Fecha = VenezuelaTimeHelper.ToVenezuelaTime(r.FechaEmision),
+                        Fecha = VenezuelaTimeHelper.ToVenezuelaTime(fechaPagoReal),
                         MetodoPago = dp.MetodoPagoNav?.Nombre ?? "Pago / Abono",
                         Referencia = dp.ReferenciaBancaria ?? string.Empty,
                         MontoUSD = dp.EquivalenteAbonadoBase,
@@ -86,6 +87,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     });
                 }
             }
+            pagosList = pagosList.OrderBy(p => p.Fecha).ToList();
 
             decimal totalPagadoCxc = 0m;
             if (_context.CuentasPorCobrar != null)

@@ -19,7 +19,8 @@ import {
   Repeat, DoorOpen, BadgeDollarSign, Bed, CheckCircle2, AlertCircle, Clock, ArrowRight, History, Truck, ArrowLeftRight, Layers, Shield, Filter, Eye, Syringe, AlertTriangle, RotateCcw,
   CalendarDays, CalendarX, CalendarClock, CheckCheck, CheckSquare, HeartPulse, Play, Undo2, UserPlus, Crown, ClipboardCheck, Boxes, LayoutList,
   PlusCircle, CirclePlus, Key, ShieldAlert,
-  ArrowRightLeft, ListPlus, CalendarCheck, CircleX, XCircle, Loader2, LoaderCircle, Loader
+  ArrowRightLeft, ListPlus, CalendarCheck, CircleX, XCircle, Loader2, LoaderCircle, Loader,
+  Printer, FileSpreadsheet, Download
 } from 'lucide-angular';
 
 registerLocaleData(localeEs);
@@ -44,7 +45,8 @@ export const appConfig: ApplicationConfig = {
       Repeat, DoorOpen, BadgeDollarSign, Bed, CheckCircle2, AlertCircle, Clock, ArrowRight, History, Truck, ArrowLeftRight, Layers, Shield, Filter, Eye, Syringe, AlertTriangle, RotateCcw,
       CalendarDays, CalendarX, CalendarClock, CheckCheck, CheckSquare, HeartPulse, Play, Undo2, UserPlus, Crown, ClipboardCheck, Boxes, LayoutList,
       PlusCircle, CirclePlus, Key, ShieldAlert,
-      ArrowRightLeft, ListPlus, CalendarCheck, CircleX, XCircle, Loader2, LoaderCircle, Loader
+      ArrowRightLeft, ListPlus, CalendarCheck, CircleX, XCircle, Loader2, LoaderCircle, Loader,
+      Printer, FileSpreadsheet, Download
     }))
   ]
 };
