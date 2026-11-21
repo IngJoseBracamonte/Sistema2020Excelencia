@@ -80,7 +80,8 @@ describe('CuentasPorPagarComponent', () => {
       'registrarPago',
       'anularOrden',
       'restaurarOrden',
-      'getOrdenesAnuladas'
+      'getOrdenesAnuladas',
+      'exportarExcel'
     ]);
     mockSettingsService = jasmine.createSpyObj('SettingsService', [], {
       tasa$: of(50.00)

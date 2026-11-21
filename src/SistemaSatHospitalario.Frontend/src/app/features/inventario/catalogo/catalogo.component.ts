@@ -59,9 +59,10 @@ export class CatalogoComponent implements OnInit {
     }
   }
 
-  // Búsqueda
+  // Búsqueda y división por categoría
   public searchQuery = signal<string>('');
   public showInactive = signal<boolean>(false);
+  public selectedCategoriaId = signal<string>('TODAS');
 
   // Formulario Inline Insumo (Crear / Editar)
   public isEditing = signal<boolean>(false);
@@ -122,12 +123,19 @@ export class CatalogoComponent implements OnInit {
     const list = this.insumos();
     const query = this.searchQuery().trim();
     const showHidden = this.showInactive();
+    const catId = this.selectedCategoriaId();
 
     return list.filter(i => {
       if (!showHidden && i.isDeleted) return false;
+      if (catId !== 'TODAS' && i.categoriaInsumoId !== catId) return false;
       return filterInsumo(i, query);
     });
   });
+
+  public contarPorCategoria(categoriaId: string): number {
+    const showHidden = this.showInactive();
+    return this.insumos().filter(i => (showHidden || !i.isDeleted) && i.categoriaInsumoId === categoriaId).length;
+  }
 
   ngOnInit() {
     this.loadData();

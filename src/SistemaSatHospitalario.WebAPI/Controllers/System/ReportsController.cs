@@ -22,7 +22,13 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.System
         }
 
         [HttpGet("financial")]
-        public async Task<IActionResult> ExportFinancial([FromQuery] DateTime? startDate, [FromQuery] DateTime? endDate, [FromQuery] bool auditMode = false)
+        public async Task<IActionResult> ExportFinancial(
+            [FromQuery] DateTime? startDate,
+            [FromQuery] DateTime? endDate,
+            [FromQuery] bool auditMode = false,
+            [FromQuery] string? tipoCartera = null,
+            [FromQuery] bool? soloCompromiso = null,
+            [FromQuery] bool? soloGarantia = null)
         {
             // Solo Administradores pueden ver el modo auditoría
             bool canSeeAudit = User.IsInRole(AuthorizationConstants.Admin) || User.IsInRole(AuthorizationConstants.Administrador);
@@ -32,7 +38,10 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.System
             { 
                 StartDate = startDate, 
                 EndDate = endDate, 
-                IsAuditMode = finalAuditMode 
+                IsAuditMode = finalAuditMode,
+                TipoCartera = tipoCartera,
+                SoloCompromiso = soloCompromiso,
+                SoloGarantia = soloGarantia
             };
 
             var fileBytes = await _mediator.Send(query);
@@ -75,21 +84,27 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.System
         }
 
         [HttpGet("diagnostics")]
-        public async Task<IActionResult> ExportDiagnostics([FromQuery] DateTime? startDate, [FromQuery] DateTime? endDate, [FromQuery] bool auditMode = false)
+        public async Task<IActionResult> ExportDiagnostics([FromQuery] DateTime? startDate, [FromQuery] DateTime? endDate, [FromQuery] string? tipo = null, [FromQuery] bool auditMode = false)
         {
-            return await ExportGeneric(ReportType.Diagnostics, startDate, endDate, auditMode, "Reporte_Estudios");
+            return await ExportGeneric(ReportType.Diagnostics, startDate, endDate, auditMode, "Reporte_Estudios", null, tipo);
         }
 
         [HttpGet("billing-audit")]
-        public async Task<IActionResult> ExportBilling([FromQuery] DateTime? startDate, [FromQuery] DateTime? endDate, [FromQuery] bool auditMode = false)
+        public async Task<IActionResult> ExportBilling([FromQuery] DateTime? startDate, [FromQuery] DateTime? endDate, [FromQuery] string? filterType = null, [FromQuery] bool auditMode = false)
         {
-            return await ExportGeneric(ReportType.Billing, startDate, endDate, auditMode, "Reporte_Facturacion");
+            return await ExportGeneric(ReportType.Billing, startDate, endDate, auditMode, "Reporte_Ventas", null, filterType);
+        }
+
+        [HttpGet("guarantees")]
+        public async Task<IActionResult> ExportGuarantees([FromQuery] DateTime? startDate, [FromQuery] DateTime? endDate, [FromQuery] bool auditMode = false)
+        {
+            return await ExportGeneric(ReportType.Guarantees, startDate, endDate, auditMode, "Reporte_Garantias");
         }
 
         [HttpGet("honorariums")]
-        public async Task<IActionResult> ExportHonorariums([FromQuery] DateTime? startDate, [FromQuery] DateTime? endDate, [FromQuery] bool auditMode = false)
+        public async Task<IActionResult> ExportHonorariums([FromQuery] DateTime? startDate, [FromQuery] DateTime? endDate, [FromQuery] Guid? medicoId = null, [FromQuery] bool auditMode = false)
         {
-            return await ExportGeneric(ReportType.Honorariums, startDate, endDate, auditMode, "Reporte_Honorarios");
+            return await ExportGeneric(ReportType.Honorariums, startDate, endDate, auditMode, "Reporte_Honorarios", medicoId);
         }
 
         [HttpGet("patients")]
@@ -98,7 +113,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.System
             return await ExportGeneric(ReportType.Patients, null, null, auditMode, "Reporte_Pacientes");
         }
 
-        private async Task<IActionResult> ExportGeneric(ReportType type, DateTime? start, DateTime? end, bool auditMode, string baseName)
+        private async Task<IActionResult> ExportGeneric(ReportType type, DateTime? start, DateTime? end, bool auditMode, string baseName, Guid? medicoId = null, string? filterType = null)
         {
             bool canSeeAudit = User.IsInRole(AuthorizationConstants.Admin) || User.IsInRole(AuthorizationConstants.Administrador);
             var query = new ExportGenericListQuery 
@@ -106,6 +121,8 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.System
                 Type = type, 
                 StartDate = start, 
                 EndDate = end, 
+                MedicoId = medicoId,
+                FilterType = filterType,
                 IsAuditMode = auditMode && canSeeAudit 
             };
 

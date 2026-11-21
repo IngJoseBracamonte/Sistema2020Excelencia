@@ -2,11 +2,12 @@ import { Component, inject, OnInit, computed, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { AuthService } from '../../core/services/auth.service';
 import { SignalrService } from '../../core/services/signalr.service';
 import { PatientService } from '../../core/services/patient.service';
 import { environment } from '../../../environments/environment';
+import { triggerFileDownload } from '../../core/utils/file-download.util';
 import { 
   LucideAngularModule, 
   Search, 
@@ -23,7 +24,8 @@ import {
   Stethoscope,
   LogOut,
   Activity,
-  FileText
+  FileText,
+  FileSpreadsheet
 } from 'lucide-angular';
 
 @Component({
@@ -54,7 +56,8 @@ export class RxOrdersComponent implements OnInit {
     Stethoscope,
     LogOut,
     Activity,
-    FileText
+    FileText,
+    FileSpreadsheet
   };
 
   // Buffer local para manejar persistencia + live updates
@@ -70,7 +73,9 @@ export class RxOrdersComponent implements OnInit {
   public startDate = signal<string>(new Date().toLocaleDateString('sv-SE'));
   public endDate = signal<string>(new Date().toLocaleDateString('sv-SE'));
   public isLoading = signal<boolean>(false);
+  public isExportingExcel = signal<boolean>(false);
   public actionMessage = signal<string | null>(null);
+  public errorMessage = signal<string | null>(null);
 
   // Acordeón de filas
   public expandedRows = signal<Set<number>>(new Set<number>());
@@ -466,6 +471,30 @@ export class RxOrdersComponent implements OnInit {
           this.isSavingInforme[id] = false;
         }
       });
+  }
+
+  exportarExcel(): void {
+    this.errorMessage.set(null);
+    this.isExportingExcel.set(true);
+
+    const tipo = this.filterTipoServicio() !== 'TODOS'
+      ? this.filterTipoServicio()
+      : (this.isTomoRoute() ? 'TOMO' : 'RX');
+
+    let params = new HttpParams().set('tipo', tipo);
+    if (this.startDate()) params = params.set('startDate', this.startDate());
+    if (this.endDate()) params = params.set('endDate', this.endDate());
+
+    this.http.get(`${environment.apiUrl}/api/Reports/diagnostics`, { params, responseType: 'blob' }).subscribe({
+      next: (blob) => {
+        triggerFileDownload(blob, `Reporte_Estudios_${tipo}_${new Date().toLocaleDateString('sv-SE')}.xlsx`);
+        this.isExportingExcel.set(false);
+      },
+      error: () => {
+        this.errorMessage.set('Error al exportar el reporte de estudios en Excel.');
+        this.isExportingExcel.set(false);
+      }
+    });
   }
 
   logout(): void {

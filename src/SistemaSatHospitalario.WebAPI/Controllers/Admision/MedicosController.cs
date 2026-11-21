@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -68,17 +69,17 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
 
         [HttpGet("reporte/calculo-honorarios")]
         [Authorize(Roles = "Admin,Administrador")]
-        public async Task<ActionResult<List<DoctorHonorariumSummaryDto>>> GetHonorariumSummary([FromQuery] DateTime startDate, [FromQuery] DateTime endDate)
+        public async Task<ActionResult<List<DoctorHonorariumSummaryDto>>> GetHonorariumSummary([FromQuery] DateTime startDate, [FromQuery] DateTime endDate, [FromQuery] Guid? medicoId = null)
         {
-            var query = new GetDoctorHonorariumSummaryQuery { StartDate = startDate, EndDate = endDate };
+            var query = new GetDoctorHonorariumSummaryQuery { StartDate = startDate, EndDate = endDate, MedicoId = medicoId };
             return Ok(await _mediator.Send(query));
         }
 
         [HttpGet("reporte/calculo-honorarios/pdf")]
         [Authorize(Roles = "Admin,Administrador")]
-        public async Task<IActionResult> DescargarReporteHonorariosPdf([FromQuery] DateTime startDate, [FromQuery] DateTime endDate)
+        public async Task<IActionResult> DescargarReporteHonorariosPdf([FromQuery] DateTime startDate, [FromQuery] DateTime endDate, [FromQuery] Guid? medicoId = null)
         {
-            var medicos = await _mediator.Send(new GetDoctorHonorariumSummaryQuery { StartDate = startDate, EndDate = endDate });
+            var medicos = await _mediator.Send(new GetDoctorHonorariumSummaryQuery { StartDate = startDate, EndDate = endDate, MedicoId = medicoId });
 
             var dto = new ReporteHonorariosMedicosPdfDto
             {
@@ -86,11 +87,15 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
                 PeriodoHasta = endDate,
                 FechaEmision = VenezuelaTimeHelper.Now(),
                 GeneradoPor = User?.Identity?.Name ?? "Administración",
+                EsIndividual = medicoId.HasValue,
+                MedicoNombreFiltro = medicoId.HasValue ? medicos?.FirstOrDefault()?.MedicoNombre : null,
                 Medicos = medicos ?? new List<DoctorHonorariumSummaryDto>()
             };
 
             var pdfBytes = _pdfService.GenerarReporteHonorariosMedicosPdf(dto);
-            var fileName = $"Reporte_Honorarios_{startDate:yyyyMMdd}_{endDate:yyyyMMdd}.pdf";
+            var fileName = medicoId.HasValue
+                ? $"Reporte_Honorarios_Individual_{startDate:yyyyMMdd}_{endDate:yyyyMMdd}.pdf"
+                : $"Reporte_Honorarios_{startDate:yyyyMMdd}_{endDate:yyyyMMdd}.pdf";
             return File(pdfBytes, "application/pdf", fileName);
         }
     }

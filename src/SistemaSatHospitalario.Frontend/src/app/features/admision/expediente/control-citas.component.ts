@@ -1,4 +1,4 @@
-import { Component, inject, signal, computed, OnInit } from '@angular/core';
+import { Component, ChangeDetectionStrategy, inject, signal, computed, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -17,16 +17,20 @@ import {
   LayoutGrid,
   List,
   Eye,
-  MessageSquare
+  MessageSquare,
+  FileSpreadsheet,
+  AlertCircle
 } from 'lucide-angular';
 import { ExpedienteService, ControlCitaRow } from '../../../core/services/expediente.service';
 import { CatalogLookupService } from '../../../core/services/catalog-lookup.service';
+import { triggerFileDownload } from '../../../core/utils/file-download.util';
 
 @Component({
   selector: 'app-control-citas',
   standalone: true,
   imports: [CommonModule, FormsModule, LucideAngularModule],
-  templateUrl: './control-citas.component.html'
+  templateUrl: './control-citas.component.html',
+  changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class ControlCitasComponent implements OnInit {
   readonly icons = {
@@ -43,7 +47,9 @@ export class ControlCitasComponent implements OnInit {
     LayoutGrid,
     List,
     Eye,
-    MessageSquare
+    MessageSquare,
+    FileSpreadsheet,
+    AlertCircle
   };
 
   private readonly expedienteService = inject(ExpedienteService);
@@ -55,13 +61,30 @@ export class ControlCitasComponent implements OnInit {
   public dateFilter = signal<string>(new Date().toLocaleDateString('sv-SE'));
   public searchTerm = signal<string>('');
   public isLoading = signal<boolean>(false);
+  public isExporting = signal<boolean>(false);
+  public actionMessage = signal<string | null>(null);
+  public errorMessage = signal<string | null>(null);
+  public pendingAction = signal<{ type: 'atender' | 'cancelar'; id: string; paciente: string } | null>(null);
+  public whatsappModal = signal<{ doc: { name: string; citas: ControlCitaRow[] }; telefono: string } | null>(null);
+  public whatsappModalError = signal<string | null>(null);
   
   // View mode: 'grouped' (Specialty -> Doctor) or 'flat' (Single list / By Doctor)
   public viewMode = signal<'grouped' | 'flat'>('grouped');
 
+  public filteredRecords = computed(() => {
+    const term = this.searchTerm().trim().toLowerCase();
+    if (!term) return this.records();
+    return this.records().filter(r =>
+      r.pacienteNombre.toLowerCase().includes(term) ||
+      r.pacienteCedula.toLowerCase().includes(term) ||
+      r.medico.toLowerCase().includes(term) ||
+      r.especialidad.toLowerCase().includes(term)
+    );
+  });
+
   // Computed data for grouping
   public groupedRecords = computed(() => {
-    const data = this.records();
+    const data = this.filteredRecords();
     if (this.viewMode() === 'flat') return [];
 
     const groups: { specialty: string, doctors: { name: string, citas: ControlCitaRow[] }[] }[] = [];
@@ -92,24 +115,68 @@ export class ControlCitasComponent implements OnInit {
   }
 
   refresh() {
+    this.errorMessage.set(null);
     this.isLoading.set(true);
     this.expedienteService.getControlCitas(this.dateFilter()).subscribe({
       next: (res) => {
         this.records.set(res);
         this.isLoading.set(false);
       },
-      error: () => this.isLoading.set(false)
+      error: () => {
+        this.errorMessage.set('Error al cargar el control de citas.');
+        this.isLoading.set(false);
+      }
     });
   }
 
-  markAtendida(id: string) {
-    if (!confirm('¿Marcar esta cita como ATENDIDA?')) return;
-    this.expedienteService.markAtendida(id).subscribe(() => this.refresh());
+  exportarExcel() {
+    this.errorMessage.set(null);
+    this.isExporting.set(true);
+    const date = this.dateFilter();
+    this.expedienteService.exportControlCitasExcel(date).subscribe({
+      next: (blob) => {
+        triggerFileDownload(blob, `Control_Citas_${date || 'hoy'}.xlsx`);
+        this.isExporting.set(false);
+      },
+      error: () => {
+        this.errorMessage.set('Error al exportar el reporte de citas en Excel.');
+        this.isExporting.set(false);
+      }
+    });
   }
 
-  cancelCita(id: string) {
-    if (!confirm('¿Está seguro de CANCELAR esta cita?')) return;
-    this.expedienteService.cancelCita(id).subscribe(() => this.refresh());
+  markAtendida(id: string, paciente: string) {
+    this.errorMessage.set(null);
+    this.pendingAction.set({ type: 'atender', id, paciente });
+  }
+
+  cancelCita(id: string, paciente: string) {
+    this.errorMessage.set(null);
+    this.pendingAction.set({ type: 'cancelar', id, paciente });
+  }
+
+  confirmarAccionCita() {
+    const action = this.pendingAction();
+    if (!action) return;
+    this.errorMessage.set(null);
+    const obs = action.type === 'atender'
+      ? this.expedienteService.markAtendida(action.id)
+      : this.expedienteService.cancelCita(action.id);
+    obs.subscribe({
+      next: () => {
+        this.pendingAction.set(null);
+        this.actionMessage.set(
+          action.type === 'atender'
+            ? `Cita de ${action.paciente} marcada como ATENDIDA.`
+            : `Cita de ${action.paciente} cancelada correctamente.`
+        );
+        this.refresh();
+      },
+      error: (err) => {
+        this.pendingAction.set(null);
+        this.errorMessage.set(err?.error?.message || 'No se pudo actualizar el estado de la cita.');
+      }
+    });
   }
 
   verFacturacion(cedula: string) {
@@ -118,27 +185,43 @@ export class ControlCitasComponent implements OnInit {
 
   enviarWhatsapp(doc: { name: string, citas: ControlCitaRow[] }) {
     if (!doc.citas || doc.citas.length === 0) return;
-    
-    let medicoTel = doc.citas.find(c => c.medicoTelefono)?.medicoTelefono || '';
-    
-    const inputTel = prompt(
-      `Confirme o ingrese el teléfono de WhatsApp para el doctor ${doc.name} (incluya el código de país, ej: +584121234567):`,
-      medicoTel
-    );
-    
-    if (inputTel === null) return;
-    const telefonoFormateado = inputTel.replace(/\D/g, '');
+    this.errorMessage.set(null);
+    const estados = this.catalogLookup.estadosCita();
+    const codigoCancelada = estados.find(e => e.codigo === 'CANCELADA')?.nombre ?? 'Cancelada';
+    const citasActivas = doc.citas.filter(c => c.estado !== codigoCancelada && c.estado !== 'Cancelado');
+    if (citasActivas.length === 0) {
+      this.errorMessage.set('No hay pacientes activos hoy para enviar en la lista.');
+      return;
+    }
+
+    const medicoTel = doc.citas.find(c => c.medicoTelefono)?.medicoTelefono || '';
+    this.whatsappModalError.set(null);
+    this.whatsappModal.set({ doc, telefono: medicoTel });
+  }
+
+  actualizarWhatsappTelefono(telefono: string) {
+    const current = this.whatsappModal();
+    if (current) {
+      this.whatsappModal.set({ ...current, telefono });
+    }
+  }
+
+  confirmarWhatsapp() {
+    const modal = this.whatsappModal();
+    if (!modal) return;
+    const telefonoFormateado = modal.telefono.replace(/\D/g, '');
     if (!telefonoFormateado) {
-      alert('Debe ingresar un número de teléfono válido.');
+      this.whatsappModalError.set('Debe ingresar un número de teléfono válido (ej: 584121234567).');
       return;
     }
 
     // 3FN: usar código del catálogo (fallback a texto legacy si el catálogo no cargó)
     const estados = this.catalogLookup.estadosCita();
     const codigoCancelada = estados.find(e => e.codigo === 'CANCELADA')?.nombre ?? 'Cancelada';
-    const citasActivas = doc.citas.filter(c => c.estado !== codigoCancelada && c.estado !== 'Cancelado');
+    const citasActivas = modal.doc.citas.filter(c => c.estado !== codigoCancelada && c.estado !== 'Cancelado');
     if (citasActivas.length === 0) {
-      alert('No hay pacientes activos hoy para enviar en la lista.');
+      this.whatsappModal.set(null);
+      this.errorMessage.set('No hay pacientes activos hoy para enviar en la lista.');
       return;
     }
 
@@ -149,7 +232,7 @@ export class ControlCitasComponent implements OnInit {
       formattedDate = `${parts[2]}/${parts[1]}/${parts[0]}`;
     }
 
-    let mensaje = `Saludos Cordiales. Constancia de pacientes para el Dr(a). ${doc.name} el día ${formattedDate}:\n\n`;
+    let mensaje = `Saludos Cordiales. Constancia de pacientes para el Dr(a). ${modal.doc.name} el día ${formattedDate}:\n\n`;
     
     let globalIdx = 1;
     const consultas: string[] = [];
@@ -204,15 +287,6 @@ export class ControlCitasComponent implements OnInit {
 
     const url = `https://web.whatsapp.com/send/?phone=${telefonoFormateado}&text=${encodeURIComponent(mensaje)}`;
     window.open(url, '_blank');
-  }
-
-  get filteredRecords() {
-    const term = this.searchTerm().toLowerCase();
-    if (!term) return this.records();
-    return this.records().filter(r => 
-      r.pacienteNombre.toLowerCase().includes(term) || 
-      r.pacienteCedula.toLowerCase().includes(term) ||
-      r.medico.toLowerCase().includes(term)
-    );
+    this.whatsappModal.set(null);
   }
 }

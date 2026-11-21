@@ -8,7 +8,8 @@ import { CatalogService } from '../../../core/services/catalog.service';
 import { InventoryService } from '../../../core/services/inventory.service';
 import { Proveedor } from '../../../core/models/inventory.model';
 import { OrdenCompraInventario, PagoProveedor, CatalogoMetodoPagoDto, MONEDA_USD_ID, MONEDA_BS_ID } from '../../../core/models/cuentas-por-pagar.model';
-import { LucideAngularModule, Trash2, AlertCircle, X, Building2, Info } from 'lucide-angular';
+import { LucideAngularModule, Trash2, AlertCircle, X, Building2, Info, FileSpreadsheet, RefreshCcw } from 'lucide-angular';
+import { triggerFileDownload } from '../../../core/utils/file-download.util';
 import { ModalPagoProveedorComponent } from '../../../shared/components/modal-pago-proveedor/modal-pago-proveedor.component';
 import { ModalModificarProveedorComponent } from '../../../shared/components/modal-modificar-proveedor/modal-modificar-proveedor.component';
 import { ModalAnularOrdenCompraComponent } from '../../../shared/components/modal-anular-orden-compra/modal-anular-orden-compra.component';
@@ -63,13 +64,17 @@ export class CuentasPorPagarComponent implements OnInit, OnDestroy {
   public motivoModificacionProveedorInput = signal<string>('');
   public isModificandoProveedor = signal<boolean>(false);
   public modificarProveedorErrorMessage = signal<string | null>(null);
+  public isExportingExcel = signal<boolean>(false);
+  public exportErrorMessage = signal<string | null>(null);
 
   readonly icons = {
     Trash2,
     AlertCircle,
     Building2,
     Info,
-    X
+    X,
+    FileSpreadsheet,
+    RefreshCcw
   };
 
   public totalPorPagarUSD = computed(() => 
@@ -268,5 +273,26 @@ export class CuentasPorPagarComponent implements OnInit, OnDestroy {
     if (this.tasaSubscription) {
       this.tasaSubscription.unsubscribe();
     }
+  }
+
+  exportarExcel(): void {
+    this.exportErrorMessage.set(null);
+    this.isExportingExcel.set(true);
+    this.cuentasService.exportarExcel(
+      this.estadoFilter(),
+      this.searchQuery(),
+      this.fechaDesdeFilter(),
+      this.fechaHastaFilter(),
+      false
+    ).subscribe({
+      next: (blob) => {
+        triggerFileDownload(blob, `Cuentas_Por_Pagar_${new Date().toLocaleDateString('sv-SE')}.xlsx`);
+        this.isExportingExcel.set(false);
+      },
+      error: () => {
+        this.exportErrorMessage.set('Error al exportar el reporte de Cuentas por Pagar.');
+        this.isExportingExcel.set(false);
+      }
+    });
   }
 }

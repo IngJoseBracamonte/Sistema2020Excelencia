@@ -47,9 +47,12 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admin
                     Especialidad = m.Especialidad.Nombre,
                     HonorarioBase = m.HonorarioBase,
                     Activo = m.Activo,
-                    // Conteo de citas atendidas o pendientes en el mes actual
+                    // Conteo exclusivo de citas atendidas en cuentas válidas del mes actual
                     TotalConsultasMes = _context.CitasMedicas
-                        .Count(c => c.MedicoId == m.Id && c.HoraPautada >= startOfMonth)
+                        .Count(c => c.MedicoId == m.Id
+                                 && c.EstadoId == EstadoCitaConstants.AtendidaId
+                                 && c.CuentaServicio.EstadoId != EstadoCuentaConstants.AnuladaId
+                                 && c.HoraPautada >= startOfMonth)
                 })
                 .OrderBy(m => m.Nombre)
                 .ToListAsync(cancellationToken);

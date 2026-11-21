@@ -16,7 +16,17 @@
                         Cobros y Liquidaciones</p>
                 </div>
             </div>
-            <div class="flex items-center gap-4">
+            <div class="flex flex-wrap items-center gap-3">
+                <button type="button" (click)="exportarReporteCxC()" [disabled]="isExportingReport()"
+                    class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/20 text-[9px] font-black uppercase tracking-widest transition-all disabled:opacity-50 cursor-pointer">
+                    <lucide-icon [name]="isExportingReport() ? icons.RefreshCcw : icons.FileSpreadsheet" [class.animate-spin]="isExportingReport()" class="w-4 h-4"></lucide-icon>
+                    <span>Reporte CxC (Excel)</span>
+                </button>
+                <button type="button" (click)="exportarReporteGarantias()" [disabled]="isExportingReport()"
+                    class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-400 border border-indigo-500/20 text-[9px] font-black uppercase tracking-widest transition-all disabled:opacity-50 cursor-pointer">
+                    <lucide-icon [name]="icons.ShieldCheck" class="w-4 h-4"></lucide-icon>
+                    <span>Reporte Garantías (Excel)</span>
+                </button>
             </div>
         </div>
     </div>
@@ -41,7 +51,7 @@
                 class="flex items-center gap-4 px-4 bg-white/5 rounded-2xl md:bg-transparent md:rounded-none flex-1 justify-around">
                 <div class="flex flex-col relative group">
                     <span class="text-[7px] font-black text-rose-500 uppercase tracking-widest mb-0.5">Desde</span>
-                    <input aria-label="StartDate()" type="date" [ngModel]="startDate()" (ngModelChange)="startDate.set($event); refresh()"
+                    <input aria-label="Fecha desde" type="date" [ngModel]="startDate()" (ngModelChange)="startDate.set($event); refresh()"
                         class="absolute inset-0 opacity-0 cursor-pointer z-10">
                     <div class="bg-transparent border-none p-0 text-[10px] font-black text-white uppercase cursor-pointer flex items-center gap-2">
                         {{ startDate() ? (startDate() | date:'dd/MM/yyyy') : 'TODAS' }}
@@ -51,7 +61,7 @@
                 <div class="h-6 w-px bg-white/10 mx-2"></div>
                 <div class="flex flex-col relative group">
                     <span class="text-[7px] font-black text-rose-500 uppercase tracking-widest mb-0.5">Hasta</span>
-                    <input aria-label="EndDate()" type="date" [ngModel]="endDate()" (ngModelChange)="endDate.set($event); refresh()"
+                    <input aria-label="Fecha hasta" type="date" [ngModel]="endDate()" (ngModelChange)="endDate.set($event); refresh()"
                         class="absolute inset-0 opacity-0 cursor-pointer z-10">
                     <div class="bg-transparent border-none p-0 text-[10px] font-black text-white uppercase cursor-pointer flex items-center gap-2">
                         {{ endDate() ? (endDate() | date:'dd/MM/yyyy') : 'TODAS' }}
@@ -70,7 +80,7 @@
 
             <!-- Selector de Estado -->
             <div class="relative flex-1">
-                <select aria-label="Seleccionar opción" [value]="filterEstado()" (change)="onFilterChange($any($event.target).value)"
+                <select aria-label="Seleccionar estado de cuenta" [value]="filterEstado()" (change)="onFilterChange($any($event.target).value)"
                     class="w-full h-full pl-6 pr-10 bg-transparent border-none text-[10px] font-black uppercase tracking-widest text-white outline-none appearance-none cursor-pointer focus:ring-0">
                     <option value="Pendiente">PENDIENTES</option>
                     <option value="Cobrada">LIQUIDADAS</option>
@@ -82,12 +92,21 @@
 
             <div class="hidden md:block w-px bg-white/5 my-2"></div>
 
-            <div class="flex items-center gap-3 px-4">
-                <input aria-label="SoloCompromiso()" type="checkbox" id="soloCompromiso" [ngModel]="soloCompromiso()" (ngModelChange)="soloCompromiso.set($event); refresh()"
-                       class="rounded bg-black/40 border-white/10 text-rose-500 focus:ring-rose-500/20 focus:ring-offset-0 w-4 h-4 cursor-pointer">
-                <label for="soloCompromiso" class="text-[9px] font-black uppercase tracking-widest text-slate-400 cursor-pointer select-none">
-                    Con Compromiso
-                </label>
+            <div class="flex flex-wrap items-center gap-4 px-4">
+                <div class="flex items-center gap-2">
+                    <input aria-label="Solo con compromiso de pago" type="checkbox" id="soloCompromiso" [ngModel]="soloCompromiso()" (ngModelChange)="soloCompromiso.set($event); refresh()"
+                           class="rounded bg-black/40 border-white/10 text-rose-500 focus:ring-rose-500/20 focus:ring-offset-0 w-4 h-4 cursor-pointer">
+                    <label for="soloCompromiso" class="text-[9px] font-black uppercase tracking-widest text-slate-400 cursor-pointer select-none">
+                        Con Compromiso
+                    </label>
+                </div>
+                <div class="flex items-center gap-2">
+                    <input aria-label="Solo con garantía registrada" type="checkbox" id="soloGarantia" [ngModel]="soloGarantia()" (ngModelChange)="soloGarantia.set($event); refresh()"
+                           class="rounded bg-black/40 border-white/10 text-indigo-500 focus:ring-indigo-500/20 focus:ring-offset-0 w-4 h-4 cursor-pointer">
+                    <label for="soloGarantia" class="text-[9px] font-black uppercase tracking-widest text-slate-400 cursor-pointer select-none">
+                        Con Garantía
+                    </label>
+                </div>
             </div>
 
             <button (click)="refresh()"
@@ -96,6 +115,60 @@
                 <lucide-icon *ngIf="isLoading()" [name]="icons.RefreshCcw"
                     class="w-4 h-4 animate-spin mx-auto"></lucide-icon>
             </button>
+        </div>
+    </div>
+
+    <!-- Segmentación de Cartera (Particulares vs Seguros) y Resumen Rápido -->
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-3 px-1 animate-fade-in">
+        <div class="xl:col-span-5 flex flex-wrap items-center gap-2 bg-white/[0.02] border border-white/5 p-1.5 rounded-2xl">
+            <button type="button" (click)="setCartera('TODOS')"
+                [ngClass]="filterCartera() === 'TODOS' ? 'bg-rose-500 text-white shadow-lg shadow-rose-500/20' : 'text-slate-400 hover:text-white hover:bg-white/5'"
+                class="flex-1 px-3 py-2 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all">
+                Todas ({{ resumenCartera().totalCount }})
+            </button>
+            <button type="button" (click)="setCartera('PARTICULAR')"
+                [ngClass]="filterCartera() === 'PARTICULAR' ? 'bg-amber-500 text-white shadow-lg shadow-amber-500/20' : 'text-slate-400 hover:text-white hover:bg-white/5'"
+                class="flex-1 px-3 py-2 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all">
+                Particulares
+            </button>
+            <button type="button" (click)="setCartera('SEGURO')"
+                [ngClass]="filterCartera() === 'SEGURO' ? 'bg-indigo-500 text-white shadow-lg shadow-indigo-500/20' : 'text-slate-400 hover:text-white hover:bg-white/5'"
+                class="flex-1 px-3 py-2 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all">
+                Seguros / Convenios
+            </button>
+            @if (filterCartera() !== 'PARTICULAR' && segurosDisponibles().length > 0) {
+                <select aria-label="Filtrar por aseguradora"
+                    [ngModel]="filterSeguro()" (ngModelChange)="filterSeguro.set($event)"
+                    class="px-3 py-2 rounded-xl bg-black/40 border border-white/10 text-[9px] font-black uppercase tracking-wider text-indigo-300 outline-none cursor-pointer">
+                    <option value="Todos">Todas las Aseguradoras</option>
+                    @for (seg of segurosDisponibles(); track seg) {
+                        <option [value]="seg">{{ seg }}</option>
+                    }
+                </select>
+            }
+        </div>
+
+        <div class="xl:col-span-7 grid grid-cols-2 sm:grid-cols-5 gap-2">
+            <div class="px-3 py-2 rounded-2xl bg-white/[0.02] border border-white/5 flex flex-col justify-center">
+                <span class="text-[7px] font-black text-slate-500 uppercase tracking-widest">Facturado</span>
+                <span class="text-xs font-black text-white/90 font-mono">$ {{ resumenCartera().totalFacturado | number:'1.2-2' }}</span>
+            </div>
+            <div class="px-3 py-2 rounded-2xl bg-white/[0.02] border border-white/5 flex flex-col justify-center">
+                <span class="text-[7px] font-black text-slate-500 uppercase tracking-widest">Abonado</span>
+                <span class="text-xs font-black text-emerald-400 font-mono">$ {{ resumenCartera().totalAbonado | number:'1.2-2' }}</span>
+            </div>
+            <div class="px-3 py-2 rounded-2xl bg-white/[0.02] border border-white/5 flex flex-col justify-center">
+                <span class="text-[7px] font-black text-slate-500 uppercase tracking-widest">Particulares ({{ resumenCartera().particularesCount }})</span>
+                <span class="text-xs font-black text-amber-400 font-mono">$ {{ resumenCartera().particularesSaldo | number:'1.2-2' }}</span>
+            </div>
+            <div class="px-3 py-2 rounded-2xl bg-white/[0.02] border border-white/5 flex flex-col justify-center">
+                <span class="text-[7px] font-black text-slate-500 uppercase tracking-widest">Seguros ({{ resumenCartera().segurosCount }})</span>
+                <span class="text-xs font-black text-indigo-400 font-mono">$ {{ resumenCartera().segurosSaldo | number:'1.2-2' }}</span>
+            </div>
+            <div class="px-3 py-2 rounded-2xl bg-white/[0.02] border border-white/5 flex flex-col justify-center col-span-2 sm:col-span-1">
+                <span class="text-[7px] font-black text-slate-500 uppercase tracking-widest">Con Garantía</span>
+                <span class="text-xs font-black text-emerald-300 font-mono">{{ resumenCartera().garantiasCount }} cuentas</span>
+            </div>
         </div>
     </div>
 
@@ -224,6 +297,10 @@
                                     <span *ngIf="ar.estado === 'Parcial'"
                                         class="inline-flex w-fit px-2 py-0.5 rounded-md bg-amber-500/10 border border-amber-500/20 text-[8px] font-black text-amber-400 uppercase tracking-widest">
                                         Abono Parcial
+                                    </span>
+                                    <span *ngIf="ar.garantiaGenerada || (ar.garantiasItems?.length ?? 0) > 0"
+                                        class="inline-flex w-fit px-2 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/20 text-[8px] font-black text-emerald-400 uppercase tracking-widest">
+                                        Con Garantía ($ {{ (ar.montoTotalGarantias || 0) | number:'1.2-2' }})
                                     </span>
                                 </div>
                             </td>
@@ -719,6 +796,16 @@
             
             <!-- Cuerpo Scrollable con los Campos del Formulario -->
             <div class="flex-1 overflow-y-auto p-4 sm:p-6 custom-scrollbar space-y-4 min-h-0">
+                <div *ngIf="insuranceModalError()" role="alert"
+                    class="flex items-center justify-between px-4 py-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs font-bold">
+                    <div class="flex items-center gap-2">
+                        <lucide-icon [name]="icons.AlertCircle" class="w-4 h-4 shrink-0"></lucide-icon>
+                        <span>{{ insuranceModalError() }}</span>
+                    </div>
+                    <button type="button" (click)="insuranceModalError.set(null)" aria-label="Cerrar alerta de garantía" class="p-1 hover:bg-rose-500/20 rounded-lg">
+                        <lucide-icon [name]="icons.X" class="w-3.5 h-3.5"></lucide-icon>
+                    </button>
+                </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                     <div class="space-y-1.5">
                         <span class="text-[8px] sm:text-[9px] font-black text-slate-500 uppercase tracking-widest ml-1">Nombre del Responsable / Garante</span>

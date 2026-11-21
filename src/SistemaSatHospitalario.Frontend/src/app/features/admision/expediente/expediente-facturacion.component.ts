@@ -1,4 +1,4 @@
-import { Component, inject, signal, OnInit } from '@angular/core';
+import { Component, ChangeDetectionStrategy, inject, signal, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Observable } from 'rxjs';
@@ -15,19 +15,23 @@ import {
   DollarSign,
   User,
   ShieldCheck,
-  Calendar
+  Calendar,
+  FileSpreadsheet,
+  AlertCircle
 } from 'lucide-angular';
 import { ExpedienteService, ExpedienteFacturacionRow } from '../../../core/services/expediente.service';
 import { FacturacionService } from '../../../core/services/facturacion.service';
 import { TIPO_INGRESO } from '../../../core/constants/tipo-ingreso.constants';
-import { openBlobInNewTab } from '../../../core/utils/file-download.util';
+import { openBlobInNewTab, triggerFileDownload } from '../../../core/utils/file-download.util';
 import { formatTelefonoVenezolano } from '../../../core/utils/compromiso-pdf.util';
+import { extractErrorMessage } from '../../../core/utils/error-handler.util';
 
 @Component({
   selector: 'app-expediente-facturacion',
   standalone: true,
   imports: [CommonModule, FormsModule, LucideAngularModule],
-  templateUrl: './expediente-facturacion.component.html'
+  templateUrl: './expediente-facturacion.component.html',
+  changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class ExpedienteFacturacionComponent implements OnInit {
   readonly icons = {
@@ -41,7 +45,9 @@ export class ExpedienteFacturacionComponent implements OnInit {
     DollarSign,
     User,
     ShieldCheck,
-    Calendar
+    Calendar,
+    FileSpreadsheet,
+    AlertCircle
   };
 
   private readonly expedienteService = inject(ExpedienteService);
@@ -56,20 +62,43 @@ export class ExpedienteFacturacionComponent implements OnInit {
   public soloCompromiso = signal<boolean>(false);
   public isLoading = signal<boolean>(false);
   public isGeneratingPdf = signal<boolean>(false);
+  public isExportingExcel = signal<boolean>(false);
+  public errorMessage = signal<string | null>(null);
 
   ngOnInit() {
     this.refresh();
   }
 
   refresh() {
+    this.errorMessage.set(null);
     this.isLoading.set(true);
     this.expedienteService.getBillingReport(this.startDate(), this.endDate(), this.searchTerm(), this.filterType(), this.soloCompromiso()).subscribe({
       next: (res) => {
         this.records.set(res);
         this.isLoading.set(false);
       },
-      error: () => {
+      error: (err) => {
+        this.errorMessage.set(extractErrorMessage(err, 'Error al cargar el expediente de facturación.'));
         this.isLoading.set(false);
+      }
+    });
+  }
+
+  exportarVentasExcel() {
+    this.errorMessage.set(null);
+    this.isExportingExcel.set(true);
+    this.expedienteService.exportVentasExcel(
+      this.startDate() || undefined,
+      this.endDate() || undefined,
+      this.filterType()
+    ).subscribe({
+      next: (blob) => {
+        triggerFileDownload(blob, `Reporte_Ventas_${this.filterType() || 'todo'}_${new Date().toLocaleDateString('sv-SE')}.xlsx`);
+        this.isExportingExcel.set(false);
+      },
+      error: (err) => {
+        this.errorMessage.set(extractErrorMessage(err, 'Error al exportar el reporte de ventas en Excel.'));
+        this.isExportingExcel.set(false);
       }
     });
   }
@@ -87,13 +116,17 @@ export class ExpedienteFacturacionComponent implements OnInit {
   }
 
   private buildBaseDto(row: ExpedienteFacturacionRow) {
+    const tieneResponsable = !!row.responsableNombre?.trim();
     return {
       cuentaPorCobrarId: row.cuentaPorCobrarId,
-      nombreResponsable: row.pacienteNombre,
-      relacionResponsable: 'Titular',
-      cedulaResponsable: row.pacienteCedula,
-      direccionResponsable: 'No especificada',
-      telefonoResponsable: formatTelefonoVenezolano(undefined, row.pacienteTelefono),
+      nombreResponsable: tieneResponsable ? row.responsableNombre!.trim() : row.pacienteNombre,
+      relacionResponsable: tieneResponsable ? (row.responsableParentesco?.trim() || 'Familiar') : 'Titular',
+      cedulaResponsable: tieneResponsable ? (row.responsableCedula?.trim() || 'S/C') : row.pacienteCedula,
+      direccionResponsable: tieneResponsable ? (row.responsableDireccion?.trim() || 'No especificada') : 'No especificada',
+      telefonoResponsable: formatTelefonoVenezolano(
+        undefined,
+        tieneResponsable ? (row.responsableTelefono || row.pacienteTelefono) : row.pacienteTelefono
+      ),
       conceptos: row.estudio,
       nombrePaciente: row.pacienteNombre,
       edadPaciente: this.calcularEdad(row.fechaNacimiento),
@@ -113,20 +146,21 @@ export class ExpedienteFacturacionComponent implements OnInit {
   }
 
   private handlePdfResponse(pdf$: Observable<Blob>, errorMsg: string) {
+    this.errorMessage.set(null);
     pdf$.subscribe({
       next: (blob) => {
         openBlobInNewTab(blob);
         this.isGeneratingPdf.set(false);
       },
       error: (err) => {
-        console.error(err);
-        alert(errorMsg);
+        this.errorMessage.set(extractErrorMessage(err, errorMsg));
         this.isGeneratingPdf.set(false);
       }
     });
   }
 
   private withGarantias(cuentaPorCobrarId: string, action: (filteredItems: any[], totalItemsVal: number, descItemsVal: string) => void) {
+    this.errorMessage.set(null);
     this.facturacionService.getGarantiasItems(cuentaPorCobrarId).subscribe({
       next: (items: any[]) => {
         const filteredItems = (items || []).filter((i: any) => i.descripcion && i.descripcion.trim() !== '');
@@ -135,9 +169,8 @@ export class ExpedienteFacturacionComponent implements OnInit {
         action(filteredItems, totalItemsVal, descItemsVal);
       },
       error: (err) => {
-        console.error(err);
         this.isGeneratingPdf.set(false);
-        alert('Error al cargar ítems de garantía');
+        this.errorMessage.set(extractErrorMessage(err, 'Error al cargar ítems de garantía'));
       }
     });
   }

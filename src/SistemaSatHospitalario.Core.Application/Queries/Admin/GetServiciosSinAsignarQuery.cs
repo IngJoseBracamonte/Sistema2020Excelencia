@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using SistemaSatHospitalario.Core.Application.Common.Interfaces;
+using SistemaSatHospitalario.Core.Domain.Constants;
 
 namespace SistemaSatHospitalario.Core.Application.Queries.Admin
 {
@@ -33,15 +34,22 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admin
     {
         private readonly IApplicationDbContext _context;
 
-        public GetServiciosSinAsignarQueryHandler(IApplicationDbContext context) { _context = context; }
+        public GetServiciosSinAsignarQueryHandler(IApplicationDbContext context)
+        {
+            _context = context;
+        }
 
         public async Task<List<ServicioSinAsignarDto>> Handle(GetServiciosSinAsignarQuery request, CancellationToken cancellationToken)
         {
-            var excluirLista = new List<string> { "Laboratorio", "LAB", "INSUMO", "Insumo", "Consulta", "CONSULTA" };
             var query = _context.DetallesServicioCuenta
-                .Include(d => d.CuentaServicio.Paciente)
-                .Where(d => !excluirLista.Contains(d.TipoServicioNav.Nombre) && d.Honorario > 0)
-                .AsQueryable();
+                .AsNoTracking()
+                .Where(d => d.CuentaServicio.EstadoId != EstadoCuentaConstants.AnuladaId
+                         && d.TipoServicioId != TipoServicioConstants.Laboratorio
+                         && d.TipoServicioId != TipoServicioConstants.Insumo
+                         && ((d.TipoServicioId != TipoServicioConstants.Medico && d.Honorario > 0)
+                             || (d.TipoServicioId == TipoServicioConstants.Medico
+                                 && _context.CitasMedicas.Any(c => c.CuentaServicioId == d.CuentaServicioId
+                                                               && c.EstadoId == EstadoCitaConstants.AtendidaId))));
 
             if (request.FechaDesde.HasValue)
             {
@@ -55,17 +63,22 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admin
                 query = query.Where(d => d.FechaCarga <= endDate);
             }
 
-            if (request.EstadoFiltro == "PENDIENTE")
+            if (string.Equals(request.EstadoFiltro, "PENDIENTE", StringComparison.OrdinalIgnoreCase))
+            {
                 query = query.Where(d => d.MedicoResponsableId == null);
-            else if (request.EstadoFiltro == "ASIGNADO")
+            }
+            else if (string.Equals(request.EstadoFiltro, "ASIGNADO", StringComparison.OrdinalIgnoreCase))
+            {
                 query = query.Where(d => d.MedicoResponsableId != null);
+            }
 
-            var data = await query.OrderByDescending(d => d.FechaCarga)
+            var data = await query
+                .OrderByDescending(d => d.FechaCarga)
                 .Select(d => new ServicioSinAsignarDto
                 {
                     DetalleId = d.Id,
                     Descripcion = d.Descripcion,
-                    TipoServicio = d.TipoServicioNav.Nombre,
+                    TipoServicio = d.TipoServicioNav != null ? d.TipoServicioNav.Nombre : "Servicio",
                     Honorario = d.Honorario,
                     PacienteNombre = d.CuentaServicio.Paciente.NombreCorto,
                     FechaCarga = d.FechaCarga,
@@ -73,16 +86,51 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admin
                 })
                 .ToListAsync(cancellationToken);
 
-            // Enrich with medico names
-            var medicoIds = data.Where(d => d.MedicoAsignadoId.HasValue).Select(d => d.MedicoAsignadoId.Value).Distinct().ToList();
-            var medicos = await _context.Medicos.Where(m => medicoIds.Contains(m.Id)).ToDictionaryAsync(m => m.Id, m => m.Nombre, cancellationToken);
+            var medicoIds = data
+                .Where(d => d.MedicoAsignadoId.HasValue)
+                .Select(d => d.MedicoAsignadoId!.Value)
+                .Distinct()
+                .ToList();
+
+            var medicos = medicoIds.Count > 0 && _context.Medicos != null
+                ? await _context.Medicos
+                    .AsNoTracking()
+                    .Where(m => medicoIds.Contains(m.Id))
+                    .ToDictionaryAsync(m => m.Id, m => new MedicoInfoResumen(m.Nombre, m.HonorarioBase), cancellationToken)
+                : new Dictionary<Guid, MedicoInfoResumen>();
+
+            var detalleIds = data.Select(d => d.DetalleId).ToList();
+            var latestActionByDetalle = detalleIds.Count > 0 && _context.LogsAsignacionHonorario != null
+                ? (await _context.LogsAsignacionHonorario
+                    .AsNoTracking()
+                    .Where(l => detalleIds.Contains(l.DetalleServicioId))
+                    .OrderByDescending(l => l.FechaAccion)
+                    .Select(l => new { l.DetalleServicioId, l.TipoAccion })
+                    .ToListAsync(cancellationToken))
+                    .GroupBy(l => l.DetalleServicioId)
+                    .ToDictionary(g => g.Key, g => g.First().TipoAccion)
+                : new Dictionary<Guid, string>();
+
             foreach (var item in data)
             {
-                if (item.MedicoAsignadoId.HasValue && medicos.ContainsKey(item.MedicoAsignadoId.Value))
-                    item.MedicoAsignadoNombre = medicos[item.MedicoAsignadoId.Value];
+                if (item.MedicoAsignadoId.HasValue && medicos.TryGetValue(item.MedicoAsignadoId.Value, out var med))
+                {
+                    item.MedicoAsignadoNombre = med.Nombre;
+                    if (item.Honorario <= 0 && med.HonorarioBase > 0)
+                    {
+                        item.Honorario = med.HonorarioBase;
+                    }
+                }
+
+                if (latestActionByDetalle.TryGetValue(item.DetalleId, out var tipoAccion))
+                {
+                    item.EsAutoAsignado = string.Equals(tipoAccion, HonorarioConstants.AccionAsignacionDefault, StringComparison.OrdinalIgnoreCase);
+                }
             }
 
             return data;
         }
+
+        private sealed record MedicoInfoResumen(string Nombre, decimal HonorarioBase);
     }
 }

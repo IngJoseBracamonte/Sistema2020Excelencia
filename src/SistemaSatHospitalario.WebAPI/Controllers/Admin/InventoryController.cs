@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using MediatR;
 using SistemaSatHospitalario.Core.Application.Commands.Admision;
 using SistemaSatHospitalario.Core.Application.Queries.Admision;
+using SistemaSatHospitalario.Core.Application.Queries.Inventario;
 using SistemaSatHospitalario.Core.Application.Common.Interfaces;
 using SistemaSatHospitalario.Core.Application.Common.Services;
 using SistemaSatHospitalario.Core.Domain.Entities.Admision;
@@ -77,6 +78,31 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
             return coincidencias.Count == 1 ? coincidencias[0] : null;
         }
 
+        private async Task<Dictionary<Guid, (Guid ServicioId, string Codigo)>> ObtenerServiciosMaestrosPorInsumoAsync(
+            List<Guid> insumoIds,
+            CancellationToken ct)
+        {
+            if (_context.ServiciosInsumoRecetas == null || insumoIds.Count == 0)
+            {
+                return new Dictionary<Guid, (Guid ServicioId, string Codigo)>();
+            }
+
+            var recetas = await _context.ServiciosInsumoRecetas
+                .AsNoTracking()
+                .Where(r => insumoIds.Contains(r.InsumoId))
+                .Select(r => new
+                {
+                    r.InsumoId,
+                    r.ServicioClinicoId,
+                    Codigo = r.ServicioClinico.Codigo
+                })
+                .ToListAsync(ct);
+
+            return recetas
+                .GroupBy(r => r.InsumoId)
+                .ToDictionary(g => g.Key, g => (g.First().ServicioClinicoId, g.First().Codigo ?? string.Empty));
+        }
+
         [HttpGet("stock/by-code/{codigo}")]
         public async Task<IActionResult> GetStockByCodigo(string codigo, CancellationToken ct)
         {
@@ -104,7 +130,12 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
         }
 
         [HttpGet("insumos")]
-        public async Task<IActionResult> GetInsumos([FromQuery] bool? excludeHidden, [FromQuery] string? search, [FromQuery] Guid? sedeId, CancellationToken ct)
+        public async Task<IActionResult> GetInsumos(
+            [FromQuery] bool? excludeHidden,
+            [FromQuery] string? search,
+            [FromQuery] Guid? sedeId,
+            [FromQuery] Guid? categoriaInsumoId = null,
+            CancellationToken ct = default)
         {
             var targetSedeId = sedeId ?? SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.SedeId_Principal;
 
@@ -118,17 +149,32 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
                 query = query.Where(i => !i.IsDeleted && !i.OcultoEnTraslados);
             }
 
+            if (categoriaInsumoId.HasValue)
+            {
+                query = query.Where(i => i.CategoriaInsumoId == categoriaInsumoId.Value);
+            }
+
             if (!string.IsNullOrEmpty(search))
             {
                 var searchLower = search.ToLower();
+                var insumoIdsPorServicio = _context.ServiciosInsumoRecetas != null
+                    ? await _context.ServiciosInsumoRecetas
+                        .AsNoTracking()
+                        .Where(r => r.ServicioClinico.Codigo.ToLower().Contains(searchLower))
+                        .Select(r => r.InsumoId)
+                        .Distinct()
+                        .ToListAsync(ct)
+                    : new List<Guid>();
+
                 query = query.Where(i => 
                     i.Nombre.ToLower().Contains(searchLower) || 
                     i.Codigo.ToLower().Contains(searchLower) ||
+                    insumoIdsPorServicio.Contains(i.Id) ||
                     i.PrincipiosActivos.Any(pa => pa.PrincipioActivo.Nombre.ToLower().Contains(searchLower))
                 );
             }
 
-            var insumos = await query
+            var insumosBase = await query
                 .OrderBy(i => i.Nombre)
                 .Select(i => new
                 {
@@ -152,6 +198,31 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
                     })
                 })
                 .ToListAsync(ct);
+
+            var serviciosMap = await ObtenerServiciosMaestrosPorInsumoAsync(insumosBase.Select(i => i.Id).ToList(), ct);
+
+            var insumos = insumosBase.Select(i =>
+            {
+                var hasServicio = serviciosMap.TryGetValue(i.Id, out var srv);
+                return new
+                {
+                    i.Id,
+                    i.Codigo,
+                    i.Nombre,
+                    i.StockActual,
+                    i.UnidadMedidaBase,
+                    i.CostoUnitarioBaseUSD,
+                    i.PermiteFraccionamiento,
+                    i.Categoria,
+                    i.CategoriaInsumoId,
+                    i.IsDeleted,
+                    i.FechaInactivacion,
+                    i.OcultoEnTraslados,
+                    i.PrincipiosActivos,
+                    ServicioClinicoId = hasServicio ? (Guid?)srv.ServicioId : null,
+                    ServicioClinicoCodigo = hasServicio ? srv.Codigo : null
+                };
+            });
 
             return Ok(insumos);
         }
@@ -203,7 +274,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
         {
             await ReconciliarDespachosPendientesDeEntradaAsync(sedeId, ct);
 
-            var stocks = await _context.StocksSedes
+            var stocksBase = await _context.StocksSedes
                 .Where(s => s.SedeId == sedeId && !s.Insumo.IsDeleted)
                 .Select(s => new
                 {
@@ -213,10 +284,33 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
                     UnidadMedidaBase = s.Insumo.UnidadMedidaNav.Nombre.ToString(),
                     s.StockActual,
                     s.StockMinimo,
-                    s.StockMaximo
+                    s.StockMaximo,
+                    s.Insumo.CategoriaInsumoId,
+                    Categoria = s.Insumo.CategoriaInsumo != null ? s.Insumo.CategoriaInsumo.Nombre : string.Empty
                 })
                 .OrderBy(s => s.InsumoNombre)
                 .ToListAsync(ct);
+
+            var serviciosMap = await ObtenerServiciosMaestrosPorInsumoAsync(stocksBase.Select(s => s.InsumoId).ToList(), ct);
+            var stocks = stocksBase.Select(s =>
+            {
+                var hasSrv = serviciosMap.TryGetValue(s.InsumoId, out var srv);
+                return new
+                {
+                    s.InsumoId,
+                    s.InsumoCodigo,
+                    s.InsumoNombre,
+                    s.UnidadMedidaBase,
+                    s.StockActual,
+                    s.StockMinimo,
+                    s.StockMaximo,
+                    s.CategoriaInsumoId,
+                    s.Categoria,
+                    ServicioClinicoId = hasSrv ? (Guid?)srv.ServicioId : null,
+                    ServicioClinicoCodigo = hasSrv ? srv.Codigo : null
+                };
+            });
+
             return Ok(stocks);
         }
 
@@ -225,7 +319,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
         {
             await ReconciliarDespachosPendientesDeEntradaAsync(sedeId, ct);
 
-            var stocks = await _context.StocksSedes
+            var stocksBase = await _context.StocksSedes
                 .Where(s => s.SedeId == sedeId && !s.Insumo.IsDeleted)
                 .Select(s => new
                 {
@@ -235,10 +329,32 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
                     UnidadMedidaBase = s.Insumo.UnidadMedidaNav.Nombre.ToString(),
                     StockActual = s.StockActual,
                     StockMinimo = s.StockMinimo,
-                    StockMaximo = s.StockMaximo
+                    StockMaximo = s.StockMaximo,
+                    s.Insumo.CategoriaInsumoId,
+                    Categoria = s.Insumo.CategoriaInsumo != null ? s.Insumo.CategoriaInsumo.Nombre : string.Empty
                 })
                 .OrderBy(s => s.Nombre)
                 .ToListAsync(ct);
+
+            var serviciosMap = await ObtenerServiciosMaestrosPorInsumoAsync(stocksBase.Select(s => s.InsumoId).ToList(), ct);
+            var stocks = stocksBase.Select(s =>
+            {
+                var hasSrv = serviciosMap.TryGetValue(s.InsumoId, out var srv);
+                return new
+                {
+                    s.InsumoId,
+                    s.Codigo,
+                    s.Nombre,
+                    s.UnidadMedidaBase,
+                    s.StockActual,
+                    s.StockMinimo,
+                    s.StockMaximo,
+                    s.CategoriaInsumoId,
+                    s.Categoria,
+                    ServicioClinicoId = hasSrv ? (Guid?)srv.ServicioId : null,
+                    ServicioClinicoCodigo = hasSrv ? srv.Codigo : null
+                };
+            });
 
             return Ok(stocks);
         }
@@ -346,7 +462,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
         [HttpGet("stock-consolidado")]
         public async Task<IActionResult> GetStockConsolidado(CancellationToken ct)
         {
-            var insumos = await _context.Insumos
+            var insumosBase = await _context.Insumos
                 .Where(i => !i.IsDeleted)
                 .Select(i => new
                 {
@@ -356,10 +472,32 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
                     UnidadMedidaBase = i.UnidadMedidaNav.Nombre.ToString(),
                     StockActual = i.StocksPorSede.Any() ? i.StocksPorSede.Sum(s => s.StockActual) : i.StockActual,
                     StockMinimo = 5,
-                    SedeNombre = "Consolidado Global"
+                    SedeNombre = "Consolidado Global",
+                    i.CategoriaInsumoId,
+                    Categoria = i.CategoriaInsumo != null ? i.CategoriaInsumo.Nombre : string.Empty
                 })
                 .OrderBy(i => i.Nombre)
                 .ToListAsync(ct);
+
+            var serviciosMap = await ObtenerServiciosMaestrosPorInsumoAsync(insumosBase.Select(i => i.InsumoId).ToList(), ct);
+            var insumos = insumosBase.Select(i =>
+            {
+                var hasSrv = serviciosMap.TryGetValue(i.InsumoId, out var srv);
+                return new
+                {
+                    i.InsumoId,
+                    i.Codigo,
+                    i.Nombre,
+                    i.UnidadMedidaBase,
+                    i.StockActual,
+                    i.StockMinimo,
+                    i.SedeNombre,
+                    i.CategoriaInsumoId,
+                    i.Categoria,
+                    ServicioClinicoId = hasSrv ? (Guid?)srv.ServicioId : null,
+                    ServicioClinicoCodigo = hasSrv ? srv.Codigo : null
+                };
+            });
 
             return Ok(insumos);
         }
@@ -441,26 +579,60 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
                 _context.MovimientosInsumo.Add(mov);
             }
 
-            // --- AUTO-CREACIÓN EN MAESTRO DE SERVICIOS (DESACTIVADO, PRECIO 0, CÓDIGO ALEATORIO) ---
-            string prefix = (dto.Categoria ?? "").ToUpperInvariant().Contains(TipoServicioConstants.CategoriaMedicamento.ToUpperInvariant()) ? "MED-AUT-" : "INS-AUT-";
-            string randomCode;
-            do
+            // --- VINCULACIÓN O AUTO-CREACIÓN EN MAESTRO DE SERVICIOS CON CÓDIGO NORMALIZADO ---
+            var codigoNormalizado = dto.Codigo.Trim().ToUpperInvariant();
+            var servicioExistente = await _context.ServiciosClinicos
+                .FirstOrDefaultAsync(s => s.Codigo.ToUpper() == codigoNormalizado, ct);
+
+            ServicioClinico servicioClinico;
+            if (servicioExistente != null)
             {
-                 randomCode = $"{prefix}{RandomNumberGenerator.GetInt32(1000, 10000)}";
-            } while (await _context.ServiciosClinicos.AnyAsync(s => s.Codigo == randomCode, ct));
+                bool yaTieneReceta = await _context.ServiciosInsumoRecetas
+                    .AnyAsync(r => r.ServicioClinicoId == servicioExistente.Id, ct);
 
-            var servicioClinico = new ServicioClinico(
-                randomCode,
-                dto.Nombre,
-                0m, // Sin precio base USD (0), requiere asignación de Admin
-                TipoServicioConstants.TipoInsumoMedicamento
-            );
-            servicioClinico.Activo = false; // Desactivado por defecto
-            servicioClinico.UnidadMedida = dto.UnidadMedidaBase.ToString();
-            servicioClinico.PermiteFraccionamiento = dto.PermiteFraccionamiento;
-            servicioClinico.RequiereInventario = true;
+                if (!yaTieneReceta)
+                {
+                    servicioClinico = servicioExistente;
+                    servicioClinico.RequiereInventario = true;
+                }
+                else
+                {
+                    string prefix = (dto.Categoria ?? "").ToUpperInvariant().Contains(TipoServicioConstants.CategoriaMedicamento.ToUpperInvariant()) ? "MED-AUT-" : "INS-AUT-";
+                    string randomCode;
+                    do
+                    {
+                        randomCode = $"{prefix}{RandomNumberGenerator.GetInt32(1000, 10000)}";
+                    } while (await _context.ServiciosClinicos.AnyAsync(s => s.Codigo == randomCode, ct));
 
-            _context.ServiciosClinicos.Add(servicioClinico);
+                    servicioClinico = new ServicioClinico(
+                        randomCode,
+                        dto.Nombre,
+                        0m,
+                        TipoServicioConstants.TipoInsumoMedicamento)
+                    {
+                        Activo = false,
+                        UnidadMedida = dto.UnidadMedidaBase.ToString(),
+                        PermiteFraccionamiento = dto.PermiteFraccionamiento,
+                        RequiereInventario = true
+                    };
+                    _context.ServiciosClinicos.Add(servicioClinico);
+                }
+            }
+            else
+            {
+                servicioClinico = new ServicioClinico(
+                    codigoNormalizado,
+                    dto.Nombre,
+                    0m,
+                    TipoServicioConstants.TipoInsumoMedicamento)
+                {
+                    Activo = false,
+                    UnidadMedida = dto.UnidadMedidaBase.ToString(),
+                    PermiteFraccionamiento = dto.PermiteFraccionamiento,
+                    RequiereInventario = true
+                };
+                _context.ServiciosClinicos.Add(servicioClinico);
+            }
 
             // Vinculación de Receta (BOM) con la cantidad de 1 unidad del insumo
             var receta = new ServicioInsumoReceta(
@@ -1345,6 +1517,33 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
             await _inventoryService.RecordMovementAsync(movementParams, ct);
 
             return Ok(new { Success = true, Message = "Movimiento registrado exitosamente." });
+        }
+
+        [HttpGet("reporte/exportar")]
+        public async Task<IActionResult> ExportarReporteInventario(
+            [FromQuery] Guid? sedeId = null,
+            [FromQuery] Guid? categoriaInsumoId = null,
+            [FromQuery] bool soloConExistencia = false,
+            [FromQuery] string? search = null,
+            [FromQuery] string formato = "excel",
+            CancellationToken ct = default)
+        {
+            var bytes = await _mediator.Send(new ExportInventoryReportQuery
+            {
+                SedeId = sedeId,
+                CategoriaInsumoId = categoriaInsumoId,
+                SoloConExistencia = soloConExistencia,
+                Search = search,
+                Formato = formato
+            }, ct);
+
+            var fecha = DateTime.Now.ToString("yyyyMMdd_HHmm");
+            if (string.Equals(formato, "pdf", StringComparison.OrdinalIgnoreCase))
+            {
+                return File(bytes, "application/pdf", $"Reporte_Inventario_{fecha}.pdf");
+            }
+
+            return File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", $"Reporte_Inventario_{fecha}.xlsx");
         }
     }
 

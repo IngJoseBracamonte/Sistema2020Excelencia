@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 
@@ -22,6 +22,18 @@ export interface DoctorHonorariaDto {
   activo: boolean;
 }
 
+export interface HonorarioServicioDetalleDto {
+  detalleId: string;
+  fecha: string;
+  pacienteNombre: string;
+  pacienteCedula: string;
+  descripcion: string;
+  categoria: string;
+  precioServicio: number;
+  cantidad: number;
+  montoHonorario: number;
+}
+
 export interface DoctorHonorariumSummaryDto {
   medicoId: string;
   medicoNombre: string;
@@ -29,6 +41,7 @@ export interface DoctorHonorariumSummaryDto {
   cantidadServicios: number;
   totalHonorarios: number;
   desglose: HonorarioDesgloseCategoriaDto[];
+  detalles?: HonorarioServicioDetalleDto[];
 }
 
 export interface HonorarioDesgloseCategoriaDto {
@@ -43,6 +56,7 @@ export interface HonorarioDesgloseCategoriaDto {
 export class MedicoService {
   private readonly http = inject(HttpClient);
   private readonly apiUrl = `${environment.apiUrl}/api/Medicos`;
+  private readonly reportsUrl = `${environment.apiUrl}/api/Reports`;
 
   getAll(): Observable<Medico[]> {
     return this.http.get<Medico[]>(this.apiUrl);
@@ -64,12 +78,38 @@ export class MedicoService {
     return this.http.get<DoctorHonorariaDto[]>(`${this.apiUrl}/reporte/honorarios`);
   }
 
-  getHonorariumSummary(startDate: string, endDate: string): Observable<DoctorHonorariumSummaryDto[]> {
-    return this.http.get<DoctorHonorariumSummaryDto[]>(`${this.apiUrl}/reporte/calculo-honorarios?startDate=${startDate}&endDate=${endDate}`);
+  getHonorariumSummary(startDate: string, endDate: string, medicoId?: string | null): Observable<DoctorHonorariumSummaryDto[]> {
+    let params = new HttpParams()
+      .set('startDate', startDate)
+      .set('endDate', endDate);
+    if (medicoId) {
+      params = params.set('medicoId', medicoId);
+    }
+    return this.http.get<DoctorHonorariumSummaryDto[]>(`${this.apiUrl}/reporte/calculo-honorarios`, { params });
   }
 
-  descargarReporteHonorariosPdf(startDate: string, endDate: string): Observable<Blob> {
-    return this.http.get(`${this.apiUrl}/reporte/calculo-honorarios/pdf?startDate=${startDate}&endDate=${endDate}`, {
+  descargarReporteHonorariosPdf(startDate: string, endDate: string, medicoId?: string | null): Observable<Blob> {
+    let params = new HttpParams()
+      .set('startDate', startDate)
+      .set('endDate', endDate);
+    if (medicoId) {
+      params = params.set('medicoId', medicoId);
+    }
+    return this.http.get(`${this.apiUrl}/reporte/calculo-honorarios/pdf`, {
+      params,
+      responseType: 'blob'
+    });
+  }
+
+  descargarReporteHonorariosExcel(startDate: string, endDate: string, medicoId?: string | null): Observable<Blob> {
+    let params = new HttpParams()
+      .set('startDate', startDate)
+      .set('endDate', endDate);
+    if (medicoId) {
+      params = params.set('medicoId', medicoId);
+    }
+    return this.http.get(`${this.reportsUrl}/honorariums`, {
+      params,
       responseType: 'blob'
     });
   }

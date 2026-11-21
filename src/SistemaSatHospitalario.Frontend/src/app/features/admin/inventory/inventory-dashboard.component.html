@@ -71,9 +71,9 @@
         <!-- Card 3: Out of Stock Alerts -->
         <div class="glass-card p-6 flex items-center justify-between border border-glass-border relative overflow-hidden">
             <div class="space-y-1">
-                <p class="text-[10px] font-black text-muted uppercase tracking-widest">Stock Negativo / Alertas</p>
-                <h3 class="text-3xl font-black tracking-tight" [class.text-rose-500]="insumos().length > 0" [class.text-muted]="insumos().length === 0">
-                    {{ insumos().length }}
+                <p class="text-[10px] font-black text-muted uppercase tracking-widest">Stock Bajo / Alertas</p>
+                <h3 class="text-3xl font-black tracking-tight" [class.text-rose-500]="alertasStockCount() > 0" [class.text-emerald-400]="alertasStockCount() === 0">
+                    {{ alertasStockCount() }}
                 </h3>
             </div>
             <div class="w-12 h-12 bg-rose-500/10 rounded-2xl border border-rose-500/20 flex items-center justify-center">
@@ -110,16 +110,25 @@
 
     <!-- TAB 1: Stock Dashboard -->
     <div *ngIf="activeTab() === 'stock'" class="space-y-4">
-        <!-- Search bar & Filter chip -->
+        <!-- Search bar, Division Filter & Export Buttons -->
         <div class="flex flex-wrap items-center gap-3">
-            <div class="relative flex-1 min-w-[280px] max-w-md">
+            <div class="relative flex-1 min-w-[260px] max-w-md">
                 <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-muted">
                     <lucide-icon [name]="icons.Search" class="w-4 h-4"></lucide-icon>
                 </span>
-                <input aria-label="Buscar por código o nombre del insumo" type="text" [ngModel]="searchQuery()" (ngModelChange)="searchQuery.set($event)"
-                    placeholder="Buscar por código o nombre del insumo..."
+                <input aria-label="Buscar por código, código maestro o nombre del insumo" type="text" [ngModel]="searchQuery()" (ngModelChange)="searchQuery.set($event)"
+                    placeholder="Buscar por código, cód. maestro o nombre..."
                     class="w-full pl-10 pr-4 py-2.5 bg-surface-card border border-glass-border rounded-xl text-xs font-bold placeholder-muted focus:outline-none focus:border-primary/50 text-main transition-all">
             </div>
+
+            <select aria-label="Filtrar por división o categoría"
+                [ngModel]="selectedCategoriaId()" (ngModelChange)="selectedCategoriaId.set($event)"
+                class="bg-surface-card border border-glass-border rounded-xl px-3.5 py-2.5 text-xs font-bold text-main outline-none cursor-pointer">
+                <option value="TODAS">Todas las Divisiones</option>
+                @for (cat of categorias(); track cat.id) {
+                    <option [value]="cat.id">{{ cat.nombre }}</option>
+                }
+            </select>
 
             <button type="button"
                 (click)="soloConExistencia.set(!soloConExistencia())"
@@ -127,6 +136,30 @@
                 class="px-3.5 py-2.5 rounded-xl border text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-2 hover:bg-white/5 active:scale-95">
                 <span class="w-2 h-2 rounded-full" [class.bg-emerald-400]="soloConExistencia()" [class.bg-muted]="!soloConExistencia()"></span>
                 <span>{{ soloConExistencia() ? 'Solo con Existencia' : 'Todos los Insumos' }}</span>
+            </button>
+
+            <div class="flex items-center gap-2 ml-auto">
+                <button type="button" (click)="exportarReporte('excel')" [disabled]="isExporting()"
+                    class="px-3.5 py-2.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-400 text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 disabled:opacity-50">
+                    <lucide-icon [name]="isExporting() ? icons.RefreshCcw : icons.FileSpreadsheet" [class.animate-spin]="isExporting()" class="w-4 h-4"></lucide-icon>
+                    <span>Excel</span>
+                </button>
+                <button type="button" (click)="exportarReporte('pdf')" [disabled]="isExporting()"
+                    class="px-3.5 py-2.5 rounded-xl bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/30 text-indigo-400 text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 disabled:opacity-50">
+                    <lucide-icon [name]="icons.Printer" class="w-4 h-4"></lucide-icon>
+                    <span>PDF</span>
+                </button>
+            </div>
+        </div>
+
+        <div *ngIf="exportError()" role="alert"
+            class="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs font-bold flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <lucide-icon [name]="icons.AlertCircle" class="w-4 h-4"></lucide-icon>
+                <span>{{ exportError() }}</span>
+            </div>
+            <button type="button" (click)="exportError.set(null)" aria-label="Cerrar error" class="p-1 hover:bg-rose-500/20 rounded-lg">
+                <lucide-icon [name]="icons.X" class="w-4 h-4"></lucide-icon>
             </button>
         </div>
 
@@ -147,7 +180,12 @@
                     </thead>
                     <tbody class="divide-y divide-glass-border text-xs font-bold">
                         <tr *ngFor="let item of filteredInsumos()" class="hover:bg-white/5 transition-all">
-                            <td class="p-4 font-mono text-primary-glow">{{ item.codigo }}</td>
+                            <td class="p-4 font-mono text-primary-glow">
+                                <div>{{ item.codigo }}</div>
+                                <span *ngIf="item.servicioClinicoCodigo" class="inline-block mt-1 px-1.5 py-0.5 rounded bg-indigo-500/10 text-indigo-300 border border-indigo-500/20 text-[9px]">
+                                    Cód. Maestro: {{ item.servicioClinicoCodigo }}
+                                </span>
+                            </td>
                             <td class="p-4 text-main">{{ item.nombre }}</td>
                             <td class="p-4 text-center">
                                 <span class="px-2 py-0.5 bg-surface-card border border-glass-border rounded-md text-[10px] font-black text-muted tracking-wider uppercase">

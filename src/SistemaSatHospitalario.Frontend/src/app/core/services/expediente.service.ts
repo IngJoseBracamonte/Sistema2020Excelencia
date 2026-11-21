@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
 import { Observable } from 'rxjs';
 
@@ -24,6 +24,11 @@ export interface ExpedienteFacturacionRow {
   compromisoGenerado?: boolean;
   garantiaGenerada?: boolean;
   fechaNacimiento?: string;
+  responsableNombre?: string;
+  responsableCedula?: string;
+  responsableParentesco?: string;
+  responsableTelefono?: string;
+  responsableDireccion?: string;
 }
 
 export interface ControlCitaRow {
@@ -52,6 +57,7 @@ export interface ControlCitaRow {
 export class ExpedienteService {
   private readonly http = inject(HttpClient);
   private readonly apiUrl = `${environment.apiUrl}/api/Expediente`;
+  private readonly reportsUrl = `${environment.apiUrl}/api/Reports`;
 
   getBillingReport(startDate?: string, endDate?: string, searchTerm?: string, filterType?: string, soloCompromiso?: boolean): Observable<ExpedienteFacturacionRow[]> {
     let url = `${this.apiUrl}/billing?`;
@@ -76,5 +82,21 @@ export class ExpedienteService {
 
   cancelCita(id: string): Observable<any> {
     return this.http.post(`${this.apiUrl}/citas/${id}/cancelar`, {});
+  }
+
+  exportControlCitasExcel(date?: string, auditMode = false): Observable<Blob> {
+    let params = new HttpParams();
+    if (date) params = params.set('date', date);
+    if (auditMode) params = params.set('auditMode', 'true');
+    return this.http.get(`${this.reportsUrl}/appointments`, { params, responseType: 'blob' });
+  }
+
+  exportVentasExcel(startDate?: string, endDate?: string, filterType?: string, auditMode = false): Observable<Blob> {
+    let params = new HttpParams();
+    if (startDate) params = params.set('startDate', startDate);
+    if (endDate) params = params.set('endDate', endDate);
+    if (filterType && filterType !== 'Todas') params = params.set('filterType', filterType);
+    if (auditMode) params = params.set('auditMode', 'true');
+    return this.http.get(`${this.reportsUrl}/billing-audit`, { params, responseType: 'blob' });
   }
 }

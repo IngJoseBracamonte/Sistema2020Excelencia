@@ -187,5 +187,26 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Inventario
             var result = await _mediator.Send(query);
             return Ok(result);
         }
+
+        [HttpGet("exportar-excel")]
+        public async Task<IActionResult> ExportarExcel(
+            [FromQuery] string? estado,
+            [FromQuery] string? busqueda,
+            [FromQuery] DateTime? fechaDesde,
+            [FromQuery] DateTime? fechaHasta,
+            [FromQuery] bool soloAnuladas = false)
+        {
+            var bytes = await _mediator.Send(new ExportCuentasPorPagarQuery
+            {
+                Estado = estado,
+                Busqueda = busqueda,
+                FechaDesde = fechaDesde,
+                FechaHasta = fechaHasta,
+                SoloAnuladas = soloAnuladas
+            });
+
+            var fileName = $"Cuentas_Por_Pagar_{DateTime.Now:yyyyMMdd}.xlsx";
+            return File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
+        }
     }
 }

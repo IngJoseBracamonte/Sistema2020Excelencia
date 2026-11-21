@@ -10,6 +10,8 @@ namespace SistemaSatHospitalario.Core.Application.DTOs.Admision
         public DateTime PeriodoHasta { get; set; }
         public DateTime FechaEmision { get; set; } = DateTime.Now;
         public string? GeneradoPor { get; set; } = "Administración";
+        public bool EsIndividual { get; set; }
+        public string? MedicoNombreFiltro { get; set; }
         public List<DoctorHonorariumSummaryDto> Medicos { get; set; } = new();
 
         public int TotalMedicos => Medicos?.Count ?? 0;

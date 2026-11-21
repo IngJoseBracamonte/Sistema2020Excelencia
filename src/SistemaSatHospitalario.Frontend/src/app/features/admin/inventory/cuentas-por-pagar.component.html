@@ -98,6 +98,23 @@
             aria-label="Buscar por Proveedor o Nº Factura"
             class="w-full bg-[#111827] border border-white/10 rounded-xl px-4 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 transition-colors">
         </div>
+
+        <button type="button" (click)="exportarExcel()" [disabled]="isExportingExcel()"
+          class="px-4 py-2.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 shrink-0 disabled:opacity-50">
+          <lucide-icon [name]="isExportingExcel() ? icons.RefreshCcw : icons.FileSpreadsheet" [class.animate-spin]="isExportingExcel()" class="w-4 h-4"></lucide-icon>
+          <span>Exportar Excel</span>
+        </button>
+      </div>
+
+      <div *ngIf="exportErrorMessage()" role="alert"
+        class="p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs font-bold flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <lucide-icon [name]="icons.AlertCircle" class="w-4 h-4"></lucide-icon>
+          <span>{{ exportErrorMessage() }}</span>
+        </div>
+        <button type="button" (click)="exportErrorMessage.set(null)" aria-label="Cerrar error de exportación" class="p-1 hover:bg-rose-500/20 rounded-lg">
+          <lucide-icon [name]="icons.X" class="w-4 h-4"></lucide-icon>
+        </button>
       </div>
 
       <!-- Tabla de Compras a Proveedores -->
