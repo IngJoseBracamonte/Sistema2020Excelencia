@@ -267,6 +267,15 @@
                                     <span class="inline-flex w-fit px-2 py-0.5 rounded-md bg-indigo-500/10 border border-indigo-500/20 text-[8px] font-black text-indigo-400 uppercase tracking-widest">
                                         {{ obtenerAreaCuenta(ar) }}
                                     </span>
+                                    <span *ngIf="ar.fechaVencimiento"
+                                        [ngClass]="(ar.diasVencidos ?? 0) > 0
+                                            ? 'bg-rose-500/15 border-rose-500/30 text-rose-400'
+                                            : 'bg-sky-500/10 border-sky-500/20 text-sky-300'"
+                                        class="inline-flex w-fit px-2 py-0.5 rounded-md border text-[8px] font-black uppercase tracking-wider">
+                                        {{ (ar.diasVencidos ?? 0) > 0
+                                            ? ('VENCIDO: ' + ar.diasVencidos + 'd (' + (ar.fechaVencimiento | date:'dd/MM/yyyy') + ')')
+                                            : ('Vence: ' + (ar.fechaVencimiento | date:'dd/MM/yyyy') + (ar.diasLiquidar ? ' (' + ar.diasLiquidar + 'd)' : '')) }}
+                                    </span>
                                 </div>
                             </td>
                             <td class="px-6 py-4">
@@ -301,6 +310,10 @@
                                     <span *ngIf="ar.garantiaGenerada || (ar.garantiasItems?.length ?? 0) > 0"
                                         class="inline-flex w-fit px-2 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/20 text-[8px] font-black text-emerald-400 uppercase tracking-widest">
                                         Con Garantía ($ {{ (ar.montoTotalGarantias || 0) | number:'1.2-2' }})
+                                    </span>
+                                    <span *ngIf="ar.informacionAdicional" [title]="ar.informacionAdicional"
+                                        class="inline-flex max-w-[230px] truncate px-2 py-0.5 rounded-md bg-amber-500/10 border border-amber-500/20 text-[8px] font-bold text-amber-300 uppercase tracking-wider">
+                                        Condición: {{ ar.informacionAdicional }}
                                     </span>
                                 </div>
                             </td>
@@ -369,6 +382,28 @@
                         <tr *ngIf="isExpanded(ar.id)"
                             class="bg-[#0b1120]/50 border-x-2 border-rose-500/10 animate-fade-in">
                             <td colspan="7" class="px-6 sm:px-12 py-8">
+                                <div *ngIf="ar.fechaVencimiento || ar.informacionAdicional || ar.diasLiquidar"
+                                    class="mb-6 p-4 rounded-2xl bg-indigo-500/5 border border-indigo-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                                    <div class="flex flex-wrap items-center gap-6">
+                                        <div *ngIf="ar.diasLiquidar" class="flex flex-col">
+                                            <span class="text-[7px] font-black text-indigo-400 uppercase tracking-widest">Plazo Compromiso</span>
+                                            <span class="text-[11px] font-black text-white uppercase">{{ ar.diasLiquidar }} días ({{ ar.cuotas || 1 }} cuota{{ (ar.cuotas || 1) > 1 ? 's' : '' }})</span>
+                                        </div>
+                                        <div *ngIf="ar.fechaVencimiento" class="flex flex-col">
+                                            <span class="text-[7px] font-black text-indigo-400 uppercase tracking-widest">Fecha de Vencimiento</span>
+                                            <span class="text-[11px] font-black font-mono"
+                                                [class.text-rose-400]="(ar.diasVencidos ?? 0) > 0"
+                                                [class.text-white]="(ar.diasVencidos ?? 0) <= 0">
+                                                {{ ar.fechaVencimiento | date:'dd/MM/yyyy' }}
+                                                <ng-container *ngIf="(ar.diasVencidos ?? 0) > 0"> • {{ ar.diasVencidos }} días vencidos</ng-container>
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <div *ngIf="ar.informacionAdicional" class="flex-1 sm:text-right">
+                                        <span class="text-[7px] font-black text-amber-400 uppercase tracking-widest block">Condiciones / Comentarios del Compromiso</span>
+                                        <span class="text-[11px] font-bold text-amber-200">{{ ar.informacionAdicional }}</span>
+                                    </div>
+                                </div>
                                 <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
                                     <!-- Columna 1: Desglose de Cobros Especificando Área de Origen -->
                                     <div>
@@ -561,6 +596,16 @@
                         class="p-4 bg-amber-500/10 border border-amber-500/30 rounded-2xl text-amber-300 text-[10px] font-bold flex items-start gap-3 animate-fade-in">
                         <lucide-icon [name]="icons.AlertCircle" class="w-5 h-5 text-amber-400 shrink-0 mt-0.5"></lucide-icon>
                         <span>{{ overpaymentWarningMessage() }}</span>
+                    </div>
+
+                    <!-- Condiciones / Comentarios del Compromiso de Pago -->
+                    <div *ngIf="selectedAR()?.informacionAdicional"
+                        class="p-4 bg-amber-500/10 border border-amber-500/30 rounded-2xl text-amber-200 text-xs flex items-start gap-3 animate-fade-in">
+                        <lucide-icon [name]="icons.Info" class="w-5 h-5 text-amber-400 shrink-0 mt-0.5"></lucide-icon>
+                        <div class="flex flex-col">
+                            <span class="text-[9px] font-black uppercase tracking-widest text-amber-400">Condición / Comentario del Compromiso</span>
+                            <span class="font-bold mt-0.5">{{ selectedAR()?.informacionAdicional }}</span>
+                        </div>
                     </div>
 
                     <!-- Abonos Ya Procesados en BD (Misma lista que Cierre de Cuenta) -->
@@ -855,17 +900,39 @@
                         <span class="text-[8px] sm:text-[9px] font-black text-slate-500 uppercase tracking-widest ml-1">Conceptos (Servicios Facturados)</span>
                         <textarea aria-label="Conceptos" [(ngModel)]="compromisoData.conceptos" rows="2" class="w-full bg-black/40 border border-white/5 p-3 sm:p-3.5 rounded-xl text-white font-bold text-xs outline-none focus:border-indigo-500 transition-all resize-none"></textarea>
                     </div>
-                    <div class="space-y-1.5">
-                        <span class="text-[8px] sm:text-[9px] font-black text-slate-500 uppercase tracking-widest ml-1">Días para Liquidar</span>
-                        <input aria-label="DiasLiquidar" type="number" [(ngModel)]="compromisoData.diasLiquidar" class="w-full bg-black/40 border border-white/5 p-3 sm:p-3.5 rounded-xl text-white font-bold text-xs outline-none focus:border-indigo-500 transition-all">
+                    <div class="space-y-1.5 col-span-1 sm:col-span-2">
+                        <div class="flex flex-wrap items-center justify-between gap-2 ml-1">
+                            <span class="text-[8px] sm:text-[9px] font-black text-slate-500 uppercase tracking-widest">Días para Liquidar</span>
+                            <span class="text-[9px] font-black text-indigo-400 bg-indigo-500/10 px-2.5 py-0.5 rounded-lg border border-indigo-500/20 font-mono">
+                                Vence: {{ getFechaVencimientoModal() | date:'dd/MM/yyyy' }}
+                            </span>
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            <button *ngFor="let d of [7, 15, 21, 30, 45]" type="button" (click)="setDiasCompromiso(d)"
+                                [class]="compromisoData.diasLiquidar === d ? 'bg-indigo-600 text-white border-indigo-500' : 'bg-black/40 text-slate-400 border-white/10 hover:text-white'"
+                                class="px-3 py-2 rounded-xl border text-[9px] font-black uppercase tracking-wider transition-all cursor-pointer">
+                                {{ d }} Días
+                            </button>
+                            <input aria-label="DiasLiquidar" type="number" min="1" [(ngModel)]="compromisoData.diasLiquidar"
+                                class="flex-1 min-w-[110px] bg-black/40 border border-white/10 p-3 rounded-xl text-white font-bold text-xs outline-none focus:border-indigo-500 transition-all">
+                        </div>
                     </div>
                     <div class="space-y-1.5">
                         <span class="text-[8px] sm:text-[9px] font-black text-slate-500 uppercase tracking-widest ml-1">Cuotas</span>
-                        <input aria-label="Cuotas" type="number" [(ngModel)]="compromisoData.cuotas" class="w-full bg-black/40 border border-white/5 p-3 sm:p-3.5 rounded-xl text-white font-bold text-xs outline-none focus:border-indigo-500 transition-all">
+                        <input aria-label="Cuotas" type="number" min="1" [(ngModel)]="compromisoData.cuotas" class="w-full bg-black/40 border border-white/5 p-3 sm:p-3.5 rounded-xl text-white font-bold text-xs outline-none focus:border-indigo-500 transition-all">
                     </div>
-                    <div class="space-y-1.5 col-span-1 sm:col-span-2 md:col-span-1">
+                    <div class="space-y-1.5">
                         <span class="text-[8px] sm:text-[9px] font-black text-slate-500 uppercase tracking-widest ml-1">Edad del Paciente</span>
                         <input aria-label="EdadPaciente" type="number" [(ngModel)]="compromisoData.edadPaciente" class="w-full bg-black/40 border border-white/5 p-3 sm:p-3.5 rounded-xl text-white font-bold text-xs outline-none focus:border-indigo-500 transition-all">
+                    </div>
+                    <div class="space-y-1.5 col-span-1 sm:col-span-2">
+                        <div class="flex items-center justify-between ml-1">
+                            <span class="text-[8px] sm:text-[9px] font-black text-amber-400 uppercase tracking-widest">Comentarios / Condiciones del Compromiso de Pago</span>
+                            <span class="text-[8px] font-bold text-slate-500 uppercase">Visible en PDF, CxC y Excel</span>
+                        </div>
+                        <textarea aria-label="InformacionAdicional" [(ngModel)]="compromisoData.informacionAdicional" rows="2"
+                            placeholder="Ej: Condición de pago solo en divisas, 50% divisas y 50% Bs., acuerdo especial..."
+                            class="w-full bg-black/40 border border-amber-500/20 p-3 sm:p-3.5 rounded-xl text-white font-bold text-xs outline-none focus:border-amber-400 transition-all resize-none"></textarea>
                     </div>
 
                     <!-- Datos de Garantía de Pago (Objetos en Garantía) -->

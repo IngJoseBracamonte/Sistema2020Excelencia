@@ -1046,6 +1046,14 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Contexts
                 entity.Property(c => c.QuienAutorizo).HasMaxLength(150);
                 entity.Property(c => c.DoctorProcedimiento).HasMaxLength(150);
                 entity.Property(c => c.InformacionAdicional).HasMaxLength(1000);
+                entity.Property(c => c.DiasLiquidar).IsRequired(false);
+                entity.Property(c => c.Cuotas).IsRequired(false);
+                entity.Property(c => c.FechaCompromiso)
+                    .IsRequired(false)
+                    .HasConversion<SistemaSatHospitalario.Infrastructure.Persistence.Conventions.NullableLocalDateTimeZeroConverter>();
+                entity.Property(c => c.FechaVencimiento)
+                    .IsRequired(false)
+                    .HasConversion<SistemaSatHospitalario.Infrastructure.Persistence.Conventions.NullableLocalDateTimeZeroConverter>();
                 entity.Property(c => c.FechaCreacion).IsRequired();
 
                 entity.HasOne(c => c.Cuenta)
@@ -1075,6 +1083,7 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Contexts
                 entity.HasIndex(c => c.UsuarioAuditoriaId);
                 entity.HasIndex(c => c.Estado);
                 entity.HasIndex(c => c.FechaCreacion);
+                entity.HasIndex(c => c.FechaVencimiento);
             });
             
             builder.Entity<GarantiaItem>(entity =>

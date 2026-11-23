@@ -9,6 +9,7 @@ using SistemaSatHospitalario.Core.Application.DTOs.Admision;
 using System.Linq;
 using System.Collections.Generic;
 
+using SistemaSatHospitalario.Core.Domain.Common;
 using SistemaSatHospitalario.Core.Domain.Constants;
 using SistemaSatHospitalario.Core.Domain.Entities.Admision;
 
@@ -99,23 +100,48 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
             dto.DireccionResponsable = !string.IsNullOrWhiteSpace(dto.DireccionResponsable) ? dto.DireccionResponsable : (dto.DireccionPaciente ?? "No especificada");
             dto.RelacionResponsable = !string.IsNullOrWhiteSpace(dto.RelacionResponsable) ? dto.RelacionResponsable : "Titular";
             dto.Conceptos = !string.IsNullOrWhiteSpace(dto.Conceptos) ? dto.Conceptos : "Servicios Clínicos y Hospitalarios";
-            dto.DiasLiquidar = dto.DiasLiquidar > 0 ? dto.DiasLiquidar : 21;
-            dto.Cuotas = dto.Cuotas > 0 ? dto.Cuotas : 1;
-            if (dto.FechaCompromiso == default) dto.FechaCompromiso = DateTime.UtcNow;
-            if (dto.FechaVencimiento == default) dto.FechaVencimiento = dto.FechaCompromiso.AddDays(dto.DiasLiquidar);
+
+            int? requestedDias = dto.DiasLiquidar > 0 ? dto.DiasLiquidar : null;
+            int? requestedCuotas = dto.Cuotas > 0 ? dto.Cuotas : null;
+            DateTime? requestedFechaCompromiso = dto.FechaCompromiso != default ? dto.FechaCompromiso : null;
+            DateTime? requestedFechaVencimiento = dto.FechaVencimiento != default ? dto.FechaVencimiento : null;
 
             var config = await _context.ConfiguracionGeneral.FirstOrDefaultAsync();
             var logoBase64 = config?.LogoBase64;
 
             await ProcesarCuentasDocumentoAsync(dto, "Compromiso de Pago", async cxc =>
             {
-                cxc.MarcarCompromisoGenerado();
+                cxc.RegistrarCondicionesCompromiso(
+                    requestedDias ?? cxc.DiasLiquidar,
+                    requestedCuotas ?? cxc.Cuotas,
+                    requestedFechaCompromiso ?? cxc.FechaCompromiso,
+                    requestedFechaVencimiento ?? cxc.FechaVencimiento,
+                    dto.InformacionAdicional ?? cxc.InformacionAdicional,
+                    dto.QuienAutorizo,
+                    dto.DoctorProcedimiento);
+
+                dto.DiasLiquidar = cxc.DiasLiquidar ?? dto.DiasLiquidar;
+                dto.Cuotas = cxc.Cuotas ?? dto.Cuotas;
+                dto.FechaCompromiso = cxc.FechaCompromiso ?? dto.FechaCompromiso;
+                dto.FechaVencimiento = cxc.FechaVencimiento ?? dto.FechaVencimiento;
+                dto.InformacionAdicional = cxc.InformacionAdicional ?? dto.InformacionAdicional;
+                dto.QuienAutorizo = !string.IsNullOrWhiteSpace(dto.QuienAutorizo) ? dto.QuienAutorizo : cxc.QuienAutorizo;
+                dto.DoctorProcedimiento = !string.IsNullOrWhiteSpace(dto.DoctorProcedimiento) ? dto.DoctorProcedimiento : cxc.DoctorProcedimiento;
+
                 if (dto.AnexarGarantia)
                 {
                     cxc.MarcarGarantiaGenerada();
                 }
                 await PersistirGarantiasItemsAsync(cxc.Id, dto.GarantiasItems);
             });
+
+            dto.DiasLiquidar = dto.DiasLiquidar > 0 ? dto.DiasLiquidar : 21;
+            dto.Cuotas = dto.Cuotas > 0 ? dto.Cuotas : 1;
+            if (dto.FechaCompromiso == default) dto.FechaCompromiso = VenezuelaTimeHelper.Today();
+            if (dto.FechaVencimiento == default || requestedDias.HasValue)
+            {
+                dto.FechaVencimiento = VenezuelaTimeHelper.ToVenezuelaTime(dto.FechaCompromiso).Date.AddDays(dto.DiasLiquidar);
+            }
 
             // [V12.8] Si hay ítems, calcular MontoGarantia agregado para el PDF
             SincronizarMontoGarantiaDesdeItems(dto);
@@ -166,14 +192,46 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
                 dto.TelefonoFiador = TelefonoVenezolanoHelper.Formatear(dto.TelefonoFiador);
             }
 
+            int? requestedDias = dto.DiasLiquidar > 0 ? dto.DiasLiquidar : null;
+            int? requestedCuotas = dto.Cuotas > 0 ? dto.Cuotas : null;
+            DateTime? requestedFechaCompromiso = dto.FechaCompromiso != default ? dto.FechaCompromiso : null;
+            DateTime? requestedFechaVencimiento = dto.FechaVencimiento != default ? dto.FechaVencimiento : null;
+
             var config = await _context.ConfiguracionGeneral.FirstOrDefaultAsync();
             var logoBase64 = config?.LogoBase64;
 
             await ProcesarCuentasDocumentoAsync(dto, "Garantía de Pago", async cxc =>
             {
                 cxc.MarcarGarantiaGenerada();
+
+                if (requestedDias.HasValue || dto.InformacionAdicional != null || !string.IsNullOrWhiteSpace(dto.QuienAutorizo) || !string.IsNullOrWhiteSpace(dto.DoctorProcedimiento))
+                {
+                    cxc.ActualizarMetadataDocumentos(
+                        !string.IsNullOrWhiteSpace(dto.QuienAutorizo) ? dto.QuienAutorizo : cxc.QuienAutorizo,
+                        !string.IsNullOrWhiteSpace(dto.DoctorProcedimiento) ? dto.DoctorProcedimiento : cxc.DoctorProcedimiento,
+                        dto.InformacionAdicional ?? cxc.InformacionAdicional,
+                        requestedDias ?? cxc.DiasLiquidar,
+                        requestedCuotas ?? cxc.Cuotas,
+                        requestedFechaCompromiso ?? cxc.FechaCompromiso,
+                        requestedFechaVencimiento ?? cxc.FechaVencimiento);
+                }
+
+                dto.DiasLiquidar = cxc.DiasLiquidar ?? dto.DiasLiquidar;
+                dto.Cuotas = cxc.Cuotas ?? dto.Cuotas;
+                dto.FechaCompromiso = cxc.FechaCompromiso ?? dto.FechaCompromiso;
+                dto.FechaVencimiento = cxc.FechaVencimiento ?? dto.FechaVencimiento;
+                dto.InformacionAdicional ??= cxc.InformacionAdicional;
+
                 await PersistirGarantiasItemsAsync(cxc.Id, dto.GarantiasItems);
             });
+
+            dto.DiasLiquidar = dto.DiasLiquidar > 0 ? dto.DiasLiquidar : 21;
+            dto.Cuotas = dto.Cuotas > 0 ? dto.Cuotas : 1;
+            if (dto.FechaCompromiso == default) dto.FechaCompromiso = VenezuelaTimeHelper.Today();
+            if (dto.FechaVencimiento == default || requestedDias.HasValue)
+            {
+                dto.FechaVencimiento = VenezuelaTimeHelper.ToVenezuelaTime(dto.FechaCompromiso).Date.AddDays(dto.DiasLiquidar);
+            }
 
             // [V12.8] Sincronizar monto total desde ítems
             SincronizarMontoGarantiaDesdeItems(dto);
@@ -281,31 +339,53 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
                     PacienteCedula = c.Cuenta.Paciente.CedulaPasaporte,
                     PacienteId = c.Cuenta.Paciente.Id,
                     c.MontoTotalBase,
+                    c.MontoPagadoBase,
                     SeguroNombre = "Convenio #" + c.Cuenta.ConvenioId,
                     c.CompromisoGenerado,
                     c.GarantiaGenerada,
                     c.Estado,
-                    EsMoroso = c.FechaCreacion < DateTime.UtcNow.AddDays(-30),
+                    c.DiasLiquidar,
+                    c.Cuotas,
+                    c.FechaCompromiso,
+                    c.FechaVencimiento,
+                    c.InformacionAdicional,
                     ConceptosList = c.Cuenta.Detalles.Select(d => d.Descripcion).ToList(),
                     GarantiaItemsList = c.GarantiasItems.Select(gi => gi.Descripcion).ToList()
                 })
                 .ToListAsync();
 
-            var cuentas = cuentasData.Select(c => new
+            var cuentas = cuentasData.Select(c =>
             {
-                c.Id,
-                c.FechaCreacion,
-                c.PacienteNombre,
-                c.PacienteCedula,
-                c.PacienteId,
-                c.MontoTotalBase,
-                c.SeguroNombre,
-                c.CompromisoGenerado,
-                c.GarantiaGenerada,
-                c.Estado,
-                c.EsMoroso,
-                Conceptos = string.Join(", ", c.ConceptosList),
-                GarantiaDescripcion = string.Join(", ", c.GarantiaItemsList)
+                var diasVencidos = CuentaPorCobrar.CalcularDiasVencidos(
+                    c.FechaVencimiento,
+                    c.MontoTotalBase - c.MontoPagadoBase,
+                    c.Estado);
+
+                bool esMoroso = (diasVencidos ?? 0) > 0 ||
+                                (!c.FechaVencimiento.HasValue && c.FechaCreacion < DateTime.UtcNow.AddDays(-30) && c.Estado != EstadoConstants.Cobrada);
+
+                return new
+                {
+                    c.Id,
+                    c.FechaCreacion,
+                    c.PacienteNombre,
+                    c.PacienteCedula,
+                    c.PacienteId,
+                    c.MontoTotalBase,
+                    c.SeguroNombre,
+                    c.CompromisoGenerado,
+                    c.GarantiaGenerada,
+                    c.Estado,
+                    c.DiasLiquidar,
+                    c.Cuotas,
+                    c.FechaCompromiso,
+                    c.FechaVencimiento,
+                    DiasVencidos = diasVencidos,
+                    c.InformacionAdicional,
+                    EsMoroso = esMoroso,
+                    Conceptos = string.Join(", ", c.ConceptosList),
+                    GarantiaDescripcion = string.Join(", ", c.GarantiaItemsList)
+                };
             }).ToList();
 
             return Ok(cuentas);

@@ -238,6 +238,12 @@ namespace SistemaSatHospitalario.UnitTests
             ctaAnulada.Anular();
 
             var arConGarantia = new CuentaPorCobrar(ctaConGarantia.Id, pac.Id, 500m, 100m);
+            arConGarantia.RegistrarCondicionesCompromiso(
+                15,
+                1,
+                SistemaSatHospitalario.Core.Domain.Common.VenezuelaTimeHelper.Today().AddDays(-18),
+                null,
+                "Solo divisas");
             arConGarantia.MarcarGarantiaGenerada();
 
             var arSinGarantia = new CuentaPorCobrar(ctaSinGarantia.Id, pac.Id, 200m, 0m);
@@ -298,6 +304,8 @@ namespace SistemaSatHospitalario.UnitTests
             Assert.Equal(500m, dataRow["MONTO CUENTA USD"]);
             Assert.Equal(400m, dataRow["SALDO PENDIENTE USD"]);
             Assert.Equal(3000m, dataRow["VALOR GARANTIA USD"]);
+            Assert.Equal("3", dataRow["DIAS VENCIDOS"]);
+            Assert.Equal("Solo divisas", dataRow["COMENTARIOS / CONDICIONES"]);
 
             var totalRow = captured.Rows[1];
             Assert.Equal("TOTAL GARANTIAS", totalRow["PACIENTE"]);

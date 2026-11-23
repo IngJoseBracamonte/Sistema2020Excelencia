@@ -20,5 +20,9 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
         public string? QuienAutorizo { get; set; }
         public string? DoctorProcedimiento { get; set; }
         public string? InformacionAdicional { get; set; }
+        public int? DiasLiquidar { get; set; }
+        public int? Cuotas { get; set; }
+        public DateTime? FechaCompromiso { get; set; }
+        public DateTime? FechaVencimiento { get; set; }
     }
 }

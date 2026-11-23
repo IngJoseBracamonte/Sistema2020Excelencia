@@ -44,8 +44,8 @@ LABEL maintainer="SistemaSatHospitalario" \
 
 WORKDIR /app
 
-# Instalar curl (healthcheck), configurar timezone Venezuela y añadir libfontconfig1 para QuestPDF (SkiaSharp)
-RUN apt-get update && apt-get install -y --no-install-recommends curl tzdata libfontconfig1 \
+# Instalar curl (healthcheck), configurar timezone Venezuela y añadir libfontconfig1 + fuentes TrueType (QuestPDF / ClosedXML)
+RUN apt-get update && apt-get install -y --no-install-recommends curl tzdata libfontconfig1 fonts-dejavu-core fonts-liberation \
     && rm -rf /var/lib/apt/lists/*
 
 ENV TZ=America/Caracas

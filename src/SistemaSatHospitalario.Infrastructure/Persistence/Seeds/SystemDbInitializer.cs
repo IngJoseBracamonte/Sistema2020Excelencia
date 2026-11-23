@@ -282,6 +282,10 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
                     await EnsureColumnExistsAsync("MovimientosInsumo", "OrdenCompraId");
                     await EnsureColumnExistsAsync("ServiciosClinicos", "MostrarEnCompromiso");
                     await EnsureColumnExistsAsync("DetallesServicioCuenta", "MostrarEnCompromiso");
+                    await EnsureColumnExistsAsync("CuentasPorCobrar", "DiasLiquidar");
+                    await EnsureColumnExistsAsync("CuentasPorCobrar", "Cuotas");
+                    await EnsureColumnExistsAsync("CuentasPorCobrar", "FechaCompromiso");
+                    await EnsureColumnExistsAsync("CuentasPorCobrar", "FechaVencimiento");
 
                     // Verificación defensiva de la columna GrupoOperacionId
                     try
@@ -541,6 +545,18 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
                     break;
                 case ("MovimientosInsumo", "OrdenCompraId"):
                     alterCmd.CommandText = "ALTER TABLE `MovimientosInsumo` ADD COLUMN `OrdenCompraId` char(36) COLLATE ascii_general_ci NULL;"; // NOSONAR
+                    break;
+                case ("CuentasPorCobrar", "DiasLiquidar"):
+                    alterCmd.CommandText = "ALTER TABLE `CuentasPorCobrar` ADD COLUMN `DiasLiquidar` int NULL DEFAULT NULL;"; // NOSONAR
+                    break;
+                case ("CuentasPorCobrar", "Cuotas"):
+                    alterCmd.CommandText = "ALTER TABLE `CuentasPorCobrar` ADD COLUMN `Cuotas` int NULL DEFAULT NULL;"; // NOSONAR
+                    break;
+                case ("CuentasPorCobrar", "FechaCompromiso"):
+                    alterCmd.CommandText = "ALTER TABLE `CuentasPorCobrar` ADD COLUMN `FechaCompromiso` datetime(6) NULL DEFAULT NULL;"; // NOSONAR
+                    break;
+                case ("CuentasPorCobrar", "FechaVencimiento"):
+                    alterCmd.CommandText = "ALTER TABLE `CuentasPorCobrar` ADD COLUMN `FechaVencimiento` datetime(6) NULL DEFAULT NULL, ADD INDEX `IX_CuentasPorCobrar_FechaVencimiento` (`FechaVencimiento`);"; // NOSONAR
                     break;
                 default:
                     return false;

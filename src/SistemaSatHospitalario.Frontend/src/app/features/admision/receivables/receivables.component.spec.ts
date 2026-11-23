@@ -441,11 +441,54 @@ describe('ReceivablesComponent', () => {
     component.filterCartera.set('SEGURO');
     component.exportarReporteCxC();
 
-    expect(arServiceSpy.exportarReporteCxCExcel).toHaveBeenCalledWith('2026-11-01', '2026-11-20', 'SEGURO', undefined, undefined);
+    expect(arServiceSpy.exportarReporteCxCExcel).toHaveBeenCalledWith('2026-11-01', '2026-11-20', 'SEGURO', undefined, undefined, 'Pendiente', undefined);
     expect(component.isExportingReport()).toBeFalse();
 
     component.exportarReporteGarantias();
     expect(arServiceSpy.exportarReporteGarantiasExcel).toHaveBeenCalledWith('2026-11-01', '2026-11-20');
     expect(component.isExportingReport()).toBeFalse();
+  });
+
+  it('debe extraer el detalle de error JSON cuando exportarReporteCxCExcel falla con Blob', async () => {
+    const errorBlob = new Blob([JSON.stringify({ detail: 'Fallo al generar Excel financiero.' })], { type: 'application/json' });
+    arServiceSpy.exportarReporteCxCExcel.and.returnValue(throwError(() => ({ error: errorBlob })));
+
+    component.exportarReporteCxC();
+    await new Promise(resolve => setTimeout(resolve, 10));
+
+    expect(component.isExportingReport()).toBeFalse();
+    expect(component.errorMessage()).toBe('Fallo al generar Excel financiero.');
+  });
+
+  it('debe respetar diasLiquidar, cuotas, fechaVencimiento e informacionAdicional persistidos en openCompromiso y reimprimirCompromiso', () => {
+    const arConCompromiso: PendingAR = {
+      ...mockAR,
+      id: 'ar-custom-45',
+      compromisoGenerado: true,
+      diasLiquidar: 45,
+      cuotas: 3,
+      fechaCompromiso: '2026-11-01',
+      fechaVencimiento: '2026-12-16',
+      diasVencidos: 0,
+      informacionAdicional: 'Solo divisas / 50 y 50'
+    };
+
+    facturacionServiceSpy.getGarantiasItems.and.returnValue(of([]));
+    facturacionServiceSpy.generarCompromisoPdf.and.returnValue(of(new Blob(['pdf'])));
+    spyOn(window, 'open');
+    spyOn(window.URL, 'createObjectURL').and.returnValue('blob:pdf');
+
+    component.openCompromiso(arConCompromiso);
+    expect(component.compromisoData.diasLiquidar).toBe(45);
+    expect(component.compromisoData.cuotas).toBe(3);
+    expect(component.compromisoData.informacionAdicional).toBe('Solo divisas / 50 y 50');
+
+    component.reimprimirCompromiso(arConCompromiso);
+    expect(facturacionServiceSpy.generarCompromisoPdf).toHaveBeenCalledWith(jasmine.objectContaining({
+      cuentaPorCobrarId: 'ar-custom-45',
+      diasLiquidar: 45,
+      cuotas: 3,
+      informacionAdicional: 'Solo divisas / 50 y 50'
+    }));
   });
 });

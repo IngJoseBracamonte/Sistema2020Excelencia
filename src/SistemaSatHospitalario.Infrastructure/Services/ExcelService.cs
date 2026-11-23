@@ -13,6 +13,22 @@ namespace SistemaSatHospitalario.Infrastructure.Services
     {
         private const string CurrencyFormatUsd = "$ #,##0.00";
         private const string CurrencyFormatBs = "Bs. #,##0.00";
+        private const string DateTimeFormat = "dd/MM/yyyy HH:mm";
+
+        private static void SafeAdjustColumnsToContents(IXLWorksheet worksheet, int columnCount)
+        {
+            try
+            {
+                worksheet.Columns().AdjustToContents();
+            }
+            catch
+            {
+                for (int col = 1; col <= columnCount; col++)
+                {
+                    worksheet.Column(col).Width = col == 2 ? 36 : 18;
+                }
+            }
+        }
 
         public byte[] GenerateExcel(DataTable data, string sheetName = "Reporte")
         {
@@ -26,7 +42,7 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                 headerRow.Style.Fill.BackgroundColor = XLColor.FromHtml("#1e293b"); // Slate 800
                 headerRow.Style.Font.FontColor = XLColor.White;
                 
-                worksheet.Columns().AdjustToContents();
+                SafeAdjustColumnsToContents(worksheet, Math.Max(1, data.Columns.Count));
                 
                 using (var stream = new MemoryStream())
                 {
@@ -36,70 +52,157 @@ namespace SistemaSatHospitalario.Infrastructure.Services
             }
         }
 
-        public byte[] GenerateFinancialReport(IEnumerable<object> data, bool isAuditMode)
+        public byte[] GenerateFinancialReport(IEnumerable<FinancialReportItemDto> data, bool isAuditMode)
         {
+            var items = data?.ToList() ?? new List<FinancialReportItemDto>();
+
             using (var workbook = new XLWorkbook())
             {
                 var worksheet = workbook.Worksheets.Add("Cartera y Auditoría");
                 
                 int currentRow = 1;
+                int totalColumns = isAuditMode ? 18 : 14;
 
                 // Encabezados
                 worksheet.Cell(currentRow, 1).Value = "FECHA";
                 worksheet.Cell(currentRow, 2).Value = "PACIENTE";
                 worksheet.Cell(currentRow, 3).Value = "CEDULA";
-                worksheet.Cell(currentRow, 4).Value = "MONTO TOTAL";
-                worksheet.Cell(currentRow, 5).Value = "SALDO";
-                worksheet.Cell(currentRow, 6).Value = "ESTADO";
-                worksheet.Cell(currentRow, 7).Value = "AUDITADO";
+                worksheet.Cell(currentRow, 4).Value = "CARTERA";
+                worksheet.Cell(currentRow, 5).Value = "SEGURO / CONVENIO";
+                worksheet.Cell(currentRow, 6).Value = "MONTO TOTAL";
+                worksheet.Cell(currentRow, 7).Value = "ABONADO";
+                worksheet.Cell(currentRow, 8).Value = "SALDO PENDIENTE";
+                worksheet.Cell(currentRow, 9).Value = "ESTADO";
+                worksheet.Cell(currentRow, 10).Value = "PLAZO (DÍAS)";
+                worksheet.Cell(currentRow, 11).Value = "FECHA VENCIMIENTO";
+                worksheet.Cell(currentRow, 12).Value = "DÍAS VENCIDOS";
+                worksheet.Cell(currentRow, 13).Value = "COMENTARIOS / CONDICIONES";
+                worksheet.Cell(currentRow, 14).Value = "AUDITADO";
 
                 if (isAuditMode)
                 {
-                    worksheet.Cell(currentRow, 8).Value = "USUARIO INGRESO";
-                    worksheet.Cell(currentRow, 9).Value = "FECHA INGRESO";
-                    worksheet.Cell(currentRow, 10).Value = "USUARIO AUDITORIA";
-                    worksheet.Cell(currentRow, 11).Value = "FECHA AUDITORIA";
-                    
-                    var auditHeaders = worksheet.Range(currentRow, 8, currentRow, 11);
-                    auditHeaders.Style.Fill.BackgroundColor = XLColor.FromHtml("#fef3c7"); // Amber 100
-                    auditHeaders.Style.Font.FontColor = XLColor.FromHtml("#92400e"); // Amber 800
+                    worksheet.Cell(currentRow, 15).Value = "USUARIO INGRESO";
+                    worksheet.Cell(currentRow, 16).Value = "FECHA INGRESO";
+                    worksheet.Cell(currentRow, 17).Value = "USUARIO AUDITORIA";
+                    worksheet.Cell(currentRow, 18).Value = "FECHA AUDITORIA";
                 }
 
-                var headerRange = worksheet.Range(currentRow, 1, currentRow, isAuditMode ? 11 : 7);
+                var headerRange = worksheet.Range(currentRow, 1, currentRow, totalColumns);
                 headerRange.Style.Font.Bold = true;
                 headerRange.Style.Fill.BackgroundColor = XLColor.FromHtml("#0f172a");
                 headerRange.Style.Font.FontColor = XLColor.White;
                 headerRange.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
 
+                if (isAuditMode)
+                {
+                    var auditHeaders = worksheet.Range(currentRow, 15, currentRow, 18);
+                    auditHeaders.Style.Fill.BackgroundColor = XLColor.FromHtml("#fef3c7"); // Amber 100
+                    auditHeaders.Style.Font.FontColor = XLColor.FromHtml("#92400e"); // Amber 800
+                }
+
                 currentRow++;
 
-                foreach (dynamic item in data)
+                foreach (var item in items)
                 {
                     // Fila Maestro (Factura/Cuenta)
-                    worksheet.Cell(currentRow, 1).Value = item.FechaEmision;
+                    if (item.FechaEmision != default)
+                    {
+                        worksheet.Cell(currentRow, 1).Value = VenezuelaTimeHelper.ToVenezuelaTime(item.FechaEmision);
+                        worksheet.Cell(currentRow, 1).Style.NumberFormat.Format = DateTimeFormat;
+                    }
+                    else
+                    {
+                        worksheet.Cell(currentRow, 1).Value = Blank.Value;
+                    }
+
                     worksheet.Cell(currentRow, 2).Value = item.PacienteNombre;
                     worksheet.Cell(currentRow, 3).Value = item.PacienteCedula;
-                    worksheet.Cell(currentRow, 4).Value = item.MontoTotal;
-                    worksheet.Cell(currentRow, 5).Value = item.SaldoPendiente;
-                    worksheet.Cell(currentRow, 6).Value = item.Estado;
-                    worksheet.Cell(currentRow, 7).Value = item.IsAudited ? "SÍ" : "NO";
+                    worksheet.Cell(currentRow, 4).Value = item.TipoCartera;
+                    worksheet.Cell(currentRow, 5).Value = item.ConvenioNombre;
+                    worksheet.Cell(currentRow, 6).Value = item.MontoTotal;
+                    worksheet.Cell(currentRow, 7).Value = item.MontoAbonado;
+                    worksheet.Cell(currentRow, 8).Value = item.SaldoPendiente;
+                    worksheet.Cell(currentRow, 9).Value = item.Estado;
+
+                    if (item.DiasLiquidar.HasValue && item.DiasLiquidar.Value > 0)
+                    {
+                        worksheet.Cell(currentRow, 10).Value = item.DiasLiquidar.Value;
+                        worksheet.Cell(currentRow, 10).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+                    }
+                    else
+                    {
+                        worksheet.Cell(currentRow, 10).Value = "-";
+                        worksheet.Cell(currentRow, 10).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+                    }
+
+                    if (item.FechaVencimiento.HasValue && item.FechaVencimiento.Value != default)
+                    {
+                        worksheet.Cell(currentRow, 11).Value = VenezuelaTimeHelper.ToVenezuelaTime(item.FechaVencimiento.Value).Date;
+                        worksheet.Cell(currentRow, 11).Style.NumberFormat.Format = "dd/MM/yyyy";
+                        worksheet.Cell(currentRow, 11).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+                    }
+                    else
+                    {
+                        worksheet.Cell(currentRow, 11).Value = "-";
+                        worksheet.Cell(currentRow, 11).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+                    }
+
+                    if (item.DiasVencidos.HasValue)
+                    {
+                        worksheet.Cell(currentRow, 12).Value = item.DiasVencidos.Value;
+                        worksheet.Cell(currentRow, 12).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+                        if (item.DiasVencidos.Value > 0)
+                        {
+                            worksheet.Cell(currentRow, 12).Style.Font.FontColor = XLColor.Red;
+                            worksheet.Cell(currentRow, 12).Style.Font.Bold = true;
+                        }
+                    }
+                    else
+                    {
+                        worksheet.Cell(currentRow, 12).Value = "-";
+                        worksheet.Cell(currentRow, 12).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+                    }
+
+                    worksheet.Cell(currentRow, 13).Value = !string.IsNullOrWhiteSpace(item.InformacionAdicional)
+                        ? item.InformacionAdicional
+                        : "-";
+                    worksheet.Cell(currentRow, 14).Value = item.IsAudited ? "SÍ" : "NO";
+                    worksheet.Cell(currentRow, 14).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
 
                     if (isAuditMode)
                     {
-                        worksheet.Cell(currentRow, 8).Value = item.UsuarioIngreso ?? "SISTEMA";
-                        worksheet.Cell(currentRow, 9).Value = item.FechaCreacion;
-                        worksheet.Cell(currentRow, 10).Value = item.UsuarioAuditoria ?? "-";
-                        worksheet.Cell(currentRow, 11).Value = (DateTime?)item.FechaAuditoria;
+                        worksheet.Cell(currentRow, 15).Value = string.IsNullOrWhiteSpace(item.UsuarioIngreso) ? "SISTEMA" : item.UsuarioIngreso;
+                        if (item.FechaCreacion != default)
+                        {
+                            worksheet.Cell(currentRow, 16).Value = VenezuelaTimeHelper.ToVenezuelaTime(item.FechaCreacion);
+                            worksheet.Cell(currentRow, 16).Style.NumberFormat.Format = DateTimeFormat;
+                        }
+                        else
+                        {
+                            worksheet.Cell(currentRow, 16).Value = Blank.Value;
+                        }
+
+                        worksheet.Cell(currentRow, 17).Value = string.IsNullOrWhiteSpace(item.UsuarioAuditoria) ? "-" : item.UsuarioAuditoria;
+                        if (item.FechaAuditoria.HasValue && item.FechaAuditoria.Value != default)
+                        {
+                            worksheet.Cell(currentRow, 18).Value = VenezuelaTimeHelper.ToVenezuelaTime(item.FechaAuditoria.Value);
+                            worksheet.Cell(currentRow, 18).Style.NumberFormat.Format = DateTimeFormat;
+                        }
+                        else
+                        {
+                            worksheet.Cell(currentRow, 18).Value = Blank.Value;
+                        }
                     }
 
                     // Formato de moneda
-                    worksheet.Cell(currentRow, 4).Style.NumberFormat.Format = CurrencyFormatUsd;
-                    worksheet.Cell(currentRow, 5).Style.NumberFormat.Format = CurrencyFormatUsd;
+                    worksheet.Cell(currentRow, 6).Style.NumberFormat.Format = CurrencyFormatUsd;
+                    worksheet.Cell(currentRow, 7).Style.NumberFormat.Format = CurrencyFormatUsd;
+                    worksheet.Cell(currentRow, 8).Style.NumberFormat.Format = CurrencyFormatUsd;
 
                     currentRow++;
 
                     // Filas Detalle (Pagos)
-                    if (item.Pagos != null && ((IEnumerable<dynamic>)item.Pagos).Any())
+                    if (item.Pagos != null && item.Pagos.Count > 0)
                     {
                         // Sub-encabezado de pagos
                         worksheet.Cell(currentRow, 2).Value = "└─ DETALLE DE PAGOS:";
@@ -107,24 +210,40 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                         worksheet.Cell(currentRow, 2).Style.Font.FontSize = 9;
                         currentRow++;
 
-                        foreach (dynamic pago in item.Pagos)
+                        foreach (var pago in item.Pagos)
                         {
-                            var fechaPago = ((object)pago).GetType().GetProperty("FechaPago")?.GetValue((object)pago) as DateTime?;
-                            var fechaTexto = fechaPago.HasValue && fechaPago.Value != default
-                                ? $" [{VenezuelaTimeHelper.ToVenezuelaTime(fechaPago.Value):dd/MM/yyyy HH:mm}]"
+                            var fechaTexto = pago.FechaPago != default
+                                ? $" [{VenezuelaTimeHelper.ToVenezuelaTime(pago.FechaPago):dd/MM/yyyy HH:mm}]"
                                 : string.Empty;
-                            worksheet.Cell(currentRow, 2).Value = $"   • {pago.Metodo} - Ref: {pago.Referencia}{fechaTexto}";
-                            worksheet.Cell(currentRow, 4).Value = pago.MontoBase;
-                            worksheet.Cell(currentRow, 4).Style.NumberFormat.Format = CurrencyFormatUsd;
-                            worksheet.Cell(currentRow, 4).Style.Font.FontColor = XLColor.Gray;
-                            worksheet.Cell(currentRow, 4).Style.Font.FontSize = 9;
+                            var referencia = string.IsNullOrWhiteSpace(pago.Referencia) ? "SIN REF" : pago.Referencia;
+                            worksheet.Cell(currentRow, 2).Value = $"   • {pago.Metodo} - Ref: {referencia}{fechaTexto}";
+                            worksheet.Cell(currentRow, 7).Value = pago.MontoBase;
+                            worksheet.Cell(currentRow, 7).Style.NumberFormat.Format = CurrencyFormatUsd;
+                            worksheet.Cell(currentRow, 7).Style.Font.FontColor = XLColor.Gray;
+                            worksheet.Cell(currentRow, 7).Style.Font.FontSize = 9;
                             
                             currentRow++;
                         }
                     }
                 }
 
-                worksheet.Columns().AdjustToContents();
+                if (items.Count > 0)
+                {
+                    worksheet.Cell(currentRow, 2).Value = "TOTAL CARTERA";
+                    worksheet.Cell(currentRow, 3).Value = $"{items.Count} cuentas";
+                    worksheet.Cell(currentRow, 6).Value = items.Sum(x => x.MontoTotal);
+                    worksheet.Cell(currentRow, 7).Value = items.Sum(x => x.MontoAbonado);
+                    worksheet.Cell(currentRow, 8).Value = items.Sum(x => x.SaldoPendiente);
+
+                    var totalRange = worksheet.Range(currentRow, 1, currentRow, totalColumns);
+                    totalRange.Style.Font.Bold = true;
+                    totalRange.Style.Fill.BackgroundColor = XLColor.FromHtml("#f1f5f9"); // Slate 100
+                    worksheet.Cell(currentRow, 6).Style.NumberFormat.Format = CurrencyFormatUsd;
+                    worksheet.Cell(currentRow, 7).Style.NumberFormat.Format = CurrencyFormatUsd;
+                    worksheet.Cell(currentRow, 8).Style.NumberFormat.Format = CurrencyFormatUsd;
+                }
+
+                SafeAdjustColumnsToContents(worksheet, totalColumns);
 
                 using (var stream = new MemoryStream())
                 {
@@ -305,7 +424,7 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                 if (diffGlobal < 0) worksheet.Cell(currentRow, 2).Style.Font.FontColor = XLColor.Red;
                 else if (diffGlobal > 0) worksheet.Cell(currentRow, 2).Style.Font.FontColor = XLColor.Green;
 
-                worksheet.Columns().AdjustToContents();
+                SafeAdjustColumnsToContents(worksheet, 12);
 
                 using (var stream = new MemoryStream())
                 {

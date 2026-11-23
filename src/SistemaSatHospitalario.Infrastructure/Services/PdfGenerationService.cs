@@ -230,14 +230,21 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                             text.Span(", se suscribe el presente compromiso bajo las cláusulas siguientes:");
                         });
 
-                        var vencimiento = data.FechaCompromiso.AddDays(21);
+                        var diasPlazo = data.DiasLiquidar > 0 ? data.DiasLiquidar : 21;
+                        var fechaBase = data.FechaCompromiso != default
+                            ? VenezuelaTimeHelper.ToVenezuelaTime(data.FechaCompromiso).Date
+                            : VenezuelaTimeHelper.Today();
+                        var vencimiento = data.FechaVencimiento != default
+                            ? VenezuelaTimeHelper.ToVenezuelaTime(data.FechaVencimiento).Date
+                            : fechaBase.AddDays(diasPlazo);
+                        var etiquetaDias = diasPlazo == 1 ? "1 día continuo" : $"{diasPlazo} días continuos";
 
                         column.Item().PaddingBottom(8).DefaultTextStyle(x => x.FontSize(9.5f)).Text(text =>
                         {
                             text.Justify();
                             text.Span("PRIMERO (Deuda y Servicio): ").Bold().FontColor(Colors.Blue.Darken4);
                             text.Span("El Deudor reconoce expresamente al ");
-                            text.Span($"{data.FechaCompromiso:dd/MM/yyyy}").Bold();
+                            text.Span($"{fechaBase:dd/MM/yyyy}").Bold();
                             text.Span(" una deuda líquida y exigible con LA CLÍNICA por la cantidad de ");
                             text.Span($"${data.MontoTotal:N2}").Bold();
                             text.Span(", originada por el servicio médico/estudio realizado: ");
@@ -260,7 +267,7 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                                 text.Justify();
                                 text.Span("SEGUNDO (Solvencia de Pago): ").Bold().FontColor(Colors.Blue.Darken4);
                                 text.Span("Se certifica que a la fecha ");
-                                text.Span($"{data.FechaCompromiso:dd/MM/yyyy}").Bold();
+                                text.Span($"{fechaBase:dd/MM/yyyy}").Bold();
                                 text.Span(", la cantidad de ");
                                 text.Span($"${data.MontoTotal:N2}").Bold();
                                 text.Span(" ha sido recibida conforme por los servicios prestados, quedando la cuenta solvente ante esta institución.");
@@ -273,7 +280,11 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                                 text.Justify();
                                 text.Span("SEGUNDO (Plazo de Pago): ").Bold().FontColor(Colors.Blue.Darken4);
                                 text.Span("El Deudor se compromete a cancelar la totalidad del monto, fijando como fecha tope ");
-                                text.Span("21 días continuos").Bold();
+                                text.Span(etiquetaDias).Bold();
+                                if (data.Cuotas > 1)
+                                {
+                                    text.Span($" (pagaderos en {data.Cuotas} cuotas)");
+                                }
                                 text.Span(" a partir de la fecha en que fue adquirido este compromiso.");
                             });
 
@@ -383,43 +394,43 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                         column.Item().PaddingBottom(15).DefaultTextStyle(x => x.FontSize(9.5f)).Text(text =>
                         {
                             text.Span("En señal de conformidad, se firma en la ciudad de Barinas, a los ");
-                            text.Span($"{data.FechaCompromiso:dd}").Bold();
+                            text.Span($"{fechaBase:dd}").Bold();
                             text.Span(" días del mes de ");
-                            text.Span($"{data.FechaCompromiso.ToString("MMMM", new CultureInfo("es-ES"))}").Bold();
-                            text.Span($" del año {data.FechaCompromiso:yyyy}.");
+                            text.Span($"{fechaBase.ToString("MMMM", new CultureInfo("es-ES"))}").Bold();
+                            text.Span($" del año {fechaBase:yyyy}.");
                         });
 
-                        if (!string.IsNullOrEmpty(data.QuienAutorizo) || !string.IsNullOrEmpty(data.DoctorProcedimiento) || !string.IsNullOrEmpty(data.InformacionAdicional))
+                        if (!string.IsNullOrWhiteSpace(data.QuienAutorizo) || !string.IsNullOrWhiteSpace(data.DoctorProcedimiento))
                         {
-                            column.Item().PaddingBottom(20).Background(Colors.Grey.Lighten5).Border(0.5f).BorderColor(Colors.Grey.Lighten2).Padding(8).Column(c =>
+                            column.Item().PaddingBottom(8).Background(Colors.Grey.Lighten5).Border(0.5f).BorderColor(Colors.Grey.Lighten2).Padding(8).Row(r =>
                             {
-                                c.Item().Row(r =>
+                                if (!string.IsNullOrWhiteSpace(data.QuienAutorizo))
                                 {
-                                    if (!string.IsNullOrEmpty(data.QuienAutorizo))
+                                    r.RelativeItem().DefaultTextStyle(x => x.FontSize(8.5f)).Text(t =>
                                     {
-                                        r.RelativeItem().DefaultTextStyle(x => x.FontSize(8)).Text(t =>
-                                        {
-                                            t.Span("Autorizado por: ").Bold();
-                                            t.Span(data.QuienAutorizo);
-                                        });
-                                    }
-                                    if (!string.IsNullOrEmpty(data.DoctorProcedimiento))
-                                    {
-                                        r.RelativeItem().AlignRight().DefaultTextStyle(x => x.FontSize(8)).Text(t =>
-                                        {
-                                            t.Span("Médico / Procedimiento: ").Bold();
-                                            t.Span(data.DoctorProcedimiento);
-                                        });
-                                    }
-                                });
-                                if (!string.IsNullOrEmpty(data.InformacionAdicional))
-                                {
-                                    c.Item().PaddingTop(4).DefaultTextStyle(x => x.FontSize(8)).Text(t =>
-                                    {
-                                        t.Span("Notas Adicionales: ").Bold();
-                                        t.Span(data.InformacionAdicional);
+                                        t.Span("Autorizado por: ").Bold();
+                                        t.Span(data.QuienAutorizo);
                                     });
                                 }
+                                if (!string.IsNullOrWhiteSpace(data.DoctorProcedimiento))
+                                {
+                                    r.RelativeItem().AlignRight().DefaultTextStyle(x => x.FontSize(8.5f)).Text(t =>
+                                    {
+                                        t.Span("Médico / Procedimiento: ").Bold();
+                                        t.Span(data.DoctorProcedimiento);
+                                    });
+                                }
+                            });
+                        }
+
+                        if (!string.IsNullOrWhiteSpace(data.InformacionAdicional))
+                        {
+                            column.Item().PaddingBottom(16).Background(Colors.Blue.Lighten5).Border(0.8f).BorderColor(Colors.Blue.Lighten2).Padding(9).Column(c =>
+                            {
+                                c.Item().DefaultTextStyle(x => x.FontSize(8.5f).Bold().FontColor(Colors.Blue.Darken4))
+                                    .Text("CONDICIONES / OBSERVACIONES DEL COMPROMISO:");
+                                c.Item().PaddingTop(3).DefaultTextStyle(x => x.FontSize(9f).FontColor(Colors.Grey.Darken4))
+                                    .Text(data.InformacionAdicional);
                             });
                         }
 
@@ -644,7 +655,14 @@ namespace SistemaSatHospitalario.Infrastructure.Services
 
                 ComponerTablaDatosSujetos(column, data, esGarante: true, esMismoPaciente: esMismoPaciente);
 
-                var vencimiento = data.FechaCompromiso.AddDays(21);
+                var diasPlazo = data.DiasLiquidar > 0 ? data.DiasLiquidar : 21;
+                var fechaBase = data.FechaCompromiso != default
+                    ? VenezuelaTimeHelper.ToVenezuelaTime(data.FechaCompromiso).Date
+                    : VenezuelaTimeHelper.Today();
+                var vencimiento = data.FechaVencimiento != default
+                    ? VenezuelaTimeHelper.ToVenezuelaTime(data.FechaVencimiento).Date
+                    : fechaBase.AddDays(diasPlazo);
+                var etiquetaDias = diasPlazo == 1 ? "1 día continuo" : $"{diasPlazo} días continuos";
                 var nombreGarante = !string.IsNullOrWhiteSpace(data.NombreFiador) ? data.NombreFiador : data.NombreResponsable;
                 var cedulaGarante = !string.IsNullOrWhiteSpace(data.CedulaFiador) ? data.CedulaFiador : data.CedulaResponsable;
 
@@ -669,7 +687,7 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                     text.Span("Esta garantía respalda la cuenta del paciente por un monto referencial de ");
                     text.Span($"${data.MontoTotal:N2}").Bold();
                     text.Span(", comprometiéndome a cubrir cualquier excedente o diferencia no amparada por la empresa aseguradora o convenio en un lapso no mayor a ");
-                    text.Span("21 días continuos").Bold();
+                    text.Span(etiquetaDias).Bold();
                     text.Span(", fijando como fecha tope el día ");
                     text.Span($"{vencimiento:dd/MM/yyyy}").Bold();
                     text.Span(".");
@@ -709,6 +727,17 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                     text.Span(ClinicaNombre).Bold();
                     text.Span(".");
                 });
+
+                if (!string.IsNullOrWhiteSpace(data.InformacionAdicional))
+                {
+                    column.Item().PaddingBottom(12).Background(Colors.Blue.Lighten5).Border(0.8f).BorderColor(Colors.Blue.Lighten2).Padding(9).Column(c =>
+                    {
+                        c.Item().DefaultTextStyle(x => x.FontSize(8.5f).Bold().FontColor(Colors.Blue.Darken4))
+                            .Text("CONDICIONES / OBSERVACIONES:");
+                        c.Item().PaddingTop(3).DefaultTextStyle(x => x.FontSize(9f).FontColor(Colors.Grey.Darken4))
+                            .Text(data.InformacionAdicional);
+                    });
+                }
 
                 column.Item().PaddingBottom(20).Text("Sin otro particular, firmo conforme:").FontSize(9.5f);
 

@@ -451,16 +451,18 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
       this.endDate() || undefined,
       cartera === 'TODOS' ? undefined : cartera,
       this.soloCompromiso() || undefined,
-      this.soloGarantia() || undefined
+      this.soloGarantia() || undefined,
+      this.filterEstado() || undefined,
+      this.searchTerm() || undefined
     ).subscribe({
       next: (blob) => {
         const sufijo = cartera === 'TODOS' ? 'General' : cartera;
         triggerFileDownload(blob, `Reporte_CxC_${sufijo}_${new Date().toLocaleDateString('sv-SE')}.xlsx`);
         this.isExportingReport.set(false);
       },
-      error: () => {
-        this.errorMessage.set('Error al exportar el reporte de Cuentas por Cobrar.');
+      error: (err) => {
         this.isExportingReport.set(false);
+        this.handleBlobExportError(err, 'Error al exportar el reporte de Cuentas por Cobrar.');
       }
     });
   }
@@ -476,11 +478,31 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
         triggerFileDownload(blob, `Reporte_Garantias_${new Date().toLocaleDateString('sv-SE')}.xlsx`);
         this.isExportingReport.set(false);
       },
-      error: () => {
-        this.errorMessage.set('Error al exportar el reporte de Garantías.');
+      error: (err) => {
         this.isExportingReport.set(false);
+        this.handleBlobExportError(err, 'Error al exportar el reporte de Garantías.');
       }
     });
+  }
+
+  private handleBlobExportError(err: any, fallbackMessage: string): void {
+    const blob = err?.error;
+    if (blob instanceof Blob) {
+      blob.text().then(raw => {
+        try {
+          const parsed = JSON.parse(raw);
+          this.errorMessage.set(extractErrorMessage({ error: parsed }, fallbackMessage));
+        } catch {
+          const trimmed = raw?.trim();
+          this.errorMessage.set(trimmed && trimmed.length <= 240 ? trimmed : fallbackMessage);
+        }
+      }).catch(() => {
+        this.errorMessage.set(fallbackMessage);
+      });
+      return;
+    }
+
+    this.errorMessage.set(extractErrorMessage(err, fallbackMessage));
   }
 
   abrirCobro(ar: PendingAR) {
@@ -604,10 +626,56 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
   }
 
   // --- Lógica de Seguros (Reutilizada de Seguros Dashboard) ---
+  private toLocalDateInput(value?: string | Date | null): string {
+    if (value instanceof Date && !Number.isNaN(value.getTime())) {
+      const y = value.getFullYear();
+      const m = String(value.getMonth() + 1).padStart(2, '0');
+      const d = String(value.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+    if (typeof value === 'string' && value.trim()) {
+      const match = /^(\d{4}-\d{2}-\d{2})/.exec(value.trim());
+      if (match) return match[1];
+      const parsed = new Date(value);
+      if (!Number.isNaN(parsed.getTime())) {
+        return this.toLocalDateInput(parsed);
+      }
+    }
+    return this.toLocalDateInput(new Date());
+  }
+
+  private parseLocalDate(dateStr?: string | null): Date {
+    if (dateStr) {
+      const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(dateStr.trim());
+      if (match) {
+        return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+      }
+      const parsed = new Date(dateStr);
+      if (!Number.isNaN(parsed.getTime())) {
+        return parsed;
+      }
+    }
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  }
+
+  setDiasCompromiso(dias: number): void {
+    this.compromisoData.diasLiquidar = Math.max(1, Number(dias) || 1);
+  }
+
+  getFechaVencimientoModal(): Date {
+    const dias = Math.max(1, Number(this.compromisoData?.diasLiquidar) || 21);
+    const base = this.parseLocalDate(this.compromisoData?.fechaCompromiso);
+    base.setDate(base.getDate() + dias);
+    return base;
+  }
+
   openCompromiso(ar: PendingAR, garantia: boolean = false) {
-    const today = new Date();
-    const futureDate = new Date();
-    futureDate.setDate(futureDate.getDate() + 30);
+    const diasIniciales = ar.diasLiquidar && ar.diasLiquidar > 0 ? ar.diasLiquidar : 30;
+    const cuotasIniciales = ar.cuotas && ar.cuotas > 0 ? ar.cuotas : 1;
+    const fechaBaseStr = this.toLocalDateInput(ar.fechaCompromiso || undefined);
+    const futureDate = this.parseLocalDate(fechaBaseStr);
+    futureDate.setDate(futureDate.getDate() + diasIniciales);
 
     this.insuranceModalError.set(null);
     this.isGarantia.set(garantia);
@@ -633,11 +701,14 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
       edadPaciente: this.calcularEdad(ar.fechaNacimiento),
       cedulaPaciente: ar.pacienteCedula,
       montoTotal: ar.montoTotal,
-      diasLiquidar: 30,
-      cuotas: 1,
+      diasLiquidar: diasIniciales,
+      cuotas: cuotasIniciales,
+      quienAutorizo: ar.quienAutorizo || '',
+      doctorProcedimiento: ar.doctorProcedimiento || '',
+      informacionAdicional: ar.informacionAdicional || '',
       esPagoCompletado: isCobrada,
-      fechaCompromiso: today.toISOString().split('T')[0],
-      fechaVencimiento: futureDate.toISOString().split('T')[0],
+      fechaCompromiso: fechaBaseStr,
+      fechaVencimiento: this.toLocalDateInput(futureDate),
       anexarGarantia: false,
       montoGarantia: 0,
       descripcionGarantia: '',
@@ -699,9 +770,12 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
 
     this.isGenerating.set(true);
 
-    const futureDate = new Date(this.compromisoData.fechaCompromiso);
-    futureDate.setDate(futureDate.getDate() + this.compromisoData.diasLiquidar);
-    this.compromisoData.fechaVencimiento = futureDate.toISOString();
+    const dias = Math.max(1, Number(this.compromisoData.diasLiquidar) || 21);
+    const cuotas = Math.max(1, Number(this.compromisoData.cuotas) || 1);
+    this.compromisoData.diasLiquidar = dias;
+    this.compromisoData.cuotas = cuotas;
+    const futureDate = this.getFechaVencimientoModal();
+    this.compromisoData.fechaVencimiento = this.toLocalDateInput(futureDate);
 
     this.compromisoData.garantiasItems = validItems;
     this.compromisoData.montoGarantia = validItems.reduce((acc, curr) => acc + (curr.valorEstimado || 0), 0);
@@ -815,13 +889,14 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
       responsable,
       conceptosTexto: conceptosStr,
       montoTotal: ar.montoTotal,
-      diasLiquidar: 21,
-      cuotas: 1,
+      diasLiquidar: ar.diasLiquidar && ar.diasLiquidar > 0 ? ar.diasLiquidar : 21,
+      cuotas: ar.cuotas && ar.cuotas > 0 ? ar.cuotas : 1,
       quienAutorizo: ar.quienAutorizo,
       doctorProcedimiento: ar.doctorProcedimiento,
       informacionAdicional: ar.informacionAdicional,
       esPagoCompletado: ar.estado === 'Cobrada',
-      fechaCompromiso: ar.fechaEmision,
+      fechaCompromiso: ar.fechaCompromiso || ar.fechaEmision,
+      fechaVencimiento: ar.fechaVencimiento || undefined,
       garantias: validItems,
       anexarGarantia: garantias && validItems.length > 0
     });

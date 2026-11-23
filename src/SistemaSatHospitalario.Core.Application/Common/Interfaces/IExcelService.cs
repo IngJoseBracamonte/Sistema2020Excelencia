@@ -15,12 +15,44 @@ namespace SistemaSatHospitalario.Core.Application.Common.Interfaces
         /// <summary>
         /// Genera un archivo Excel complejo (Maestro-Detalle) para reportes financieros.
         /// </summary>
-        byte[] GenerateFinancialReport(IEnumerable<object> data, bool isAuditMode);
+        byte[] GenerateFinancialReport(IEnumerable<FinancialReportItemDto> data, bool isAuditMode);
 
         /// <summary>
         /// Genera un reporte detallado de arqueo y transacciones agrupado por cajero.
         /// </summary>
         byte[] GenerateDetailedCashierReport(IEnumerable<CajeroReportDto> data, decimal grandTotalEsperado, decimal grandTotalRecaudado);
+    }
+
+    public class FinancialReportItemDto
+    {
+        public DateTime FechaEmision { get; set; }
+        public string PacienteNombre { get; set; } = string.Empty;
+        public string PacienteCedula { get; set; } = string.Empty;
+        public string TipoCartera { get; set; } = string.Empty;
+        public string ConvenioNombre { get; set; } = string.Empty;
+        public decimal MontoTotal { get; set; }
+        public decimal MontoAbonado { get; set; }
+        public decimal SaldoPendiente { get; set; }
+        public string Estado { get; set; } = string.Empty;
+        public int? DiasLiquidar { get; set; }
+        public DateTime? FechaCompromiso { get; set; }
+        public DateTime? FechaVencimiento { get; set; }
+        public int? DiasVencidos { get; set; }
+        public string? InformacionAdicional { get; set; }
+        public bool IsAudited { get; set; }
+        public string UsuarioIngreso { get; set; } = "SISTEMA";
+        public DateTime FechaCreacion { get; set; }
+        public string UsuarioAuditoria { get; set; } = "N/A";
+        public DateTime? FechaAuditoria { get; set; }
+        public List<FinancialReportPaymentDto> Pagos { get; set; } = new();
+    }
+
+    public class FinancialReportPaymentDto
+    {
+        public string Metodo { get; set; } = string.Empty;
+        public string Referencia { get; set; } = string.Empty;
+        public decimal MontoBase { get; set; }
+        public DateTime FechaPago { get; set; }
     }
 
     public class CajeroReportDto

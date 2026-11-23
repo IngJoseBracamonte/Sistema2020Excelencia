@@ -1481,7 +1481,9 @@ export class FacturacionComponent {
       pagos: this.pagos(),
       quienAutorizo: this.docMetadata().quienAutorizo,
       doctorProcedimiento: this.docMetadata().doctorProcedimiento,
-      informacionAdicional: this.docMetadata().informacionAdicional
+      informacionAdicional: this.docMetadata().informacionAdicional,
+      diasLiquidar: this.docMetadata().diasLiquidar,
+      cuotas: this.docMetadata().cuotas
     }).subscribe({
       next: (res: any) => {
         const p: any = this.selectedPatientData();
@@ -1580,7 +1582,9 @@ export class FacturacionComponent {
       pagos: this.pagos(),
       quienAutorizo: this.docMetadata().quienAutorizo,
       doctorProcedimiento: this.docMetadata().doctorProcedimiento,
-      informacionAdicional: this.docMetadata().informacionAdicional
+      informacionAdicional: this.docMetadata().informacionAdicional,
+      diasLiquidar: this.docMetadata().diasLiquidar,
+      cuotas: this.docMetadata().cuotas
     }).subscribe({
       next: (res: any) => {
         const p: any = this.selectedPatientData();
@@ -2010,6 +2014,8 @@ export class FacturacionComponent {
         quienAutorizo: meta.quienAutorizo || null,
         doctorProcedimiento: meta.doctorProcedimiento || null,
         informacionAdicional: meta.informacionAdicional || null,
+        diasLiquidar: meta.diasLiquidar > 0 ? meta.diasLiquidar : null,
+        cuotas: meta.cuotas > 0 ? meta.cuotas : null,
         garantiasItems: validItems
       }).subscribe({
         next: () => console.log('Metadata de documentos guardada exitosamente.'),
