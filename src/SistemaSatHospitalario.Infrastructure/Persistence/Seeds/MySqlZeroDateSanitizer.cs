@@ -25,6 +25,8 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
             "UPDATE PacientesAdmision SET FechaNacimiento = NULL WHERE CAST(FechaNacimiento AS CHAR) LIKE '0000-00-00%';",
             "UPDATE CajasDiarias SET FechaCierre = NULL WHERE CAST(FechaCierre AS CHAR) LIKE '0000-00-00%';",
             "UPDATE CuentasPorCobrar SET FechaAuditoria = NULL WHERE CAST(FechaAuditoria AS CHAR) LIKE '0000-00-00%';",
+            "UPDATE CuentasPorCobrar SET FechaCompromiso = NULL WHERE CAST(FechaCompromiso AS CHAR) LIKE '0000-00-00%';",
+            "UPDATE CuentasPorCobrar SET FechaVencimiento = NULL WHERE CAST(FechaVencimiento AS CHAR) LIKE '0000-00-00%';",
             "UPDATE OrdenesImagenes SET FechaProcesado = NULL WHERE CAST(FechaProcesado AS CHAR) LIKE '0000-00-00%';",
             "UPDATE OrdenesImagenes SET FechaValidacion = NULL WHERE CAST(FechaValidacion AS CHAR) LIKE '0000-00-00%';",
             "UPDATE Insumos SET FechaVencimiento = NULL WHERE CAST(FechaVencimiento AS CHAR) LIKE '0000-00-00%';",

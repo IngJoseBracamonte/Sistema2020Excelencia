@@ -170,7 +170,14 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             if (arExistente != null)
             {
                 arExistente.SincronizarMontos(totalCuenta, totalPagadoAcumulado);
-                arExistente.ActualizarMetadataDocumentos(request.QuienAutorizo, request.DoctorProcedimiento, request.InformacionAdicional);
+                arExistente.ActualizarMetadataDocumentos(
+                    request.QuienAutorizo,
+                    request.DoctorProcedimiento,
+                    request.InformacionAdicional,
+                    request.DiasLiquidar,
+                    request.Cuotas,
+                    request.FechaCompromiso,
+                    request.FechaVencimiento);
                 if (cuenta.ConvenioId == null)
                 {
                     arExistente.MarcarComoAuditada(_currentUserService.UserId);
@@ -180,7 +187,14 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             else if (totalPagadoAcumulado < (totalCuenta - 0.005m))
             {
                 ar = new CuentaPorCobrar(cuenta.Id, cuenta.PacienteId, totalCuenta, totalPagadoAcumulado);
-                ar.ActualizarMetadataDocumentos(request.QuienAutorizo, request.DoctorProcedimiento, request.InformacionAdicional);
+                ar.ActualizarMetadataDocumentos(
+                    request.QuienAutorizo,
+                    request.DoctorProcedimiento,
+                    request.InformacionAdicional,
+                    request.DiasLiquidar,
+                    request.Cuotas,
+                    request.FechaCompromiso,
+                    request.FechaVencimiento);
                 if (cuenta.ConvenioId == null)
                 {
                     ar.MarcarComoAuditada(_currentUserService.UserId);

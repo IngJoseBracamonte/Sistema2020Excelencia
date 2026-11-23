@@ -28,7 +28,9 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.System
             [FromQuery] bool auditMode = false,
             [FromQuery] string? tipoCartera = null,
             [FromQuery] bool? soloCompromiso = null,
-            [FromQuery] bool? soloGarantia = null)
+            [FromQuery] bool? soloGarantia = null,
+            [FromQuery] string? estado = null,
+            [FromQuery] string? searchTerm = null)
         {
             // Solo Administradores pueden ver el modo auditoría
             bool canSeeAudit = User.IsInRole(AuthorizationConstants.Admin) || User.IsInRole(AuthorizationConstants.Administrador);
@@ -41,7 +43,9 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.System
                 IsAuditMode = finalAuditMode,
                 TipoCartera = tipoCartera,
                 SoloCompromiso = soloCompromiso,
-                SoloGarantia = soloGarantia
+                SoloGarantia = soloGarantia,
+                Estado = estado,
+                SearchTerm = searchTerm
             };
 
             var fileBytes = await _mediator.Send(query);

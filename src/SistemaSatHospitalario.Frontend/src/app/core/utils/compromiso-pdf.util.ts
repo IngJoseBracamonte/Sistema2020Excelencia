@@ -103,6 +103,7 @@ export function buildCompromisoDto(params: {
   informacionAdicional?: string | null;
   esPagoCompletado?: boolean;
   fechaCompromiso?: string;
+  fechaVencimiento?: string | null;
   garantias?: GarantiaItemDoc[];
   anexarGarantia?: boolean;
 }): any {
@@ -132,6 +133,10 @@ export function buildCompromisoDto(params: {
   const descGarantias = validGarantias.map(g => g.descripcion).join(', ');
 
   const fechaBase = params.fechaCompromiso ? new Date(params.fechaCompromiso) : new Date();
+  const parsedVencimiento = params.fechaVencimiento ? new Date(params.fechaVencimiento) : null;
+  const fechaVenc = parsedVencimiento && !Number.isNaN(parsedVencimiento.getTime())
+    ? parsedVencimiento
+    : new Date(fechaBase.getTime() + (dias * 24 * 60 * 60 * 1000));
 
   return {
     cuentaPorCobrarId: params.cuentaPorCobrarId || null,
@@ -157,7 +162,7 @@ export function buildCompromisoDto(params: {
     informacionAdicional: params.informacionAdicional || null,
     esPagoCompletado: params.esPagoCompletado ?? false,
     fechaCompromiso: fechaBase.toISOString(),
-    fechaVencimiento: new Date(fechaBase.getTime() + (dias * 24 * 60 * 60 * 1000)).toISOString(),
+    fechaVencimiento: fechaVenc.toISOString(),
     anexarGarantia: params.anexarGarantia ?? false,
     nombreFiador: '',
     cedulaFiador: '',

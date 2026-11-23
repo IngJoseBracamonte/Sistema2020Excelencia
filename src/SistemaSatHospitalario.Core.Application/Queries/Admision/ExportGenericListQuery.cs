@@ -151,17 +151,10 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
 
         private async Task<DataTable> GetDiagnosticsReport(ExportGenericListQuery req, CancellationToken ct)
         {
-            var start = req.StartDate?.Date ?? DateTime.MinValue;
-            var end = req.EndDate.HasValue
-                ? req.EndDate.Value.Date.AddDays(1).AddTicks(-1)
-                : DateTime.MaxValue;
-
             var query = from d in _context.DetallesServicioCuenta.AsNoTracking()
                         join c in _context.CuentasServicios.AsNoTracking() on d.CuentaServicioId equals c.Id
                         join p in _context.PacientesAdmision.AsNoTracking() on c.PacienteId equals p.Id
                         where c.EstadoId != EstadoCuentaConstants.AnuladaId
-                           && d.FechaCarga >= start
-                           && d.FechaCarga <= end
                         select new
                         {
                             d.FechaCarga,
@@ -179,6 +172,18 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                             d.UsuarioTecnicoId,
                             d.UsuarioCargaId
                         };
+
+            if (req.StartDate.HasValue)
+            {
+                var start = req.StartDate.Value.Date;
+                query = query.Where(x => x.FechaCarga >= start);
+            }
+
+            if (req.EndDate.HasValue)
+            {
+                var endExclusive = req.EndDate.Value.Date.AddDays(1);
+                query = query.Where(x => x.FechaCarga < endExclusive);
+            }
 
             if (string.Equals(req.FilterType, "RX", StringComparison.OrdinalIgnoreCase))
             {
@@ -333,9 +338,6 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
         private async Task<DataTable> GetBillingReport(ExportGenericListQuery req, CancellationToken ct)
         {
             var start = req.StartDate?.Date ?? DateTime.Today;
-            var end = req.EndDate.HasValue
-                ? req.EndDate.Value.Date.AddDays(1).AddTicks(-1)
-                : DateTime.MaxValue;
 
             var query = from d in _context.DetallesServicioCuenta.AsNoTracking()
                         join c in _context.CuentasServicios.AsNoTracking() on d.CuentaServicioId equals c.Id
@@ -343,7 +345,6 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                         join conv in _context.SegurosConvenios.AsNoTracking() on c.ConvenioId equals (int?)conv.Id into convJoin
                         from conv in convJoin.DefaultIfEmpty()
                         where d.FechaCarga >= start
-                           && d.FechaCarga <= end
                            && c.EstadoId != EstadoCuentaConstants.AnuladaId
                         select new
                         {
@@ -360,6 +361,12 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                             c.EstadoId,
                             d.UsuarioCargaId
                         };
+
+            if (req.EndDate.HasValue)
+            {
+                var endExclusive = req.EndDate.Value.Date.AddDays(1);
+                query = query.Where(x => x.FechaCarga < endExclusive);
+            }
 
             if (string.Equals(req.FilterType, "convenio", StringComparison.OrdinalIgnoreCase))
             {
@@ -438,34 +445,44 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
 
         private async Task<DataTable> GetGuaranteesReport(ExportGenericListQuery req, CancellationToken ct)
         {
-            var start = req.StartDate?.Date ?? DateTime.MinValue;
-            var end = req.EndDate.HasValue
-                ? req.EndDate.Value.Date.AddDays(1).AddTicks(-1)
-                : DateTime.MaxValue;
+            var baseQuery = from ar in _context.CuentasPorCobrar.AsNoTracking()
+                            join p in _context.PacientesAdmision.AsNoTracking() on ar.PacienteId equals p.Id
+                            join cta in _context.CuentasServicios.AsNoTracking() on ar.CuentaServicioId equals cta.Id
+                            join conv in _context.SegurosConvenios.AsNoTracking() on cta.ConvenioId equals (int?)conv.Id into convJoin
+                            from conv in convJoin.DefaultIfEmpty()
+                            where cta.EstadoId != EstadoCuentaConstants.AnuladaId
+                            select new
+                            {
+                                ar.Id,
+                                ar.CuentaServicioId,
+                                ar.FechaCreacion,
+                                PacienteNombre = p.NombreCorto,
+                                PacienteCedula = p.CedulaPasaporte,
+                                PacienteTelefono = p.TelefonoContact,
+                                Cartera = conv != null ? conv.Nombre : EstadoConstants.Particular,
+                                ar.MontoTotalBase,
+                                ar.MontoPagadoBase,
+                                ar.GarantiaGenerada,
+                                ar.Estado,
+                                ar.FechaVencimiento,
+                                ar.InformacionAdicional
+                            };
 
-            var cuentasAr = await (from ar in _context.CuentasPorCobrar.AsNoTracking()
-                                   join p in _context.PacientesAdmision.AsNoTracking() on ar.PacienteId equals p.Id
-                                   join cta in _context.CuentasServicios.AsNoTracking() on ar.CuentaServicioId equals cta.Id
-                                   join conv in _context.SegurosConvenios.AsNoTracking() on cta.ConvenioId equals (int?)conv.Id into convJoin
-                                   from conv in convJoin.DefaultIfEmpty()
-                                   where ar.FechaCreacion >= start
-                                      && ar.FechaCreacion <= end
-                                      && cta.EstadoId != EstadoCuentaConstants.AnuladaId
-                                   orderby ar.FechaCreacion descending
-                                   select new
-                                   {
-                                       ar.Id,
-                                       ar.CuentaServicioId,
-                                       ar.FechaCreacion,
-                                       PacienteNombre = p.NombreCorto,
-                                       PacienteCedula = p.CedulaPasaporte,
-                                       PacienteTelefono = p.TelefonoContact,
-                                       Cartera = conv != null ? conv.Nombre : EstadoConstants.Particular,
-                                       ar.MontoTotalBase,
-                                       ar.MontoPagadoBase,
-                                       ar.GarantiaGenerada,
-                                       ar.Estado
-                                   }).ToListAsync(ct);
+            if (req.StartDate.HasValue)
+            {
+                var start = req.StartDate.Value.Date;
+                baseQuery = baseQuery.Where(x => x.FechaCreacion >= start);
+            }
+
+            if (req.EndDate.HasValue)
+            {
+                var endExclusive = req.EndDate.Value.Date.AddDays(1);
+                baseQuery = baseQuery.Where(x => x.FechaCreacion < endExclusive);
+            }
+
+            var cuentasAr = await baseQuery
+                .OrderByDescending(x => x.FechaCreacion)
+                .ToListAsync(ct);
 
             var arIds = cuentasAr.Select(x => x.Id).ToList();
             var cuentaIds = cuentasAr.Select(x => x.CuentaServicioId).Distinct().ToList();
@@ -502,6 +519,9 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
             dt.Columns.Add("BIENES EN GARANTIA", typeof(string));
             dt.Columns.Add("VALOR GARANTIA USD", typeof(decimal));
             dt.Columns.Add("ESTADO CUENTA", typeof(string));
+            dt.Columns.Add("FECHA VENCIMIENTO", typeof(string));
+            dt.Columns.Add("DIAS VENCIDOS", typeof(string));
+            dt.Columns.Add("COMENTARIOS / CONDICIONES", typeof(string));
 
             decimal sumMontoCuenta = 0m;
             decimal sumSaldoPendiente = 0m;
@@ -526,6 +546,12 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 var diffSaldo = row.MontoTotalBase - row.MontoPagadoBase;
                 var saldoPendiente = diffSaldo <= 0.005m ? 0m : Math.Max(0m, diffSaldo);
                 var fechaLocal = VenezuelaTimeHelper.ToVenezuelaTime(row.FechaCreacion);
+                var diasVencidos = CuentaPorCobrar.CalcularDiasVencidos(row.FechaVencimiento, saldoPendiente, row.Estado);
+                var fechaVencTexto = row.FechaVencimiento.HasValue && row.FechaVencimiento.Value != default
+                    ? $"{VenezuelaTimeHelper.ToVenezuelaTime(row.FechaVencimiento.Value):dd/MM/yyyy}"
+                    : "-";
+                var diasVencTexto = diasVencidos.HasValue ? diasVencidos.Value.ToString() : "-";
+                var comentariosTexto = !string.IsNullOrWhiteSpace(row.InformacionAdicional) ? row.InformacionAdicional : "-";
 
                 sumMontoCuenta += row.MontoTotalBase;
                 sumSaldoPendiente += saldoPendiente;
@@ -543,7 +569,10 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     saldoPendiente,
                     bienesDesc,
                     valorGarantia,
-                    row.Estado);
+                    row.Estado,
+                    fechaVencTexto,
+                    diasVencTexto,
+                    comentariosTexto);
             }
 
             if (totalFilas > 0)
@@ -559,6 +588,9 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     sumSaldoPendiente,
                     string.Empty,
                     sumValorGarantia,
+                    string.Empty,
+                    string.Empty,
+                    string.Empty,
                     string.Empty);
             }
 

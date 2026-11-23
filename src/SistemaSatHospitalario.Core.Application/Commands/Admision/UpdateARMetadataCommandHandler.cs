@@ -26,7 +26,14 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             if (ar == null)
                 return false;
 
-            ar.ActualizarMetadataDocumentos(request.QuienAutorizo, request.DoctorProcedimiento, request.InformacionAdicional);
+            ar.ActualizarMetadataDocumentos(
+                request.QuienAutorizo,
+                request.DoctorProcedimiento,
+                request.InformacionAdicional,
+                request.DiasLiquidar,
+                request.Cuotas,
+                request.FechaCompromiso,
+                request.FechaVencimiento);
 
             if (request.GarantiasItems != null && request.GarantiasItems.Any())
             {

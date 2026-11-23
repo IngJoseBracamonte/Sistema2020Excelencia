@@ -138,6 +138,10 @@ export interface CloseAccountRequest {
   quienAutorizo?: string;
   doctorProcedimiento?: string;
   informacionAdicional?: string;
+  diasLiquidar?: number;
+  cuotas?: number;
+  fechaCompromiso?: string;
+  fechaVencimiento?: string;
 }
 
 export interface ResponsableIngreso {

@@ -23,6 +23,10 @@ export interface ExpedienteFacturacionRow {
   informacionAdicional?: string;
   compromisoGenerado?: boolean;
   garantiaGenerada?: boolean;
+  diasLiquidar?: number | null;
+  cuotas?: number | null;
+  fechaCompromiso?: string | null;
+  fechaVencimiento?: string | null;
   fechaNacimiento?: string;
   responsableNombre?: string;
   responsableCedula?: string;

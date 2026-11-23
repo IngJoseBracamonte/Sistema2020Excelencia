@@ -46,6 +46,11 @@ export interface PendingAR {
   informacionAdicional?: string;
   compromisoGenerado?: boolean;
   garantiaGenerada?: boolean;
+  diasLiquidar?: number | null;
+  cuotas?: number | null;
+  fechaCompromiso?: string | null;
+  fechaVencimiento?: string | null;
+  diasVencidos?: number | null;
   fechaNacimiento?: string;
   telefonoContact?: string;
   responsableNombre?: string;
@@ -120,6 +125,8 @@ export class ReceivablesService {
     tipoCartera?: string,
     soloCompromiso?: boolean,
     soloGarantia?: boolean,
+    estado?: string,
+    searchTerm?: string,
     auditMode = false
   ): Observable<Blob> {
     let params = new HttpParams();
@@ -128,6 +135,12 @@ export class ReceivablesService {
     if (tipoCartera && tipoCartera !== 'TODOS') params = params.set('tipoCartera', tipoCartera);
     if (soloCompromiso) params = params.set('soloCompromiso', 'true');
     if (soloGarantia) params = params.set('soloGarantia', 'true');
+    if (estado && estado.trim() !== '' && estado.toLowerCase() !== 'todas') {
+      params = params.set('estado', estado.trim());
+    }
+    if (searchTerm && searchTerm.trim() !== '') {
+      params = params.set('searchTerm', searchTerm.trim());
+    }
     if (auditMode) params = params.set('auditMode', 'true');
     return this.http.get(`${this.reportsUrl}/financial`, { params, responseType: 'blob' });
   }

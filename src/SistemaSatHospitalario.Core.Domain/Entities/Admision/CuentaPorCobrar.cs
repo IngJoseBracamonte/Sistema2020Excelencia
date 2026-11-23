@@ -1,3 +1,4 @@
+using SistemaSatHospitalario.Core.Domain.Common;
 using SistemaSatHospitalario.Core.Domain.Constants;
 using SistemaSatHospitalario.Core.Domain.State;
 
@@ -38,6 +39,11 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
         public string? QuienAutorizo { get; private set; }
         public string? DoctorProcedimiento { get; private set; }
         public string? InformacionAdicional { get; private set; }
+
+        public int? DiasLiquidar { get; private set; }
+        public int? Cuotas { get; private set; }
+        public DateTime? FechaCompromiso { get; private set; }
+        public DateTime? FechaVencimiento { get; private set; }
 
         // Colección de ítems de garantía prendaria (1:N)
         public virtual ICollection<GarantiaItem> GarantiasItems { get; private set; } = new List<GarantiaItem>();
@@ -120,11 +126,128 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
 
         public void MarcarGarantiaGenerada() => GarantiaGenerada = true;
 
-        public void ActualizarMetadataDocumentos(string? quienAutorizo, string? doctorProcedimiento, string? informacionAdicional)
+        public void ActualizarMetadataDocumentos(
+            string? quienAutorizo,
+            string? doctorProcedimiento,
+            string? informacionAdicional,
+            int? diasLiquidar = null,
+            int? cuotas = null,
+            DateTime? fechaCompromiso = null,
+            DateTime? fechaVencimiento = null)
         {
             QuienAutorizo = quienAutorizo;
             DoctorProcedimiento = doctorProcedimiento;
             InformacionAdicional = informacionAdicional;
+
+            if (diasLiquidar.HasValue && diasLiquidar.Value > 0)
+            {
+                DiasLiquidar = diasLiquidar.Value;
+                Cuotas = cuotas.HasValue && cuotas.Value > 0 ? cuotas.Value : (Cuotas ?? 1);
+                var baseDate = (fechaCompromiso.HasValue && fechaCompromiso.Value != default
+                    ? VenezuelaTimeHelper.ToVenezuelaTime(fechaCompromiso.Value)
+                    : (FechaCompromiso ?? VenezuelaTimeHelper.ToVenezuelaTime(FechaCreacion))).Date;
+                FechaCompromiso = baseDate;
+                FechaVencimiento = fechaVencimiento.HasValue && fechaVencimiento.Value != default
+                    ? VenezuelaTimeHelper.ToVenezuelaTime(fechaVencimiento.Value).Date
+                    : baseDate.AddDays(diasLiquidar.Value);
+            }
+            else
+            {
+                if (cuotas.HasValue && cuotas.Value > 0)
+                {
+                    Cuotas = cuotas.Value;
+                }
+                if (fechaCompromiso.HasValue && fechaCompromiso.Value != default)
+                {
+                    FechaCompromiso = VenezuelaTimeHelper.ToVenezuelaTime(fechaCompromiso.Value).Date;
+                }
+                if (fechaVencimiento.HasValue && fechaVencimiento.Value != default)
+                {
+                    FechaVencimiento = VenezuelaTimeHelper.ToVenezuelaTime(fechaVencimiento.Value).Date;
+                }
+            }
+        }
+
+        public void RegistrarCondicionesCompromiso(
+            int? diasLiquidar,
+            int? cuotas,
+            DateTime? fechaCompromiso,
+            DateTime? fechaVencimiento,
+            string? informacionAdicional = null,
+            string? quienAutorizo = null,
+            string? doctorProcedimiento = null)
+        {
+            CompromisoGenerado = true;
+
+            var diasEfectivos = diasLiquidar.HasValue && diasLiquidar.Value > 0
+                ? diasLiquidar.Value
+                : (DiasLiquidar.HasValue && DiasLiquidar.Value > 0 ? DiasLiquidar.Value : 21);
+
+            var cuotasEfectivas = cuotas.HasValue && cuotas.Value > 0
+                ? cuotas.Value
+                : (Cuotas.HasValue && Cuotas.Value > 0 ? Cuotas.Value : 1);
+
+            var fechaBase = (fechaCompromiso.HasValue && fechaCompromiso.Value != default
+                ? VenezuelaTimeHelper.ToVenezuelaTime(fechaCompromiso.Value)
+                : (FechaCompromiso ?? VenezuelaTimeHelper.ToVenezuelaTime(FechaCreacion))).Date;
+
+            DateTime fechaVenc;
+            if (diasLiquidar.HasValue && diasLiquidar.Value > 0)
+            {
+                fechaVenc = fechaBase.AddDays(diasEfectivos);
+            }
+            else if (fechaVencimiento.HasValue && fechaVencimiento.Value != default)
+            {
+                fechaVenc = VenezuelaTimeHelper.ToVenezuelaTime(fechaVencimiento.Value).Date;
+            }
+            else
+            {
+                fechaVenc = fechaBase.AddDays(diasEfectivos);
+            }
+
+            DiasLiquidar = diasEfectivos;
+            Cuotas = cuotasEfectivas;
+            FechaCompromiso = fechaBase;
+            FechaVencimiento = fechaVenc;
+
+            if (informacionAdicional != null)
+            {
+                InformacionAdicional = string.IsNullOrWhiteSpace(informacionAdicional) ? null : informacionAdicional.Trim();
+            }
+
+            if (!string.IsNullOrWhiteSpace(quienAutorizo))
+            {
+                QuienAutorizo = quienAutorizo.Trim();
+            }
+
+            if (!string.IsNullOrWhiteSpace(doctorProcedimiento))
+            {
+                DoctorProcedimiento = doctorProcedimiento.Trim();
+            }
+        }
+
+        public static int? CalcularDiasVencidos(
+            DateTime? fechaVencimiento,
+            decimal saldoPendiente,
+            string? estado,
+            DateTime? fechaReferenciaVet = null)
+        {
+            if (!fechaVencimiento.HasValue || fechaVencimiento.Value == default)
+            {
+                return null;
+            }
+
+            if (saldoPendiente <= 0.005m ||
+                string.Equals(estado, EstadoConstants.Cobrada, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(estado, EstadoConstants.Pagada, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(estado, "Saldada", StringComparison.OrdinalIgnoreCase))
+            {
+                return 0;
+            }
+
+            var hoyVet = (fechaReferenciaVet ?? VenezuelaTimeHelper.Today()).Date;
+            var vencDate = VenezuelaTimeHelper.ToVenezuelaTime(fechaVencimiento.Value).Date;
+            return hoyVet > vencDate ? (hoyVet - vencDate).Days : 0;
         }
 
         public void CambiarPacienteAdministrativo(Guid nuevoPacienteId)

@@ -173,6 +173,10 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                                 InformacionAdicional = ar.InformacionAdicional,
                                 CompromisoGenerado = ar.CompromisoGenerado,
                                 GarantiaGenerada = ar.GarantiaGenerada,
+                                DiasLiquidar = ar.DiasLiquidar,
+                                Cuotas = ar.Cuotas,
+                                FechaCompromiso = ar.FechaCompromiso,
+                                FechaVencimiento = ar.FechaVencimiento,
                                 FechaNacimiento = pac.FechaNacimiento,
                                 TelefonoContact = pac.TelefonoContact,
                                 ConvenioId = cta.ConvenioId,
@@ -188,11 +192,16 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 baseQuery = baseQuery.Where(ar => ar.PacienteNombre.Contains(request.SearchTerm) || ar.PacienteCedula.Contains(request.SearchTerm));
             }
 
-            if (request.StartDate.HasValue || request.EndDate.HasValue)
+            if (request.StartDate.HasValue)
             {
-                var start = request.StartDate?.Date ?? DateTime.MinValue;
-                var end = request.EndDate?.Date.AddDays(1).AddTicks(-1) ?? DateTime.MaxValue;
-                baseQuery = baseQuery.Where(ar => ar.FechaEmision >= start && ar.FechaEmision <= end);
+                var start = request.StartDate.Value.Date;
+                baseQuery = baseQuery.Where(ar => ar.FechaEmision >= start);
+            }
+
+            if (request.EndDate.HasValue)
+            {
+                var endExclusive = request.EndDate.Value.Date.AddDays(1);
+                baseQuery = baseQuery.Where(ar => ar.FechaEmision < endExclusive);
             }
 
             if (request.SoloCompromiso.HasValue && request.SoloCompromiso.Value)
@@ -229,6 +238,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     var anyCompromiso = g.Any(x => x.CompromisoGenerado);
                     var anyGarantia = g.Any(x => x.GarantiaGenerada);
                     var anyAudited = g.Any(x => x.IsAudited);
+                    var ordenados = g.OrderByDescending(x => x.FechaEmision).ToList();
 
                     return new ConsolidatedARRecord
                     {
@@ -248,9 +258,13 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                         IsAudited = anyAudited,
                         QuienAutorizo = primary.QuienAutorizo,
                         DoctorProcedimiento = primary.DoctorProcedimiento,
-                        InformacionAdicional = primary.InformacionAdicional,
+                        InformacionAdicional = ordenados.Select(x => x.InformacionAdicional).FirstOrDefault(v => !string.IsNullOrWhiteSpace(v)),
                         CompromisoGenerado = anyCompromiso,
                         GarantiaGenerada = anyGarantia,
+                        DiasLiquidar = ordenados.Select(x => x.DiasLiquidar).FirstOrDefault(v => v.HasValue),
+                        Cuotas = ordenados.Select(x => x.Cuotas).FirstOrDefault(v => v.HasValue),
+                        FechaCompromiso = ordenados.Select(x => x.FechaCompromiso).FirstOrDefault(v => v.HasValue),
+                        FechaVencimiento = ordenados.Select(x => x.FechaVencimiento).FirstOrDefault(v => v.HasValue),
                         FechaNacimiento = primary.FechaNacimiento,
                         TelefonoContact = primary.TelefonoContact,
                         ConvenioId = primary.ConvenioId,
@@ -430,6 +444,11 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     InformacionAdicional = ar.InformacionAdicional,
                     CompromisoGenerado = ar.CompromisoGenerado,
                     GarantiaGenerada = ar.GarantiaGenerada || garantiasItems.Count > 0,
+                    DiasLiquidar = ar.DiasLiquidar,
+                    Cuotas = ar.Cuotas,
+                    FechaCompromiso = ar.FechaCompromiso,
+                    FechaVencimiento = ar.FechaVencimiento,
+                    DiasVencidos = CuentaPorCobrar.CalcularDiasVencidos(ar.FechaVencimiento, saldoPendiente, estadoEfectivo),
                     FechaNacimiento = ar.FechaNacimiento,
                     TelefonoContact = ar.TelefonoContact ?? string.Empty,
                     ResponsableNombre = ar.ResponsableNombre,
@@ -508,6 +527,10 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
         public string? InformacionAdicional { get; init; }
         public bool CompromisoGenerado { get; init; }
         public bool GarantiaGenerada { get; init; }
+        public int? DiasLiquidar { get; init; }
+        public int? Cuotas { get; init; }
+        public DateTime? FechaCompromiso { get; init; }
+        public DateTime? FechaVencimiento { get; init; }
         public DateTime? FechaNacimiento { get; init; }
         public string? TelefonoContact { get; init; }
         public int? ConvenioId { get; init; }

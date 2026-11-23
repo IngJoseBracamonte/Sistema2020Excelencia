@@ -117,6 +117,14 @@ export class ExpedienteFacturacionComponent implements OnInit {
 
   private buildBaseDto(row: ExpedienteFacturacionRow) {
     const tieneResponsable = !!row.responsableNombre?.trim();
+    const dias = row.diasLiquidar && row.diasLiquidar > 0 ? row.diasLiquidar : 21;
+    const cuotas = row.cuotas && row.cuotas > 0 ? row.cuotas : 1;
+    const fechaBaseStr = row.fechaCompromiso || row.fecha;
+    const fechaBase = new Date(fechaBaseStr);
+    const fechaVenc = row.fechaVencimiento
+      ? new Date(row.fechaVencimiento)
+      : new Date(fechaBase.getTime() + (dias * 24 * 60 * 60 * 1000));
+
     return {
       cuentaPorCobrarId: row.cuentaPorCobrarId,
       nombreResponsable: tieneResponsable ? row.responsableNombre!.trim() : row.pacienteNombre,
@@ -134,14 +142,14 @@ export class ExpedienteFacturacionComponent implements OnInit {
       direccionPaciente: 'No especificada',
       telefonoPaciente: formatTelefonoVenezolano(undefined, row.pacienteTelefono),
       montoTotal: row.montoUSD,
-      diasLiquidar: 21,
-      cuotas: 1,
+      diasLiquidar: dias,
+      cuotas: cuotas,
       quienAutorizo: row.quienAutorizo || 'No especificado',
       doctorProcedimiento: row.doctorProcedimiento || 'No especificado',
       informacionAdicional: row.informacionAdicional || '',
       esPagoCompletado: row.metodoPago !== 'CRÉDITO' && row.metodoPago !== 'CREDITO',
-      fechaCompromiso: row.fecha,
-      fechaVencimiento: new Date(new Date(row.fecha).getTime() + (21 * 24 * 60 * 60 * 1000)).toISOString()
+      fechaCompromiso: fechaBaseStr,
+      fechaVencimiento: (!Number.isNaN(fechaVenc.getTime()) ? fechaVenc : new Date()).toISOString()
     };
   }
 

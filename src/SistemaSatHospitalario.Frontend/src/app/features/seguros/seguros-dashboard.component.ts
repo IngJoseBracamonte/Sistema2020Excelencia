@@ -122,6 +122,17 @@ import { LucideAngularModule, Shield, Download, Calendar, Search, RefreshCcw, Ch
         </div>
     </div>
 
+    <!-- Banner de Error Inline -->
+    <div *ngIf="errorMessage()" class="bg-rose-500/10 border border-rose-500/20 p-4 rounded-xl text-rose-400 text-xs font-bold flex items-center justify-between animate-fade-in">
+        <div class="flex items-center gap-3">
+            <lucide-icon [name]="icons.AlertTriangle" class="w-4 h-4 shrink-0"></lucide-icon>
+            <span class="uppercase tracking-wider">{{ errorMessage() }}</span>
+        </div>
+        <button type="button" (click)="errorMessage.set(null)" aria-label="Cerrar error" class="p-1 hover:bg-rose-500/20 rounded-lg">
+            <lucide-icon [name]="icons.X" class="w-3.5 h-3.5"></lucide-icon>
+        </button>
+    </div>
+
     <!-- Listado: Vista de Tabla Premium -->
     <div class="bg-white/[0.02] border border-white/5 rounded-2xl sm:rounded-3xl overflow-hidden shadow-2xl animate-fade-in-up">
         <div class="overflow-x-auto min-w-full">
@@ -159,6 +170,14 @@ import { LucideAngularModule, Shield, Download, Calendar, Search, RefreshCcw, Ch
                                 <p class="text-[9px] font-mono text-slate-600 uppercase tracking-widest mt-1">{{ p.pacienteCedula }}</p>
                                 <span class="text-[8px] text-slate-500 font-bold uppercase mt-1">{{ p.seguroNombre }}</span>
                                 <span *ngIf="p.garantiaDescripcion" class="text-[8px] text-indigo-400 font-black uppercase mt-1">Garantía: {{ p.garantiaDescripcion }}</span>
+                                <span *ngIf="p.fechaVencimiento"
+                                    [ngClass]="(p.diasVencidos ?? 0) > 0 ? 'text-rose-400' : 'text-sky-300'"
+                                    class="text-[8px] font-black uppercase mt-1">
+                                    {{ (p.diasVencidos ?? 0) > 0 ? ('VENCIDO: ' + p.diasVencidos + 'd (' + (p.fechaVencimiento | date:'dd/MM/yyyy') + ')') : ('Vence: ' + (p.fechaVencimiento | date:'dd/MM/yyyy') + (p.diasLiquidar ? ' (' + p.diasLiquidar + 'd)' : '')) }}
+                                </span>
+                                <span *ngIf="p.informacionAdicional" class="text-[8px] text-amber-300 font-bold uppercase mt-1">
+                                    Condición: {{ p.informacionAdicional }}
+                                </span>
                             </div>
                         </td>
                         <td class="px-6 py-4 text-center">
@@ -299,6 +318,18 @@ import { LucideAngularModule, Shield, Download, Calendar, Search, RefreshCcw, Ch
                         <label class="text-[8px] sm:text-[9px] font-black text-indigo-400 uppercase tracking-widest ml-1">Descripción del Bien en Garantía</label>
                         <input aria-label="DescripcionGarantia" type="text" [(ngModel)]="compromisoData.descripcionGarantia" placeholder="Ej: Motocicleta marca Suzuki" class="w-full bg-indigo-500/5 border border-indigo-500/20 p-3 sm:p-3.5 rounded-xl text-white font-bold text-xs outline-none focus:border-indigo-500 transition-all">
                     </div>
+                    <div class="space-y-1.5">
+                        <label class="text-[8px] sm:text-[9px] font-black text-slate-500 uppercase tracking-widest ml-1">Días para Liquidar</label>
+                        <input aria-label="DiasLiquidar" type="number" min="1" [(ngModel)]="compromisoData.diasLiquidar" class="w-full bg-black/40 border border-white/5 p-3 sm:p-3.5 rounded-xl text-white font-bold text-xs outline-none focus:border-indigo-500 transition-all">
+                    </div>
+                    <div class="space-y-1.5">
+                        <label class="text-[8px] sm:text-[9px] font-black text-slate-500 uppercase tracking-widest ml-1">Cuotas</label>
+                        <input aria-label="Cuotas" type="number" min="1" [(ngModel)]="compromisoData.cuotas" class="w-full bg-black/40 border border-white/5 p-3 sm:p-3.5 rounded-xl text-white font-bold text-xs outline-none focus:border-indigo-500 transition-all">
+                    </div>
+                    <div class="space-y-1.5 col-span-1 sm:col-span-2">
+                        <label class="text-[8px] sm:text-[9px] font-black text-amber-400 uppercase tracking-widest ml-1">Comentarios / Condiciones del Compromiso</label>
+                        <textarea aria-label="InformacionAdicional" [(ngModel)]="compromisoData.informacionAdicional" rows="2" placeholder="Ej: Pago solo en divisas, 50% divisas y 50% Bs., acuerdo especial..." class="w-full bg-black/40 border border-amber-500/20 p-3 sm:p-3.5 rounded-xl text-white font-bold text-xs outline-none focus:border-amber-400 transition-all resize-none"></textarea>
+                    </div>
                 </div>
             </div>
 
@@ -337,6 +368,7 @@ export class SegurosDashboardComponent implements OnInit {
   public showModal = signal(false);
   public isGarantia = signal(false);
   public isGenerating = signal(false);
+  public errorMessage = signal<string | null>(null);
   public compromisoData: any = {};
 
   // Mass selection signal
@@ -395,10 +427,13 @@ export class SegurosDashboardComponent implements OnInit {
   }
 
   openCompromiso(paciente: any, garantia: boolean = false) {
-    const today = new Date();
-    const futureDate = new Date();
-    futureDate.setDate(futureDate.getDate() + 21); // Plazo fijo a 21 días
+    const dias = paciente.diasLiquidar && paciente.diasLiquidar > 0 ? paciente.diasLiquidar : 21;
+    const cuotas = paciente.cuotas && paciente.cuotas > 0 ? paciente.cuotas : 1;
+    const today = paciente.fechaCompromiso ? new Date(paciente.fechaCompromiso) : new Date();
+    const futureDate = new Date(today);
+    futureDate.setDate(futureDate.getDate() + dias);
 
+    this.errorMessage.set(null);
     this.isGarantia.set(garantia);
     this.compromisoData = {
       cuentaPorCobrarId: paciente.id,
@@ -415,8 +450,9 @@ export class SegurosDashboardComponent implements OnInit {
       montoTotal: paciente.montoTotalBase,
       montoGarantia: 0,
       descripcionGarantia: '',
-      diasLiquidar: 21,
-      cuotas: 0,
+      diasLiquidar: dias,
+      cuotas: cuotas,
+      informacionAdicional: paciente.informacionAdicional || '',
       fechaCompromiso: today.toISOString().split('T')[0],
       fechaVencimiento: futureDate.toISOString().split('T')[0],
       nombreFiador: '',
@@ -434,18 +470,21 @@ export class SegurosDashboardComponent implements OnInit {
     // Validar que todos pertenezcan al mismo paciente
     const patientIds = new Set(selected.map(p => p.pacienteId));
     if (patientIds.size > 1) {
-      alert("Error: Todos los servicios seleccionados deben pertenecer al mismo paciente para poder emitir un solo compromiso de pago.");
+      this.errorMessage.set("Todos los servicios seleccionados deben pertenecer al mismo paciente para poder emitir un solo compromiso de pago.");
       return;
     }
 
+    this.errorMessage.set(null);
     const first = selected[0];
     const totalMonto = selected.reduce((sum, p) => sum + (p.montoTotalBase || 0), 0);
     const allConceptos = selected.map(p => p.conceptos).filter(Boolean);
     const uniqueConceptos = Array.from(new Set(allConceptos.flatMap(c => c.split(',').map((s: string) => s.trim())))).join(', ');
+    const dias = first.diasLiquidar && first.diasLiquidar > 0 ? first.diasLiquidar : 21;
+    const cuotas = first.cuotas && first.cuotas > 0 ? first.cuotas : 1;
 
     const today = new Date();
     const futureDate = new Date();
-    futureDate.setDate(futureDate.getDate() + 21);
+    futureDate.setDate(futureDate.getDate() + dias);
 
     this.isGarantia.set(garantia);
     this.compromisoData = {
@@ -464,8 +503,9 @@ export class SegurosDashboardComponent implements OnInit {
       montoTotal: totalMonto,
       montoGarantia: 0,
       descripcionGarantia: '',
-      diasLiquidar: 21,
-      cuotas: 0,
+      diasLiquidar: dias,
+      cuotas: cuotas,
+      informacionAdicional: first.informacionAdicional || '',
       fechaCompromiso: today.toISOString().split('T')[0],
       fechaVencimiento: futureDate.toISOString().split('T')[0],
       nombreFiador: '',
@@ -477,12 +517,16 @@ export class SegurosDashboardComponent implements OnInit {
   }
 
   generarPdf() {
+    this.errorMessage.set(null);
     this.isGenerating.set(true);
     
     // Update future date based on diasLiquidar
+    const dias = Math.max(1, Number(this.compromisoData.diasLiquidar) || 21);
+    this.compromisoData.diasLiquidar = dias;
+    this.compromisoData.cuotas = Math.max(1, Number(this.compromisoData.cuotas) || 1);
     const futureDate = new Date(this.compromisoData.fechaCompromiso);
-    futureDate.setDate(futureDate.getDate() + this.compromisoData.diasLiquidar);
-    this.compromisoData.fechaVencimiento = futureDate.toISOString();
+    futureDate.setDate(futureDate.getDate() + dias);
+    this.compromisoData.fechaVencimiento = futureDate.toISOString().split('T')[0];
 
     const endpoint = this.isGarantia() ? 'garantia-pago' : 'compromiso-pago';
 
@@ -496,7 +540,7 @@ export class SegurosDashboardComponent implements OnInit {
         this.loadPacientes(); // Refresh list to update status if needed
       },
       error: () => {
-        alert('Error al generar PDF');
+        this.errorMessage.set('Error al generar el documento PDF.');
         this.isGenerating.set(false);
       }
     });
