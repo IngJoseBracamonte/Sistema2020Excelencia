@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using MediatR;
@@ -77,17 +78,22 @@ namespace SistemaSatHospitalario.Core.Application.Common.Strategies
             // Bifurcación: Facturación (HoraCita programada) vs Enfermería/Demanda (HoraCita == null)
             if (request.HoraCita.HasValue && request.MedicoId.HasValue)
             {
+                if (await ExisteCitaActivaEnCuentaAsync(_context, cuenta.Id, request.MedicoId.Value, cancellationToken))
+                {
+                    return;
+                }
+
                 var horaNormalizada = new DateTime(
                     request.HoraCita.Value.Year, request.HoraCita.Value.Month, request.HoraCita.Value.Day,
-                    request.HoraCita.Value.Hour, request.HoraCita.Value.Minute, 0, 
+                    request.HoraCita.Value.Hour, request.HoraCita.Value.Minute, 0,
                     DateTimeKind.Unspecified);
 
-                while (await _repository.ExisteCitaSimultaneaAsync(request.MedicoId.Value, horaNormalizada, cancellationToken))
+                while (await ExisteCitaEnHorarioAsync(_context, _repository, request.MedicoId.Value, horaNormalizada, cancellationToken))
                 {
                     horaNormalizada = horaNormalizada.AddMinutes(1);
                 }
 
-                var cita = new CitaMedica(request.MedicoId.Value, paciente.Id, cuenta.Id, horaNormalizada, null, citaAreaClinicaId);
+                var cita = new CitaMedica(request.MedicoId.Value, paciente.Id, cuenta.Id, horaNormalizada, request.Comentario, citaAreaClinicaId);
                 await _repository.AgregarCitaMedicaAsync(cita, cancellationToken);
             }
             else if (request.MedicoId.HasValue)
@@ -116,6 +122,64 @@ namespace SistemaSatHospitalario.Core.Application.Common.Strategies
             ));
 
             await _mediator.Publish(notification, cancellationToken);
+        }
+
+        /// <summary>
+        /// Verifica tanto en memoria (ChangeTracker sin guardar) como en BD si ya existe una cita activa para la misma cuenta y médico.
+        /// </summary>
+        internal static async Task<bool> ExisteCitaActivaEnCuentaAsync(
+            IApplicationDbContext context,
+            Guid cuentaId,
+            Guid medicoId,
+            CancellationToken cancellationToken)
+        {
+            bool existeLocal = TieneCitaLocalEnMemoria(context, c =>
+                c.CuentaServicioId == cuentaId
+                && c.MedicoId == medicoId
+                && c.EstadoId != EstadoCitaConstants.CanceladaId);
+
+            if (existeLocal)
+            {
+                return true;
+            }
+
+            return await context.CitasMedicas.AnyAsync(
+                c => c.CuentaServicioId == cuentaId
+                  && c.MedicoId == medicoId
+                  && c.EstadoId != EstadoCitaConstants.CanceladaId,
+                cancellationToken);
+        }
+
+        /// <summary>
+        /// Verifica colisión horaria del médico tanto en memoria (citas aún no persistidas en la misma unidad de trabajo) como en BD.
+        /// </summary>
+        internal static async Task<bool> ExisteCitaEnHorarioAsync(
+            IApplicationDbContext context,
+            IBillingRepository repository,
+            Guid medicoId,
+            DateTime horaNormalizada,
+            CancellationToken cancellationToken)
+        {
+            bool existeLocal = TieneCitaLocalEnMemoria(context, c =>
+                c.MedicoId == medicoId
+                && c.HoraPautada == horaNormalizada
+                && c.EstadoId != EstadoCitaConstants.CanceladaId);
+
+            if (existeLocal)
+            {
+                return true;
+            }
+
+            return await repository.ExisteCitaSimultaneaAsync(medicoId, horaNormalizada, cancellationToken);
+        }
+
+        private static bool TieneCitaLocalEnMemoria(IApplicationDbContext context, Func<CitaMedica, bool> predicate)
+        {
+            return context.ChangeTracker != null && context.ChangeTracker
+                .Entries<CitaMedica>()
+                .Any(e => e.State != EntityState.Deleted
+                       && e.State != EntityState.Detached
+                       && predicate(e.Entity));
         }
     }
 }

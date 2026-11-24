@@ -262,4 +262,27 @@ describe('FacturacionComponent - Gestión de Órdenes y Facturación', () => {
 
     expect(facturacionServiceSpy.closeAccount).toHaveBeenCalled();
   });
+
+  it('debe calcular el total de consulta sumando Precio Base (20) + Honorario Médico (20) = 40 sin duplicar el honorario base del catálogo', () => {
+    const consultaCatalogo = new CatalogItem({
+      id: 'cons-20',
+      codigo: 'CONS-001',
+      descripcion: 'CONSULTA MEDICA',
+      tipo: 'CONSULTA',
+      categoryId: 1,
+      tipoServicioId: 1,
+      precioUsd: 20,
+      honorarioBase: 20
+    });
+
+    (mockBillingFacade.medicosFiltrados as ReturnType<typeof signal<any[]>>).set([
+      { id: 'med-1', nombre: 'DRA. LISBETH HERRERA', honorarioBase: 20 }
+    ]);
+    mockSelectedMedicoId.set('med-1');
+
+    const pricing = (component as any).calculateServicePricing(consultaCatalogo, true);
+    expect(consultaCatalogo.precioUsd).toBe(20);
+    expect(pricing.finalHonorary).toBe(20);
+    expect(pricing.finalPrecio).toBe(40);
+  });
 });

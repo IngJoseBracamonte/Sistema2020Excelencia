@@ -1,5 +1,6 @@
 import { BasePricedItem, CatalogItem, isConsultationItem } from './priced-item.model';
 import { TipoServicioEnum } from './tipo-servicio.enum';
+import { formatAndSanitizeCatalogItem } from '../../features/admin/catalog/models/catalog-edit.models';
 
 describe('PricedItem Model & isConsultationItem (TDD First)', () => {
   it('debe clasificar como consulta cuando es instancia de BasePricedItem/CatalogItem con tipoServicioId Medico', () => {
@@ -87,5 +88,38 @@ describe('PricedItem Model & isConsultationItem (TDD First)', () => {
       expect(catalog[1].isConsultation).toBe(false);
       expect(catalog[2].isConsultation).toBe(false);
     }).not.toThrow();
+  });
+
+  it('debe preservar precioUsd = 20 y honorarioBase = 20 en consultas sin sumarlos al instanciar desde DTO de catálogo', () => {
+    const dto = {
+      id: 'cons-20',
+      codigo: 'CONS-001',
+      descripcion: 'CONSULTA MEDICA',
+      tipo: 'CONSULTA',
+      tipoServicioId: TipoServicioEnum.Medico,
+      categoryId: 1,
+      precioUsd: 20,
+      honorarioBase: 20
+    };
+
+    const item = new CatalogItem(dto);
+    expect(item.precioUsd).toBe(20);
+    expect(item.honorarioBase).toBe(20);
+    expect(item.honorarioUsd).toBe(20);
+
+    // Simular reapertura y guardado en editor de catálogo (BaseCatalogEditComponent.populateForm + formatAndSanitizeCatalogItem)
+    const precioCargado = item.precioBaseUsd ?? item.precioUsd ?? 0;
+    const honorarioCargado = item.honorarioBase || 0;
+    const sanitized = formatAndSanitizeCatalogItem({
+      nombre: item.descripcion,
+      codigo: item.codigo,
+      precioBaseUsd: precioCargado,
+      honorarioBase: honorarioCargado,
+      tipo: 'CONSULTA',
+      activo: true
+    }, 'CONSULTA');
+
+    expect(sanitized.precioUsd).toBe(20);
+    expect(sanitized.honorarioBase).toBe(20);
   });
 });

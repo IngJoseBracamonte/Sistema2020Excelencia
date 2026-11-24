@@ -38,6 +38,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
         // Datos para Cita Médica (solo si TipoServicio == "Medico")
         public Guid? MedicoId { get; set; }
         public DateTime? HoraCita { get; set; }
+        public string? Comentario { get; set; }
         public Guid? AreaClinicaId { get; set; }
         public Guid? SedeId { get; set; }
 
