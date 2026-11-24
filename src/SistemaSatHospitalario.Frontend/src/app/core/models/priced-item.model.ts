@@ -138,20 +138,13 @@ export abstract class BasePricedItem {
     this.requiereInforme = data.requiereInforme ?? data.RequiereInforme;
     this.medicoInterpreteId = data.medicoInterpreteId ?? data.MedicoInterpreteId;
 
-    const priceVal = this.precioUsd ?? 0;
+    // Preservar precioUsd tal cual llega del backend (PrecioBase); no sumar honorarioBase sobre el ítem base del catálogo.
     if (data.honorarioUsd !== undefined && data.honorarioUsd !== null) {
       this.honorarioUsd = data.honorarioUsd;
     } else if (data.HonorarioUsd !== undefined && data.HonorarioUsd !== null) {
       this.honorarioUsd = data.HonorarioUsd;
     } else {
-      const baseHonorary = this.honorarioBase ?? 0;
-      if (this.isConsultation) {
-        this.honorarioUsd = baseHonorary;
-        this.precioUsd = baseHonorary + priceVal;
-        this.precio = baseHonorary + priceVal;
-      } else {
-        this.honorarioUsd = baseHonorary;
-      }
+      this.honorarioUsd = this.honorarioBase ?? 0;
     }
   }
 

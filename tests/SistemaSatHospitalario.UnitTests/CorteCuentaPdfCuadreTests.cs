@@ -232,6 +232,104 @@ namespace SistemaSatHospitalario.UnitTests
                 File.WriteAllBytes(Path.Combine(artifactDir, "corte_cuenta_alberto_ramos_preview.png"), images[0]);
             }
         }
+
+        [Fact]
+        public async Task GetCorteCuentaPdfQueryHandler_ExcluyeItemsMarcadosParaOmitirEnCorte_YNoGeneraCortesias()
+        {
+            // Arrange
+            var paciente = new PacienteAdmision("27655805", "JULIO GONZALEZ", "04141112233");
+            var cuenta = new CuentaServicios(paciente.Id, "Emergencia");
+            typeof(CuentaServicios).GetProperty(nameof(CuentaServicios.Paciente))?.SetValue(cuenta, paciente);
+
+            // Ítem 1: Normal ($150.00) -> debe aparecer en el Corte
+            cuenta.AgregarServicio(
+                Guid.NewGuid(),
+                "HONORARIO CONSULTA DE EMERGENCIA",
+                new ServicioItemPrecios(150.00m, 150.00m, 1m),
+                new DetalleServicioConfig(TipoServicioId: TipoServicioConstants.Medico));
+
+            // Ítem 2: Traslado ($40.00) marcado para poner en $0.00 y omitir del Corte
+            var detalleOmitido = cuenta.AgregarServicio(
+                Guid.NewGuid(),
+                "SERVICIO DE TRASLADO EN AMBULANCIA",
+                new ServicioItemPrecios(40.00m, 0m, 1m),
+                new DetalleServicioConfig(TipoServicioId: TipoServicioConstants.Medico));
+            detalleOmitido.MarcarComoIncluidoEnTarifaBase();
+
+            // Ítem 3: No marcado con $0.00 -> permanece visible porque el usuario no lo seleccionó para omitir
+            cuenta.AgregarServicio(
+                Guid.NewGuid(),
+                "ELECTRODOS",
+                new ServicioItemPrecios(0.00m, 0m, 5m),
+                new DetalleServicioConfig(TipoServicioId: TipoServicioConstants.Insumo));
+
+            var mockContext = new Mock<IApplicationDbContext>();
+            mockContext.Setup(c => c.CuentasServicios).Returns(new List<CuentaServicios> { cuenta }.BuildMockDbSet().Object);
+            mockContext.Setup(c => c.TasaCambio).Returns(new List<TasaCambio> { new(850m) }.BuildMockDbSet().Object);
+            mockContext.Setup(c => c.RecibosFactura).Returns(new List<ReciboFactura>().BuildMockDbSet().Object);
+            mockContext.Setup(c => c.ResponsablesIngreso).Returns(new List<ResponsableIngreso>().BuildMockDbSet().Object);
+
+            var handler = new GetCorteCuentaPdfQueryHandler(mockContext.Object);
+
+            // Act
+            var result = await handler.Handle(new GetCorteCuentaPdfQuery { CuentaId = cuenta.Id }, CancellationToken.None);
+
+            // Assert
+            Assert.NotNull(result);
+            Assert.DoesNotContain(result!.Items, i => i.Descripcion.Contains("TRASLADO", StringComparison.OrdinalIgnoreCase));
+            Assert.Equal(2, result.Items.Count);
+            Assert.Contains(result.Items, i => i.Descripcion == "HONORARIO CONSULTA DE EMERGENCIA");
+            Assert.Contains(result.Items, i => i.Descripcion == "ELECTRODOS");
+            Assert.Equal(0m, result.CortesiasUSD);
+            Assert.Equal(0m, result.CortesiasBS);
+            Assert.Equal(150.00m, result.SubtotalServiciosUSD);
+            Assert.Equal(150.00m, result.TotalNetoUSD);
+        }
+
+        [Fact]
+        public void GenerarCorteCuentaPdf_CuandoTodosOAlgunosItemsSonOmitidos_DebeGenerarPdfValidoSinFallos()
+        {
+            var service = new PdfGenerationService();
+            var dtoSoloOmitidos = new CorteCuentaPdfDto
+            {
+                CuentaId = Guid.NewGuid(),
+                NumeroCorte = "CC-20261123-000001",
+                FechaEmision = new DateTime(2026, 11, 23, 15, 0, 0),
+                FechaIngreso = new DateTime(2026, 11, 23, 12, 0, 0),
+                PacienteNombre = "PACIENTE PRUEBA",
+                PacienteCedula = "12345678",
+                TipoIngreso = "Emergencia",
+                UbicacionCama = "EMERGENCIA",
+                MedicoTratante = "DR. PRUEBA",
+                ConvenioSeguro = "PARTICULAR",
+                TasaBcv = 850m,
+                SubtotalServiciosUSD = 40.00m,
+                CortesiasUSD = 40.00m,
+                TotalNetoUSD = 0.00m,
+                SaldoPendienteUSD = 0.00m,
+                Items = new List<CorteCuentaItemDto>
+                {
+                    new()
+                    {
+                        Rubro = "Servicios Médicos",
+                        Descripcion = "SERVICIO OMITIDO",
+                        Cantidad = 1,
+                        PrecioUnitarioUSD = 40.00m,
+                        SubtotalUSD = 40.00m,
+                        EsCortesia = true,
+                        FechaCarga = new DateTime(2026, 11, 23, 12, 0, 0)
+                    }
+                },
+                Pagos = new List<CorteCuentaPagoDto>()
+            };
+
+            var pdfBytes = service.GenerarCorteCuentaPdf(dtoSoloOmitidos);
+            var images = service.GenerarCorteCuentaImagenes(dtoSoloOmitidos).ToList();
+
+            Assert.NotNull(pdfBytes);
+            Assert.True(pdfBytes.Length > 500);
+            Assert.NotEmpty(images);
+        }
     }
 }
 

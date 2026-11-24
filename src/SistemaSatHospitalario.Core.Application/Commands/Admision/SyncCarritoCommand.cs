@@ -295,6 +295,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
 
                     bool esLab = EstadoConstants.EsLaboratorio(item.TipoServicio);
                     bool esConsulta = EstadoConstants.EsConsulta(item.TipoServicio) || (baseService != null && baseService.Category == SistemaSatHospitalario.Core.Domain.Enums.ServiceCategoryConstants.Consultation);
+                    var strategy = _strategyFactory?.GetStrategy(item.TipoServicio, baseService);
 
                     if (esConsulta)
                     {
@@ -321,8 +322,12 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                                 }
                             }
 
-                            _logger.LogInformation("[SYNC] Registrando cita médica - Medico: {MedicoId}, Hora: {Hora}", item.MedicoId, item.HoraCita);
-                            await ProcesarCitaMedicaAsync(item, paciente.Id, cuenta.Id, ct);
+                            // Evitar doble creación de cita cuando ConsultationLoadingStrategy ejecutará el alta en el flujo de estrategias.
+                            if (strategy is not Common.Strategies.ConsultationLoadingStrategy)
+                            {
+                                _logger.LogInformation("[SYNC] Registrando cita médica - Medico: {MedicoId}, Hora: {Hora}", item.MedicoId, item.HoraCita);
+                                await ProcesarCitaMedicaAsync(item, paciente.Id, cuenta.Id, ct);
+                            }
                         }
                     }
 
@@ -439,31 +444,28 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                         _context.DetallesServicioCuenta.Add(detalle);
                     }
 
-                    // Ejecución de Estrategias Específicas de Carga (ej: ImagingLoadingStrategy para Informes de RX/Tomo)
-                    if (_strategyFactory != null)
+                    // Ejecución de Estrategias Específicas de Carga (ej: ConsultationLoadingStrategy, ImagingLoadingStrategy para Informes de RX/Tomo)
+                    if (strategy != null)
                     {
-                        var strategy = _strategyFactory.GetStrategy(item.TipoServicio, baseService);
-                        if (strategy != null)
+                        var itemRequest = new CargarServicioACuentaCommand
                         {
-                            var itemRequest = new CargarServicioACuentaCommand
-                            {
-                                PacienteId = paciente.Id,
-                                TipoIngreso = request.TipoIngreso,
-                                ConvenioId = request.ConvenioId,
-                                ServicioId = item.ServicioId,
-                                Descripcion = item.Descripcion,
-                                Precio = item.Precio,
-                                Honorario = item.Honorario,
-                                Cantidad = item.Cantidad,
-                                TipoServicio = item.TipoServicio,
-                                UsuarioOperadorId = _currentUserService.UserId,
-                                MedicoId = item.MedicoId,
-                                HoraCita = item.HoraCita,
-                                RequiereInforme = item.RequiereInforme,
-                                MedicoInterpreteId = item.MedicoInterpreteId
-                            };
-                            await strategy.ExecuteAsync(itemRequest, cuenta, paciente, detalle, baseService, ct);
-                        }
+                            PacienteId = paciente.Id,
+                            TipoIngreso = request.TipoIngreso,
+                            ConvenioId = request.ConvenioId,
+                            ServicioId = item.ServicioId,
+                            Descripcion = item.Descripcion,
+                            Precio = item.Precio,
+                            Honorario = item.Honorario,
+                            Cantidad = item.Cantidad,
+                            TipoServicio = item.TipoServicio,
+                            UsuarioOperadorId = _currentUserService.UserId,
+                            MedicoId = item.MedicoId,
+                            HoraCita = item.HoraCita,
+                            Comentario = item.Comentario,
+                            RequiereInforme = item.RequiereInforme,
+                            MedicoInterpreteId = item.MedicoInterpreteId
+                        };
+                        await strategy.ExecuteAsync(itemRequest, cuenta, paciente, detalle, baseService, ct);
                     }
 
                     // Deduct stock for inventory items associated with this synced service
@@ -565,10 +567,8 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
 
         private async Task ProcesarCitaMedicaAsync(ServicioCarritoDto item, Guid pacienteId, Guid cuentaId, CancellationToken ct)
         {
-            // 1. Si la cita ya existe para esta cuenta y este médico, evitar duplicados y omitir
-            bool yaExisteEnCuenta = await _context.CitasMedicas.AnyAsync(
-                c => c.CuentaServicioId == cuentaId && c.MedicoId == item.MedicoId!.Value, ct);
-            if (yaExisteEnCuenta)
+            // 1. Si la cita activa ya existe en BD o en memoria (ChangeTracker) para esta cuenta y médico, evitar duplicados y omitir
+            if (await Common.Strategies.ConsultationLoadingStrategy.ExisteCitaActivaEnCuentaAsync(_context, cuentaId, item.MedicoId!.Value, ct))
             {
                 _logger.LogInformation("[SYNC] Cita médica ya registrada para la cuenta {CuentaId} y médico {MedicoId}. Omitiendo duplicado.", cuentaId, item.MedicoId!.Value);
                 return;
@@ -579,8 +579,8 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 item.HoraCita!.Value.Year, item.HoraCita.Value.Month, item.HoraCita.Value.Day,
                 item.HoraCita.Value.Hour, item.HoraCita.Value.Minute, 0, DateTimeKind.Unspecified);
 
-            // Validar disponibilidad: si el médico ya tiene turno a esa hora, desplazar por minutos hasta hallar un slot disponible
-            while (await _repository.ExisteCitaSimultaneaAsync(item.MedicoId!.Value, horaNormalizada, ct))
+            // Validar disponibilidad en memoria y BD: si el médico ya tiene turno a esa hora, desplazar por minutos hasta hallar un slot disponible
+            while (await Common.Strategies.ConsultationLoadingStrategy.ExisteCitaEnHorarioAsync(_context, _repository, item.MedicoId!.Value, horaNormalizada, ct))
             {
                 horaNormalizada = horaNormalizada.AddMinutes(1);
             }
