@@ -79,30 +79,25 @@ namespace SistemaSatHospitalario.UnitTests.Application
             Assert.Equal("MARIA GARCIA", result.ResponsableNombre);
             Assert.Equal(tasaBcv, result.TasaBcv);
 
-            // Totales USD
-            Assert.Equal(1550.00m, result.SubtotalServiciosUSD);
-            Assert.Equal(50.00m, result.CortesiasUSD);
+            // Totales USD (los ítems marcados como omitidos/cortesía no se muestran ni suman en Corte de Cuenta)
+            Assert.Equal(1500.00m, result.SubtotalServiciosUSD);
+            Assert.Equal(0.00m, result.CortesiasUSD);
             Assert.Equal(1500.00m, result.TotalNetoUSD);
             Assert.Equal(0m, result.TotalAbonadoUSD);
             Assert.Equal(1500.00m, result.SaldoPendienteUSD);
 
             // Totales Bs. (Regla 21)
-            Assert.Equal(1550.00m * tasaBcv, result.SubtotalServiciosBS);
-            Assert.Equal(50.00m * tasaBcv, result.CortesiasBS);
+            Assert.Equal(1500.00m * tasaBcv, result.SubtotalServiciosBS);
+            Assert.Equal(0.00m, result.CortesiasBS);
             Assert.Equal(1500.00m * tasaBcv, result.TotalNetoBS);
             Assert.Equal(0m, result.TotalAbonadoBS);
             Assert.Equal(1500.00m * tasaBcv, result.SaldoPendienteBS);
 
-            // Ítems
-            Assert.Equal(2, result.Items.Count);
-            var itemFractura = result.Items.First(i => i.Descripcion.Contains("FRACTURA"));
+            // Ítems: solo el ítem activo aparece en el Corte de Cuenta
+            var itemFractura = Assert.Single(result.Items);
+            Assert.Contains("FRACTURA", itemFractura.Descripcion);
             Assert.False(itemFractura.EsCortesia);
             Assert.Equal(1500.00m * tasaBcv, itemFractura.SubtotalBS);
-
-            var itemInsumo = result.Items.First(i => i.Descripcion.Contains("SOLUCION"));
-            Assert.True(itemInsumo.EsCortesia);
-            Assert.Equal(25.00m * tasaBcv, itemInsumo.PrecioUnitarioBS);
-            Assert.Equal(0m, itemInsumo.SubtotalBS);
         }
 
         [Fact]

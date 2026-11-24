@@ -108,17 +108,18 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 .AsNoTracking()
                 .FirstOrDefaultAsync(r => r.CuentaServicioId == cuenta.Id, cancellationToken);
 
-            // Mapeo y clasificación clínica de detalles
+            // Mapeo y clasificación clínica de detalles (excluyendo ítems omitidos del Corte de Cuenta)
             var itemsList = new List<CorteCuentaItemDto>();
             foreach (var d in cuenta.Detalles)
             {
-                var rubro = DeterminarRubro(d);
-                var esCortesia = d.IncluidoEnTarifaBase;
-                var precioUnitarioUsd = esCortesia && d.PrecioCatalogoHistorico > 0
-                    ? d.PrecioCatalogoHistorico
-                    : d.Precio;
+                if (d.IncluidoEnTarifaBase)
+                {
+                    continue;
+                }
 
-                var subtotalUsd = esCortesia ? 0.00m : (d.Precio * d.Cantidad);
+                var rubro = DeterminarRubro(d);
+                var precioUnitarioUsd = d.Precio;
+                var subtotalUsd = d.Precio * d.Cantidad;
                 var precioBs = precioUnitarioUsd * tasaBcv;
                 var subtotalBs = subtotalUsd * tasaBcv;
 
@@ -131,15 +132,15 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     SubtotalUSD = subtotalUsd,
                     PrecioUnitarioBS = precioBs,
                     SubtotalBS = subtotalBs,
-                    EsCortesia = esCortesia,
+                    EsCortesia = false,
                     FechaCarga = VenezuelaTimeHelper.ToVenezuelaTime(d.FechaCarga),
                     AreaOrigen = d.AreaClinica?.Nombre ?? cuenta.AreaClinica?.Nombre ?? cuenta.SubAreaClinica
                 });
             }
 
-            var totalNetoUsd = itemsList.Where(i => !i.EsCortesia).Sum(i => i.SubtotalUSD);
-            var cortesiasUsd = itemsList.Where(i => i.EsCortesia).Sum(i => i.PrecioUnitarioUSD * i.Cantidad);
-            var subtotalServiciosUsd = totalNetoUsd + cortesiasUsd;
+            var totalNetoUsd = itemsList.Sum(i => i.SubtotalUSD);
+            const decimal cortesiasUsd = 0m;
+            var subtotalServiciosUsd = totalNetoUsd;
             var diffSaldo = totalNetoUsd - totalAbonadoUsd;
             var saldoPendienteUsd = diffSaldo <= 0.005m ? 0m : Math.Max(0m, diffSaldo);
 

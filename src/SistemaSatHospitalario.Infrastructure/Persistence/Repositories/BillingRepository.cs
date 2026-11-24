@@ -75,6 +75,11 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Repositories
 
         public async Task<bool> ExisteCitaSimultaneaAsync(Guid medicoId, DateTime hora, CancellationToken cancellationToken)
         {
+            if (_context.CitasMedicas.Local.Any(c => c.MedicoId == medicoId && c.HoraPautada == hora && c.EstadoId != EstadoCitaConstants.CanceladaId))
+            {
+                return true;
+            }
+
             return await _context.CitasMedicas.AnyAsync(c => c.MedicoId == medicoId && c.HoraPautada == hora && c.EstadoId != EstadoCitaConstants.CanceladaId, cancellationToken);
         }
 

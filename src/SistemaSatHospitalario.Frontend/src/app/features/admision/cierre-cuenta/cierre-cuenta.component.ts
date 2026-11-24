@@ -1361,14 +1361,18 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
     this.errorMessage.set(null);
     this.adminBillingService.actualizarCortesiaDetalle(item.id, incluido).subscribe({
       next: () => {
-        this.actionMessage.set(`Servicio "${item.descripcion}" actualizado: Cortesía ${incluido ? 'ACTIVADA' : 'DESACTIVADA'}.`);
+        this.actionMessage.set(
+          incluido
+            ? `Servicio "${item.descripcion}" colocado en $0.00 y omitido del Corte de Cuenta.`
+            : `Servicio "${item.descripcion}" incluido nuevamente en el Corte de Cuenta.`
+        );
         this.isLoading.set(false);
         this.loadOpenAccounts();
         setTimeout(() => this.actionMessage.set(null), 3000);
       },
       error: (err: any) => {
-        console.error('[CIERRE-CUENTA] Error al cambiar cortesía:', err);
-        this.errorMessage.set(err.error?.Error || err.error?.error || 'Error al actualizar cortesía.');
+        console.error('[CIERRE-CUENTA] Error al actualizar exclusión del Corte de Cuenta:', err);
+        this.errorMessage.set(err.error?.Error || err.error?.error || 'Error al actualizar la exclusión del Corte de Cuenta.');
         this.isLoading.set(false);
       }
     });

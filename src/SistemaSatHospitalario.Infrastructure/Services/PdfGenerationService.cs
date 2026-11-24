@@ -1012,9 +1012,21 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                         .BorderColor(Colors.Black);
                 });
 
-                var grupos = data.Items
+                var itemsVisibles = (data.Items ?? Enumerable.Empty<CorteCuentaItemDto>())
+                    .Where(i => !i.EsCortesia)
+                    .ToList();
+
+                var grupos = itemsVisibles
                     .GroupBy(i => string.IsNullOrWhiteSpace(i.Rubro) ? "Servicios Clínicos" : i.Rubro)
-                    .OrderBy(g => g.Key);
+                    .OrderBy(g => g.Key)
+                    .ToList();
+
+                if (grupos.Count == 0)
+                {
+                    table.Cell().ColumnSpan(4).PaddingVertical(8).Text("Sin consumos por mostrar en el corte de cuenta.")
+                        .FontSize(7.5f).Italic().FontColor(Colors.Grey.Darken1).AlignCenter();
+                    return;
+                }
 
                 foreach (var grupo in grupos)
                 {
@@ -1038,18 +1050,14 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                             string.Empty,
                             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
                             TimeSpan.FromMilliseconds(100)).Trim();
-                        if (item.EsCortesia)
-                        {
-                            desc += " [CORTESÍA / EXENTO]";
-                        }
 
                         var precioUnitUsd = item.PrecioUnitarioUSD;
-                        var subtotalUsd = item.EsCortesia ? 0m : item.SubtotalUSD;
+                        var subtotalUsd = item.SubtotalUSD;
 
                         table.Cell().Element(ItemStyle).Text(cantStr);
                         table.Cell().Element(ItemStyle).Text(desc);
-                        table.Cell().Element(ItemStyle).Text(t => { t.AlignRight(); t.Span(item.EsCortesia ? "$ 0.00" : $"$ {precioUnitUsd:N2}"); });
-                        table.Cell().Element(ItemStyle).Text(t => { t.AlignRight(); t.Span(item.EsCortesia ? "$ 0.00" : $"$ {subtotalUsd:N2}"); });
+                        table.Cell().Element(ItemStyle).Text(t => { t.AlignRight(); t.Span($"$ {precioUnitUsd:N2}"); });
+                        table.Cell().Element(ItemStyle).Text(t => { t.AlignRight(); t.Span($"$ {subtotalUsd:N2}"); });
 
                         static IContainer ItemStyle(IContainer container) => container
                             .DefaultTextStyle(x => x.FontSize(7.2f))
@@ -1086,14 +1094,12 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                             cols.ConstantColumn(105);
                         });
 
-                        table.Cell().Element(RowStyle).Text("Subtotal Servicios:");
-                        table.Cell().Element(RowStyle).Text(t => { t.AlignRight(); t.Span($"$ {data.SubtotalServiciosUSD:N2}"); });
+                        var subtotalVisibleUsd = data.CortesiasUSD > 0
+                            ? Math.Max(0m, data.SubtotalServiciosUSD - data.CortesiasUSD)
+                            : data.SubtotalServiciosUSD;
 
-                        if (data.CortesiasUSD > 0)
-                        {
-                            table.Cell().Element(RowStyle).Text("Descuentos / Cortesías:");
-                            table.Cell().Element(RowStyle).Text(t => { t.AlignRight(); t.Span($"-$ {data.CortesiasUSD:N2}"); });
-                        }
+                        table.Cell().Element(RowStyle).Text("Subtotal Servicios:");
+                        table.Cell().Element(RowStyle).Text(t => { t.AlignRight(); t.Span($"$ {subtotalVisibleUsd:N2}"); });
 
                         table.Cell().Element(RowStyle).Text("Total Cargos Netos:").Bold();
                         table.Cell().Element(RowStyle).Text(t => { t.AlignRight(); t.Span($"$ {data.TotalNetoUSD:N2}").Bold(); });

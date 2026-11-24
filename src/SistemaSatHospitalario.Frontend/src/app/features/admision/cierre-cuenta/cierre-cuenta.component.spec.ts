@@ -59,9 +59,10 @@ describe('CierreCuentaComponent', () => {
 
     mockRouter = jasmine.createSpyObj('Router', ['navigate']);
 
-    mockAdminBillingService = jasmine.createSpyObj('AdminBillingService', ['getCuentasAdministrativas', 'updateCuentaAdministrativa']);
+    mockAdminBillingService = jasmine.createSpyObj('AdminBillingService', ['getCuentasAdministrativas', 'updateCuentaAdministrativa', 'actualizarCortesiaDetalle']);
     mockAdminBillingService.getCuentasAdministrativas.and.returnValue(of(mockAccounts));
     mockAdminBillingService.updateCuentaAdministrativa.and.returnValue(of({ success: true }));
+    mockAdminBillingService.actualizarCortesiaDetalle.and.returnValue(of({ message: 'ok' }));
 
     mockFacturacionService = jasmine.createSpyObj('FacturacionService', ['closeAccount']);
     mockFacturacionService.closeAccount.and.returnValue(of({ reciboId: 'recibo-1', id: 'recibo-1' }));
@@ -576,6 +577,21 @@ describe('CierreCuentaComponent', () => {
       expect(component.selectedAccount()?.saldoPendiente).toBe(550);
       expect(component.totalAPagarPaciente()).toBe(550);
       expect(component.actionMessage()).toContain('450.00');
+    });
+
+    it('debe mostrar columna "Omitir en Corte" y actualizar ítem a $0.00 al omitirlo del Corte de Cuenta', () => {
+      component.selectAccount(mockAccounts[0]);
+      component.mostrarDetalleItems.set(true);
+      fixture.detectChanges();
+
+      const headerText = (fixture.nativeElement as HTMLElement).textContent || '';
+      expect(headerText).toContain('Omitir en Corte');
+      expect(headerText).not.toContain('Cortesía');
+
+      const detail = mockAccounts[0].detalles[0];
+      component.toggleCortesiaDetalle(detail, true);
+      expect(mockAdminBillingService.actualizarCortesiaDetalle).toHaveBeenCalledWith(detail.id, true);
+      expect(component.actionMessage()).toContain('colocado en $0.00 y omitido del Corte de Cuenta');
     });
   });
 });

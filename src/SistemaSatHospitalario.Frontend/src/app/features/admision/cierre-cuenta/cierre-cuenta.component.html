@@ -1290,7 +1290,10 @@
                                 <th class="py-3 px-2 text-center">Cant.</th>
                                 <th class="py-3 px-2 text-right">Precio Unit.</th>
                                 <th class="py-3 px-2 text-right">Subtotal</th>
-                                <th class="py-3 px-2 text-center">Cortesía</th>
+                                <th class="py-3 px-2 text-center"
+                                    title="Marcar para establecer el monto en $0.00 y ocultar este ítem del Corte de Cuenta PDF">
+                                    Omitir en Corte
+                                </th>
                                 <th class="py-3 px-2 text-center">Acciones</th>
                             </tr>
                         </thead>
@@ -1314,7 +1317,8 @@
                                 <td class="py-4 px-2 text-right font-mono text-white">$ {{ (item.precio * item.cantidad)
                                     | number:'1.2-2' }}</td>
                                 <td class="py-4 px-2 text-center">
-                                    <input aria-label="Seleccionar opción" type="checkbox"
+                                    <input aria-label="Omitir en Corte de Cuenta y establecer en cero" type="checkbox"
+                                        title="Establecer en $0.00 y omitir del Corte de Cuenta PDF"
                                         [checked]="item.incluidoEnTarifaBase"
                                         [disabled]="selectedAccount()?.estado === 'Facturada'"
                                         (change)="toggleCortesiaDetalle(item, !item.incluidoEnTarifaBase)"
