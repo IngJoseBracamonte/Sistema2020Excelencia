@@ -75,31 +75,21 @@ namespace SistemaSatHospitalario.Core.Application.Common.Strategies
                 citaAreaClinicaId = cuenta.AreaClinicaId;
             }
 
-            // Bifurcación: Facturación (HoraCita programada) vs Enfermería/Demanda (HoraCita == null)
-            if (request.HoraCita.HasValue && request.MedicoId.HasValue)
+            DateTime? horaCitaRegistrada = null;
+
+            // Flujo unificado: con HoraCita explícita (compatibilidad) o por orden de llegada (HoraCita == null)
+            if (request.MedicoId.HasValue && request.MedicoId.Value != Guid.Empty)
             {
                 if (await ExisteCitaActivaEnCuentaAsync(_context, cuenta.Id, request.MedicoId.Value, cancellationToken))
                 {
                     return;
                 }
 
-                var horaNormalizada = new DateTime(
-                    request.HoraCita.Value.Year, request.HoraCita.Value.Month, request.HoraCita.Value.Day,
-                    request.HoraCita.Value.Hour, request.HoraCita.Value.Minute, 0,
-                    DateTimeKind.Unspecified);
+                var horaFinal = await ResolverHoraCitaAsync(request.MedicoId.Value, request.HoraCita, cancellationToken);
+                horaCitaRegistrada = horaFinal;
+                var comentario = ResolverComentarioCita(request.Comentario, request.HoraCita.HasValue, request.OrigenCarga);
 
-                while (await ExisteCitaEnHorarioAsync(_context, _repository, request.MedicoId.Value, horaNormalizada, cancellationToken))
-                {
-                    horaNormalizada = horaNormalizada.AddMinutes(1);
-                }
-
-                var cita = new CitaMedica(request.MedicoId.Value, paciente.Id, cuenta.Id, horaNormalizada, request.Comentario, citaAreaClinicaId);
-                await _repository.AgregarCitaMedicaAsync(cita, cancellationToken);
-            }
-            else if (request.MedicoId.HasValue)
-            {
-                // Desde Enfermería o atención interna sin bloque de hora prefijado: se registra CitaMedica activa con hora actual de Venezuela para cola de evaluación médica
-                var cita = new CitaMedica(request.MedicoId.Value, paciente.Id, cuenta.Id, VenezuelaTimeHelper.Now(), "Atención Interna / Por Demanda", citaAreaClinicaId);
+                var cita = new CitaMedica(request.MedicoId.Value, paciente.Id, cuenta.Id, horaFinal, comentario, citaAreaClinicaId);
                 await _repository.AgregarCitaMedicaAsync(cita, cancellationToken);
             }
             else if (request.TipoIngreso == EstadoConstants.Particular || request.TipoIngreso == EstadoConstants.Seguro)
@@ -118,10 +108,61 @@ namespace SistemaSatHospitalario.Core.Application.Common.Strategies
                 areaOrigen,
                 request.Descripcion,
                 request.MedicoId,
-                request.HoraCita
+                horaCitaRegistrada
             ));
 
             await _mediator.Publish(notification, cancellationToken);
+        }
+
+        private async Task<DateTime> ResolverHoraCitaAsync(
+            Guid medicoId,
+            DateTime? horaSolicitada,
+            CancellationToken cancellationToken)
+        {
+            if (horaSolicitada.HasValue)
+            {
+                var horaNormalizada = new DateTime(
+                    horaSolicitada.Value.Year, horaSolicitada.Value.Month, horaSolicitada.Value.Day,
+                    horaSolicitada.Value.Hour, horaSolicitada.Value.Minute, 0,
+                    DateTimeKind.Unspecified);
+
+                while (await ExisteCitaEnHorarioAsync(_context, _repository, medicoId, horaNormalizada, cancellationToken))
+                {
+                    horaNormalizada = horaNormalizada.AddMinutes(1);
+                }
+
+                return horaNormalizada;
+            }
+
+            var ahora = VenezuelaTimeHelper.Now();
+            var horaLlegada = new DateTime(
+                ahora.Year, ahora.Month, ahora.Day,
+                ahora.Hour, ahora.Minute, ahora.Second,
+                DateTimeKind.Unspecified);
+
+            while (await ExisteCitaEnHorarioAsync(_context, _repository, medicoId, horaLlegada, cancellationToken))
+            {
+                horaLlegada = horaLlegada.AddSeconds(1);
+            }
+
+            return horaLlegada;
+        }
+
+        private static string? ResolverComentarioCita(string? comentario, bool tieneHoraSolicitada, string? origenCarga)
+        {
+            if (!string.IsNullOrWhiteSpace(comentario))
+            {
+                return comentario.Trim();
+            }
+
+            if (tieneHoraSolicitada)
+            {
+                return comentario;
+            }
+
+            return !string.IsNullOrEmpty(origenCarga)
+                ? "Atención Interna / Por Demanda"
+                : "Orden de llegada";
         }
 
         /// <summary>

@@ -83,15 +83,30 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Repositories
             return await _context.CitasMedicas.AnyAsync(c => c.MedicoId == medicoId && c.HoraPautada == hora && c.EstadoId != EstadoCitaConstants.CanceladaId, cancellationToken);
         }
 
-        public async Task CancelarCitaMedicaAsync(Guid cuentaId, Guid medicoId, DateTime hora, CancellationToken cancellationToken)
+        public async Task CancelarCitaMedicaAsync(Guid cuentaId, Guid medicoId, DateTime? hora, CancellationToken cancellationToken)
         {
-            var cita = await _context.CitasMedicas
-                .FirstOrDefaultAsync(c => c.CuentaServicioId == cuentaId && c.MedicoId == medicoId && c.HoraPautada == hora, cancellationToken);
-            
-            if (cita != null)
+            CitaMedica? cita = null;
+
+            if (hora.HasValue)
             {
-                cita.Cancelar();
+                cita = await _context.CitasMedicas
+                    .FirstOrDefaultAsync(
+                        c => c.CuentaServicioId == cuentaId
+                          && c.MedicoId == medicoId
+                          && c.HoraPautada == hora.Value
+                          && c.EstadoId != EstadoCitaConstants.CanceladaId,
+                        cancellationToken);
             }
+
+            // Respaldo por orden de llegada (hora asignada en servidor con precisión de segundos)
+            cita ??= await _context.CitasMedicas
+                .Where(c => c.CuentaServicioId == cuentaId
+                         && c.MedicoId == medicoId
+                         && c.EstadoId != EstadoCitaConstants.CanceladaId)
+                .OrderByDescending(c => c.FechaRegistro)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            cita?.Cancelar();
         }
 
         public async Task CancelarCitaPorIdAsync(Guid citaId, CancellationToken cancellationToken)

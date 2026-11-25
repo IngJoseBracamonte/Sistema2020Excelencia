@@ -272,7 +272,7 @@ export class FacturacionService {
   cargarServicio(request: CargarServicioACuentaRequest, idempotencyKey?: string): Observable<{ cuentaId: string; detalleId: string }> {
     let headers = new HttpHeaders();
     if (idempotencyKey) {
-      headers = headers.set('Idempotency-Key', idempotencyKey);
+      headers = headers.set('X-Idempotency-Key', idempotencyKey);
     }
     return this.http.post<{ cuentaId: string; detalleId: string }>(`${this.apiUrl}/cargar-servicio`, request, { headers });
   }

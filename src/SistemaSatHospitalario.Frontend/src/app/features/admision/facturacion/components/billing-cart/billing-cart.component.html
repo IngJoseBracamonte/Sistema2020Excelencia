@@ -18,8 +18,8 @@
                         <div *ngIf="s.medicoNombre" class="text-[8px] text-emerald-400 font-bold uppercase tracking-[0.1em] flex items-center bg-emerald-500/10 px-2 py-0.5 rounded-md border border-emerald-500/10">
                              <lucide-icon name="user" class="w-2.5 h-2.5 mr-2 opacity-70"></lucide-icon>
                              <span>Dr. {{ s.medicoNombre }}</span>
-                             <span *ngIf="s.hora" class="ml-2 pl-2 border-l border-white/10 text-rose-400/90 italic tracking-widest">
-                                 {{ getHoraRango(s.hora) }}
+                             <span *ngIf="isConsultationItem(s)" class="ml-2 pl-2 border-l border-white/10 text-amber-300/90 italic tracking-widest">
+                                 Orden de llegada
                              </span>
                         </div>
                         <div *ngIf="s.esServicioInforme" class="text-[8px] text-sky-400 font-bold uppercase tracking-[0.1em] flex items-center bg-sky-500/10 px-2 py-0.5 rounded-md border border-sky-500/10">
