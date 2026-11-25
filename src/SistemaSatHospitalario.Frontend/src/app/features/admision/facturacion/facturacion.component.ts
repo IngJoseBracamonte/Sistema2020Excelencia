@@ -2,7 +2,7 @@ import { environment } from '../../../../environments/environment';
 
 
 import { CurrencyBsPipe } from '../../../shared/pipes/currency-bs.pipe';
-import { Component, inject, signal, computed, effect, ViewChild } from '@angular/core';
+import { Component, inject, signal, computed, effect, untracked, ViewChild } from '@angular/core';
 import { PermissionService } from '../../../core/services/permission.service';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -11,7 +11,6 @@ import { firstValueFrom } from 'rxjs';
 
 import { FacturacionService, CargarServicioACuentaRequest } from '../../../core/services/facturacion.service';
 import { AuthService } from '../../../core/services/auth.service';
-import { AppointmentsService, ScheduleEntry } from '../../../core/services/appointments.service';
 import { SpecialtyService } from '../../../core/services/specialty.service';
 import { ActivatedRoute } from '@angular/router';
 import { CatalogService } from '../../../core/services/catalog.service';
@@ -31,13 +30,11 @@ import { resolverDetallesInformeServicio, esEstudioTecnico, permiteRepeticionEnC
 import { TipoServicioEnum } from '../../../core/models/tipo-servicio.enum';
 import { TIPO_INGRESO, esTipoIngresoAcumulativo } from '../../../core/constants/tipo-ingreso.constants';
 import { ACCIONES_CIERRE, AccionCierreType } from '../../../core/constants/billing-action.constants';
-import { getDayFromDate, getDayName, formatHoraRango, normalizarFechaHoraLocal } from '../../../core/utils/date-time.util';
 import { resolveItemPriceBs, resolveItemPriceUsd } from '../../../core/utils/currency.util';
 import { openBlobInNewTab } from '../../../core/utils/file-download.util';
 import { buildCompromisoDto, formatTelefonoVenezolano } from '../../../core/utils/compromiso-pdf.util';
 import { SupervisorAuthDialogComponent } from '../../../shared/components/supervisor-auth-dialog/supervisor-auth-dialog.component';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
-import { FilterByDayPipe } from '../../../shared/pipes/filter-by-day.pipe';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   LucideAngularModule,
@@ -55,7 +52,6 @@ import {
   ChevronRight,
   Trash2,
   X,
-  Lock,
   UserPlus,
   Phone,
   Mail,
@@ -82,7 +78,6 @@ import {
     BillingCartComponent,
     PaymentModuleComponent,
     SupervisorAuthDialogComponent,
-    FilterByDayPipe,
     PageHeaderComponent
   ],
   templateUrl: './facturacion.component.html',
@@ -105,7 +100,6 @@ export class FacturacionComponent {
     ChevronRight,
     Trash2,
     X,
-    Lock,
     UserPlus,
     Phone,
     Mail,
@@ -120,7 +114,6 @@ export class FacturacionComponent {
   };
   private readonly facturacionService = inject(FacturacionService);
   private readonly authService = inject(AuthService);
-  private readonly appointmentsService = inject(AppointmentsService);
   private readonly specialtyService = inject(SpecialtyService);
   private readonly catalogService = inject(CatalogService);
   private readonly patientService = inject(PatientService);
@@ -297,13 +290,6 @@ export class FacturacionComponent {
   }
 
   // --- Handlers de Interfaz (Angular Pro) ---
-  onComentarioInput(event: Event, slot: ScheduleEntry) {
-    const input = event.target as HTMLInputElement;
-    if (input) {
-      slot.comentario = input.value;
-    }
-  }
-
   // Motor de Búsqueda Dinámica: Especialidades recortando las últimas 5 letras
   private getSearchKey(text: string | null | undefined): string {
     if (!text) return '';
@@ -341,19 +327,19 @@ export class FacturacionComponent {
     }
   });
 
-  // Estado para Flujo Automatizado de Consultas (Step -> Doctor -> Agenda)
-  public isPendingConsultation = signal<boolean>(false);
+  // Consulta pendiente cuando el usuario pulsó '+' antes de seleccionar médico
+  public pendingConsultationServiceId = signal<string | null>(null);
 
-  // Efecto para Auto-abrir Agenda al seleccionar Médico (Restauración de Comportamiento Classic)
-  private _autoAgendaEffect = effect(() => {
+  // Completa automáticamente una consulta pendiente una sola vez cuando el usuario elige al médico
+  private readonly _pendingConsultationEffect = effect(() => {
     const medId = this.selectedMedicoId();
+    const pendingId = this.pendingConsultationServiceId();
 
-    if (medId) {
-      // Pequeño delay para asegurar que el componente esté listo y el usuario vea el cambio
-      setTimeout(() => {
-        this.abrirModalHorarios();
-        this.isPendingConsultation.set(false); // Limpiar flag por si se usó desde servicios
-      }, 400);
+    if (medId && pendingId) {
+      untracked(() => {
+        this.pendingConsultationServiceId.set(null);
+        this.cargarServicio(pendingId);
+      });
     }
   });
 
@@ -365,14 +351,8 @@ export class FacturacionComponent {
     }
   });
 
-  public showScheduleModal = signal<boolean>(false);
-  public scheduleLoading = signal<boolean>(false);
-  public availableSlots = signal<ScheduleEntry[]>([]);
-  public medicoWorkingHours = signal<any[]>([]);
-  public selectedSlot = signal<string | null>(null);
   public comentarioCita = signal<string | null>(null);
   public fechaCita = signal<string>(new Date().toISOString().split('T')[0]);
-  public horaCita = signal<string>('08:00');
 
   public nombreMedicoSeleccionado = computed(() => {
     const id = this.selectedMedicoId();
@@ -388,10 +368,7 @@ export class FacturacionComponent {
     return m ? (m.telefono || (m as any).Telefono || '') : '';
   });
 
-  // Helpers de Fecha, Hora y Precio delegados a utilidades globales (SRP & DRY)
-  public getHoraRango = formatHoraRango;
-  public getDayFromDate = getDayFromDate;
-  public getDayName = getDayName;
+  // Helpers de Moneda delegados a utilidades globales (SRP & DRY)
   public getFormattedBs(item: any): string {
     return resolveItemPriceBs(item, this.tasaCambioDia());
   }
@@ -988,141 +965,30 @@ export class FacturacionComponent {
 
   resetCitaSelection() {
     this.selectedMedicoId.set(null);
-    this.selectedSlot.set(null);
-    this.horaCita.set('08:00');
     this.comentarioCita.set(null);
     this.selectedEspecialidad.set(null);
+    this.pendingConsultationServiceId.set(null);
   }
 
   public showAdminAppointmentsModal = signal(false); // Fase 10 Panel
   public activeAppointments = signal<any[]>([]); // Fase 10 Info
 
-  abrirModalHorarios() {
-    if (!this.selectedMedicoId()) return;
-
-    this.scheduleLoading.set(true);
-    this.showScheduleModal.set(true);
-    const dateToSearch = this.fechaCita();
-
-    // Cargar horario de referencia (V5.1) y sincronizar agenda
-    this.settingsService.getMedicosHorarios().subscribe(res => {
-      const match = res.find(x => (x.medicoId || x.MedicoId || '').toString().toLowerCase() === this.selectedMedicoId()?.toLowerCase());
-      const schedules = match ? (match.horarios || match.Horarios || []) : [];
-      this.medicoWorkingHours.set(schedules);
-
-      const dayOfWeek = this.getDayFromDate(dateToSearch);
-      const daySchedules = schedules.filter((h: any) => h.diaSemana === dayOfWeek);
-
-      this.appointmentsService.getDoctorScheduleWithPatient(
-        this.selectedMedicoId()!,
-        dateToSearch,
-        this.pacienteId() || undefined
-      ).subscribe({
-        next: (res: any) => {
-          if (daySchedules.length > 0) {
-            // Filtrar slots que caen dentro de los rangos configurados (V6.0)
-            const filteredSlots = res.turnos.filter((slot: any) => {
-              // Extraer solo la hora HH:mm de la fecha ISO de forma manual (V6.1 Consistency Fix)
-              let slotTime = slot.hora;
-              if (slotTime.includes('T')) {
-                slotTime = slotTime.split('T')[1].substring(0, 5);
-              } else if (slotTime.length > 5 && slotTime.includes(':')) {
-                slotTime = slotTime.substring(0, 5);
-              }
-              return daySchedules.some((h: any) => slotTime >= h.inicio && slotTime < h.fin);
-            });
-            this.availableSlots.set(filteredSlots);
-          } else {
-            // [V7.1 Fix] Si no hay horarios específicos definidos para este día,
-            // respetamos el fallback automático del servidor (usualmente 8 AM - 6:30 PM).
-            this.availableSlots.set(res.turnos);
-          }
-          this.scheduleLoading.set(false);
-        },
-        error: () => {
-          this.errorMessage.set("No se pudo cargar la agenda del médico.");
-          this.scheduleLoading.set(false);
-        }
-      });
-    });
-  }
-
-  seleccionarTurno(slot: ScheduleEntry) {
-    if (slot.ocupado || slot.bloqueado) {
-      this.errorMessage.set("Este horario no está disponible.");
+  agregarConsultaSeleccionada(): void {
+    if (!this.selectedMedicoId()) {
+      this.errorMessage.set('Seleccione un médico especialista para agregar la consulta.');
       return;
     }
 
-    if (slot.reservado) {
-      this.errorMessage.set("Este horario está siendo facturado por otro usuario.");
+    const matchingConsultation =
+      this.suggestedServices().find(s => s.isConsultation) ??
+      this.billingFacade.servicesCatalog().find(s => s.isConsultation && s.activo !== false);
+
+    if (!matchingConsultation) {
+      this.errorMessage.set('No se encontró una consulta médica activa en el catálogo para la especialidad seleccionada.');
       return;
     }
 
-    this.isLoading.set(true);
-    // Extracción atómica de Fecha y Hora local sin desfase por huso horario del cliente (SRP & DRY)
-    const horaPautada = normalizarFechaHoraLocal(slot.hora);
-
-    const payload = {
-      medicoId: this.selectedMedicoId()!,
-      horaPautada,
-      comentario: (slot.comentario === 'Libre' || slot.comentario === 'Disponible') ? '' : slot.comentario
-    };
-
-    console.log("DEBUG: Intentando reservar turno:", payload);
-
-    this.facturacionService.reservarTurno(payload)
-      .subscribe({
-        next: () => {
-          const horaFormateada = this.getHoraRango(slot.hora);
-          console.log("DEBUG-TURNO: Reservado temporalmente:", horaFormateada);
-          this.selectedSlot.set(horaFormateada);
-          this.horaCita.set(horaPautada);
-          this.comentarioCita.set(slot.comentario === 'Disponible' ? '' : slot.comentario);
-          this.showScheduleModal.set(false);
-          this.isLoading.set(false);
-          this.errorMessage.set(null);
-          this.actionMessage.set(`Horario ${horaFormateada} reservado temporalmente.`);
-
-          // [V12.5 Auto-Add] Intentar cargar el servicio de consulta automáticamente
-          console.log("DEBUG-TURNO: suggestedServices count:", this.suggestedServices().length);
-          console.log("DEBUG-TURNO: suggestedServices detail:", JSON.stringify(this.suggestedServices().map(s => ({ id: s.id, codigo: s.codigo, descripcion: s.descripcion, isConsultation: s.isConsultation }))));
-          const matchingConsultation = this.suggestedServices().find(s => s.isConsultation);
-          if (matchingConsultation) {
-            console.log("DEBUG-TURNO: Found matchingConsultation, calling cargarServicio with ID:", matchingConsultation.id);
-            this.cargarServicio(matchingConsultation.id);
-          } else {
-            console.log("DEBUG-TURNO: No matchingConsultation found in suggestedServices.");
-          }
-        },
-        error: (err) => {
-          console.log("DEBUG-TURNO: Error reserving slot:", JSON.stringify(err));
-          this.errorMessage.set(err.error?.error || "No se pudo reservar el turno. Intente con otro.");
-          this.isLoading.set(false);
-          this.abrirModalHorarios();
-        }
-      });
-  }
-
-  bloquearHorario(slot: ScheduleEntry) {
-    const motivo = prompt("Motivo del bloqueo (Opcional):", slot.comentario === 'Libre' ? '' : slot.comentario);
-    if (motivo === null) return;
-
-    this.isLoading.set(true);
-    this.facturacionService.bloquearHorario({
-      medicoId: this.selectedMedicoId()!,
-      horaPautada: slot.hora,
-      motivo: motivo
-    }).subscribe({
-      next: () => {
-        this.isLoading.set(false);
-        this.actionMessage.set("Horario bloqueado exitosamente.");
-        this.abrirModalHorarios(); // Refrescar
-      },
-      error: (err) => {
-        this.errorMessage.set(err.error?.error || "Error al bloquear horario.");
-        this.isLoading.set(false);
-      }
-    });
+    this.cargarServicio(matchingConsultation.id);
   }
 
   // Método para Filtrado Inverso (Servicio -> Especialidad)
@@ -1138,7 +1004,6 @@ export class FacturacionComponent {
     if (match) {
       this.selectedEspecialidad.set(match);
       this.selectedMedicoId.set(null); // Reset para forzar selección
-      this.isPendingConsultation.set(true); // Marcar como pendiente para auto-agenda (UX V3.5)
       this.actionMessage.set(`Especialidad ${match} detectada. Seleccione su médico.`);
 
       // Feedback visual y automatización de selección (V2.1)
@@ -1164,16 +1029,10 @@ export class FacturacionComponent {
 
   private validateConsultaRequirements(s: CatalogItem): void {
     if (!this.selectedMedicoId()) {
+      this.pendingConsultationServiceId.set(s.id);
       this.seleccionarTipoConsulta(s);
       this.errorMessage.set(`Indique el médico para procesar la ${s.descripcion}.`);
       throw new Error("Médico requerido");
-    }
-
-    if (!this.selectedSlot() || !this.horaCita()) {
-      this.isPendingConsultation.set(true);
-      this.abrirModalHorarios();
-      this.errorMessage.set(`Por favor, seleccione un horario disponible para el Dr. ${this.nombreMedicoSeleccionado()}.`);
-      throw new Error("Horario requerido");
     }
   }
 
@@ -1207,7 +1066,10 @@ export class FacturacionComponent {
   ): void {
     const esAcumulativo = esTipoIngresoAcumulativo(this.tipoIngreso());
     const sePuedeRepetir = esAcumulativo || permiteRepeticionEnCarrito(s);
-    const yaEnCarrito = !sePuedeRepetir && this.carritoLocal().some(x => x.id === s.id);
+    const yaEnCarrito = !sePuedeRepetir && (
+      this.carritoLocal().some(x => x.id === s.id) ||
+      this.serviciosEnBackend().some(x => x.id === s.id)
+    );
     if (!yaEnCarrito) {
       this.carritoLocal.update(prev => [...prev, new CatalogItem({
         ...s,
@@ -1219,7 +1081,7 @@ export class FacturacionComponent {
         descripcion: finalDescripcion,
         medicoId: (esConsulta || (s.honorarioBase ?? 0) > 0) ? this.selectedMedicoId() : undefined,
         medicoNombre: (esConsulta || (s.honorarioBase ?? 0) > 0) ? this.nombreMedicoSeleccionado() : undefined,
-        horaCita: esConsulta ? this.horaCita() : undefined,
+        horaCita: undefined,
         comentario: this.comentarioCita(),
         requiereInforme: reqInforme,
         medicoInterpreteId: interprete
@@ -1259,15 +1121,15 @@ export class FacturacionComponent {
       return;
     }
 
-    // Si hay paciente, cargar directamente al backend
-    this.isLoading.set(true);
-
-    // Lógica de Horario Profesional (V2.0 Core Fix)
-    // El backend espera 'horaCita' como el ISO que viene del servidor (slot.hora)
-    let fullHoraCita: string | undefined = undefined;
-    if (esConsulta && this.horaCita()) {
-      fullHoraCita = this.horaCita(); // Ya es un ISO string válido desde la reserva
+    const esAcumulativo = esTipoIngresoAcumulativo(this.tipoIngreso());
+    const sePuedeRepetir = esAcumulativo || permiteRepeticionEnCarrito(s);
+    if (!sePuedeRepetir && this.serviciosEnBackend().some(x => x.id === s.id)) {
+      this.errorMessage.set("Este servicio ya está cargado en la cuenta.");
+      return;
     }
+
+    // Si hay paciente, cargar directamente al backend (el servidor registra la hora de llegada)
+    this.isLoading.set(true);
 
     const payload: CargarServicioACuentaRequest = {
       pacienteId: pId,
@@ -1281,7 +1143,7 @@ export class FacturacionComponent {
       tipoServicio: s.tipo,
       usuarioCarga: this.user()?.username || '',
       medicoId: (esConsulta || (s.honorarioBase ?? 0) > 0) ? this.selectedMedicoId() || undefined : undefined,
-      horaCita: fullHoraCita,
+      horaCita: undefined,
       comentario: this.comentarioCita() || undefined,
       requiereInforme: reqInforme,
       medicoInterpreteId: interprete
@@ -1296,7 +1158,7 @@ export class FacturacionComponent {
         ...s,
         detalleId: res.detalleId, // Guárdalo para eliminación precisa (V4.8)
         medicoId: (esConsulta || (s.honorarioBase ?? 0) > 0) ? this.selectedMedicoId() : undefined, // Guardar ID para limpieza de cita
-        hora: this.horaCita(),
+        hora: undefined,
         medicoNombre: (esConsulta || (s.honorarioBase ?? 0) > 0) ? this.nombreMedicoSeleccionado() : undefined,
         precio: payload.precio,
         precioBs: payload.precio * this.tasaCambioDia(),
@@ -1680,41 +1542,17 @@ export class FacturacionComponent {
   }
 
   anularCitaAdmin(citaId: string) {
-    if (!confirm("¿Está seguro de anular esta cita? Esta acción liberará el horario de forma permanente.")) return;
+    if (!confirm("¿Está seguro de anular esta cita? Esta acción liberará la cita de forma permanente.")) return;
 
     this.isLoading.set(true);
     this.facturacionService.cancelAppointment(citaId).subscribe({
       next: () => {
         this.actionMessage.set("Cita anulada exitosamente.");
         this.verCitasActivas(); // Refrescar lista
-        this.abrirModalHorarios(); // Refrescar calendario si está abierto
       },
       error: () => {
         this.errorMessage.set("No se pudo anular la cita.");
         this.isLoading.set(false);
-      }
-    });
-  }
-
-  onAdminManage(slot: ScheduleEntry, action: 'Delete' | 'Update') {
-    if (!this.isAdmin() || !slot.targetId || !slot.type) return;
-
-    if (action === 'Delete' && !confirm("¿Está seguro de anular administrativamente este turno?")) return;
-
-    this.isLoading.set(true);
-    this.appointmentsService.adminManageSchedule({
-      action,
-      type: slot.type,
-      targetId: slot.targetId
-    }).subscribe({
-      next: () => {
-        this.isLoading.set(false);
-        this.actionMessage.set(`Acción administrativa realizada con éxito.`);
-        this.abrirModalHorarios(); // Refrescar agenda
-      },
-      error: (err: any) => {
-        this.isLoading.set(false);
-        this.errorMessage.set(err.error?.error || "Error al realizar acción administrativa.");
       }
     });
   }

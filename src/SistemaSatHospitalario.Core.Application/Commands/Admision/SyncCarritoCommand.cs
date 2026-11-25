@@ -13,6 +13,7 @@ using System.Diagnostics;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using SistemaSatHospitalario.Core.Domain.Interfaces.Legacy;
+using SistemaSatHospitalario.Core.Domain.Common;
 using SistemaSatHospitalario.Core.Domain.Constants;
 
 using SistemaSatHospitalario.Core.Application.Common.Services;
@@ -299,15 +300,15 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
 
                     if (esConsulta)
                     {
-                        bool requiresAppointmentTime = request.TipoIngreso == EstadoConstants.Particular || request.TipoIngreso == EstadoConstants.Seguro;
+                        bool requiresDoctor = request.TipoIngreso == EstadoConstants.Particular || request.TipoIngreso == EstadoConstants.Seguro;
 
-                        if (requiresAppointmentTime && (!item.MedicoId.HasValue || !item.HoraCita.HasValue))
+                        if (requiresDoctor && !item.MedicoId.HasValue)
                         {
-                            _logger.LogWarning("[SYNC] Fallo de Validación: El servicio '{Descripcion}' ({ServicioId}) es de consulta pero no tiene Médico u Horario asignado.", item.Descripcion, item.ServicioId);
-                            throw new InvalidOperationException($"El servicio '{item.Descripcion}' requiere la asignación de un médico y un horario de cita para ser facturado.");
+                            _logger.LogWarning("[SYNC] Fallo de Validación: El servicio '{Descripcion}' ({ServicioId}) es de consulta pero no tiene Médico asignado.", item.Descripcion, item.ServicioId);
+                            throw new InvalidOperationException($"El servicio '{item.Descripcion}' requiere la asignación de un médico para ser facturado.");
                         }
 
-                        if (item.MedicoId.HasValue && item.HoraCita.HasValue)
+                        if (item.MedicoId.HasValue)
                         {
                             // [BUG-FIX] Strict Specialty Validation (V15.0)
                             if (baseService != null)
@@ -482,7 +483,11 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                     await _inventoryService.DeductInventoryForServiceDetailAsync(deductContext, ct);
 
                     // Auto-asignación de Médico Responsable desde HonorarioConfig (V18.5)
-                    if (detalle.Honorario > 0 && !esConsulta)
+                    if (esConsulta && item.MedicoId.HasValue && item.MedicoId.Value != Guid.Empty)
+                    {
+                        detalle.AsignarMedicoResponsable(item.MedicoId.Value, detalle.Honorario);
+                    }
+                    else if (detalle.Honorario > 0 && !esConsulta)
                     {
                         string? categoriaMapeada = await _mapperService.MapToCategoryAsync(item.TipoServicio, serviceGuid);
                         Guid? finalMedicoId = item.MedicoId;
@@ -567,25 +572,46 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
 
         private async Task ProcesarCitaMedicaAsync(ServicioCarritoDto item, Guid pacienteId, Guid cuentaId, CancellationToken ct)
         {
-            // 1. Si la cita activa ya existe en BD o en memoria (ChangeTracker) para esta cuenta y médico, evitar duplicados y omitir
-            if (await Common.Strategies.ConsultationLoadingStrategy.ExisteCitaActivaEnCuentaAsync(_context, cuentaId, item.MedicoId!.Value, ct))
+            if (!item.MedicoId.HasValue || item.MedicoId.Value == Guid.Empty)
             {
-                _logger.LogInformation("[SYNC] Cita médica ya registrada para la cuenta {CuentaId} y médico {MedicoId}. Omitiendo duplicado.", cuentaId, item.MedicoId!.Value);
                 return;
             }
 
-            // Normalización de Horario (V3.1)
-            var horaNormalizada = new DateTime(
-                item.HoraCita!.Value.Year, item.HoraCita.Value.Month, item.HoraCita.Value.Day,
-                item.HoraCita.Value.Hour, item.HoraCita.Value.Minute, 0, DateTimeKind.Unspecified);
-
-            // Validar disponibilidad en memoria y BD: si el médico ya tiene turno a esa hora, desplazar por minutos hasta hallar un slot disponible
-            while (await Common.Strategies.ConsultationLoadingStrategy.ExisteCitaEnHorarioAsync(_context, _repository, item.MedicoId!.Value, horaNormalizada, ct))
+            // 1. Si la cita activa ya existe en BD o en memoria (ChangeTracker) para esta cuenta y médico, evitar duplicados y omitir
+            if (await Common.Strategies.ConsultationLoadingStrategy.ExisteCitaActivaEnCuentaAsync(_context, cuentaId, item.MedicoId.Value, ct))
             {
-                horaNormalizada = horaNormalizada.AddMinutes(1);
+                _logger.LogInformation("[SYNC] Cita médica ya registrada para la cuenta {CuentaId} y médico {MedicoId}. Omitiendo duplicado.", cuentaId, item.MedicoId.Value);
+                return;
             }
 
-            var cita = new CitaMedica(item.MedicoId.Value, pacienteId, cuentaId, horaNormalizada, item.Comentario);
+            DateTime horaRegistro;
+            if (item.HoraCita.HasValue)
+            {
+                // Normalización de Horario explícito (V3.1)
+                horaRegistro = new DateTime(
+                    item.HoraCita.Value.Year, item.HoraCita.Value.Month, item.HoraCita.Value.Day,
+                    item.HoraCita.Value.Hour, item.HoraCita.Value.Minute, 0, DateTimeKind.Unspecified);
+
+                while (await Common.Strategies.ConsultationLoadingStrategy.ExisteCitaEnHorarioAsync(_context, _repository, item.MedicoId.Value, horaRegistro, ct))
+                {
+                    horaRegistro = horaRegistro.AddMinutes(1);
+                }
+            }
+            else
+            {
+                var ahora = VenezuelaTimeHelper.Now();
+                horaRegistro = new DateTime(
+                    ahora.Year, ahora.Month, ahora.Day,
+                    ahora.Hour, ahora.Minute, ahora.Second, DateTimeKind.Unspecified);
+
+                while (await Common.Strategies.ConsultationLoadingStrategy.ExisteCitaEnHorarioAsync(_context, _repository, item.MedicoId.Value, horaRegistro, ct))
+                {
+                    horaRegistro = horaRegistro.AddSeconds(1);
+                }
+            }
+
+            var comentario = !string.IsNullOrWhiteSpace(item.Comentario) ? item.Comentario.Trim() : "Orden de llegada";
+            var cita = new CitaMedica(item.MedicoId.Value, pacienteId, cuentaId, horaRegistro, comentario);
             await _repository.AgregarCitaMedicaAsync(cita, ct);
         }
     }

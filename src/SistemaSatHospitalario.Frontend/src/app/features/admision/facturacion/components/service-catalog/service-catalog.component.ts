@@ -22,11 +22,13 @@ export class ServiceCatalogComponent {
   // --- Inputs de Control UI ---
   @Input() isRxAssistant = false;
   @Input() suggestedServices: CatalogItem[] = [];
-  @Input() selectedSlot: string | null = null;
+  @Input() isLoading = false;
+  @Input() consultaComentario = '';
 
   // --- Outputs de Orquestación ---
   @Output() next = new EventEmitter<void>();
-  @Output() agendar = new EventEmitter<void>();
+  @Output() agregarConsulta = new EventEmitter<void>();
+  @Output() consultaComentarioUpdated = new EventEmitter<string>();
   @Output() cargar = new EventEmitter<string>();
 
   // Selectores delegados al Facade (Signals con tipos explícitos)
@@ -48,6 +50,12 @@ export class ServiceCatalogComponent {
 
   public get selectedMedId(): string { return this.billingFacade.selectedMedicoId() || ''; }
   public set selectedMedId(val: string) { this.billingFacade.selectedMedicoId.set(val || null); }
+
+  public get comentarioInput(): string { return this.consultaComentario; }
+  public set comentarioInput(val: string) {
+    this.consultaComentario = val;
+    this.consultaComentarioUpdated.emit(val);
+  }
 
   private normalizeString(str: string): string {
     return (str || '').normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().trim();

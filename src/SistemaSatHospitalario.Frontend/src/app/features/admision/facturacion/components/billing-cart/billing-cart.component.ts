@@ -6,7 +6,6 @@ import { BillingFacadeService } from '../../../../../core/services/billing-facad
 import { CurrencyBsPipe } from '../../../../../shared/pipes/currency-bs.pipe';
 import { esEstudioTecnico, esServicioInforme, hayInformeEnCuenta } from '../../../../../core/utils/servicio-informe.resolver';
 
-import { formatHoraRango } from '../../../../../core/utils/date-time.util';
 import { resolveItemPriceBs, resolveItemPriceUsd } from '../../../../../core/utils/currency.util';
 import { isConsultationItem } from '../../../../../core/models/priced-item.model';
 import { ACCIONES_CIERRE, AccionCierreType } from '../../../../../core/constants/billing-action.constants';
@@ -131,9 +130,7 @@ export class BillingCartComponent {
   public totalHonorariosMedicosBS = computed(() => this.totalHonorariosMedicosUSD() * this.tasaCambio());
   public totalOtrosServiciosBS = computed(() => this.totalOtrosServiciosUSD() * this.tasaCambio());
   
-  // Utilidades de Fechas y Moneda delegadas a utilidades puras globales (DRY & SRP)
-  public getHoraRango = formatHoraRango;
-
+  // Utilidades de Moneda delegadas a utilidades puras globales (DRY & SRP)
   public getFormattedBs(s: any): string {
     return resolveItemPriceBs(s, this.tasaCambio());
   }

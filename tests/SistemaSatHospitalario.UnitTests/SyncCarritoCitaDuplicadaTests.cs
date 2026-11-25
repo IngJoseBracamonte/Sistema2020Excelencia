@@ -12,6 +12,7 @@ using SistemaSatHospitalario.Core.Application.Common.Interfaces;
 using SistemaSatHospitalario.Core.Application.Common.Services;
 using SistemaSatHospitalario.Core.Application.Common.Strategies;
 using SistemaSatHospitalario.Core.Application.Queries.Admision;
+using SistemaSatHospitalario.Core.Domain.Common;
 using SistemaSatHospitalario.Core.Domain.Constants;
 using SistemaSatHospitalario.Core.Domain.Entities.Admision;
 using SistemaSatHospitalario.Core.Domain.Entities.Legacy;
@@ -281,6 +282,157 @@ namespace SistemaSatHospitalario.UnitTests
             var dto = Assert.Single(dtoList, x => x.Id == servicio.Id.ToString());
             Assert.Equal(20m, dto.PrecioUsd);
             Assert.Equal(20m, dto.HonorarioBase);
+        }
+
+        [Fact]
+        public async Task SyncCarrito_ParticularSinHoraCita_DebeCrearCitaOrdenDeLlegadaYAsignarMedicoResponsable()
+        {
+            var especialidad = new Especialidad("GINECOLOGIA");
+            var medico = new Medico("DRA. KARELIS RAMIREZ", especialidad.Id, honorarioBase: 40m, telefono: "04141112233");
+            typeof(Medico).GetProperty(nameof(Medico.Especialidad))?.SetValue(medico, especialidad);
+
+            var paciente = new PacienteAdmision("27655805", "JULIO GONZALEZ", "5779238");
+            var cuenta = new CuentaServicios(paciente.Id, EstadoConstants.Particular);
+            var servicio = new ServicioClinico("CONS-GIN", "CONSULTA GINECOLOGIA", 20m, "Consulta")
+            {
+                Category = ServiceCategoryConstants.Consultation,
+                TipoServicioId = TipoServicioConstants.Medico,
+                HonorarioBase = 20m
+            };
+            servicio.SetEspecialidad(especialidad.Id);
+
+            var citasPersistidas = new List<CitaMedica>();
+            var mockContext = CreateBaseContext(
+                new List<PacienteAdmision> { paciente },
+                new List<ServicioClinico> { servicio },
+                new List<Medico> { medico },
+                citasPersistidas);
+
+            var mockRepo = new Mock<IBillingRepository>();
+            mockRepo.Setup(r => r.ObtenerCuentaPorIdAsync(cuenta.Id, It.IsAny<CancellationToken>())).ReturnsAsync(cuenta);
+            mockRepo.Setup(r => r.ExisteCitaSimultaneaAsync(It.IsAny<Guid>(), It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync((Guid medId, DateTime hora, CancellationToken _) =>
+                    citasPersistidas.Any(c => c.MedicoId == medId && c.HoraPautada == hora && c.EstadoId != EstadoCitaConstants.CanceladaId));
+            mockRepo.Setup(r => r.AgregarCitaMedicaAsync(It.IsAny<CitaMedica>(), It.IsAny<CancellationToken>()))
+                .Callback<CitaMedica, CancellationToken>((c, _) => citasPersistidas.Add(c))
+                .Returns(Task.CompletedTask);
+
+            var strategyFactory = new ServiceLoadingStrategyFactory(new IServiceLoadingStrategy[]
+            {
+                new ConsultationLoadingStrategy(mockRepo.Object, mockContext.Object, new Mock<IMediator>().Object),
+                new FallbackLoadingStrategy()
+            });
+
+            var mockUser = new Mock<ICurrentUserService>();
+            mockUser.Setup(u => u.UserId).Returns(Guid.NewGuid());
+
+            var handler = new SyncCarritoCommandHandler(
+                mockRepo.Object,
+                mockContext.Object,
+                new Mock<ILegacyLabRepository>().Object,
+                new Mock<IHonorariumMapperService>().Object,
+                new Mock<IInventoryService>().Object,
+                new Mock<ILogger<SyncCarritoCommandHandler>>().Object,
+                mockUser.Object,
+                strategyFactory);
+
+            var command = new SyncCarritoCommand
+            {
+                PacienteId = paciente.Id,
+                CuentaId = cuenta.Id,
+                TipoIngreso = EstadoConstants.Particular,
+                IsPrivilegedUser = true,
+                Items = new List<ServicioCarritoDto>
+                {
+                    new ServicioCarritoDto
+                    {
+                        ServicioId = servicio.Id.ToString(),
+                        Descripcion = servicio.Descripcion,
+                        Precio = 60m,
+                        Honorario = 40m,
+                        Cantidad = 1,
+                        TipoServicio = "CONSULTA",
+                        MedicoId = medico.Id,
+                        HoraCita = null
+                    }
+                }
+            };
+
+            var result = await handler.Handle(command, CancellationToken.None);
+
+            Assert.NotNull(result);
+            var cita = Assert.Single(citasPersistidas);
+            Assert.Equal("Orden de llegada", cita.Comentario);
+            Assert.Equal(VenezuelaTimeHelper.Now().Date, cita.HoraPautada.Date);
+            var detalle = Assert.Single(cuenta.Detalles);
+            Assert.Equal(medico.Id, detalle.MedicoResponsableId);
+        }
+
+        [Fact]
+        public async Task ConsultationLoadingStrategy_SinHoraCita_CuandoYaExisteCitaActivaEnCuenta_DebeOmitirDuplicado()
+        {
+            var especialidad = new Especialidad("MEDICINA INTERNA");
+            var medico = new Medico("DR. PEREZ", especialidad.Id, honorarioBase: 35m);
+            var paciente = new PacienteAdmision("20111222", "ANA ROJAS", "04140001122");
+            var cuenta = new CuentaServicios(paciente.Id, EstadoConstants.Particular);
+
+            var citaExistente = new CitaMedica(medico.Id, paciente.Id, cuenta.Id, VenezuelaTimeHelper.Now(), "Orden de llegada");
+            var citasDb = new List<CitaMedica> { citaExistente };
+
+            var mockContext = new Mock<IApplicationDbContext>();
+            mockContext.Setup(c => c.CitasMedicas).Returns(citasDb.BuildMockDbSet().Object);
+            mockContext.Setup(c => c.AreasClinicas).Returns(new List<AreaClinica>().BuildMockDbSet().Object);
+
+            var mockRepo = new Mock<IBillingRepository>();
+            var strategy = new ConsultationLoadingStrategy(mockRepo.Object, mockContext.Object, new Mock<IMediator>().Object);
+
+            var request = new CargarServicioACuentaCommand
+            {
+                PacienteId = paciente.Id,
+                TipoIngreso = EstadoConstants.Particular,
+                Descripcion = "CONSULTA MEDICINA INTERNA",
+                MedicoId = medico.Id,
+                HoraCita = null
+            };
+            var detalle = cuenta.AgregarServicio(Guid.NewGuid(), "CONSULTA MEDICINA INTERNA", new ServicioItemPrecios(55m, 35m, 1m));
+
+            await strategy.ExecuteAsync(request, cuenta, paciente, detalle, null, CancellationToken.None);
+
+            mockRepo.Verify(r => r.AgregarCitaMedicaAsync(It.IsAny<CitaMedica>(), It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task RemoveServicioDeCuenta_ConsultaSinHoraCita_DebeCancelarCitaActivaPorCuentaYMedico()
+        {
+            var pacienteId = Guid.NewGuid();
+            var medicoId = Guid.NewGuid();
+            var cuenta = new CuentaServicios(pacienteId, EstadoConstants.Particular);
+            var detalle = cuenta.AgregarServicio(
+                Guid.NewGuid(),
+                "CONSULTA GINECOLOGIA",
+                new ServicioItemPrecios(60m, 40m, 1m),
+                new DetalleServicioConfig(TipoServicioId: TipoServicioConstants.Medico));
+            detalle.AsignarMedicoResponsable(medicoId, 40m);
+
+            var mockRepo = new Mock<IBillingRepository>();
+            mockRepo.Setup(r => r.ObtenerCuentaPorIdAsync(cuenta.Id, It.IsAny<CancellationToken>())).ReturnsAsync(cuenta);
+
+            var mockContext = new Mock<IApplicationDbContext>();
+            mockContext.Setup(c => c.OrdenesImagenes).Returns(new List<OrdenImagen>().BuildMockDbSet().Object);
+            mockContext.Setup(c => c.CuentasPorCobrar).Returns(new List<CuentaPorCobrar>().BuildMockDbSet().Object);
+
+            var handler = new RemoveServicioDeCuentaCommandHandler(mockRepo.Object, mockContext.Object);
+
+            var ok = await handler.Handle(new RemoveServicioDeCuentaCommand
+            {
+                CuentaId = cuenta.Id,
+                DetalleId = detalle.Id,
+                MedicoId = null,
+                HoraCita = null
+            }, CancellationToken.None);
+
+            Assert.True(ok);
+            mockRepo.Verify(r => r.CancelarCitaMedicaAsync(cuenta.Id, medicoId, null, It.IsAny<CancellationToken>()), Times.Once);
         }
     }
 }

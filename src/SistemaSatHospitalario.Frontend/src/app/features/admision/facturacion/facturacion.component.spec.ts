@@ -285,4 +285,71 @@ describe('FacturacionComponent - Gestión de Órdenes y Facturación', () => {
     expect(pricing.finalHonorary).toBe(20);
     expect(pricing.finalPrecio).toBe(40);
   });
+
+  it('debe permitir validar consulta con médico seleccionado sin requerir horario ni slot', () => {
+    const consultaItem = new CatalogItem({
+      id: 'S001',
+      descripcion: 'Consulta Médica',
+      tipo: 'CONSULTAS',
+      precioUsd: 30.00,
+      isConsultation: true
+    });
+
+    mockSelectedMedicoId.set('med-1');
+
+    expect(() => {
+      (component as any).validateConsultaRequirements(consultaItem);
+    }).not.toThrow();
+  });
+
+  it('debe agregar consulta directamente por orden de llegada sin horaCita al usar agregarConsultaSeleccionada', () => {
+    const consultaItem = new CatalogItem({
+      id: 'cons-gin',
+      codigo: 'CONS-GIN',
+      descripcion: 'CONSULTA GINECOLOGIA',
+      tipo: 'CONSULTA',
+      categoryId: 1,
+      tipoServicioId: 1,
+      precioUsd: 20,
+      honorarioBase: 20,
+      isConsultation: true
+    });
+
+    (mockBillingFacade.medicosFiltrados as ReturnType<typeof signal<any[]>>).set([
+      { id: 'med-1', nombre: 'DRA. KARELIS RAMIREZ', honorarioBase: 20 }
+    ]);
+    mockServicesCatalog.set([consultaItem]);
+    component.suggestedServices.set([consultaItem]);
+    mockSelectedMedicoId.set('med-1');
+
+    component.agregarConsultaSeleccionada();
+
+    expect(mockCarritoLocal()).toHaveSize(1);
+    expect(mockCarritoLocal()[0].medicoId).toBe('med-1');
+    expect(mockCarritoLocal()[0].horaCita).toBeUndefined();
+  });
+
+  it('debe rechazar agregar servicio duplicado si ya existe en serviciosEnBackend en flujo particular', async () => {
+    const consultaItem = new CatalogItem({
+      id: 'cons-gin',
+      codigo: 'CONS-GIN',
+      descripcion: 'CONSULTA GINECOLOGIA',
+      tipo: 'CONSULTA',
+      categoryId: 1,
+      tipoServicioId: 1,
+      precioUsd: 20,
+      honorarioBase: 20,
+      isConsultation: true
+    });
+
+    mockServicesCatalog.set([consultaItem]);
+    mockServiciosEnBackend.set([consultaItem]);
+    mockSelectedMedicoId.set('med-1');
+    component.pacienteId.set('pac-1');
+
+    await component.cargarServicioAsync('cons-gin');
+
+    expect(component.errorMessage()).toBe('Este servicio ya está cargado en la cuenta.');
+    expect(facturacionServiceSpy.cargarServicio).not.toHaveBeenCalled();
+  });
 });
