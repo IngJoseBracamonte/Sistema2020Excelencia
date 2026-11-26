@@ -136,7 +136,17 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 listaPagosValidados.Add((p, metodoPagoEntidad, equivalenteBase, tasaAplicada));
             }
 
-            decimal montoVueltoUSD = Math.Max(0, totalPagado - totalCuenta);
+            var totalPagadoPrevio = _context.RecibosFactura != null
+                ? await _context.RecibosFactura
+                    .AsNoTracking()
+                    .Where(r => r.CuentaServicioId == cuenta.Id && (r.EstadoFiscalNav == null || r.EstadoFiscalNav.Nombre != EstadoConstants.Anulada))
+                    .SelectMany(r => r.DetallesPago)
+                    .SumAsync(dp => (decimal?)dp.EquivalenteAbonadoBase, cancellationToken) ?? 0m
+                : 0m;
+
+            decimal totalPagadoAcumulado = totalPagadoPrevio + totalPagado;
+            decimal excesoAcumulado = totalPagadoAcumulado - totalCuenta;
+            decimal montoVueltoUSD = excesoAcumulado > 0.005m ? Math.Round(excesoAcumulado, 2) : 0m;
             var numeroComprobante = await GenerarSiguienteNumeroComprobanteAsync(cancellationToken);
             var montosRecibo = new ReciboFacturaMontos(request.TasaCambio, totalCuenta, montoVueltoUSD);
             var recibo = new ReciboFactura(cuenta.Id, cuenta.PacienteId, caja.Id, montosRecibo, EstadoConstants.Borrador, numeroComprobante);
@@ -155,14 +165,6 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             {
                 throw new InvalidOperationException("La cuenta no existe o ya fue procesada.");
             }
-
-            var totalPagadoPrevio = await _context.RecibosFactura
-                .AsNoTracking()
-                .Where(r => r.CuentaServicioId == cuenta.Id && r.Id != recibo.Id && (r.EstadoFiscalNav == null || r.EstadoFiscalNav.Nombre != EstadoConstants.Anulada))
-                .SelectMany(r => r.DetallesPago)
-                .SumAsync(dp => (decimal?)dp.EquivalenteAbonadoBase, cancellationToken) ?? 0m;
-
-            decimal totalPagadoAcumulado = totalPagadoPrevio + totalPagado;
 
             var arExistente = await _context.CuentasPorCobrar
                 .FirstOrDefaultAsync(c => c.CuentaServicioId == cuenta.Id, cancellationToken);
@@ -279,7 +281,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 }
             }
 
-            if (itemsLab.Any())
+            if (itemsLab.Any() && !cuenta.LegacyOrderId.HasValue)
             {
                 _logger.LogTrace($"[CLOSE-ACCOUNT] Procesando {itemsLab.Count} ítems de Laboratorio para Legado.");
                 var legacyOrderId = await ProcessLegacyOrder(cuenta, itemsLab, cancellationToken);
@@ -294,16 +296,24 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             var itemsImaging = accountsToBill.SelectMany(c => c.Detalles).ToList();
             await ProcessImagingOrders(cuenta.PacienteId, itemsImaging, cancellationToken);
 
-            _logger.LogTrace($"[CLOSE-ACCOUNT] Cuenta cerrada exitosamente: {cuenta.Id}");
+            var diffSaldo = totalCuenta - totalPagadoAcumulado;
+            var saldoPendienteResult = diffSaldo <= 0.005m ? 0m : Math.Round(diffSaldo, 2);
+
+            _logger.LogTrace($"[CLOSE-ACCOUNT] Operación completada para cuenta {cuenta.Id}. Cerrada: {debeCerrarCuenta}, SaldoPendiente: {saldoPendienteResult}");
 
             return new CloseAccountResult
             {
                 ReciboId = recibo.Id,
                 CuentaId = cuenta.Id,
                 CuentaPorCobrarId = ar?.Id,
-                TotalUsd = recibo.TotalFacturadoUSD,
+                TotalUsd = totalCuenta,
+                TotalPagadoUsd = Math.Round(totalPagadoAcumulado, 2),
+                SaldoPendienteUsd = saldoPendienteResult,
+                CuentaCerrada = debeCerrarCuenta,
                 SincronizacionLegacyExitosa = true,
-                Mensaje = "Cuenta cerrada y sincronizada exitosamente."
+                Mensaje = debeCerrarCuenta
+                    ? "Cuenta cerrada y sincronizada exitosamente."
+                    : "Abono parcial registrado. La cuenta permanece abierta con saldo pendiente."
             };
         }
 

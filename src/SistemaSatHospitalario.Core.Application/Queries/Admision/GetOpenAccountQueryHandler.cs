@@ -97,12 +97,34 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 }
             }
 
+            var accountIds = accountsToProcess.Select(c => c.Id).ToList();
+
+            decimal totalPagadoRecibos = 0m;
+            if (_context.RecibosFactura != null)
+            {
+                totalPagadoRecibos = await _context.RecibosFactura
+                    .AsNoTracking()
+                    .Where(r => accountIds.Contains(r.CuentaServicioId) && r.EstadoFiscalId != EstadoFiscalConstants.AnuladaId)
+                    .SelectMany(r => r.DetallesPago)
+                    .SumAsync(dp => (decimal?)dp.EquivalenteAbonadoBase, cancellationToken) ?? 0m;
+            }
+
+            decimal totalPagadoCxc = 0m;
+            if (_context.CuentasPorCobrar != null)
+            {
+                totalPagadoCxc = await _context.CuentasPorCobrar
+                    .AsNoTracking()
+                    .Where(a => accountIds.Contains(a.CuentaServicioId) && a.Estado != EstadoConstants.Anulada)
+                    .SumAsync(a => (decimal?)a.MontoPagadoBase, cancellationToken) ?? 0m;
+            }
+
             return new OpenAccountDto
             {
                 Id = activeCuenta.Id,
                 PacienteId = activeCuenta.PacienteId,
                 TipoIngreso = activeCuenta.TipoIngresoNav.Nombre,
                 ConvenioId = activeCuenta.ConvenioId,
+                TotalPagado = Math.Round(Math.Max(totalPagadoRecibos, totalPagadoCxc), 2),
                 Detalles = detallesDto
             };
         }

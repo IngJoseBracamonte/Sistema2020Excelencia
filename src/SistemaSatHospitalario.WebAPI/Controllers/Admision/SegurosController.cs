@@ -15,7 +15,7 @@ using SistemaSatHospitalario.Core.Domain.Entities.Admision;
 
 namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
 {
-    [Authorize(Roles = AuthorizationConstants.AdminRoles + "," + AuthorizationConstants.AsistenteSeguro + "," + AuthorizationConstants.AsistenteDeSeguros)]
+    [Authorize(Roles = AuthorizationConstants.AdminRoles + "," + AuthorizationConstants.Supervisor + "," + AuthorizationConstants.Cajero + "," + AuthorizationConstants.AsistenteParticular + "," + AuthorizationConstants.AsistenteSeguro + "," + AuthorizationConstants.AsistenteDeSeguros)]
     [ApiController]
     [Route("api/[controller]")]
     public class SegurosController : ControllerBase

@@ -11,6 +11,7 @@ using SistemaSatHospitalario.Core.Application.Common.Interfaces;
 using SistemaSatHospitalario.Core.Application.DTOs.Admision;
 using SistemaSatHospitalario.Core.Domain.Constants;
 using SistemaSatHospitalario.Core.Domain.Entities.Admision;
+using SistemaSatHospitalario.Core.Domain.Interfaces;
 
 namespace SistemaSatHospitalario.Core.Application.Commands.Admision
 {
@@ -20,17 +21,20 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
         private readonly INotificationService _notificationService;
         private readonly ICurrentUserService _currentUserService;
         private readonly ILogger<SettleARCommandHandler>? _logger;
+        private readonly ICajaAdministrativaRepository? _cajaRepository;
 
         public SettleARCommandHandler(
             IApplicationDbContext context, 
             INotificationService notificationService, 
             ICurrentUserService currentUserService,
-            ILogger<SettleARCommandHandler>? logger = null)
+            ILogger<SettleARCommandHandler>? logger = null,
+            ICajaAdministrativaRepository? cajaRepository = null)
         {
             _context = context;
             _notificationService = notificationService;
             _currentUserService = currentUserService;
             _logger = logger;
+            _cajaRepository = cajaRepository;
         }
 
         public async Task<bool> Handle(SettleARCommand request, CancellationToken cancellationToken)
@@ -56,16 +60,35 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             if (tasaActual == null || tasaActual.Monto <= 0)
                 throw new InvalidOperationException("No existe una tasa de cambio activa configurada en el sistema.");
 
-            // 3. Resolución del ReciboFactura borrador por EstadoFiscalId (3FN estricto)
+            // 3. Resolución de CajaDiaria abierta del cajero y ReciboFactura borrador (3FN estricto)
+            Guid? cajaDiariaId = null;
+            if (_cajaRepository != null && _currentUserService.UserId.HasValue)
+            {
+                var uidStr = _currentUserService.UserId.Value.ToString();
+                var caja = await _cajaRepository.ObtenerCajaAbiertaPorUsuarioAsync(uidStr, cancellationToken);
+                if (caja == null)
+                {
+                    var cajeroNombre = !string.IsNullOrWhiteSpace(_currentUserService.UserName)
+                        ? _currentUserService.UserName!
+                        : "Cajero";
+                    caja = new CajaDiaria(0, 0, uidStr, cajeroNombre);
+                    await _cajaRepository.AgregarCajaAsync(caja, cancellationToken);
+                }
+                cajaDiariaId = caja.Id;
+            }
+
             var recibo = await _context.RecibosFactura
-                .FirstOrDefaultAsync(r => r.CuentaServicioId == ar.CuentaServicioId && r.EstadoFiscalId == EstadoFiscalConstants.BorradorId, cancellationToken);
+                .FirstOrDefaultAsync(r => r.CuentaServicioId == ar.CuentaServicioId
+                                       && r.EstadoFiscalId == EstadoFiscalConstants.BorradorId
+                                       && (!cajaDiariaId.HasValue || r.CajaDiariaId == cajaDiariaId.Value),
+                    cancellationToken);
 
             Guid reciboId;
             if (recibo == null)
             {
                 var numeroComprobante = await GenerarSiguienteNumeroComprobanteAsync(cancellationToken);
                 var montosRecibo = new ReciboFacturaMontos(tasaActual.Monto, ar.MontoTotalBase, 0);
-                var nuevoRecibo = new ReciboFactura(ar.CuentaServicioId, ar.PacienteId, null, montosRecibo, EstadoConstants.Borrador, numeroComprobante);
+                var nuevoRecibo = new ReciboFactura(ar.CuentaServicioId, ar.PacienteId, cajaDiariaId, montosRecibo, EstadoConstants.Borrador, numeroComprobante);
                 _context.RecibosFactura.Add(nuevoRecibo);
                 reciboId = nuevoRecibo.Id;
             }
@@ -152,6 +175,15 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
 
             // Aplicación del Patrón State (GoF): Registra el abono protegiendo contra sobrecobros y tolerando centavos (<= 0.005)
             ar.RegistrarAbono(totalAbonadoUSD);
+
+            if (ar.Estado == EstadoConstants.Cobrada
+                && ar.Cuenta != null
+                && ar.Cuenta.EstadoId == EstadoCuentaConstants.AbiertaId
+                && ar.Cuenta.TipoIngresoId == TipoIngresoConstants.ParticularId
+                && !ar.Cuenta.AreaClinicaId.HasValue)
+            {
+                ar.Cuenta.Facturar();
+            }
 
             // 6. Persistencia atómica de toda la transacción (Recibo + Detalles + CuentaPorCobrar)
             await _context.SaveChangesAsync(cancellationToken);

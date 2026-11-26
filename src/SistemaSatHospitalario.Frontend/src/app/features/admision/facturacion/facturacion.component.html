@@ -256,9 +256,11 @@
             <app-billing-cart #billingCart [isAdmin]="isAdmin()" [pacienteSeleccionado]="pacienteSeleccionado()"
                 [patientData]="selectedPatientData()" [currentStep]="currentStep()" [isLoading]="isLoading()"
                 [isInsuranceFlow]="tipoIngreso() === 'Seguro' || !!convenioId()" [isAssistantOnly]="isAssistantOnly()"
+                [abonadoParcialPendiente]="abonadoParcialPendiente()"
                 (verCitas)="verCitasActivas()" (quitar)="quitarServicio($event)"
                 (editarPrecio)="handleEditarPrecio($event)" (precioCambiado)="onPrecioCambiado($event)"
                 (procesar)="procesarCobro()" (omitir)="omitirComprobante($event)"
+                (dejarAbierta)="dejarAbiertaYReiniciar()"
                 (guardarCargos)="sincronizarCarrito()">
             </app-billing-cart>
 
@@ -714,9 +716,16 @@
                 <lucide-icon [name]="icons.Check" class="w-12 h-12"></lucide-icon>
             </div>
 
-            <h2 class="text-4xl font-black text-white uppercase tracking-tighter mb-2">¡PROCESO COMPLETADO!</h2>
-            <p class="text-slate-400 font-bold uppercase tracking-[0.2em] text-[10px] mb-8">La cuenta ha sido cerrada y
-                sincronizada exitosamente</p>
+            <h2 class="text-4xl font-black text-white uppercase tracking-tighter mb-2">
+                {{ lastBillResult()?.cuentaCerrada === false ? '¡ABONO REGISTRADO (CUENTA ABIERTA)!' : '¡PROCESO COMPLETADO!' }}
+            </h2>
+            <p class="text-slate-400 font-bold uppercase tracking-[0.2em] text-[10px] mb-8">
+                @if (lastBillResult()?.cuentaCerrada === false) {
+                    Faltante pendiente por completar: $ {{ (lastBillResult()?.saldoPendienteUsd ?? saldoPendiente()) | number:'1.2-2' }} USD (Bs. {{ ((lastBillResult()?.saldoPendienteUsd ?? saldoPendiente()) * tasaCambioDia()) | currencyBs }})
+                } @else {
+                    La cuenta ha sido cerrada y sincronizada exitosamente
+                }
+            </p>
 
 
 
@@ -733,8 +742,7 @@
                     </div>
                     <span class="text-[10px] font-black text-white uppercase tracking-widest text-center">
                         <ng-container *ngIf="!isInsuranceFlow()">
-                            {{ lastBillResult()?.totalPagado >= (lastBillResult()?.montoTotal - 0.01) ? 'Imprimir
-                            Comprobante' : 'Imprimir Compromiso' }}
+                            {{ (lastBillResult()?.totalPagado ?? 0) >= ((lastBillResult()?.montoTotal ?? 0) - 0.005) ? 'Imprimir Comprobante' : 'Imprimir Compromiso' }}
                         </ng-container>
                         <ng-container *ngIf="isInsuranceFlow()">
                             Imprimir Conformidad de Servicios
@@ -753,10 +761,17 @@
                     <span class="text-[10px] font-black text-white uppercase tracking-widest">Imprimir Garantía</span>
                 </button>
 
+                @if (lastBillResult()?.cuentaCerrada === false) {
+                    <button (click)="continuarCobroAbierto()"
+                        class="md:col-span-2 w-full py-5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-[2rem] font-black uppercase tracking-[0.25em] text-xs transition-all active:scale-95 shadow-2xl shadow-emerald-500/20">
+                        SEGUIR COBRANDO EL FALTANTE EN ESTA CUENTA
+                    </button>
+                }
+
                 <!-- Acción General -->
                 <button (click)="finalizarFlujoFacturacion()"
                     class="md:col-span-2 w-full py-6 bg-primary hover:bg-rose-600 text-white rounded-[2rem] font-black uppercase tracking-[0.3em] text-xs transition-all active:scale-95 shadow-2xl shadow-rose-500/20">
-                    FINALIZAR Y CONTINUAR
+                    {{ lastBillResult()?.cuentaCerrada === false ? 'DEJAR CUENTA ABIERTA Y CONTINUAR' : 'FINALIZAR Y CONTINUAR' }}
                 </button>
             </div>
 
@@ -779,12 +794,15 @@
                 <lucide-icon [name]="icons.ShieldAlert" class="w-8 h-8"></lucide-icon>
             </div>
 
-            <h3 class="text-xl font-black text-white uppercase tracking-tighter mb-3">Saldo Pendiente Detectado</h3>
-            <p class="text-xs text-slate-300 leading-relaxed mb-6">
-                Existe un balance pendiente de <span class="text-rose-500 font-black font-mono">${{ saldoPendiente() |
-                    number:'1.2-2' }}</span>.
-                Al procesar el checkout, esta diferencia se registrará en <span class="font-black text-white">Cuentas
-                    por Cobrar</span>.
+            <h3 class="text-xl font-black text-white uppercase tracking-tighter mb-3">Faltante Restante Detectado</h3>
+            <p class="text-xs text-slate-300 leading-relaxed mb-4">
+                Existe un faltante por cobrar de
+                <span class="text-rose-400 font-black font-mono">${{ saldoPendiente() | number:'1.2-2' }} USD</span>
+                (<span class="text-amber-300 font-black font-mono">Bs. {{ saldoPendienteBS() | currencyBs }}</span>).
+            </p>
+            <p class="text-[11px] text-slate-400 leading-relaxed mb-6">
+                Al continuar, se registrará el abono ingresado y <span class="font-black text-white">la cuenta permanecerá ABIERTA</span> en
+                <span class="font-black text-white">Cuentas por Cobrar</span> hasta completar el pago total.
             </p>
 
             <div class="grid grid-cols-2 gap-4">
@@ -794,7 +812,7 @@
                 </button>
                 <button (click)="confirmarCheckoutAction()"
                     class="py-3 bg-rose-500 hover:bg-rose-600 text-white font-black text-[10px] uppercase tracking-widest rounded-xl transition-all shadow-lg shadow-rose-500/25 active:scale-95">
-                    Aceptar
+                    {{ pagos().length > 0 ? 'Registrar Abono' : 'Dejar Abierta' }}
                 </button>
             </div>
         </div>

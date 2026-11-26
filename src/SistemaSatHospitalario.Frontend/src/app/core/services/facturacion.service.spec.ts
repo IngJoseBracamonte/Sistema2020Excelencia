@@ -141,6 +141,18 @@ describe('FacturacionService', () => {
         expect(req.request.body).toEqual(payload);
         req.flush({ reciboId: 'rec-123', id: 'rec-123' });
     });
+
+    it('debe invocar el endpoint correcto garantia-pago al generar PDF de garantía', () => {
+        const dto = { cuentaPorCobrarId: 'ar-1', montoTotal: 100 };
+
+        service.generarGarantiaPdf(dto).subscribe(blob => {
+            expect(blob).toBeTruthy();
+        });
+
+        const req = httpMock.expectOne(`${environment.apiUrl}/api/Seguros/garantia-pago`);
+        expect(req.request.method).toBe('POST');
+        req.flush(new Blob(['pdf']));
+    });
 });
 
 

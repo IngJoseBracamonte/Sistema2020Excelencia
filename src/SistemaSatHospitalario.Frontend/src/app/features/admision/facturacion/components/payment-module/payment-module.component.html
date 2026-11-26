@@ -1,9 +1,37 @@
 <div class="glass-panel rounded-[2rem] shadow-xl border-white/40 p-10 space-y-8 animate-scale-in">
-    <div class="flex items-center space-x-4 mb-2">
-        <div class="h-10 w-10 bg-emerald-500/10 text-emerald-500 rounded-xl flex items-center justify-center border border-emerald-500/20">
-            <lucide-icon [name]="icons.CreditCard" class="w-6 h-6"></lucide-icon>
+    <div class="flex flex-wrap items-center justify-between gap-4 mb-2">
+        <div class="flex items-center space-x-4">
+            <div class="h-10 w-10 bg-emerald-500/10 text-emerald-500 rounded-xl flex items-center justify-center border border-emerald-500/20">
+                <lucide-icon [name]="icons.CreditCard" class="w-6 h-6"></lucide-icon>
+            </div>
+            <div>
+                <h4 class="text-xl font-black text-white tracking-tight uppercase">Carga de Abonos</h4>
+                <p *ngIf="abonadoPrevioUSD() > 0" class="text-[9px] font-bold text-emerald-400 uppercase tracking-widest mt-0.5">
+                    Abonado previo en cuenta abierta: $ {{ abonadoPrevioUSD() | number:'1.2-2' }} USD
+                </p>
+            </div>
         </div>
-        <h4 class="text-xl font-black text-white tracking-tight uppercase">Carga de Abonos</h4>
+
+        <!-- Resumen de Faltante / Restante visible en USD y Bs -->
+        <div class="flex flex-wrap items-center gap-3">
+            @if (saldoPendienteUSD() > 0.005) {
+                <div class="px-4 py-2.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-right" data-testid="payment-module-faltante">
+                    <span class="block text-[8px] font-black text-amber-400 uppercase tracking-widest">Faltante Restante</span>
+                    <span class="text-sm font-black text-white font-mono">$ {{ saldoPendienteUSD() | number:'1.2-2' }}</span>
+                    <span class="text-[10px] font-bold text-amber-300 font-mono ml-2">Bs. {{ saldoPendienteBS() | currencyBs }}</span>
+                </div>
+            } @else if (totalCargadoUSD() > 0) {
+                <div class="px-4 py-2.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-right" data-testid="payment-module-saldado">
+                    <span class="block text-[8px] font-black text-emerald-400 uppercase tracking-widest">Estado de Pago</span>
+                    <span class="text-xs font-black text-emerald-300 uppercase">Cubierto 100%</span>
+                    @if (vueltoUSD() > 0.005) {
+                        <span class="block text-[10px] font-bold text-amber-300 font-mono">
+                            Vuelto: $ {{ vueltoUSD() | number:'1.2-2' }} (Bs. {{ vueltoBS() | currencyBs }})
+                        </span>
+                    }
+                </div>
+            }
+        </div>
     </div>
 
     <div class="grid grid-cols-1 md:grid-cols-2 gap-8 bg-black/20 p-8 rounded-[2rem] border border-white/5">
@@ -20,28 +48,51 @@
                 class="w-full bg-surface border border-white/5 rounded-2xl px-5 py-4 text-xs font-black text-white focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 outline-none transition-all placeholder:text-slate-700">
         </div>
         <div class="md:col-span-2 space-y-2">
-            <span class="text-[9px] font-black text-slate-500 uppercase tracking-widest ml-1">Monto en Moneda Elegida</span>
+            <div class="flex flex-wrap items-center justify-between gap-2 ml-1">
+                <span class="text-[9px] font-black text-slate-500 uppercase tracking-widest">Monto en Moneda Elegida</span>
+                @if (saldoPendienteUSD() > 0.005) {
+                    <button type="button" (click)="cargarRestante()"
+                        data-testid="btn-cargar-restante"
+                        class="px-3 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-[9px] font-black text-amber-300 uppercase tracking-widest transition-all active:scale-95">
+                        Completar Restante ({{ isBs() ? 'Bs. ' + (restanteEnMonedaElegida() | currencyBs) : '$ ' + (restanteEnMonedaElegida() | number:'1.2-2') }})
+                    </button>
+                }
+            </div>
             <div class="relative">
                 <div class="absolute left-4 top-1/2 -translate-y-1/2 text-emerald-400 font-black text-lg pointer-events-none">
                     {{ isBs() ? 'Bs.' : '$' }}
                 </div>
-                <input aria-label="Campo de texto" type="text" 
+                <input aria-label="Monto en moneda elegida" type="text" 
                     [appAtmAmount]="isBs()"
                     [value]="displayMonto"
                     (amountChanged)="onMontoChanged($event)"
                     (input)="!isBs() && onManualInput($event)"
                     inputmode="numeric"
-                    class="w-full bg-surface border border-white/5 rounded-2xl pl-12 pr-8 py-5 text-xl font-black text-emerald-400 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 outline-none transition-all font-mono tracking-tighter shadow-inner">
+                    class="w-full bg-surface border border-white/5 rounded-2xl pl-12 pr-44 py-5 text-xl font-black text-emerald-400 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 outline-none transition-all font-mono tracking-tighter shadow-inner">
                 <button (click)="agregarPago()" [disabled]="currentPago.montoAbonadoMoneda <= 0"
                     class="absolute right-4 top-1/2 -translate-y-1/2 bg-emerald-500 hover:bg-emerald-600 text-white px-8 py-4 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all shadow-xl shadow-emerald-500/20 active:scale-95 disabled:opacity-30">
                     Añadir Abono
                 </button>
             </div>
-            <div class="flex items-center justify-between mt-2 ml-4">
-                <p class="text-[8px] font-black text-emerald-400/60 uppercase tracking-widest italic">* Se aplicará conversión automática según tasa oficial</p>
-                <p *ngIf="isBs() && currentPago.montoAbonadoMoneda > 0" class="text-[9px] font-mono font-bold text-emerald-400">
-                    Equivale a ${{ equivalenteUsdEnVivo() | number:'1.2-2' }} USD
-                </p>
+            <div class="flex flex-wrap items-center justify-between gap-2 mt-2 mx-2">
+                <p class="text-[8px] font-black text-emerald-400/60 uppercase tracking-widest italic">* Conversión automática a tasa oficial Bs. {{ tasaCambio() | currencyBs }}</p>
+                <div class="flex flex-wrap items-center gap-4">
+                    @if (currentPago.montoAbonadoMoneda > 0) {
+                        @if (isBs()) {
+                            <p class="text-[10px] font-mono font-bold text-emerald-400">
+                                Equivale a $ {{ equivalenteUsdEnVivo() | number:'1.2-2' }} USD
+                            </p>
+                        } @else {
+                            <p class="text-[10px] font-mono font-bold text-emerald-400">
+                                Equivale a Bs. {{ equivalenteBsEnVivo() | currencyBs }}
+                            </p>
+                        }
+                        <p class="text-[10px] font-mono font-black"
+                           [ngClass]="restanteProyectadoEnEdicionUSD() > 0.005 ? 'text-amber-400' : 'text-emerald-400'">
+                            Faltante tras este abono: $ {{ restanteProyectadoEnEdicionUSD() | number:'1.2-2' }} (Bs. {{ restanteProyectadoEnEdicionBS() | currencyBs }})
+                        </p>
+                    }
+                </div>
             </div>
         </div>
     </div>

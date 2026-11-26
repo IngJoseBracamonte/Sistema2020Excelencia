@@ -285,4 +285,36 @@ describe('FacturacionComponent - Gestión de Órdenes y Facturación', () => {
     expect(pricing.finalHonorary).toBe(20);
     expect(pricing.finalPrecio).toBe(40);
   });
+
+  it('debe registrar abono parcial dejando cuenta abierta cuando existe faltante en Particular', async () => {
+    const abonadoPrevioSpy = signal(0);
+    mockBillingFacade.abonadoPrevioUSD = abonadoPrevioSpy;
+    mockBillingFacade.totalCargadoUSD.set(100);
+    mockBillingFacade.totalFacturadoUSD.set(40);
+    mockPagos.set([{ metodoPago: 'Efectivo USD', referenciaBancaria: 'P-1', montoAbonadoMoneda: 40, equivalenteAbonadoBase: 40 }]);
+    component.pacienteId.set('pac-1');
+    component.selectedPatientData.set({ id: 'pac-1', nombre: 'LUIS', apellidos: 'GOMEZ' } as any);
+    mockCuentaId.set('cta-parcial');
+    mockCarritoLocal.set([]);
+
+    facturacionServiceSpy.closeAccount.and.returnValue(of({
+      reciboId: 'rec-parcial',
+      cuentaId: 'cta-parcial',
+      totalUsd: 100,
+      totalPagadoUsd: 40,
+      saldoPendienteUsd: 60,
+      cuentaCerrada: false
+    } as any));
+
+    await component.ejecutarProcesarCobro();
+
+    expect(facturacionServiceSpy.closeAccount).toHaveBeenCalledWith(jasmine.objectContaining({
+      mantenerCuentaAbierta: true,
+      cerrarConSaldoPendiente: false
+    }));
+    expect(abonadoPrevioSpy()).toBe(40);
+    expect(mockPagos()).toHaveSize(0);
+    expect(component.abonadoParcialPendiente()).toBeTrue();
+    expect(component.cuentaId()).toBe('cta-parcial');
+  });
 });

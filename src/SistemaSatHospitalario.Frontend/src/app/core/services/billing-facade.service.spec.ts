@@ -135,4 +135,26 @@ describe('BillingFacadeService - getSearchKey and Filter Tests', () => {
     expect(service.isMethodBs('Efectivo Dolar')).toBeFalse();
     expect(service.getMethodSymbol('Efectivo Dolar')).toBe('$');
   });
+
+  it('debe calcular faltante restante en USD/Bs y vuelto considerando abonadoPrevioUSD', () => {
+    const item = new CatalogItem({ id: 'srv-1', descripcion: 'Consulta', precioUsd: 100 });
+    service.tasaCambioDia.set(50);
+    service.carritoLocal.set([item]);
+    service.abonadoPrevioUSD.set(30);
+    service.pagos.set([
+      { metodoPago: 'Efectivo USD', referenciaBancaria: 'AB-2', montoAbonadoMoneda: 20, equivalenteAbonadoBase: 20 }
+    ]);
+
+    expect(service.totalAbonadoGlobalUSD()).toBe(50);
+    expect(service.saldoPendienteUSD()).toBe(50);
+    expect(service.saldoPendienteBS()).toBe(2500);
+    expect(service.vueltoEstimadoUSD()).toBe(0);
+
+    service.pagos.set([
+      { metodoPago: 'Efectivo USD', referenciaBancaria: 'AB-2', montoAbonadoMoneda: 80, equivalenteAbonadoBase: 80 }
+    ]);
+    expect(service.saldoPendienteUSD()).toBe(0);
+    expect(service.vueltoEstimadoUSD()).toBe(10);
+    expect(service.vueltoEstimadoBS()).toBe(500);
+  });
 });

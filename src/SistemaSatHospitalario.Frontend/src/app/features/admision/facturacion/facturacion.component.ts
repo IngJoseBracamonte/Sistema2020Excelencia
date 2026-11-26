@@ -448,7 +448,16 @@ export class FacturacionComponent {
   public pendingCheckoutAction = signal<AccionCierreType | null>(null);
   public showARWarningModal = signal<boolean>(false);
   public showCompromisoModal = signal<boolean>(false);
-  public saldoPendiente = computed(() => Math.max(0, this.totalCargadoUSD() - this.billingFacade.totalFacturadoUSD()));
+  public abonadoParcialPendiente = signal<boolean>(false);
+  public saldoPendiente = computed(() => {
+    if (this.billingFacade.saldoPendienteUSD) {
+      return this.billingFacade.saldoPendienteUSD();
+    }
+    const abonadoPrevio = this.billingFacade.abonadoPrevioUSD ? this.billingFacade.abonadoPrevioUSD() : 0;
+    const diff = this.totalCargadoUSD() - abonadoPrevio - this.billingFacade.totalFacturadoUSD();
+    return diff <= 0.005 ? 0 : Math.max(0, Math.round(diff * 100) / 100);
+  });
+  public saldoPendienteBS = computed(() => this.saldoPendiente() * this.tasaCambioDia());
 
   public modalErrorMessage = signal<string | null>(null);
 
@@ -1432,7 +1441,7 @@ export class FacturacionComponent {
       return;
     }
 
-    if (this.saldoPendiente() > 0.01) {
+    if (this.saldoPendiente() > 0.005) {
       this.pendingCheckoutAction.set(ACCIONES_CIERRE.COMPROBANTE);
       this.showARWarningModal.set(true);
     } else {
@@ -1473,12 +1482,17 @@ export class FacturacionComponent {
       return;
     }
 
+    const tieneSaldoPendiente = this.saldoPendiente() > 0.005;
+    const totalAbonadoEstimado = (this.billingFacade.abonadoPrevioUSD ? this.billingFacade.abonadoPrevioUSD() : 0) + this.billingFacade.totalFacturadoUSD();
+
     this.facturacionService.closeAccount({
       cuentaId: this.cuentaId()!,
       usuarioCajero: this.user()?.username || '',
       usuarioId: this.user()?.id || '',
       tasaCambio: this.tasaCambioDia(),
       pagos: this.pagos(),
+      mantenerCuentaAbierta: tieneSaldoPendiente,
+      cerrarConSaldoPendiente: false,
       quienAutorizo: this.docMetadata().quienAutorizo,
       doctorProcedimiento: this.docMetadata().doctorProcedimiento,
       informacionAdicional: this.docMetadata().informacionAdicional,
@@ -1490,7 +1504,6 @@ export class FacturacionComponent {
         const pNombre = p ? (p.nombre || p.Nombre || '') : '';
         const pApellidos = p ? (p.apellidos || p.Apellidos || '') : '';
         const pacienteNombre = p ? `${pNombre} ${pApellidos}`.trim() : '';
-        this.actionMessage.set(`¡Facturación Exitosa! Paciente: ${pacienteNombre}.`);
 
         // Automatización Total (V12.4): Abrir PDF directamente
         const reciboId = res.reciboId || res.id;
@@ -1499,7 +1512,22 @@ export class FacturacionComponent {
           window.open(downloadUrl, '_blank');
         }
 
-        this.resetForm();
+        const cuentaCerrada = res.cuentaCerrada ?? !tieneSaldoPendiente;
+        if (cuentaCerrada) {
+          this.actionMessage.set(`¡Facturación Exitosa! Paciente: ${pacienteNombre}.`);
+          this.resetForm();
+        } else {
+          const totalPagadoServer = res.totalPagadoUsd ?? totalAbonadoEstimado;
+          if (this.billingFacade.abonadoPrevioUSD) {
+            this.billingFacade.abonadoPrevioUSD.set(totalPagadoServer);
+          }
+          this.pagos.set([]);
+          this.abonadoParcialPendiente.set(true);
+          const restanteUsd = res.saldoPendienteUsd ?? this.saldoPendiente();
+          const restanteBs = (restanteUsd * this.tasaCambioDia()).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+          this.actionMessage.set(`Abono parcial registrado. La cuenta de ${pacienteNombre} permanece ABIERTA con faltante de $${restanteUsd.toFixed(2)} USD (Bs. ${restanteBs}).`);
+        }
+
         this.isLoading.set(false);
       },
       error: (err: any) => {
@@ -1527,7 +1555,7 @@ export class FacturacionComponent {
     }
 
     if (autoPrintCompromiso) {
-      if (this.saldoPendiente() <= 0.01) {
+      if (this.saldoPendiente() <= 0.005) {
         this.actionMessage.set("Esta cuenta no tiene saldo pendiente. Utilice 'Emitir Comprobante Final'.");
         return;
       }
@@ -1535,7 +1563,7 @@ export class FacturacionComponent {
       return;
     }
 
-    if (this.saldoPendiente() > 0.01) {
+    if (this.saldoPendiente() > 0.005) {
       this.pendingCheckoutAction.set(ACCIONES_CIERRE.OMITIR);
       this.showARWarningModal.set(true);
     } else {
@@ -1574,12 +1602,17 @@ export class FacturacionComponent {
       return;
     }
 
+    const tieneSaldoPendiente = this.saldoPendiente() > 0.005;
+    const totalAbonadoEstimado = (this.billingFacade.abonadoPrevioUSD ? this.billingFacade.abonadoPrevioUSD() : 0) + this.billingFacade.totalFacturadoUSD();
+
     this.facturacionService.closeAccount({
       cuentaId: this.cuentaId()!,
       usuarioCajero: this.user()?.username || '',
       usuarioId: this.user()?.id || '',
       tasaCambio: this.tasaCambioDia(),
       pagos: this.pagos(),
+      mantenerCuentaAbierta: tieneSaldoPendiente,
+      cerrarConSaldoPendiente: false,
       quienAutorizo: this.docMetadata().quienAutorizo,
       doctorProcedimiento: this.docMetadata().doctorProcedimiento,
       informacionAdicional: this.docMetadata().informacionAdicional,
@@ -1591,17 +1624,38 @@ export class FacturacionComponent {
         const pNombre = p ? (p.nombre || p.Nombre || '') : '';
         const pApellidos = p ? (p.apellidos || p.Apellidos || '') : '';
         const pacienteNombre = p ? `${pNombre} ${pApellidos}`.trim() : '';
-        
+
+        const totalPagadoServer = res.totalPagadoUsd ?? totalAbonadoEstimado;
+        const montoTotalServer = res.totalUsd ?? this.totalCargadoUSD();
+        const saldoPendienteServer = res.saldoPendienteUsd ?? this.saldoPendiente();
+        const cuentaCerrada = res.cuentaCerrada ?? !tieneSaldoPendiente;
+
         // V12.1 Integration: Capturar resultado para panel de éxito
-        this.lastBillResult.set(res);
+        this.lastBillResult.set({
+          ...res,
+          totalPagado: totalPagadoServer,
+          montoTotal: montoTotalServer,
+          saldoPendienteUsd: saldoPendienteServer,
+          cuentaCerrada
+        });
         this.isInsuranceFlow.set(this.tipoIngreso() === 'Seguro' || !!this.convenioId());
         this.billingSuccess.set(true);
+
+        if (!cuentaCerrada) {
+          if (this.billingFacade.abonadoPrevioUSD) {
+            this.billingFacade.abonadoPrevioUSD.set(totalPagadoServer);
+          }
+          this.pagos.set([]);
+          this.abonadoParcialPendiente.set(true);
+        }
 
         if (autoPrintCompromiso) {
            this.imprimirCompromiso();
         }
 
-        this.actionMessage.set(`Ha agregado satisfactoriamente a: ${pacienteNombre}`);
+        this.actionMessage.set(cuentaCerrada
+          ? `Ha agregado satisfactoriamente a: ${pacienteNombre}`
+          : `Abono/compromiso registrado. La cuenta de ${pacienteNombre} queda ABIERTA con faltante de $${saldoPendienteServer.toFixed(2)} USD.`);
         this.isLoading.set(false);
       },
       error: (err: any) => {
@@ -1721,6 +1775,10 @@ export class FacturacionComponent {
 
   private resetForm() {
     this.pagos.set([]);
+    if (this.billingFacade.abonadoPrevioUSD) {
+      this.billingFacade.abonadoPrevioUSD.set(0);
+    }
+    this.abonadoParcialPendiente.set(false);
     this.serviciosEnBackend.set([]);
     this.carritoLocal.set([]);
     this.cuentaId.set(null);
@@ -2001,6 +2059,16 @@ export class FacturacionComponent {
           this.isGeneratingPdf.set(false);
         }
       });
+  }
+
+  continuarCobroAbierto() {
+    this.billingSuccess.set(false);
+  }
+
+  dejarAbiertaYReiniciar() {
+    this.resetForm();
+    this.lastBillResult.set(null);
+    this.actionMessage.set('Cuenta mantenida ABIERTA en Cuentas por Cobrar con el saldo faltante.');
   }
 
   finalizarFlujoFacturacion() {

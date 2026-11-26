@@ -34,6 +34,7 @@ export class BillingFacadeService {
   public serviciosEnBackend = signal<any[]>([]);
   public cuentaId = signal<string | null>(null);
   public pagos = signal<DetallePagoDto[]>([]);
+  public abonadoPrevioUSD = signal<number>(0);
   public tasaCambioDia = signal<number>(0);
   public currentSupervisorKey = signal<string | null>(null); // V1.0 Security Matrix
 
@@ -80,6 +81,12 @@ export class BillingFacadeService {
     this.pagos().reduce((acc, curr) => acc + curr.equivalenteAbonadoBase, 0)
   );
 
+  public totalFacturadoBS = computed(() => this.totalFacturadoUSD() * this.tasaCambioDia());
+
+  public totalAbonadoGlobalUSD = computed(() => this.abonadoPrevioUSD() + this.totalFacturadoUSD());
+
+  public totalAbonadoGlobalBS = computed(() => this.totalAbonadoGlobalUSD() * this.tasaCambioDia());
+
   public medicosFiltrados = toSignal(
     toObservable(this.selectedEspecialidad).pipe(
       switchMap((esp: string | null) => esp ? this.appointmentsService.getDoctorsBySpecialty(esp) : of([] as Doctor[]))
@@ -116,9 +123,18 @@ export class BillingFacadeService {
   }
 
   public saldoPendienteUSD = computed(() => {
-    const diff = this.totalCargadoUSD() - this.totalFacturadoUSD();
-    return diff <= 0.005 ? 0 : Math.max(0, diff);
+    const diff = this.totalCargadoUSD() - this.totalAbonadoGlobalUSD();
+    return diff <= 0.005 ? 0 : Math.max(0, Math.round(diff * 100) / 100);
   });
+
+  public saldoPendienteBS = computed(() => this.saldoPendienteUSD() * this.tasaCambioDia());
+
+  public vueltoEstimadoUSD = computed(() => {
+    const exceso = this.totalAbonadoGlobalUSD() - this.totalCargadoUSD();
+    return exceso > 0.005 ? Math.round(exceso * 100) / 100 : 0;
+  });
+
+  public vueltoEstimadoBS = computed(() => this.vueltoEstimadoUSD() * this.tasaCambioDia());
 
   constructor() {
     // Sincronizar tasa de cambio global
@@ -216,6 +232,7 @@ export class BillingFacadeService {
     this.carritoLocal.set([]);
     this.serviciosEnBackend.set([]);
     this.pagos.set([]);
+    this.abonadoPrevioUSD.set(0);
     this.cuentaId.set(null);
     this.currentSupervisorKey.set(null);
   }
@@ -225,6 +242,7 @@ export class BillingFacadeService {
       tap((cuenta: any) => {
         if (cuenta) {
           this.cuentaId.set(cuenta.id);
+          this.abonadoPrevioUSD.set(cuenta.totalPagado ?? 0);
           const mappedItems = (cuenta.detalles || []).map((d: any) => {
             return new CatalogItem({
               id: d.servicioId,
@@ -246,12 +264,14 @@ export class BillingFacadeService {
           this.serviciosEnBackend.set(mappedItems);
         } else {
           this.cuentaId.set(null);
+          this.abonadoPrevioUSD.set(0);
           this.serviciosEnBackend.set([]);
         }
       }),
       catchError(err => {
         console.error('[BillingFacade] Error loading open account:', err);
         this.cuentaId.set(null);
+        this.abonadoPrevioUSD.set(0);
         this.serviciosEnBackend.set([]);
         throw err;
       })

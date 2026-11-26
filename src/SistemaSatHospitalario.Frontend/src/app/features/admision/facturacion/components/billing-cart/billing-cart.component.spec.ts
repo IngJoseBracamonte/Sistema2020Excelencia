@@ -217,5 +217,18 @@ describe('BillingCartComponent', () => {
       mockBillingFacade.serviciosCargados.set([informeItem]);
       expect(component.itemRequiereInforme(informeItem)).toBeFalse();
     });
+
+    it('debe mostrar faltante restante en USD y Bs cuando el monto abonado es menor al total', () => {
+      mockBillingFacade.totalCargadoUSD.set(100);
+      mockBillingFacade.totalCargadoBS.set(4000);
+      mockBillingFacade.totalFacturadoUSD.set(35);
+      fixture.detectChanges();
+
+      expect(component.saldoPendienteUSD()).toBe(65);
+      expect(component.saldoPendienteBS()).toBe(2600);
+      const faltanteEl = fixture.debugElement.query(By.css('[data-testid="billing-cart-faltante"]'));
+      expect(faltanteEl).toBeTruthy();
+      expect(faltanteEl.nativeElement.textContent).toContain('65.00');
+    });
   });
 });

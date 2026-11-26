@@ -266,13 +266,13 @@ export class FacturacionService {
   }
 
   generarGarantiaPdf(dto: any): Observable<Blob> {
-    return this.http.post(`${environment.apiUrl}/api/Seguros/garantia-prendaria`, dto, { responseType: 'blob' });
+    return this.http.post(`${environment.apiUrl}/api/Seguros/garantia-pago`, dto, { responseType: 'blob' });
   }
 
   cargarServicio(request: CargarServicioACuentaRequest, idempotencyKey?: string): Observable<{ cuentaId: string; detalleId: string }> {
     let headers = new HttpHeaders();
     if (idempotencyKey) {
-      headers = headers.set('Idempotency-Key', idempotencyKey);
+      headers = headers.set('X-Idempotency-Key', idempotencyKey);
     }
     return this.http.post<{ cuentaId: string; detalleId: string }>(`${this.apiUrl}/cargar-servicio`, request, { headers });
   }

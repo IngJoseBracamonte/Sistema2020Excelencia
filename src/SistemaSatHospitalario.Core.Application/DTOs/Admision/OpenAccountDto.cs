@@ -9,6 +9,7 @@ namespace SistemaSatHospitalario.Core.Application.DTOs.Admision
         public Guid PacienteId { get; set; }
         public string TipoIngreso { get; set; } = string.Empty;
         public int? ConvenioId { get; set; }
+        public decimal TotalPagado { get; set; }
         public List<OpenAccountDetailDto> Detalles { get; set; } = new();
     }
 

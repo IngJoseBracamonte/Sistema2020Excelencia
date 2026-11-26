@@ -36,11 +36,13 @@ export class BillingCartComponent {
   @Input() isLoading = false;
   @Input() isInsuranceFlow = false;
   @Input() isAssistantOnly = false;
+  @Input() abonadoParcialPendiente = false;
 
   // --- Outputs de Acción ---
   @Output() verCitas = new EventEmitter<void>();
   @Output() procesar = new EventEmitter<void>();
   @Output() omitir = new EventEmitter<boolean>();
+  @Output() dejarAbierta = new EventEmitter<void>();
   @Output() quitar = new EventEmitter<{ index: number, isBackend: boolean }>();
   @Output() editarPrecio = new EventEmitter<{ index: number, isBackend: boolean }>();
   @Output() precioCambiado = new EventEmitter<{ index: number, isBackend: boolean, newPrice: number, newHonorary: number }>();
@@ -60,8 +62,36 @@ export class BillingCartComponent {
   public tempPrice = signal<number>(0);
   public tempHonorary = signal<number>(0);
 
-  // Cálculos Derivados para UI
+  // Cálculos Derivados para UI (resiliente a mocks parciales en specs)
   public totalFacturadoBS = computed(() => this.totalFacturadoUSD() * this.tasaCambio());
+
+  public abonadoPrevioUSD = computed(() =>
+    this.billingFacade.abonadoPrevioUSD ? this.billingFacade.abonadoPrevioUSD() : 0
+  );
+
+  public totalAbonadoGlobalUSD = computed(() => this.abonadoPrevioUSD() + this.totalFacturadoUSD());
+
+  public totalAbonadoGlobalBS = computed(() => this.totalAbonadoGlobalUSD() * this.tasaCambio());
+
+  public saldoPendienteUSD = computed(() => {
+    if (this.billingFacade.saldoPendienteUSD) {
+      return this.billingFacade.saldoPendienteUSD();
+    }
+    const diff = this.totalCargadoUSD() - this.totalAbonadoGlobalUSD();
+    return diff <= 0.005 ? 0 : Math.max(0, Math.round(diff * 100) / 100);
+  });
+
+  public saldoPendienteBS = computed(() => this.saldoPendienteUSD() * this.tasaCambio());
+
+  public vueltoUSD = computed(() => {
+    if (this.billingFacade.vueltoEstimadoUSD) {
+      return this.billingFacade.vueltoEstimadoUSD();
+    }
+    const ex = this.totalAbonadoGlobalUSD() - this.totalCargadoUSD();
+    return ex > 0.005 ? Math.round(ex * 100) / 100 : 0;
+  });
+
+  public vueltoBS = computed(() => this.vueltoUSD() * this.tasaCambio());
 
   public isConsultationItem(s: any): boolean {
     return isConsultationItem(s);

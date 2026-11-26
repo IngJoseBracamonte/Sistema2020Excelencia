@@ -13,6 +13,7 @@ import { SignalrService } from '../../../core/services/signalr.service';
 import { environment } from '../../../../environments/environment';
 import { parseNumeric as parseNumericUtil } from '../../../core/utils/currency.util';
 import { openBlobInNewTab } from '../../../core/utils/file-download.util';
+import { CurrencyBsPipe } from '../../../shared/pipes/currency-bs.pipe';
 import { Subscription } from 'rxjs';
 import { HttpClient } from '@angular/common/http';
 import { MedicoService, Medico } from '../../../core/services/medico.service';
@@ -78,7 +79,8 @@ import {
     StepQuantityComponent,
     StepConfirmComponent,
     PageHeaderComponent,
-    TrasladosDestinoComponent
+    TrasladosDestinoComponent,
+    CurrencyBsPipe
   ],
   templateUrl: './cierre-cuenta.component.html',
   styleUrl: './cierre-cuenta.component.css'
@@ -746,6 +748,14 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
     return restante <= 0.005 ? 0 : Math.round(restante * 100) / 100;
   });
 
+  public excesoPagoUSD = computed(() => {
+    const total = this.totalGeneral();
+    const cob = this.coberturaSeguro();
+    const netoDespuesDePrevios = Math.max(0, total - cob - this.totalPagadoPrevio());
+    const exceso = this.totalPagadoLocal() - netoDespuesDePrevios;
+    return exceso > 0.005 ? Math.round(exceso * 100) / 100 : 0;
+  });
+
   public avisoSobrepasoPago = computed<string | null>(() => {
     const total = this.totalGeneral();
     const cob = this.coberturaSeguro();
@@ -983,7 +993,8 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
       this.nuevoPagoMetodo.set('Seguro Médico (Convenio)');
     } else {
       this.convenioSeleccionadoId.set(null);
-      this.nuevoPagoMetodo.set('Particular - Tarjeta de Crédito/Débito');
+      const primerMetodo = this.metodosPagoDb()[0];
+      this.nuevoPagoMetodo.set(primerMetodo ? (primerMetodo.nombre || primerMetodo.valor) : '');
     }
 
     // Auto-seleccionar el área clínica de carga
@@ -1205,6 +1216,13 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
   // Payments Management
   public onMontoNuevoPagoChange(valor: string | number | null): void {
     this.nuevoPagoMontoMoneda.set(this.parseNumeric(valor, 0));
+  }
+
+  public usarRestanteEnPago(): void {
+    const restante = this.restanteEnMonedaNuevoPago();
+    if (restante > 0) {
+      this.nuevoPagoMontoMoneda.set(restante);
+    }
   }
 
   public agregarPago() {

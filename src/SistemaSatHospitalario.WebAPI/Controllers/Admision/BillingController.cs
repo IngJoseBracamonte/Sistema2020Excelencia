@@ -33,6 +33,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
         }
 
         [HttpPost("CargarServicio")]
+        [HttpPost("cargar-servicio")]
         [Idempotent]
         [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -144,9 +145,14 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
 
             var result = await _mediator.Send(command);
             return Ok(new { 
-                Message = "Cuenta cerrada y facturada exitosamente.", 
+                Message = result.Mensaje, 
                 ReciboId = result.ReciboId,
-                CuentaPorCobrarId = result.CuentaPorCobrarId
+                CuentaId = result.CuentaId,
+                CuentaPorCobrarId = result.CuentaPorCobrarId,
+                TotalUsd = result.TotalUsd,
+                TotalPagadoUsd = result.TotalPagadoUsd,
+                SaldoPendienteUsd = result.SaldoPendienteUsd,
+                CuentaCerrada = result.CuentaCerrada
             });
         }
 
