@@ -41,6 +41,14 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Inventario
             if (orden.Anulada || orden.Estado == "Anulada")
                 throw new InvalidOperationException("La orden de compra ya se encuentra anulada.");
 
+            if (_context.PagosProveedores != null)
+            {
+                var tienePagos = await _context.PagosProveedores
+                    .AnyAsync(p => p.OrdenCompraId == orden.Id, cancellationToken);
+                if (tienePagos)
+                    throw new InvalidOperationException("No se puede anular una factura que ya tiene pagos o abonos registrados (individuales o agrupados).");
+            }
+
             var userId = (_currentUserService.UserId.HasValue && _currentUserService.UserId.Value != Guid.Empty)
                 ? _currentUserService.UserId
                 : null;

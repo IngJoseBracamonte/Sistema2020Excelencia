@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using MediatR;
@@ -28,15 +29,30 @@ public class ModificarProveedorOrdenCompraCommandHandler : IRequestHandler<Modif
     {
         var orden = await _context.OrdenesCompraInventario
             .Include(o => o.Proveedor)
+            .Include(o => o.Pagos)
+            .AsSplitQuery()
             .FirstOrDefaultAsync(o => o.Id == request.OrdenCompraId, cancellationToken);
 
         if (orden == null) return false;
+
+        if (_context.PagosProveedores != null)
+        {
+            var tienePagoEnLote = await _context.PagosProveedores
+                .AnyAsync(p => p.OrdenCompraId == orden.Id && p.LotePagoProveedorId != null, cancellationToken);
+            if (tienePagoEnLote)
+                throw new InvalidOperationException("No se puede modificar el proveedor de una factura vinculada a un pago agrupado.");
+
+            var tienePagos = await _context.PagosProveedores
+                .AnyAsync(p => p.OrdenCompraId == orden.Id, cancellationToken);
+            if (tienePagos)
+                throw new InvalidOperationException("No se puede modificar el proveedor de una factura que ya tiene pagos o abonos registrados.");
+        }
 
         var nuevoProveedor = await _context.Proveedores
             .FirstOrDefaultAsync(p => p.Id == request.NuevoProveedorId, cancellationToken);
 
         if (nuevoProveedor == null)
-            throw new InvalidOperationException($"El proveedor especificado no existe.");
+            throw new InvalidOperationException("El proveedor especificado no existe.");
 
         orden.ModificarProveedor(nuevoProveedor, request.Motivo, request.UsuarioNombre);
 

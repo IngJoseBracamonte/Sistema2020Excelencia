@@ -279,7 +279,33 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
                     await EnsureColumnExistsAsync("OrdenesCompraInventario", "UsuarioAnulacionId");
                     await EnsureColumnExistsAsync("OrdenesCompraInventario", "MotivoAnulacion");
                     await EnsureColumnExistsAsync("OrdenesCompraInventario", "EstadoPrevioAnulacion");
+                    try
+                    {
+                        await _context.Database.ExecuteSqlRawAsync(@"
+                            CREATE TABLE IF NOT EXISTS `LotesPagoProveedor` (
+                                `Id` char(36) COLLATE ascii_general_ci NOT NULL,
+                                `ProveedorId` char(36) COLLATE ascii_general_ci NOT NULL,
+                                `FechaPago` datetime(6) NOT NULL,
+                                `MontoTotalUSD` decimal(18,2) NOT NULL,
+                                `TasaCambio` decimal(18,4) NOT NULL,
+                                `MetodoPago` varchar(100) CHARACTER SET utf8mb4 NOT NULL,
+                                `Referencia` varchar(100) CHARACTER SET utf8mb4 NOT NULL,
+                                `UsuarioIdentityId` char(36) COLLATE ascii_general_ci NULL,
+                                `Observaciones` varchar(500) CHARACTER SET utf8mb4 NULL,
+                                CONSTRAINT `PK_LotesPagoProveedor` PRIMARY KEY (`Id`),
+                                CONSTRAINT `FK_LotesPagoProveedor_Proveedores_ProveedorId` FOREIGN KEY (`ProveedorId`) REFERENCES `Proveedores` (`Id`) ON DELETE RESTRICT,
+                                INDEX `IX_LotesPagoProveedor_ProveedorId` (`ProveedorId`),
+                                INDEX `IX_LotesPagoProveedor_FechaPago` (`FechaPago`)
+                            ) CHARACTER SET=utf8mb4;
+                        "); // NOSONAR
+                    }
+                    catch (Exception exLote)
+                    {
+                        _logger.LogWarning(exLote, "Aviso al asegurar tabla LotesPagoProveedor.");
+                    }
+
                     await EnsureColumnExistsAsync("MovimientosInsumo", "OrdenCompraId");
+                    await EnsureColumnExistsAsync("PagosProveedores", "LotePagoProveedorId");
                     await EnsureColumnExistsAsync("ServiciosClinicos", "MostrarEnCompromiso");
                     await EnsureColumnExistsAsync("DetallesServicioCuenta", "MostrarEnCompromiso");
                     await EnsureColumnExistsAsync("CuentasPorCobrar", "DiasLiquidar");
@@ -545,6 +571,9 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
                     break;
                 case ("MovimientosInsumo", "OrdenCompraId"):
                     alterCmd.CommandText = "ALTER TABLE `MovimientosInsumo` ADD COLUMN `OrdenCompraId` char(36) COLLATE ascii_general_ci NULL;"; // NOSONAR
+                    break;
+                case ("PagosProveedores", "LotePagoProveedorId"):
+                    alterCmd.CommandText = "ALTER TABLE `PagosProveedores` ADD COLUMN `LotePagoProveedorId` char(36) COLLATE ascii_general_ci NULL, ADD INDEX `IX_PagosProveedores_LotePagoProveedorId` (`LotePagoProveedorId`);"; // NOSONAR
                     break;
                 case ("CuentasPorCobrar", "DiasLiquidar"):
                     alterCmd.CommandText = "ALTER TABLE `CuentasPorCobrar` ADD COLUMN `DiasLiquidar` int NULL DEFAULT NULL;"; // NOSONAR

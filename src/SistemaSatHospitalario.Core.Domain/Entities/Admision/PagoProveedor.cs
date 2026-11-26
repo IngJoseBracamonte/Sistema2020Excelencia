@@ -22,6 +22,8 @@ public class PagoProveedor
     /// </summary>
     public Guid? UsuarioIdentityId { get; private set; }
     public string? Observaciones { get; private set; }
+    public Guid? LotePagoProveedorId { get; private set; }
+    public virtual LotePagoProveedor? LotePago { get; private set; }
 
     protected PagoProveedor() { }
 
@@ -72,5 +74,13 @@ public class PagoProveedor
             Guid.TryParse(usuarioId, out var parsed) ? parsed : null, 
             observaciones)
     {
+    }
+
+    public void AsignarLotePago(Guid lotePagoProveedorId)
+    {
+        if (lotePagoProveedorId == Guid.Empty)
+            throw new ArgumentException("El ID del lote de pago es obligatorio.", nameof(lotePagoProveedorId));
+
+        LotePagoProveedorId = lotePagoProveedorId;
     }
 }

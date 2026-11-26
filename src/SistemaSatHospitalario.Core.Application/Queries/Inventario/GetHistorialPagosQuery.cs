@@ -72,7 +72,10 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Inventario
                 MetodoPago = p.MetodoPago,
                 Referencia = p.Referencia,
                 UsuarioId = p.UsuarioIdentityId?.ToString() ?? "",
-                Observaciones = p.Observaciones
+                Observaciones = p.Observaciones,
+                LotePagoProveedorId = p.LotePagoProveedorId,
+                LotePagoMontoTotalUSD = p.LotePago != null ? (decimal?)p.LotePago.MontoTotalUSD : null,
+                LotePagoCantidadFacturas = p.LotePago != null ? (int?)p.LotePago.Pagos.Count : null
             }).ToList();
         }
     }

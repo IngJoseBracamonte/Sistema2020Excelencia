@@ -88,6 +88,7 @@ namespace SistemaSatHospitalario.Core.Application.Common.Interfaces
         DbSet<TransferenciaReposicionStock> TransferenciasReposicionStock { get; }
         DbSet<OrdenCompraInventario> OrdenesCompraInventario { get; }
         DbSet<PagoProveedor> PagosProveedores { get; }
+        DbSet<LotePagoProveedor> LotesPagoProveedor { get; }
         DbSet<Proveedor> Proveedores { get; }
 
         Task<int> SaveChangesAsync(CancellationToken cancellationToken);

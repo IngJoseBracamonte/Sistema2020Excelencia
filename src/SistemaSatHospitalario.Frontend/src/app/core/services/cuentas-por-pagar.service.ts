@@ -2,7 +2,14 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { OrdenCompraInventario, PagoProveedor, RegistrarPagoRequest } from '../models/cuentas-por-pagar.model';
+import {
+  OrdenCompraInventario,
+  PagoProveedor,
+  RegistrarPagoRequest,
+  ProveedorCxpAgrupado,
+  RegistrarPagoAgrupadoProveedorRequest,
+  LotePagoProveedor
+} from '../models/cuentas-por-pagar.model';
 
 @Injectable({
   providedIn: 'root'
@@ -27,6 +34,22 @@ export class CuentasPorPagarService {
 
   registrarPago(request: RegistrarPagoRequest): Observable<PagoProveedor> {
     return this.http.post<PagoProveedor>(`${this.baseUrl}/registrar-pago`, request);
+  }
+
+  getResumenProveedores(
+    busqueda?: string,
+    fechaDesde?: string,
+    fechaHasta?: string
+  ): Observable<ProveedorCxpAgrupado[]> {
+    let params = new HttpParams();
+    if (busqueda?.trim()) params = params.set('busqueda', busqueda.trim());
+    if (fechaDesde) params = params.set('fechaDesde', fechaDesde);
+    if (fechaHasta) params = params.set('fechaHasta', fechaHasta);
+    return this.http.get<ProveedorCxpAgrupado[]>(`${this.baseUrl}/resumen-proveedores`, { params });
+  }
+
+  registrarPagoAgrupado(request: RegistrarPagoAgrupadoProveedorRequest): Observable<LotePagoProveedor> {
+    return this.http.post<LotePagoProveedor>(`${this.baseUrl}/registrar-pago-agrupado`, request);
   }
 
   getHistorialPagos(busqueda?: string, fechaDesde?: string, fechaHasta?: string): Observable<PagoProveedor[]> {

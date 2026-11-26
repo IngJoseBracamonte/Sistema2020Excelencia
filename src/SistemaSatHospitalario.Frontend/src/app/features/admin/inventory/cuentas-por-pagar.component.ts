@@ -7,17 +7,26 @@ import { SettingsService } from '../../../core/services/settings.service';
 import { CatalogService } from '../../../core/services/catalog.service';
 import { InventoryService } from '../../../core/services/inventory.service';
 import { Proveedor } from '../../../core/models/inventory.model';
-import { OrdenCompraInventario, PagoProveedor, CatalogoMetodoPagoDto, MONEDA_USD_ID, MONEDA_BS_ID } from '../../../core/models/cuentas-por-pagar.model';
-import { LucideAngularModule, Trash2, AlertCircle, X, Building2, Info, FileSpreadsheet, RefreshCcw } from 'lucide-angular';
+import {
+  OrdenCompraInventario,
+  PagoProveedor,
+  CatalogoMetodoPagoDto,
+  ProveedorCxpAgrupado,
+  LotePagoProveedor,
+  MONEDA_USD_ID,
+  MONEDA_BS_ID
+} from '../../../core/models/cuentas-por-pagar.model';
+import { LucideAngularModule, Trash2, AlertCircle, X, Building2, Info, FileSpreadsheet, RefreshCcw, Layers, CheckCircle2, Clock } from 'lucide-angular';
 import { triggerFileDownload } from '../../../core/utils/file-download.util';
 import { ModalPagoProveedorComponent } from '../../../shared/components/modal-pago-proveedor/modal-pago-proveedor.component';
+import { ModalPagoAgrupadoProveedorComponent } from '../../../shared/components/modal-pago-agrupado-proveedor/modal-pago-agrupado-proveedor.component';
 import { ModalModificarProveedorComponent } from '../../../shared/components/modal-modificar-proveedor/modal-modificar-proveedor.component';
 import { ModalAnularOrdenCompraComponent } from '../../../shared/components/modal-anular-orden-compra/modal-anular-orden-compra.component';
 
 @Component({
   selector: 'app-cuentas-por-pagar',
   standalone: true,
-  imports: [CommonModule, FormsModule, DecimalPipe, DatePipe, LucideAngularModule, ModalPagoProveedorComponent, ModalModificarProveedorComponent, ModalAnularOrdenCompraComponent],
+  imports: [CommonModule, FormsModule, DecimalPipe, DatePipe, LucideAngularModule, ModalPagoProveedorComponent, ModalPagoAgrupadoProveedorComponent, ModalModificarProveedorComponent, ModalAnularOrdenCompraComponent],
   templateUrl: './cuentas-por-pagar.component.html'
 })
 export class CuentasPorPagarComponent implements OnInit, OnDestroy {
@@ -28,11 +37,18 @@ export class CuentasPorPagarComponent implements OnInit, OnDestroy {
   private tasaSubscription?: Subscription;
 
   // Estado Principal
-  public activeTab = signal<'ordenes' | 'historial'>('ordenes');
+  public activeTab = signal<'ordenes' | 'proveedores' | 'historial'>('ordenes');
   public ordenes = signal<OrdenCompraInventario[]>([]);
+  public resumenProveedores = signal<ProveedorCxpAgrupado[]>([]);
+  public expandedProveedorId = signal<string | null>(null);
   public historialPagos = signal<PagoProveedor[]>([]);
   public proveedoresList = signal<Proveedor[]>([]);
   public isLoading = signal<boolean>(false);
+  public selectedOrderIdsForBatch = signal<string[]>([]);
+  public showBatchPaymentModal = signal<boolean>(false);
+  public batchProveedorSeleccionado = signal<ProveedorCxpAgrupado | null>(null);
+  public batchOrdenesPreseleccionadas = signal<string[] | null>(null);
+  public batchSuccessMessage = signal<string | null>(null);
 
   // Catálogo de Métodos de Pago DB-Driven
   public metodosPago = signal<CatalogoMetodoPagoDto[]>([]);
@@ -74,12 +90,45 @@ export class CuentasPorPagarComponent implements OnInit, OnDestroy {
     Info,
     X,
     FileSpreadsheet,
-    RefreshCcw
+    RefreshCcw,
+    Layers,
+    CheckCircle2,
+    Clock
   };
 
-  public totalPorPagarUSD = computed(() => 
-    this.ordenes().filter(o => !o.anulada && o.estado === 'PorPagar').reduce((acc, o) => acc + o.saldoPendienteUSD, 0)
+  public readonly batchSelectionProveedorId = computed(() => {
+    const ids = new Set(this.selectedOrderIdsForBatch());
+    if (ids.size === 0) return null;
+    const first = this.ordenes().find((o) => ids.has(o.id));
+    return first?.proveedorId ?? null;
+  });
+
+  public readonly batchSelectionTotalUSD = computed(() => {
+    const ids = new Set(this.selectedOrderIdsForBatch());
+    const sum = this.ordenes()
+      .filter((o) => ids.has(o.id))
+      .reduce((acc, o) => acc + o.saldoPendienteUSD, 0);
+    return Math.round(sum * 100) / 100;
+  });
+
+  public readonly batchSelectionTotalBs = computed(() =>
+    Math.round(this.batchSelectionTotalUSD() * this.tasaOficial() * 100) / 100
   );
+
+  public readonly batchSelectionProveedorNombre = computed(() => {
+    const ids = new Set(this.selectedOrderIdsForBatch());
+    const first = this.ordenes().find((o) => ids.has(o.id));
+    return first?.proveedorNombre ?? '';
+  });
+
+  public totalPorPagarUSD = computed(() => {
+    if (this.activeTab() === 'proveedores') {
+      return this.resumenProveedores().reduce((acc, g) => acc + g.saldoPendienteTotalUSD, 0);
+    }
+    return this.ordenes()
+      .filter((o) => !o.anulada && o.estado === 'PorPagar')
+      .reduce((acc, o) => acc + o.saldoPendienteUSD, 0);
+  });
 
   public totalPagadoUSD = computed(() => 
     this.ordenes().filter(o => !o.anulada && o.estado !== 'Anulada').reduce((acc, o) => acc + o.totalAbonadoUSD, 0)
@@ -110,7 +159,7 @@ export class CuentasPorPagarComponent implements OnInit, OnDestroy {
         const mapped: CatalogoMetodoPagoDto[] = (res || []).map(x => ({
           id: String(x.id || x.valor || x.value || x.nombre),
           nombre: x.nombre || x.name || x.valor,
-          monedaId: (x.grupoMoneda === 2 || x.grupoMoneda === 'VES') ? MONEDA_BS_ID : MONEDA_USD_ID,
+          monedaId: (x.esUSD === false || x.isUSD === false || x.grupoMoneda === 2 || x.grupoMoneda === 'VES') ? MONEDA_BS_ID : MONEDA_USD_ID,
           activo: x.activo ?? true
         })).filter(m => m.activo);
 
@@ -133,7 +182,8 @@ export class CuentasPorPagarComponent implements OnInit, OnDestroy {
 
   cargarDatos(): void {
     this.isLoading.set(true);
-    if (this.activeTab() === 'ordenes') {
+    const tab = this.activeTab();
+    if (tab === 'ordenes') {
       this.cuentasService.getOrdenes(
         this.estadoFilter(),
         this.searchQuery(),
@@ -142,10 +192,27 @@ export class CuentasPorPagarComponent implements OnInit, OnDestroy {
       ).subscribe({
         next: (data) => {
           this.ordenes.set(data || []);
+          this.selectedOrderIdsForBatch.set([]);
           this.isLoading.set(false);
         },
         error: () => {
           this.ordenes.set([]);
+          this.selectedOrderIdsForBatch.set([]);
+          this.isLoading.set(false);
+        }
+      });
+    } else if (tab === 'proveedores') {
+      this.cuentasService.getResumenProveedores(
+        this.searchQuery(),
+        this.fechaDesdeFilter(),
+        this.fechaHastaFilter()
+      ).subscribe({
+        next: (data) => {
+          this.resumenProveedores.set(data || []);
+          this.isLoading.set(false);
+        },
+        error: () => {
+          this.resumenProveedores.set([]);
           this.isLoading.set(false);
         }
       });
@@ -167,8 +234,97 @@ export class CuentasPorPagarComponent implements OnInit, OnDestroy {
     }
   }
 
-  setTab(tab: 'ordenes' | 'historial'): void {
+  setTab(tab: 'ordenes' | 'proveedores' | 'historial'): void {
     this.activeTab.set(tab);
+    this.cargarDatos();
+  }
+
+  toggleExpandProveedor(proveedorId: string): void {
+    this.expandedProveedorId.update((curr) => (curr === proveedorId ? null : proveedorId));
+  }
+
+  canSelectOrderForBatch(orden: OrdenCompraInventario): boolean {
+    if (orden.anulada || orden.estado !== 'PorPagar' || orden.saldoPendienteUSD <= 0.005 || !orden.proveedorId) {
+      return false;
+    }
+    const provActivo = this.batchSelectionProveedorId();
+    return provActivo === null || provActivo === orden.proveedorId;
+  }
+
+  isOrderSelectedForBatch(ordenId: string): boolean {
+    return this.selectedOrderIdsForBatch().includes(ordenId);
+  }
+
+  toggleOrderBatchSelection(orden: OrdenCompraInventario): void {
+    if (!this.canSelectOrderForBatch(orden) && !this.isOrderSelectedForBatch(orden.id)) {
+      return;
+    }
+    const actuales = this.selectedOrderIdsForBatch();
+    this.selectedOrderIdsForBatch.set(
+      actuales.includes(orden.id)
+        ? actuales.filter((id) => id !== orden.id)
+        : [...actuales, orden.id]
+    );
+  }
+
+  clearBatchSelection(): void {
+    this.selectedOrderIdsForBatch.set([]);
+  }
+
+  openBatchPaymentForProveedor(proveedor: ProveedorCxpAgrupado, preselectedIds: string[] | null = null): void {
+    this.batchProveedorSeleccionado.set(proveedor);
+    this.batchOrdenesPreseleccionadas.set(preselectedIds);
+    this.showBatchPaymentModal.set(true);
+  }
+
+  openBatchPaymentFromSelection(): void {
+    const ids = this.selectedOrderIdsForBatch();
+    if (!ids.length) return;
+
+    const seleccionadas = this.ordenes()
+      .filter((o) => ids.includes(o.id) && o.saldoPendienteUSD > 0.005)
+      .sort(
+        (a, b) =>
+          new Date(a.fechaEmision).getTime() - new Date(b.fechaEmision).getTime() ||
+          a.numeroFactura.localeCompare(b.numeroFactura)
+      );
+
+    if (!seleccionadas.length || !seleccionadas[0].proveedorId) return;
+
+    const provId = seleccionadas[0].proveedorId;
+    const pendientesProveedor = this.ordenes()
+      .filter((o) => !o.anulada && o.estado === 'PorPagar' && o.proveedorId === provId && o.saldoPendienteUSD > 0.005);
+
+    const resumenProv = this.resumenProveedores().find((r) => r.proveedorId === provId);
+    const grupoSintetico: ProveedorCxpAgrupado = resumenProv ?? {
+      proveedorId: provId,
+      proveedorNombre: seleccionadas[0].proveedorNombre,
+      proveedorRif: '',
+      cantidadFacturasPendientes: pendientesProveedor.length,
+      montoTotalFacturadoUSD: Math.round(pendientesProveedor.reduce((acc, f) => acc + f.montoTotalUSD, 0) * 100) / 100,
+      totalAbonadoUSD: Math.round(pendientesProveedor.reduce((acc, f) => acc + f.totalAbonadoUSD, 0) * 100) / 100,
+      saldoPendienteTotalUSD: Math.round(pendientesProveedor.reduce((acc, f) => acc + f.saldoPendienteUSD, 0) * 100) / 100,
+      saldoPendienteTotalBs: Math.round(pendientesProveedor.reduce((acc, f) => acc + (f.saldoPendienteBs ?? 0), 0) * 100) / 100,
+      fechaFacturaMasAntigua: pendientesProveedor[0]?.fechaEmision ?? null,
+      facturasPendientes: pendientesProveedor
+    };
+
+    this.openBatchPaymentForProveedor(grupoSintetico, seleccionadas.map((s) => s.id));
+  }
+
+  closeBatchPaymentModal(): void {
+    this.showBatchPaymentModal.set(false);
+    this.batchProveedorSeleccionado.set(null);
+    this.batchOrdenesPreseleccionadas.set(null);
+  }
+
+  onPagoAgrupadoRegistrado(lote: LotePagoProveedor): void {
+    this.closeBatchPaymentModal();
+    this.selectedOrderIdsForBatch.set([]);
+    this.batchSuccessMessage.set(
+      `Pago agrupado registrado por $ ${lote.montoTotalUSD.toFixed(2)} (Bs. ${lote.montoTotalBs.toFixed(2)}) aplicado a ${lote.facturasAplicadas.length} factura(s) de ${lote.proveedorNombre}.`
+    );
+    setTimeout(() => this.batchSuccessMessage.set(null), 6000);
     this.cargarDatos();
   }
 

@@ -99,6 +99,7 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Contexts
         public DbSet<TransferenciaReposicionStock> TransferenciasReposicionStock { get; set; }
         public DbSet<OrdenCompraInventario> OrdenesCompraInventario { get; set; }
         public DbSet<PagoProveedor> PagosProveedores { get; set; }
+        public DbSet<LotePagoProveedor> LotesPagoProveedor { get; set; }
         public DbSet<Proveedor> Proveedores { get; set; }
 
         public SatHospitalarioDbContext(DbContextOptions<SatHospitalarioDbContext> options) : base(options) { }
@@ -2590,9 +2591,44 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Contexts
                     .HasForeignKey(p => p.OrdenCompraId)
                     .OnDelete(DeleteBehavior.Cascade);
 
+                entity.Property(p => p.LotePagoProveedorId).IsRequired(false);
+                entity.HasOne(p => p.LotePago)
+                    .WithMany(l => l.Pagos)
+                    .HasForeignKey(p => p.LotePagoProveedorId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
                 entity.HasIndex(p => p.OrdenCompraId);
+                entity.HasIndex(p => p.LotePagoProveedorId);
                 entity.HasIndex(p => p.FechaPago);
                 entity.HasIndex(p => p.UsuarioIdentityId);
+            });
+
+            builder.Entity<LotePagoProveedor>(entity =>
+            {
+                entity.ToTable("LotesPagoProveedor");
+                entity.HasKey(l => l.Id);
+
+                entity.Property(l => l.ProveedorId).IsRequired();
+                entity.Property(l => l.FechaPago).IsRequired();
+                entity.Property(l => l.MontoTotalUSD).IsRequired().HasPrecision(18, 2);
+                entity.Property(l => l.TasaCambio).IsRequired().HasPrecision(18, 4);
+                entity.Ignore(l => l.MontoTotalBs);
+
+                entity.Property(l => l.MetodoPago).IsRequired().HasMaxLength(100);
+                entity.Property(l => l.Referencia).IsRequired().HasMaxLength(100);
+                entity.Property(l => l.UsuarioIdentityId).IsRequired(false);
+                entity.Property(l => l.Observaciones).HasMaxLength(500);
+
+                entity.HasOne(l => l.Proveedor)
+                    .WithMany()
+                    .HasForeignKey(l => l.ProveedorId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.Navigation(l => l.Pagos)
+                    .UsePropertyAccessMode(PropertyAccessMode.Field);
+
+                entity.HasIndex(l => l.ProveedorId);
+                entity.HasIndex(l => l.FechaPago);
             });
 
             builder.Entity<Proveedor>(entity =>

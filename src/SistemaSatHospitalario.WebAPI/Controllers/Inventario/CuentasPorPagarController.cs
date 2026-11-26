@@ -171,6 +171,58 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Inventario
             }
         }
 
+        [HttpGet("resumen-proveedores")]
+        public async Task<ActionResult<List<ProveedorCxpAgrupadoDto>>> GetResumenProveedores(
+            [FromQuery] string? busqueda,
+            [FromQuery] DateTime? fechaDesde,
+            [FromQuery] DateTime? fechaHasta)
+        {
+            var result = await _mediator.Send(new GetResumenProveedoresCxpQuery
+            {
+                Busqueda = busqueda,
+                FechaDesde = fechaDesde,
+                FechaHasta = fechaHasta
+            });
+            return Ok(result);
+        }
+
+        [HttpPost("registrar-pago-agrupado")]
+        public async Task<ActionResult<LotePagoProveedorDto>> RegistrarPagoAgrupado(
+            [FromBody] RegistrarPagoAgrupadoProveedorRequest request)
+        {
+            if (request == null)
+                return BadRequest(new { message = "La solicitud de pago agrupado es requerida." });
+
+            var command = new RegistrarPagoAgrupadoProveedorCommand
+            {
+                ProveedorId = request.ProveedorId,
+                OrdenCompraIds = request.OrdenCompraIds ?? new List<Guid>(),
+                MontoTotalUSD = request.MontoTotalUSD,
+                TasaCambio = request.TasaCambio,
+                MetodoPago = request.MetodoPago,
+                Referencia = request.Referencia,
+                Observaciones = request.Observaciones
+            };
+
+            try
+            {
+                var result = await _mediator.Send(command);
+                return Ok(result);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+            catch (Microsoft.EntityFrameworkCore.DbUpdateException ex)
+            {
+                return StatusCode(500, new { message = ex.InnerException?.Message ?? ex.Message });
+            }
+        }
+
         [HttpGet("historial-pagos")]
         public async Task<ActionResult<List<PagoProveedorDto>>> GetHistorialPagos(
             [FromQuery] string? busqueda,

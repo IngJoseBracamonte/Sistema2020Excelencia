@@ -11,6 +11,9 @@ export interface PagoProveedor {
   referencia: string;
   usuarioId: string;
   observaciones?: string;
+  lotePagoProveedorId?: string | null;
+  lotePagoMontoTotalUSD?: number | null;
+  lotePagoCantidadFacturas?: number | null;
 }
 
 export interface OrdenCompraInventario {
@@ -39,6 +42,7 @@ export interface OrdenCompraInventario {
   usuarioAnulacionId?: string;
   motivoAnulacion?: string;
   estadoPrevioAnulacion?: string;
+  tienePagosAgrupados?: boolean;
   pagos: PagoProveedor[];
 }
 
@@ -60,3 +64,50 @@ export interface CatalogoMetodoPagoDto {
 
 export const MONEDA_USD_ID = 1;
 export const MONEDA_BS_ID = 2;
+
+export interface ProveedorCxpAgrupado {
+  proveedorId: string;
+  proveedorNombre: string;
+  proveedorRif: string;
+  cantidadFacturasPendientes: number;
+  montoTotalFacturadoUSD: number;
+  totalAbonadoUSD: number;
+  saldoPendienteTotalUSD: number;
+  saldoPendienteTotalBs: number;
+  fechaFacturaMasAntigua?: string | null;
+  facturasPendientes: OrdenCompraInventario[];
+}
+
+export interface RegistrarPagoAgrupadoProveedorRequest {
+  proveedorId: string;
+  ordenCompraIds: string[];
+  montoTotalUSD: number;
+  tasaCambio: number;
+  metodoPago: string;
+  referencia: string;
+  observaciones?: string;
+}
+
+export interface PagoAgrupadoAplicado {
+  ordenCompraId: string;
+  numeroFactura: string;
+  montoAplicadoUSD: number;
+  montoAplicadoBs: number;
+  saldoRestanteUSD: number;
+  estadoResultante: string;
+}
+
+export interface LotePagoProveedor {
+  id: string;
+  proveedorId: string;
+  proveedorNombre: string;
+  fechaPago: string;
+  montoTotalUSD: number;
+  tasaCambio: number;
+  montoTotalBs: number;
+  metodoPago: string;
+  referencia: string;
+  usuarioId: string;
+  observaciones?: string | null;
+  facturasAplicadas: PagoAgrupadoAplicado[];
+}

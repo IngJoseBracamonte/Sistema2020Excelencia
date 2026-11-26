@@ -78,6 +78,8 @@ describe('CuentasPorPagarComponent', () => {
       'getOrdenes',
       'getHistorialPagos',
       'registrarPago',
+      'getResumenProveedores',
+      'registrarPagoAgrupado',
       'anularOrden',
       'restaurarOrden',
       'getOrdenesAnuladas',
@@ -92,6 +94,7 @@ describe('CuentasPorPagarComponent', () => {
 
     mockCuentasService.getOrdenes.and.returnValue(of(mockOrdenes));
     mockCuentasService.getHistorialPagos.and.returnValue(of(mockPagos));
+    mockCuentasService.getResumenProveedores.and.returnValue(of([]));
     mockCatalogService.getPaymentMethods.and.returnValue(of(mockMetodos));
 
     await TestBed.configureTestingModule({
@@ -182,6 +185,97 @@ describe('CuentasPorPagarComponent', () => {
 
       expect(component.showAnularOrdenModal()).toBeTrue();
       expect(component.anularOrdenErrorMessage()).toBe('No se puede anular la compra porque el stock ya fue consumido.');
+    });
+  });
+
+  describe('Pagos Agrupados por Proveedor', () => {
+    it('debe cambiar a pestaña de proveedores agrupados y calcular totalPorPagarUSD', () => {
+      mockCuentasService.getResumenProveedores.and.returnValue(of([
+        {
+          proveedorId: 'prov-1',
+          proveedorNombre: 'DROGUERIA CENTRAL',
+          proveedorRif: 'J-30111222-1',
+          cantidadFacturasPendientes: 2,
+          montoTotalFacturadoUSD: 250,
+          totalAbonadoUSD: 50,
+          saldoPendienteTotalUSD: 200,
+          saldoPendienteTotalBs: 10000,
+          fechaFacturaMasAntigua: '2026-09-15T10:00:00Z',
+          facturasPendientes: [mockOrdenes[0]]
+        }
+      ]));
+
+      component.setTab('proveedores');
+
+      expect(component.activeTab()).toBe('proveedores');
+      expect(mockCuentasService.getResumenProveedores).toHaveBeenCalledWith('', '', '');
+      expect(component.resumenProveedores()).toHaveSize(1);
+      expect(component.totalPorPagarUSD()).toBe(200);
+    });
+
+    it('debe permitir seleccionar múltiples facturas solo del mismo proveedor y abrir el modal agrupado', () => {
+      const ordenMismoProv: OrdenCompraInventario = {
+        ...mockOrdenes[0],
+        id: 'ord-3',
+        numeroFactura: 'FAC-1003',
+        saldoPendienteUSD: 40
+      };
+      const ordenOtroProv: OrdenCompraInventario = {
+        ...mockOrdenes[0],
+        id: 'ord-4',
+        proveedorId: 'prov-otro',
+        proveedorNombre: 'OTRO PROV',
+        numeroFactura: 'FAC-1004',
+        saldoPendienteUSD: 90
+      };
+
+      component.ordenes.set([mockOrdenes[0], ordenMismoProv, ordenOtroProv]);
+      component.toggleOrderBatchSelection(mockOrdenes[0]);
+
+      expect(component.canSelectOrderForBatch(ordenMismoProv)).toBeTrue();
+      expect(component.canSelectOrderForBatch(ordenOtroProv)).toBeFalse();
+
+      component.toggleOrderBatchSelection(ordenMismoProv);
+      expect(component.selectedOrderIdsForBatch()).toHaveSize(2);
+      expect(component.batchSelectionTotalUSD()).toBe(100);
+
+      component.openBatchPaymentFromSelection();
+      expect(component.showBatchPaymentModal()).toBeTrue();
+      expect(component.batchOrdenesPreseleccionadas()).toEqual(['ord-1', 'ord-3']);
+    });
+
+    it('debe limpiar selección y recargar datos al emitirse onPagoAgrupadoRegistrado', () => {
+      spyOn(component, 'cargarDatos');
+      component.selectedOrderIdsForBatch.set(['ord-1']);
+      component.showBatchPaymentModal.set(true);
+
+      component.onPagoAgrupadoRegistrado({
+        id: 'lote-1',
+        proveedorId: 'prov-1',
+        proveedorNombre: 'DROGUERIA CENTRAL',
+        fechaPago: '2026-10-20T10:00:00Z',
+        montoTotalUSD: 60,
+        tasaCambio: 50,
+        montoTotalBs: 3000,
+        metodoPago: 'TRANSFERENCIA (Bs.)',
+        referencia: 'TRF-100',
+        usuarioId: 'admin',
+        facturasAplicadas: [
+          {
+            ordenCompraId: 'ord-1',
+            numeroFactura: 'FAC-1001',
+            montoAplicadoUSD: 60,
+            montoAplicadoBs: 3000,
+            saldoRestanteUSD: 0,
+            estadoResultante: 'Pagado'
+          }
+        ]
+      });
+
+      expect(component.showBatchPaymentModal()).toBeFalse();
+      expect(component.selectedOrderIdsForBatch()).toHaveSize(0);
+      expect(component.batchSuccessMessage()).toContain('Pago agrupado registrado');
+      expect(component.cargarDatos).toHaveBeenCalled();
     });
   });
 });

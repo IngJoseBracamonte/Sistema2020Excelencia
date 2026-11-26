@@ -49,6 +49,14 @@
       </svg>
       Órdenes de Compra a Proveedores
     </button>
+    <button (click)="setTab('proveedores')"
+      type="button"
+      data-testid="tab-agrupado-proveedores"
+      [ngClass]="activeTab() === 'proveedores' ? 'border-emerald-400 text-emerald-400 font-black' : 'border-transparent text-slate-400 hover:text-white font-bold'"
+      class="pb-3 border-b-2 text-xs uppercase tracking-widest transition-colors whitespace-nowrap inline-flex items-center gap-1.5">
+      <lucide-icon [name]="icons.Layers" class="w-3.5 h-3.5"></lucide-icon>
+      Agrupado por Proveedor
+    </button>
     <button (click)="setTab('historial')"
       [ngClass]="activeTab() === 'historial' ? 'border-cyan-400 text-cyan-400 font-black' : 'border-transparent text-slate-400 hover:text-white font-bold'"
       class="pb-4 text-sm uppercase tracking-widest border-b-2 transition-all flex items-center gap-2">
@@ -62,6 +70,18 @@
   <!-- ============================================ -->
   <!-- PARTE 1: LISTA DE ÓRDENES DE COMPRAS        -->
   <!-- ============================================ -->
+  @if (batchSuccessMessage()) {
+    <div role="status" class="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-xs font-bold">
+      <div class="flex items-center gap-2">
+        <lucide-icon [name]="icons.CheckCircle2" class="w-4 h-4 text-emerald-400 shrink-0"></lucide-icon>
+        <span>{{ batchSuccessMessage() }}</span>
+      </div>
+      <button type="button" (click)="batchSuccessMessage.set(null)" aria-label="Cerrar notificación" class="text-emerald-300 hover:text-white">
+        <lucide-icon [name]="icons.X" class="w-4 h-4"></lucide-icon>
+      </button>
+    </div>
+  }
+
   <ng-container *ngIf="activeTab() === 'ordenes'">
     <div class="bg-[#111827] rounded-[2.5rem] p-6 md:p-8 border border-white/10 shadow-2xl space-y-6">
 
@@ -117,12 +137,49 @@
         </button>
       </div>
 
+      @if (selectedOrderIdsForBatch().length > 0) {
+        <div
+          data-testid="batch-selection-bar"
+          class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/35">
+          <div class="flex items-center gap-3">
+            <div class="p-2 rounded-xl bg-emerald-500/20 text-emerald-400">
+              <lucide-icon [name]="icons.Layers" class="w-4 h-4"></lucide-icon>
+            </div>
+            <div class="text-xs">
+              <div class="font-black text-white uppercase tracking-wide">
+                {{ selectedOrderIdsForBatch().length }} factura(s) seleccionada(s) · {{ batchSelectionProveedorNombre() }}
+              </div>
+              <div class="text-[11px] font-mono text-emerald-300 mt-0.5">
+                Total Acumulado: $ {{ batchSelectionTotalUSD() | number:'1.2-2' }} USD · Bs. {{ batchSelectionTotalBs() | number:'1.2-2' }}
+              </div>
+            </div>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              (click)="clearBatchSelection()"
+              class="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 text-xs font-black uppercase tracking-wider transition-colors">
+              Limpiar
+            </button>
+            <button
+              type="button"
+              (click)="openBatchPaymentFromSelection()"
+              data-testid="btn-pagar-seleccionadas"
+              class="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-black uppercase tracking-wider shadow-lg shadow-emerald-500/20 inline-flex items-center gap-1.5 transition-all">
+              <lucide-icon [name]="icons.Layers" class="w-3.5 h-3.5"></lucide-icon>
+              Pagar Seleccionadas (1 Transferencia)
+            </button>
+          </div>
+        </div>
+      }
+
       <!-- Tabla de Compras a Proveedores -->
       <div class="overflow-x-auto custom-scrollbar">
         <table class="w-full text-left border-collapse">
           <thead>
             <tr
               class="border-b border-white/10 text-[10px] font-black uppercase tracking-widest text-slate-400 bg-[#0B0F19]/50">
+              <th class="p-4 w-10 text-center">Sel.</th>
               <th class="p-4">Nº Orden / Factura</th>
               <th class="p-4">Proveedor</th>
               <th class="p-4">Fecha Emisión</th>
@@ -135,6 +192,18 @@
           </thead>
           <tbody class="divide-y divide-white/5 text-xs">
             <tr *ngFor="let orden of ordenes()" class="hover:bg-white/5 transition-colors group">
+              <td class="p-4 text-center">
+                @if (!orden.anulada && orden.estado === 'PorPagar' && orden.saldoPendienteUSD > 0.005 && orden.proveedorId) {
+                  <input
+                    type="checkbox"
+                    [checked]="isOrderSelectedForBatch(orden.id)"
+                    [disabled]="!canSelectOrderForBatch(orden) && !isOrderSelectedForBatch(orden.id)"
+                    (change)="toggleOrderBatchSelection(orden)"
+                    [attr.aria-label]="'Seleccionar factura ' + orden.numeroFactura + ' para pago agrupado'"
+                    [title]="!canSelectOrderForBatch(orden) && !isOrderSelectedForBatch(orden.id) ? 'Solo puede agrupar facturas del mismo proveedor' : 'Incluir en pago agrupado'"
+                    class="w-4 h-4 rounded border-white/20 bg-black/40 text-emerald-500 focus:ring-emerald-500/40 disabled:opacity-30" />
+                }
+              </td>
               <td class="p-4 font-mono font-black text-cyan-400">{{ orden.numeroFactura }}</td>
               <td class="p-4">
                 <div class="font-bold text-white uppercase">{{ orden.proveedorNombre }}</div>
@@ -187,19 +256,21 @@
                   </span>
                   <!-- Botón Modificar Proveedor -->
                   <button type="button"
+                    [disabled]="orden.totalAbonadoUSD > 0 || orden.tienePagosAgrupados"
                     (click)="openModificarProveedorModal(orden)"
                     aria-label="Cambiar Prov."
-                    title="Corregir proveedor asignado a esta factura"
-                    class="px-2.5 py-1.5 bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-sky-300 rounded-xl text-xs font-black uppercase tracking-wider inline-flex items-center gap-1 active:scale-95 transition-all">
+                    [title]="(orden.totalAbonadoUSD > 0 || orden.tienePagosAgrupados) ? 'No editable porque ya posee pagos registrados' : 'Corregir proveedor asignado a esta factura'"
+                    class="px-2.5 py-1.5 bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-sky-300 rounded-xl text-xs font-black uppercase tracking-wider inline-flex items-center gap-1 active:scale-95 transition-all disabled:opacity-40 disabled:pointer-events-none">
                     <lucide-icon [name]="icons.Building2" class="w-3.5 h-3.5"></lucide-icon>
                     Cambiar Prov.
                   </button>
                   <!-- Botón Anular / Borrar Factura -->
                   <button type="button"
+                    [disabled]="orden.totalAbonadoUSD > 0 || orden.tienePagosAgrupados"
                     (click)="openAnularOrdenModal(orden)"
                     aria-label="Anular o borrar factura de compra"
-                    title="Anular factura y reversar stock"
-                    class="px-2.5 py-1.5 bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-300 rounded-xl text-xs font-black uppercase tracking-wider inline-flex items-center gap-1 active:scale-95 transition-all">
+                    [title]="(orden.totalAbonadoUSD > 0 || orden.tienePagosAgrupados) ? 'No anular factura con pagos registrados' : 'Anular factura y reversar stock'"
+                    class="px-2.5 py-1.5 bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-300 rounded-xl text-xs font-black uppercase tracking-wider inline-flex items-center gap-1 active:scale-95 transition-all disabled:opacity-40 disabled:pointer-events-none">
                     <lucide-icon [name]="icons.Trash2" class="w-3.5 h-3.5"></lucide-icon>
                     Anular
                   </button>
@@ -208,7 +279,7 @@
             </tr>
 
             <tr *ngIf="!ordenes().length && !isLoading()">
-              <td colspan="8" class="p-8 text-center text-slate-500 font-bold uppercase text-xs">
+              <td colspan="9" class="p-8 text-center text-slate-500 font-bold uppercase text-xs">
                 No se encontraron órdenes de compra registradas.
               </td>
             </tr>
@@ -217,6 +288,144 @@
       </div>
     </div>
   </ng-container>
+
+  <!-- ============================================ -->
+  <!-- PARTE 2B: AGRUPADO POR PROVEEDOR (LOTES)     -->
+  <!-- ============================================ -->
+  @if (activeTab() === 'proveedores') {
+    <div class="bg-[#111827] rounded-[2.5rem] p-6 md:p-8 border border-white/10 shadow-2xl space-y-6">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-[#0B0F19] p-4 rounded-2xl border border-white/5">
+        <div>
+          <h3 class="text-sm font-black text-emerald-400 uppercase tracking-widest">
+            Deuda Acumulada Agrupada por Proveedor
+          </h3>
+          <p class="text-[11px] text-slate-400 mt-0.5">
+            Pague múltiples facturas vencidas o pendientes de un mismo proveedor con una única transferencia bancaria (orden FIFO).
+          </p>
+        </div>
+        <div class="flex items-center gap-2">
+          <input
+            type="text"
+            [ngModel]="searchQuery()"
+            (ngModelChange)="onSearchChange($event)"
+            placeholder="Buscar proveedor, RIF o factura..."
+            aria-label="Buscar proveedor en resumen agrupado"
+            class="px-3.5 py-2 rounded-xl bg-black/40 border border-white/10 text-xs text-white focus:border-emerald-500/60 focus:outline-none w-60" />
+          <button
+            type="button"
+            (click)="cargarDatos()"
+            aria-label="Actualizar resumen de proveedores"
+            class="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 transition-colors">
+            <lucide-icon [name]="icons.RefreshCcw" class="w-4 h-4"></lucide-icon>
+          </button>
+        </div>
+      </div>
+
+      @if (isLoading()) {
+        <div class="p-8 text-center text-slate-400 text-xs font-bold uppercase">
+          Cargando saldos agrupados por proveedor...
+        </div>
+      } @else if (!resumenProveedores().length) {
+        <div class="p-10 text-center text-slate-500 font-bold uppercase text-xs border border-dashed border-white/10 rounded-2xl">
+          No hay proveedores con saldo pendiente acumulado.
+        </div>
+      } @else {
+        <div class="space-y-4">
+          @for (grupo of resumenProveedores(); track grupo.proveedorId) {
+            <div class="rounded-3xl bg-[#0B0F19] border border-white/10 overflow-hidden transition-colors hover:border-emerald-500/30">
+              <div class="p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div class="space-y-1">
+                  <div class="flex items-center gap-2.5 flex-wrap">
+                    <span class="text-sm font-black text-white uppercase tracking-wide">{{ grupo.proveedorNombre }}</span>
+                    @if (grupo.proveedorRif) {
+                      <span class="px-2 py-0.5 rounded-md bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 text-[10px] font-mono font-bold">
+                        {{ grupo.proveedorRif }}
+                      </span>
+                    }
+                    <span class="px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[10px] font-black uppercase">
+                      {{ grupo.cantidadFacturasPendientes }} factura(s) pendiente(s)
+                    </span>
+                  </div>
+                  <div class="text-[11px] text-slate-400 flex items-center gap-4 flex-wrap">
+                    <span>Total Facturado: <strong class="text-slate-200 font-mono">$ {{ grupo.montoTotalFacturadoUSD | number:'1.2-2' }}</strong></span>
+                    <span>Abonado: <strong class="text-emerald-400 font-mono">$ {{ grupo.totalAbonadoUSD | number:'1.2-2' }}</strong></span>
+                    @if (grupo.fechaFacturaMasAntigua) {
+                      <span>Más antigua: <strong class="text-slate-300 font-mono">{{ grupo.fechaFacturaMasAntigua | date:'dd/MM/yyyy' }}</strong></span>
+                    }
+                  </div>
+                </div>
+
+                <div class="flex flex-col sm:flex-row sm:items-center gap-4 shrink-0">
+                  <div class="text-left sm:text-right">
+                    <div class="text-[10px] font-black uppercase tracking-widest text-slate-400">Saldo Acumulado</div>
+                    <div class="text-lg font-black text-amber-400 font-mono">
+                      $ {{ grupo.saldoPendienteTotalUSD | number:'1.2-2' }}
+                    </div>
+                    <div class="text-[11px] font-mono text-cyan-300">
+                      Bs. {{ (grupo.saldoPendienteTotalUSD * tasaOficial()) | number:'1.2-2' }}
+                    </div>
+                  </div>
+
+                  <div class="flex items-center gap-2">
+                    <button
+                      type="button"
+                      (click)="toggleExpandProveedor(grupo.proveedorId)"
+                      class="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-black uppercase tracking-wider text-slate-200 transition-colors">
+                      {{ expandedProveedorId() === grupo.proveedorId ? 'Ocultar Detalle' : 'Ver Facturas' }}
+                    </button>
+                    <button
+                      type="button"
+                      (click)="openBatchPaymentForProveedor(grupo)"
+                      data-testid="btn-pagar-acumulado-proveedor"
+                      class="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-black uppercase tracking-wider shadow-lg shadow-emerald-500/20 inline-flex items-center gap-1.5 transition-all">
+                      <lucide-icon [name]="icons.Layers" class="w-3.5 h-3.5"></lucide-icon>
+                      Pagar Acumulado
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              @if (expandedProveedorId() === grupo.proveedorId) {
+                <div class="border-t border-white/10 bg-black/30 px-5 py-3 overflow-x-auto">
+                  <table class="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr class="text-[10px] font-black uppercase tracking-widest text-slate-400 border-b border-white/10">
+                        <th class="py-2 pr-3">Factura</th>
+                        <th class="py-2 px-3">Fecha Emisión</th>
+                        <th class="py-2 px-3">Total USD</th>
+                        <th class="py-2 px-3">Abonado</th>
+                        <th class="py-2 px-3">Pendiente</th>
+                        <th class="py-2 pl-3 text-right">Acción Individual</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-white/5">
+                      @for (fac of grupo.facturasPendientes; track fac.id) {
+                        <tr class="hover:bg-white/[0.03]">
+                          <td class="py-2.5 pr-3 font-mono font-black text-cyan-400">{{ fac.numeroFactura }}</td>
+                          <td class="py-2.5 px-3 font-mono text-slate-400">{{ fac.fechaEmision | date:'dd/MM/yyyy' }}</td>
+                          <td class="py-2.5 px-3 font-mono text-white">$ {{ fac.montoTotalUSD | number:'1.2-2' }}</td>
+                          <td class="py-2.5 px-3 font-mono text-emerald-400">$ {{ fac.totalAbonadoUSD | number:'1.2-2' }}</td>
+                          <td class="py-2.5 px-3 font-mono font-black text-amber-400">$ {{ fac.saldoPendienteUSD | number:'1.2-2' }}</td>
+                          <td class="py-2.5 pl-3 text-right">
+                            <button
+                              type="button"
+                              (click)="openPaymentModal(fac)"
+                              class="px-2.5 py-1 rounded-lg bg-cyan-600/20 hover:bg-cyan-600/35 border border-cyan-500/40 text-cyan-300 text-[10px] font-black uppercase tracking-wider">
+                              Abonar Solo Esta
+                            </button>
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+            </div>
+          }
+        </div>
+      }
+    </div>
+  }
 
   <!-- ============================================ -->
   <!-- PARTE 3: HISTORIAL DE PAGOS Y AUDITORÍA      -->
@@ -257,7 +466,19 @@
                   {{ pago.metodoPago }}
                 </span>
               </td>
-              <td class="p-4 font-mono text-slate-300">{{ pago.referencia || 'N/A' }}</td>
+              <td class="p-4 font-mono text-slate-300">
+                <div>{{ pago.referencia || 'N/A' }}</div>
+                @if (pago.lotePagoProveedorId) {
+                  <span
+                    class="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full bg-purple-500/15 border border-purple-500/35 text-purple-300 text-[9px] font-black uppercase tracking-wider">
+                    <lucide-icon [name]="icons.Layers" class="w-2.5 h-2.5"></lucide-icon>
+                    Lote{{ pago.lotePagoCantidadFacturas ? ' (' + pago.lotePagoCantidadFacturas + ' fact.)' : ' Agrupado' }}
+                    @if (pago.lotePagoMontoTotalUSD) {
+                      · $ {{ pago.lotePagoMontoTotalUSD | number:'1.2-2' }}
+                    }
+                  </span>
+                }
+              </td>
               <td class="p-4 font-bold italic text-slate-400">{{ pago.usuarioId }}</td>
             </tr>
 
@@ -282,6 +503,16 @@
     [metodosPago]="metodosPago()"
     (closeModal)="closePaymentModal()"
     (pagoRegistrado)="onPagoRegistrado()"
+  />
+
+  <app-modal-pago-agrupado-proveedor
+    *ngIf="showBatchPaymentModal()"
+    [proveedor]="batchProveedorSeleccionado()"
+    [ordenesInicialesSeleccionadas]="batchOrdenesPreseleccionadas()"
+    [tasaOficial]="tasaOficial()"
+    [metodosPago]="metodosPago()"
+    (closeModal)="closeBatchPaymentModal()"
+    (pagoRegistrado)="onPagoAgrupadoRegistrado($event)"
   />
 
   <!-- MODAL: Confirmar Borrado / Anulación de Orden de Compra (Reutilizable) -->

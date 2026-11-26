@@ -1,0 +1,247 @@
+@if (proveedor(); as prov) {
+  <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in">
+    <div
+      class="bg-[#111625] border border-white/10 rounded-3xl w-full max-w-3xl max-h-[92vh] flex flex-col shadow-2xl text-white overflow-hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Registrar pago agrupado de facturas por proveedor">
+
+      <!-- Cabecera -->
+      <div class="flex items-center justify-between px-6 py-4 border-b border-white/10 bg-black/30">
+        <div class="flex items-center gap-3">
+          <div class="p-2.5 bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 rounded-2xl">
+            <lucide-icon [name]="icons.Layers" class="w-5 h-5"></lucide-icon>
+          </div>
+          <div>
+            <h3 class="text-sm font-black uppercase tracking-wider text-white">
+              Pago Agrupado a Proveedor (1 Transferencia / Múltiples Facturas)
+            </h3>
+            <p class="text-[11px] font-bold text-slate-400 uppercase mt-0.5">
+              {{ prov.proveedorNombre }}
+              @if (prov.proveedorRif) {
+                <span class="text-cyan-400 font-mono ml-1.5">· RIF {{ prov.proveedorRif }}</span>
+              }
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          (click)="closeModal.emit()"
+          [disabled]="isSubmitting()"
+          aria-label="Cerrar modal de pago agrupado"
+          class="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white transition-colors">
+          <lucide-icon [name]="icons.X" class="w-4 h-4"></lucide-icon>
+        </button>
+      </div>
+
+      <!-- Cuerpo con scroll -->
+      <div class="p-6 space-y-5 overflow-y-auto custom-scrollbar">
+        <!-- Banner de error interno (Regla 6) -->
+        @if (errorMessage()) {
+          <div
+            role="alert"
+            class="flex items-start gap-2.5 p-3.5 bg-rose-500/15 border border-rose-500/40 rounded-2xl text-rose-300 text-xs font-bold">
+            <lucide-icon [name]="icons.AlertCircle" class="w-4 h-4 shrink-0 mt-0.5 text-rose-400"></lucide-icon>
+            <span>{{ errorMessage() }}</span>
+          </div>
+        }
+
+        <!-- Resumen de Saldo Acumulado -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="p-3.5 rounded-2xl bg-white/[0.03] border border-white/10">
+            <div class="text-[10px] font-black uppercase tracking-widest text-slate-400">Facturas Seleccionadas</div>
+            <div class="text-xl font-black text-white mt-1">
+              {{ facturasSeleccionadasFifo().length }} <span class="text-xs font-bold text-slate-400">/ {{ facturasDisponiblesFifo().length }}</span>
+            </div>
+          </div>
+          <div class="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/25">
+            <div class="text-[10px] font-black uppercase tracking-widest text-amber-300">Saldo Acumulado USD</div>
+            <div class="text-xl font-black text-amber-400 font-mono mt-1">
+              $ {{ totalPendienteSeleccionadoUSD() | number:'1.2-2' }}
+            </div>
+          </div>
+          <div class="p-3.5 rounded-2xl bg-cyan-500/10 border border-cyan-500/25">
+            <div class="text-[10px] font-black uppercase tracking-widest text-cyan-300">Equivalente en Bs.</div>
+            <div class="text-xl font-black text-cyan-300 font-mono mt-1">
+              Bs. {{ totalPendienteSeleccionadoBs() | number:'1.2-2' }}
+            </div>
+          </div>
+        </div>
+
+        <!-- Lista de Facturas Seleccionables + Simulación FIFO -->
+        <div class="rounded-2xl border border-white/10 bg-black/30 overflow-hidden">
+          <div class="flex items-center justify-between px-4 py-2.5 border-b border-white/10 bg-white/[0.02]">
+            <span class="text-[10px] font-black uppercase tracking-widest text-slate-300">
+              Distribución Automática FIFO (Antiguas Primero)
+            </span>
+            <button
+              type="button"
+              (click)="seleccionarTodas()"
+              class="text-[10px] font-black uppercase text-emerald-400 hover:text-emerald-300 transition-colors">
+              Seleccionar Todas ({{ facturasDisponiblesFifo().length }})
+            </button>
+          </div>
+          <div class="max-h-52 overflow-y-auto divide-y divide-white/5 custom-scrollbar">
+            @for (sim of simulacionFifo(); track sim.orden.id) {
+              <div
+                class="px-4 py-2.5 flex items-center justify-between gap-3 text-xs transition-opacity"
+                [ngClass]="sim.seleccionada ? 'hover:bg-white/[0.03]' : 'opacity-55'">
+                <label [for]="'chk-lote-' + sim.orden.id" class="flex items-center gap-3 cursor-pointer min-w-0 flex-1">
+                  <input
+                    [id]="'chk-lote-' + sim.orden.id"
+                    type="checkbox"
+                    [checked]="sim.seleccionada"
+                    (change)="toggleFactura(sim.orden.id)"
+                    [attr.aria-label]="'Incluir factura ' + sim.orden.numeroFactura"
+                    class="w-4 h-4 rounded border-white/20 bg-black/40 text-emerald-500 focus:ring-emerald-500/40" />
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-2">
+                      <span class="font-mono font-black text-emerald-400">{{ sim.orden.numeroFactura }}</span>
+                      <span class="text-[10px] font-mono text-slate-400">{{ sim.orden.fechaEmision | date:'dd/MM/yyyy' }}</span>
+                    </div>
+                    <div class="text-[10px] text-slate-400">
+                      Pendiente: <span class="text-amber-300 font-bold">$ {{ sim.orden.saldoPendienteUSD | number:'1.2-2' }}</span>
+                    </div>
+                  </div>
+                </label>
+
+                <div class="text-right shrink-0">
+                  @if (sim.seleccionada) {
+                    <div class="font-mono font-black text-emerald-300">
+                      + $ {{ sim.aplicadoUsd | number:'1.2-2' }}
+                    </div>
+                    @if (sim.estadoPrevisto === 'Pagado') {
+                      <span class="inline-flex items-center gap-1 text-[9px] font-black uppercase text-emerald-400">
+                        <lucide-icon [name]="icons.CheckCircle2" class="w-3 h-3"></lucide-icon> Saldada
+                      </span>
+                    } @else if (sim.estadoPrevisto === 'Abono Parcial') {
+                      <span class="inline-flex items-center gap-1 text-[9px] font-black uppercase text-amber-400">
+                        <lucide-icon [name]="icons.Clock" class="w-3 h-3"></lucide-icon> Resta $ {{ sim.saldoRestanteUsd | number:'1.2-2' }}
+                      </span>
+                    } @else {
+                      <span class="text-[9px] font-bold uppercase text-slate-500">Sin cobertura</span>
+                    }
+                  } @else {
+                    <span class="text-[9px] font-bold uppercase text-slate-500">Excluida</span>
+                  }
+                </div>
+              </div>
+            }
+          </div>
+        </div>
+
+        <!-- Datos de la Transferencia / Pago -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label for="loteMetodoPago" class="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1.5">
+              Método de Pago
+            </label>
+            <select
+              id="loteMetodoPago"
+              [ngModel]="metodoPago()"
+              (ngModelChange)="onMetodoChange($event)"
+              aria-label="Método de pago para el lote"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-black/40 border border-white/10 text-xs font-bold text-white focus:border-emerald-500/60 focus:outline-none">
+              @for (m of metodosPago(); track m.id) {
+                <option [value]="m.nombre" class="bg-[#111625] text-white">{{ m.nombre }}</option>
+              }
+            </select>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <label for="loteMontoInput" class="block text-[10px] font-black uppercase tracking-widest text-slate-400">
+                Monto Total Transferido ({{ esMetodoUsd() ? '$ USD' : 'Bs.' }})
+              </label>
+              <button
+                type="button"
+                (click)="establecerPagoTotal()"
+                class="text-[10px] font-black uppercase text-emerald-400 hover:text-emerald-300">
+                Total Acumulado
+              </button>
+            </div>
+            <input
+              id="loteMontoInput"
+              type="text"
+              inputmode="decimal"
+              [ngModel]="montoTexto()"
+              (ngModelChange)="onMontoTextChange($event)"
+              placeholder="0.00"
+              aria-label="Monto total de la transferencia"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-black/40 border border-white/10 text-sm font-mono font-black text-emerald-400 focus:border-emerald-500/60 focus:outline-none" />
+            <div class="mt-1 flex items-center justify-between text-[10px] font-mono text-slate-400">
+              <span>Equiv: $ {{ montoTotalUSD() | number:'1.2-2' }} USD</span>
+              <span>Bs. {{ montoTotalBs() | number:'1.2-2' }}</span>
+            </div>
+          </div>
+
+          <div>
+            <label for="loteTasaCambio" class="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1.5">
+              Tasa de Cambio (Bs/$)
+            </label>
+            <input
+              id="loteTasaCambio"
+              type="text"
+              inputmode="decimal"
+              [ngModel]="tasaCambioInput()"
+              (ngModelChange)="onTasaChange($event)"
+              aria-label="Tasa de cambio aplicada"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-black/40 border border-white/10 text-xs font-mono font-bold text-cyan-300 focus:border-cyan-500/60 focus:outline-none" />
+          </div>
+
+          <div>
+            <label for="loteReferencia" class="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1.5">
+              Nº de Referencia / Transferencia
+            </label>
+            <input
+              id="loteReferencia"
+              type="text"
+              [ngModel]="referencia()"
+              (ngModelChange)="referencia.set($event)"
+              placeholder="Ej: 00482910"
+              aria-label="Número de referencia bancaria o comprobante"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-black/40 border border-white/10 text-xs font-mono font-bold text-white focus:border-emerald-500/60 focus:outline-none" />
+          </div>
+
+          <div class="md:col-span-2">
+            <label for="loteObservaciones" class="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1.5">
+              Observaciones (Opcional)
+            </label>
+            <input
+              id="loteObservaciones"
+              type="text"
+              [ngModel]="observaciones()"
+              (ngModelChange)="observaciones.set($event)"
+              placeholder="Detalle adicional del pago acumulado..."
+              aria-label="Observaciones del pago agrupado"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-black/40 border border-white/10 text-xs text-white focus:border-emerald-500/60 focus:outline-none" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Pie de acciones -->
+      <div class="flex items-center justify-end gap-3 px-6 py-4 border-t border-white/10 bg-black/30">
+        <button
+          type="button"
+          (click)="closeModal.emit()"
+          [disabled]="isSubmitting()"
+          class="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-black uppercase tracking-wider text-slate-300 transition-colors">
+          Cancelar
+        </button>
+        <button
+          type="button"
+          (click)="confirmarPago()"
+          [disabled]="isSubmitting() || !selectedOrderIds().length || montoTotalUSD() <= 0 || excedeSaldo()"
+          data-testid="confirmar-pago-agrupado-btn"
+          class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-40 disabled:pointer-events-none text-xs font-black uppercase tracking-wider text-white shadow-lg shadow-emerald-500/20 inline-flex items-center gap-2 transition-all">
+          <lucide-icon [name]="icons.BadgeDollarSign" class="w-4 h-4"></lucide-icon>
+          @if (isSubmitting()) {
+            Procesando Lote...
+          } @else {
+            Confirmar Pago ($ {{ montoTotalUSD() | number:'1.2-2' }})
+          }
+        </button>
+      </div>
+    </div>
+  </div>
+}

@@ -109,6 +109,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Inventario
                         UsuarioAnulacionId = o.UsuarioAnulacionId,
                         MotivoAnulacion = o.MotivoAnulacion,
                         EstadoPrevioAnulacion = o.EstadoPrevioAnulacion,
+                        TienePagosAgrupados = (o.Pagos ?? new List<PagoProveedor>()).Any(p => p.LotePagoProveedorId.HasValue),
                         Pagos = (o.Pagos ?? new List<PagoProveedor>()).Select(p => new PagoProveedorDto
                         {
                             Id = p.Id,
@@ -122,7 +123,8 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Inventario
                             MetodoPago = p.MetodoPago,
                             Referencia = p.Referencia,
                             UsuarioId = p.UsuarioIdentityId?.ToString() ?? "",
-                            Observaciones = p.Observaciones
+                            Observaciones = p.Observaciones,
+                            LotePagoProveedorId = p.LotePagoProveedorId
                         }).OrderByDescending(p => p.FechaPago).ToList()
                     };
                 }).ToList();

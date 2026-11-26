@@ -124,6 +124,12 @@ public class OrdenCompraInventario
     {
         ArgumentNullException.ThrowIfNull(nuevoProveedor);
 
+        if (_pagos.Any(p => p.LotePagoProveedorId.HasValue))
+            throw new InvalidOperationException("No se puede modificar el proveedor de una factura vinculada a un pago agrupado.");
+
+        if (_pagos.Count > 0)
+            throw new InvalidOperationException("No se puede modificar el proveedor de una factura que ya tiene pagos o abonos registrados.");
+
         var provAnterior = Proveedor?.RazonSocial ?? "Proveedor Anterior";
         ProveedorId = nuevoProveedor.Id;
         Proveedor = nuevoProveedor;
@@ -141,7 +147,8 @@ public class OrdenCompraInventario
         string metodoPago, 
         string referencia, 
         string usuarioId, 
-        string? observaciones = null)
+        string? observaciones = null,
+        Guid? lotePagoProveedorId = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(montoAbonadoUSD);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(tasaCambio);
@@ -164,6 +171,11 @@ public class OrdenCompraInventario
             referencia ?? string.Empty, 
             usuarioId, 
             observaciones);
+
+        if (lotePagoProveedorId.HasValue)
+        {
+            pago.AsignarLotePago(lotePagoProveedorId.Value);
+        }
 
         _pagos.Add(pago);
 

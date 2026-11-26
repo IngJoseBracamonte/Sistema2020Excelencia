@@ -2678,6 +2678,52 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
                     b.ToTable("PacientesAdmision", (string)null);
                 });
 
+            modelBuilder.Entity("SistemaSatHospitalario.Core.Domain.Entities.Admision.LotePagoProveedor", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("FechaPago")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("MetodoPago")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<decimal>("MontoTotalUSD")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Observaciones")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<Guid>("ProveedorId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Referencia")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<decimal>("TasaCambio")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<Guid?>("UsuarioIdentityId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FechaPago");
+
+                    b.HasIndex("ProveedorId");
+
+                    b.ToTable("LotesPagoProveedor", (string)null);
+                });
+
             modelBuilder.Entity("SistemaSatHospitalario.Core.Domain.Entities.Admision.PagoProveedor", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2686,6 +2732,9 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
 
                     b.Property<DateTime>("FechaPago")
                         .HasColumnType("datetime(6)");
+
+                    b.Property<Guid?>("LotePagoProveedorId")
+                        .HasColumnType("char(36)");
 
                     b.Property<string>("MetodoPago")
                         .IsRequired()
@@ -2718,6 +2767,8 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("FechaPago");
+
+                    b.HasIndex("LotePagoProveedorId");
 
                     b.HasIndex("OrdenCompraId");
 
@@ -5265,13 +5316,31 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
                     b.Navigation("Paciente");
                 });
 
+            modelBuilder.Entity("SistemaSatHospitalario.Core.Domain.Entities.Admision.LotePagoProveedor", b =>
+                {
+                    b.HasOne("SistemaSatHospitalario.Core.Domain.Entities.Admision.Proveedor", "Proveedor")
+                        .WithMany()
+                        .HasForeignKey("ProveedorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Proveedor");
+                });
+
             modelBuilder.Entity("SistemaSatHospitalario.Core.Domain.Entities.Admision.PagoProveedor", b =>
                 {
+                    b.HasOne("SistemaSatHospitalario.Core.Domain.Entities.Admision.LotePagoProveedor", "LotePago")
+                        .WithMany("Pagos")
+                        .HasForeignKey("LotePagoProveedorId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("SistemaSatHospitalario.Core.Domain.Entities.Admision.OrdenCompraInventario", "OrdenCompra")
                         .WithMany("Pagos")
                         .HasForeignKey("OrdenCompraId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("LotePago");
 
                     b.Navigation("OrdenCompra");
                 });
@@ -5715,6 +5784,11 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
                     b.Navigation("PrincipiosActivos");
 
                     b.Navigation("StocksPorSede");
+                });
+
+            modelBuilder.Entity("SistemaSatHospitalario.Core.Domain.Entities.Admision.LotePagoProveedor", b =>
+                {
+                    b.Navigation("Pagos");
                 });
 
             modelBuilder.Entity("SistemaSatHospitalario.Core.Domain.Entities.Admision.OrdenCirugia", b =>
