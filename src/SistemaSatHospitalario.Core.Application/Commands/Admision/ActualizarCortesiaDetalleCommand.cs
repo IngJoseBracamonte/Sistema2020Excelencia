@@ -58,26 +58,25 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
 
             if (request.IncluidoEnTarifaBase)
             {
-                // Marcar como cortesía (establece precio a 0)
+                // Marcar como cortesía (establece precio a 0 y preserva el precio exacto previo en PrecioCatalogoHistorico)
                 detalle.MarcarComoIncluidoEnTarifaBase();
-                _logger.LogInformation("Detalle {DetalleId} marcado como incluido en tarifa base (Cortesía). Precio establecido a 0.", request.DetalleId);
+                _logger.LogInformation("Detalle {DetalleId} marcado como incluido en tarifa base (Cortesía). Precio previo preservado: {PrecioPrevio}.",
+                    request.DetalleId, detalle.PrecioCatalogoHistorico);
             }
-            else
+            else if (detalle.IncluidoEnTarifaBase)
             {
-                // Restaurar precio original consultando directamente al catálogo para evitar Price Tampering
-                var baseService = await _context.ServiciosClinicos
-                    .FirstOrDefaultAsync(s => s.Id == detalle.ServicioId, cancellationToken);
-
-                decimal precioRestaurar = baseService?.PrecioBase ?? detalle.PrecioCatalogoHistorico;
+                // Restaurar el precio exacto que tenía la línea antes de ser marcada como cortesía
+                // (convenios, base + honorario, edición administrativa, estancia o $0.00), nunca el PrecioBase genérico.
+                decimal precioRestaurar = detalle.PrecioCatalogoHistorico;
 
                 detalle.RemoverDeTarifaBase(precioRestaurar);
-                _logger.LogInformation("Detalle {DetalleId} removido de tarifa base. Precio restaurado a: {Precio} (Precio Catálogo: {CatalogPrice})",
-                    request.DetalleId, precioRestaurar, baseService?.PrecioBase);
+                _logger.LogInformation("Detalle {DetalleId} removido de tarifa base. Precio restaurado al valor original previo: {Precio}.",
+                    request.DetalleId, precioRestaurar);
             }
 
-            // Sincronización reactiva con CuentasPorCobrar si ya existe deuda registrada para esta cuenta
+            // Sincronización reactiva con CuentasPorCobrar activa si ya existe deuda registrada para esta cuenta
             var arExistente = await _context.CuentasPorCobrar
-                .FirstOrDefaultAsync(a => a.CuentaServicioId == detalle.CuentaServicioId, cancellationToken);
+                .FirstOrDefaultAsync(a => a.CuentaServicioId == detalle.CuentaServicioId && a.Estado != Domain.Constants.EstadoConstants.Anulada, cancellationToken);
             if (arExistente != null)
             {
                 var cuenta = await _context.CuentasServicios

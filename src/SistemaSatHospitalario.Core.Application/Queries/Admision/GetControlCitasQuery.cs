@@ -89,8 +89,8 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                         .ToList();
                 }
 
-                decimal montoTotal = matchingDetails.Sum(x => x.Precio * x.Cantidad);
-                decimal montoHonorario = matchingDetails.Sum(x => x.Honorario > 0 ? (x.Honorario * x.Cantidad) : (x.Precio * x.Cantidad));
+                decimal montoTotal = matchingDetails.Sum(x => x.IncluidoEnTarifaBase ? 0m : x.Precio * x.Cantidad);
+                decimal montoHonorario = matchingDetails.Sum(x => x.IncluidoEnTarifaBase ? 0m : (x.Honorario > 0 ? (x.Honorario * x.Cantidad) : (x.Precio * x.Cantidad)));
                 
                 string formaPago = "PARTICULAR";
                 if (cita.CuentaServicio?.ConvenioId.HasValue == true && conveniosMap.TryGetValue(cita.CuentaServicio.ConvenioId.Value, out var convenioNombre))

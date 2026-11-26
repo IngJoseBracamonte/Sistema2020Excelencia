@@ -77,6 +77,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admin
                         Descripcion = d.Descripcion,
                         Precio = d.Precio,
                         Honorario = d.Honorario,
+                        IncluidoEnTarifaBase = d.IncluidoEnTarifaBase,
                         MedicoResponsableId = d.MedicoResponsableId
                     })
                     .ToListAsync(cancellationToken)
@@ -131,6 +132,11 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admin
             foreach (var cita in citasAtendidas)
             {
                 var detail = matchedDetailsByCita.GetValueOrDefault(cita.CitaId);
+                if (detail?.IncluidoEnTarifaBase == true)
+                {
+                    continue;
+                }
+
                 var honorario = ResolveHonorario(detail?.Honorario ?? 0m, cita.MedicoHonorarioBase, detail?.Precio ?? 0m);
                 if (honorario <= 0)
                 {
@@ -160,6 +166,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admin
                                      join pac in _context.PacientesAdmision.AsNoTracking() on cs.PacienteId equals pac.Id
                                      where detail.Realizado
                                         && cs.EstadoId != EstadoCuentaConstants.AnuladaId
+                                        && !detail.IncluidoEnTarifaBase
                                         && detail.Honorario > 0
                                         && detail.MedicoResponsableId != null
                                         && detail.TipoServicioId != TipoServicioConstants.Medico
@@ -302,6 +309,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admin
             public string Descripcion { get; init; } = string.Empty;
             public decimal Precio { get; init; }
             public decimal Honorario { get; init; }
+            public bool IncluidoEnTarifaBase { get; init; }
             public Guid? MedicoResponsableId { get; init; }
         }
 

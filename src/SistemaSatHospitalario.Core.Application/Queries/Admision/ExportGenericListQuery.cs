@@ -248,7 +248,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     ? nomMed
                     : "Sin Asignar";
                 var precioNeto = item.IncluidoEnTarifaBase ? 0m : item.Precio * item.Cantidad;
-                var honorarioNeto = item.Honorario * item.Cantidad;
+                var honorarioNeto = item.IncluidoEnTarifaBase ? 0m : item.Honorario * item.Cantidad;
                 var estadoTexto = item.Realizado ? "PROCESADO" : "PENDIENTE";
 
                 totalPrecio += precioNeto;

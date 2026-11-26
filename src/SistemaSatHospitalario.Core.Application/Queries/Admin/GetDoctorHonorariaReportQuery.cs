@@ -52,7 +52,13 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admin
                         .Count(c => c.MedicoId == m.Id
                                  && c.EstadoId == EstadoCitaConstants.AtendidaId
                                  && c.CuentaServicio.EstadoId != EstadoCuentaConstants.AnuladaId
-                                 && c.HoraPautada >= startOfMonth)
+                                 && c.HoraPautada >= startOfMonth
+                                 && !(c.CuentaServicio.Detalles.Any(d => d.TipoServicioId == TipoServicioConstants.Medico
+                                                                      && (d.MedicoResponsableId == m.Id || d.MedicoResponsableId == null)
+                                                                      && d.IncluidoEnTarifaBase)
+                                      && !c.CuentaServicio.Detalles.Any(d => d.TipoServicioId == TipoServicioConstants.Medico
+                                                                          && (d.MedicoResponsableId == m.Id || d.MedicoResponsableId == null)
+                                                                          && !d.IncluidoEnTarifaBase)))
                 })
                 .OrderBy(m => m.Nombre)
                 .ToListAsync(cancellationToken);

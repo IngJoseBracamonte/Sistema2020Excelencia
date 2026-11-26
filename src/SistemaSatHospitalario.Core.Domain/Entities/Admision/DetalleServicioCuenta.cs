@@ -64,6 +64,7 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
 
         public void RemoverDeTarifaBase(decimal precioRestaurado)
         {
+            if (!IncluidoEnTarifaBase) return;
             Precio = precioRestaurado;
             PrecioCatalogoHistorico = 0.00m;
             IncluidoEnTarifaBase = false;
@@ -148,6 +149,11 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
         {
             Precio = nuevoPrecio;
             Honorario = nuevoHonorario;
+            if (IncluidoEnTarifaBase && nuevoPrecio > 0m)
+            {
+                IncluidoEnTarifaBase = false;
+                PrecioCatalogoHistorico = 0.00m;
+            }
         }
 
         public void ModificarCantidadAdministrativa(decimal nuevaCantidad)

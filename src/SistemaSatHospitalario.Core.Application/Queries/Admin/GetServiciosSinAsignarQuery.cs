@@ -44,6 +44,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admin
             var query = _context.DetallesServicioCuenta
                 .AsNoTracking()
                 .Where(d => d.CuentaServicio.EstadoId != EstadoCuentaConstants.AnuladaId
+                         && !d.IncluidoEnTarifaBase
                          && d.TipoServicioId != TipoServicioConstants.Laboratorio
                          && d.TipoServicioId != TipoServicioConstants.Insumo
                          && ((d.TipoServicioId != TipoServicioConstants.Medico && d.Honorario > 0)
