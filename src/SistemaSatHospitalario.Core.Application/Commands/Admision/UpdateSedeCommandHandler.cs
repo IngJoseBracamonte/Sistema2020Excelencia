@@ -37,7 +37,23 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 }
             }
 
+            if (request.EsPrincipal && request.TipoIngresoId.HasValue)
+            {
+                throw new InvalidOperationException("La sede principal actúa como almacén central y no puede vincularse a un tipo de ingreso clínico.");
+            }
+
+            if (request.TipoIngresoId.HasValue && _context.TiposIngreso != null)
+            {
+                var tipoExiste = await _context.TiposIngreso
+                    .AnyAsync(t => t.Id == request.TipoIngresoId.Value && t.Activo, cancellationToken);
+                if (!tipoExiste)
+                {
+                    throw new InvalidOperationException("El tipo de ingreso clínico especificado no existe o está inactivo.");
+                }
+            }
+
             entity.Update(request.Codigo, request.Nombre, request.EsPrincipal);
+            entity.AsignarTipoIngreso(request.EsPrincipal ? null : request.TipoIngresoId);
             await _context.SaveChangesAsync(cancellationToken);
 
             return Unit.Value;

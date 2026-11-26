@@ -593,6 +593,30 @@ describe('CierreCuentaComponent', () => {
       expect(mockAdminBillingService.actualizarCortesiaDetalle).toHaveBeenCalledWith(detail.id, true);
       expect(component.actionMessage()).toContain('colocado en $0.00 y omitido del Corte de Cuenta');
     });
+
+    it('debe filtrar cuentas y camas disponibles dinámicamente por Sede seleccionada en el combobox y soportar TODAS', () => {
+      component.sedes.set([
+        { id: 's-prin', codigo: 'SEDE-PRINCIPAL', nombre: 'Almacén Central', esPrincipal: true, activo: true, esAreaAtencion: false },
+        { id: 's-ped', codigo: 'SEDE-PED', nombre: 'Pediatría', esPrincipal: false, activo: true, tipoIngresoId: 3, tipoIngresoCodigo: 'HOSPITALIZACION', tipoIngresoNombre: 'Hospitalización', esAreaAtencion: true },
+        { id: 's-uci', codigo: 'SEDE-UCI', nombre: 'UCI', esPrincipal: false, activo: true, tipoIngresoId: 5, tipoIngresoCodigo: 'UCI', tipoIngresoNombre: 'UCI', esAreaAtencion: true }
+      ]);
+      component.camasDisponibles.set([
+        { camaId: 'c1', codigo: 'PED-1', nombre: 'Cama Pediatría 1', sedeId: 's-ped', estado: 'Disponible' },
+        { camaId: 'c2', codigo: 'UCI-1', nombre: 'Cama UCI 1', sedeId: 's-uci', estado: 'Disponible' }
+      ]);
+
+      component.onFiltroSedeCierreChange('s-uci');
+      expect(component.type()).toBe('UCI');
+      expect(component.esFlujoClinico()).toBeTrue();
+      expect(mockAdminBillingService.getCuentasAdministrativas).toHaveBeenCalledWith(undefined, 'UCI', 'Abierta', 's-uci');
+      expect(component.camasDisponiblesFiltradas().map(c => c.camaId)).toEqual(['c2']);
+
+      component.onFiltroSedeCierreChange('TODAS');
+      expect(component.type()).toBe('Clinicas');
+      expect(component.esFlujoClinico()).toBeTrue();
+      expect(component.effectiveAdmissionType()).toBe('Hospitalizacion');
+      expect(component.camasDisponiblesFiltradas()).toHaveSize(2);
+    });
   });
 });
 

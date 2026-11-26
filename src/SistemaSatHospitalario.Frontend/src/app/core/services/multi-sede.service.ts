@@ -10,6 +10,10 @@ export interface Sede {
   nombre: string;
   esPrincipal: boolean;
   activo: boolean;
+  tipoIngresoId?: number | null;
+  tipoIngresoNombre?: string | null;
+  tipoIngresoCodigo?: string | null;
+  esAreaAtencion?: boolean;
   areasClinicas?: AreaClinica[];
 }
 
@@ -79,12 +83,17 @@ export interface SedeDto {
   codigo: string;
   esPrincipal: boolean;
   activo: boolean;
+  tipoIngresoId?: number | null;
+  tipoIngresoNombre?: string | null;
+  tipoIngresoCodigo?: string | null;
+  esAreaAtencion?: boolean;
 }
 @Injectable({ providedIn: 'root' })
 export class MultiSedeService {
   private readonly http = inject(HttpClient);
 
   private sedesCache$: Observable<Sede[]> | null = null;
+  private sedesFilteredCache = new Map<string, Observable<Sede[]>>();
   private areasCache = new Map<string, Observable<AreaClinica[]>>();
 
   // Sede Contexto Activo (para filtrados de stock reactivos)
@@ -93,6 +102,7 @@ export class MultiSedeService {
 
   clearCache() {
     this.sedesCache$ = null;
+    this.sedesFilteredCache.clear();
     this.areasCache.clear();
   }
 
@@ -126,22 +136,37 @@ export class MultiSedeService {
   }
 
   // --- API SEDES ---
-  getSedes(forceRefresh = false): Observable<Sede[]> {
-    if (!this.sedesCache$ || forceRefresh) {
-      this.sedesCache$ = this.http.get<Sede[]>(`${environment.apiUrl}/api/Sede`).pipe(
+  getSedes(forceRefresh = false, soloClinicas = false, includeInactive = true): Observable<Sede[]> {
+    if (!soloClinicas && includeInactive) {
+      if (!this.sedesCache$ || forceRefresh) {
+        this.sedesCache$ = this.http.get<Sede[]>(`${environment.apiUrl}/api/Sede`).pipe(
+          shareReplay({ bufferSize: 1, refCount: false })
+        );
+      }
+      return this.sedesCache$;
+    }
+
+    const key = `${soloClinicas ? 'CLIN' : 'ALL'}_${includeInactive ? 'all' : 'act'}`;
+    if (!this.sedesFilteredCache.has(key) || forceRefresh) {
+      const params: Record<string, string> = {
+        includeInactive: String(includeInactive),
+        soloClinicas: String(soloClinicas)
+      };
+      const obs = this.http.get<Sede[]>(`${environment.apiUrl}/api/Sede`, { params }).pipe(
         shareReplay({ bufferSize: 1, refCount: false })
       );
+      this.sedesFilteredCache.set(key, obs);
     }
-    return this.sedesCache$;
+    return this.sedesFilteredCache.get(key)!;
   }
 
-  createSede(dto: { codigo: string; nombre: string; esPrincipal: boolean }): Observable<string> {
+  createSede(dto: { codigo: string; nombre: string; esPrincipal: boolean; tipoIngresoId?: number | null }): Observable<string> {
     return this.http.post<string>(`${environment.apiUrl}/api/Sede`, dto).pipe(
       tap(() => this.clearCache())
     );
   }
 
-  updateSede(id: string, dto: { id: string; codigo: string; nombre: string; esPrincipal: boolean }): Observable<any> {
+  updateSede(id: string, dto: { id: string; codigo: string; nombre: string; esPrincipal: boolean; tipoIngresoId?: number | null }): Observable<any> {
     return this.http.put(`${environment.apiUrl}/api/Sede/${id}`, dto).pipe(
       tap(() => this.clearCache())
     );
@@ -149,6 +174,12 @@ export class MultiSedeService {
 
   deleteSede(id: string): Observable<any> {
     return this.http.delete(`${environment.apiUrl}/api/Sede/${id}`).pipe(
+      tap(() => this.clearCache())
+    );
+  }
+
+  activarSede(id: string): Observable<any> {
+    return this.http.patch(`${environment.apiUrl}/api/Sede/${id}/activar`, {}).pipe(
       tap(() => this.clearCache())
     );
   }

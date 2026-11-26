@@ -17,6 +17,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
         public string? SearchTerm { get; set; }
         public string? TipoIngreso { get; set; }
         public string? Estado { get; set; }
+        public Guid? SedeId { get; set; }
     }
 
     public class GetCuentasAdministrativasQueryHandler : IRequestHandler<GetCuentasAdministrativasQuery, List<CuentaAdministrativaDto>>
@@ -38,6 +39,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 .Include(c => c.Paciente)
                 .Include(c => c.Convenio)
                 .Include(c => c.AreaClinica)
+                    .ThenInclude(a => a!.Sede)
                 .Include(c => c.Medico)
                 .Include(c => c.EstadoNav)
                 .Include(c => c.TipoIngresoNav)
@@ -51,9 +53,34 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                                          (c.Paciente != null && c.Paciente.CedulaPasaporte.ToLower().Contains(term)));
             }
 
-            if (!string.IsNullOrEmpty(request.TipoIngreso))
+            if (request.SedeId.HasValue && request.SedeId.Value != Guid.Empty)
             {
-                if (request.TipoIngreso == EstadoConstants.Hospitalizacion)
+                var sedeFiltroId = request.SedeId.Value;
+                int? tipoIngresoSede = _context.Sedes != null
+                    ? await _context.Sedes
+                        .AsNoTracking()
+                        .Where(s => s.Id == sedeFiltroId)
+                        .Select(s => s.TipoIngresoId)
+                        .FirstOrDefaultAsync(cancellationToken)
+                    : null;
+
+                query = tipoIngresoSede.HasValue
+                    ? query.Where(c => (c.AreaClinica != null && c.AreaClinica.SedeId == sedeFiltroId)
+                                       || (c.AreaClinicaId == null && c.TipoIngresoId == tipoIngresoSede.Value))
+                    : query.Where(c => c.AreaClinica != null && c.AreaClinica.SedeId == sedeFiltroId);
+            }
+            else if (!string.IsNullOrEmpty(request.TipoIngreso))
+            {
+                if (request.TipoIngreso.Equals("Clinicas", StringComparison.OrdinalIgnoreCase) ||
+                    request.TipoIngreso.Equals("Todas", StringComparison.OrdinalIgnoreCase))
+                {
+                    query = query.Where(c =>
+                        c.TipoIngresoId == TipoIngresoConstants.HospitalizacionId ||
+                        c.TipoIngresoId == TipoIngresoConstants.EmergenciaId ||
+                        c.TipoIngresoId == TipoIngresoConstants.UciId ||
+                        (c.AreaClinica != null && c.AreaClinica.Sede != null && !c.AreaClinica.Sede.EsPrincipal));
+                }
+                else if (request.TipoIngreso == EstadoConstants.Hospitalizacion)
                 {
                     query = query.Where(c => (c.TipoIngresoNav != null && (c.TipoIngresoNav.Nombre == EstadoConstants.Hospitalizacion || c.TipoIngresoNav.Nombre == SubAreas.UCI)) ||
                                              c.TipoIngresoId == TipoIngresoConstants.HospitalizacionId || c.TipoIngresoId == TipoIngresoConstants.UciId);
@@ -130,6 +157,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     FechaCierre = c.FechaCierre,
                     Estado = estadoNombre,
                     TipoIngreso = tipoIngresoTexto,
+                    TipoIngresoId = c.TipoIngresoId,
                     ConvenioId = c.ConvenioId,
                     SeguroNombre = c.Convenio?.Nombre ?? "PARTICULAR",
                     Total = totalCuenta,
@@ -139,6 +167,8 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     NumeroRecibo = recibo?.NumeroRecibo,
                     AreaClinicaId = c.AreaClinicaId,
                     AreaClinicaNombre = c.AreaClinica?.Nombre,
+                    SedeId = c.AreaClinica?.SedeId,
+                    SedeNombre = c.AreaClinica?.Sede?.Nombre,
                     SubAreaClinica = c.SubAreaClinica,
                     MedicoId = c.MedicoId ?? c.Detalles.FirstOrDefault(d => d.MedicoResponsableId.HasValue)?.MedicoResponsableId,
                     MedicoNombre = c.Medico?.Nombre,

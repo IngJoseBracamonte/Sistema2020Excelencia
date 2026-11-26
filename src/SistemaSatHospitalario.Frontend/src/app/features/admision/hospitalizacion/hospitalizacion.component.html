@@ -107,14 +107,24 @@
                 </div>
             </div>
 
-            <!-- Filtrar Sede (Escrito) -->
+            <!-- Filtrar Sede (Combobox Dinámico DB-Driven) -->
             <div class="glass-panel p-3.5 rounded-xl border border-white/5 flex flex-col justify-center">
                 <div>
-                    <span class="text-[9px] font-black text-slate-500 uppercase tracking-widest block mb-1">Filtrar Sede</span>
+                    <label for="hospSedeFilterSelect" class="text-[9px] font-black text-slate-500 uppercase tracking-widest block mb-1">
+                        Área / Sede Hospitalaria
+                    </label>
                     <div class="relative">
-                        <input aria-label="Escriba la sede a buscar" type="text" [ngModel]="selectedSedeFilter()" (ngModelChange)="selectedSedeFilter.set($event)"
-                            placeholder="Escriba la sede a buscar..."
-                            class="w-full bg-black/40 border border-white/10 px-3 py-2 rounded-xl text-[10px] font-black text-white outline-none focus:border-rose-500/50 transition-all placeholder:text-slate-600">
+                        <select
+                            id="hospSedeFilterSelect"
+                            aria-label="Seleccionar sede o área hospitalaria"
+                            [ngModel]="selectedSedeFilter()"
+                            (ngModelChange)="selectedSedeFilter.set($event)"
+                            class="w-full bg-black/40 border border-white/10 px-3 py-2 rounded-xl text-[10px] font-black text-white outline-none focus:border-rose-500/50 transition-all cursor-pointer">
+                            <option value="" class="bg-[#0a0f1d] text-white">Todas las Sedes Clínicas</option>
+                            @for (sede of sedesClinicasCombobox(); track sede.id) {
+                              <option [value]="sede.id" class="bg-[#0a0f1d] text-white">{{ sede.nombre }}</option>
+                            }
+                        </select>
                     </div>
                 </div>
             </div>

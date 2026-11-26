@@ -159,7 +159,8 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
   };
 
   // State Signals
-  public type = signal<string>('Hospitalizacion'); // 'Hospitalizacion' or 'Emergencia'
+  public type = signal<string>('Hospitalizacion'); // 'Hospitalizacion', 'Emergencia' o 'Clinicas'
+  public selectedFiltroSedeId = signal<string>('TODAS');
   public accounts = signal<CuentaAdministrativaDto[]>([]);
   public patientDetailsMap = signal<Record<string, PatientRecord | undefined>>({});
   public searchTerm = signal<string>('');
@@ -173,6 +174,14 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
   public allCamas = signal<any[]>([]);
   public sedes = signal<SedeDto[]>([]);
 
+  public sedesClinicasActivas = computed(() =>
+    this.sedes().filter(s => {
+      if (s.activo === false || s.esPrincipal) return false;
+      const cod = (s.codigo || '').toUpperCase();
+      return Boolean(s.esAreaAtencion || s.tipoIngresoId != null || (cod !== 'CIRUGIA' && cod !== 'SEDE-CIRUGIA'));
+    })
+  );
+
   // Ingresar Paciente Modal State
   public showIngresoModal = signal<boolean>(false);
   public searchIngresoTerm = signal<string>('');
@@ -185,15 +194,74 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
   public camasDisponibles = signal<any[]>([]);
   public camasDisponiblesFiltradas = computed(() => {
     const camas = this.camasDisponibles();
-    const currentType = this.type();
-    let targetSedeId = '';
-    if (currentType === 'Hospitalizacion') {
-      targetSedeId = '10000000-0000-0000-0000-000000000003';
-    } else if (currentType === 'Emergencia') {
-      targetSedeId = '10000000-0000-0000-0000-000000000002';
+    const activeClinicalSedes = this.sedesClinicasActivas();
+    const activeIds = new Set(activeClinicalSedes.map(s => (s.id || '').toLowerCase()));
+    const camasActivas = activeIds.size > 0
+      ? camas.filter(c => !c.sedeId || activeIds.has((c.sedeId || '').toLowerCase()))
+      : camas;
+
+    const filtroSede = this.selectedFiltroSedeId();
+    if (filtroSede && filtroSede !== 'TODAS') {
+      return camasActivas.filter(c => (c.sedeId || '').toLowerCase() === filtroSede.toLowerCase());
     }
-    return targetSedeId ? camas.filter(c => c.sedeId === targetSedeId) : camas;
+
+    const currentType = this.type();
+    if (!currentType || currentType === 'Clinicas') {
+      return camasActivas;
+    }
+
+    const sedesDelTipo = activeClinicalSedes.filter(s =>
+      this.resolverTipoIngresoDesdeSede(s).toLowerCase() === currentType.toLowerCase()
+    );
+    if (sedesDelTipo.length > 0) {
+      const targetIds = new Set(sedesDelTipo.map(s => (s.id || '').toLowerCase()));
+      return camasActivas.filter(c => targetIds.has((c.sedeId || '').toLowerCase()));
+    }
+
+    return camasActivas;
   });
+
+  private resolverTipoIngresoDesdeSede(sede: SedeDto | null | undefined): string {
+    const code = (sede?.tipoIngresoCodigo || sede?.tipoIngresoNombre || '').toUpperCase();
+    if (code.includes('EMERG')) return 'Emergencia';
+    if (code.includes('UCI')) return 'UCI';
+    if (code.includes('HOSP')) return 'Hospitalizacion';
+    const nombre = (sede?.nombre || '').toUpperCase();
+    if (nombre.includes('EMERG')) return 'Emergencia';
+    if (nombre.includes('UCI')) return 'UCI';
+    return 'Hospitalizacion';
+  }
+
+  public readonly esFlujoClinico = computed(() => {
+    const t = this.type();
+    return t === 'Emergencia' || t === 'Hospitalizacion' || t === 'UCI' || t === 'Clinicas';
+  });
+
+  public readonly effectiveAdmissionType = computed(() => {
+    const t = this.type();
+    if (t !== 'Clinicas') return t;
+    const bedId = this.selectedCamaId();
+    if (bedId) {
+      const bed = this.camasDisponibles().find(c => c.camaId === bedId);
+      const sede = this.sedesClinicasActivas().find(s => s.id === bed?.sedeId);
+      if (sede) return this.resolverTipoIngresoDesdeSede(sede);
+    }
+    return 'Hospitalizacion';
+  });
+
+  public onFiltroSedeCierreChange(sedeIdOrTodas: string): void {
+    const value = sedeIdOrTodas || 'TODAS';
+    this.selectedFiltroSedeId.set(value);
+    this.selectedAccount.set(null);
+
+    if (value === 'TODAS') {
+      this.type.set('Clinicas');
+    } else {
+      const sede = this.sedesClinicasActivas().find(s => s.id === value);
+      this.type.set(this.resolverTipoIngresoDesdeSede(sede));
+    }
+    this.loadOpenAccounts();
+  }
 
   // Step admission & Triage Signals
   public ingresoStep = signal<number>(1);
@@ -901,10 +969,14 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
     }
   }
 
-  // Cargar cuentas abiertas del tipo actual
+  // Cargar cuentas abiertas del tipo/sede actual
   public loadOpenAccounts() {
     this.isLoading.set(true);
-    this.adminBillingService.getCuentasAdministrativas(undefined, this.type(), this.estadoFiltro()).subscribe({
+    const filtroSede = this.selectedFiltroSedeId();
+    const obs = (filtroSede && filtroSede !== 'TODAS')
+      ? this.adminBillingService.getCuentasAdministrativas(undefined, this.type(), this.estadoFiltro(), filtroSede)
+      : this.adminBillingService.getCuentasAdministrativas(undefined, this.type(), this.estadoFiltro());
+    obs.subscribe({
       next: (res) => {
         this.accounts.set(res);
         this.isLoading.set(false);
@@ -1762,11 +1834,12 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
 
   private abrirCuentaParaPaciente(pacienteId: string) {
     const respPayload = this.buildResponsablePayload();
-    this.facturacionService.abrirCuenta(pacienteId, this.type(), this.convenioIngresoId(), this.selectedCamaId(), null, respPayload).subscribe({
+    const tipoIngresoEfectivo = this.effectiveAdmissionType();
+    this.facturacionService.abrirCuenta(pacienteId, tipoIngresoEfectivo, this.convenioIngresoId(), this.selectedCamaId(), null, respPayload).subscribe({
       next: () => {
         this.isLoading.set(false);
         this.showIngresoModal.set(false);
-        this.actionMessage.set(`Paciente ingresado exitosamente a la sección de ${this.type()}.`);
+        this.actionMessage.set(`Paciente ingresado exitosamente a la sección de ${tipoIngresoEfectivo}.`);
         setTimeout(() => this.actionMessage.set(null), 5000);
         this.loadOpenAccounts(); // Refrescar lista de activos
       },
