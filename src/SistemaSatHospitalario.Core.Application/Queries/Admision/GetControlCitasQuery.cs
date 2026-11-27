@@ -36,6 +36,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 .Include(c => c.CuentaServicio.TipoIngresoNav)
                 .Where(c => c.HoraPautada.Date == date)
                 .OrderBy(c => c.HoraPautada)
+                .ThenBy(c => c.FechaRegistro)
                 .ToListAsync(cancellationToken);
 
             // 2. Obtener IDs de pacientes y cuentas para joins en memoria (más eficiente que joins complejos en DB para este volumen)

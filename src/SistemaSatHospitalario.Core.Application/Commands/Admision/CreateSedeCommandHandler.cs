@@ -37,7 +37,27 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 throw new InvalidOperationException($"Ya existe una sede con el código '{request.Codigo}'.");
             }
 
-            var entity = new Sede(request.Codigo, request.Nombre, request.EsPrincipal);
+            if (request.EsPrincipal && request.TipoIngresoId.HasValue)
+            {
+                throw new InvalidOperationException("La sede principal actúa como almacén central y no puede vincularse a un tipo de ingreso clínico.");
+            }
+
+            if (request.TipoIngresoId.HasValue && _context.TiposIngreso != null)
+            {
+                var tipoExiste = await _context.TiposIngreso
+                    .AnyAsync(t => t.Id == request.TipoIngresoId.Value && t.Activo, cancellationToken);
+                if (!tipoExiste)
+                {
+                    throw new InvalidOperationException("El tipo de ingreso clínico especificado no existe o está inactivo.");
+                }
+            }
+
+            var entity = new Sede(
+                request.Codigo,
+                request.Nombre,
+                request.EsPrincipal,
+                null,
+                request.EsPrincipal ? null : request.TipoIngresoId);
             _context.Sedes.Add(entity);
             await _context.SaveChangesAsync(cancellationToken);
             return entity.Id;

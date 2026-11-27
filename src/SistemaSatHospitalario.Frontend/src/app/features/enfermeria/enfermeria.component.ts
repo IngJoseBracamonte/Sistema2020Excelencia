@@ -46,6 +46,8 @@ export interface CuentaAdministrativa {
   totalPagado?: number;
   areaClinicaId?: string;
   areaClinicaNombre?: string;
+  sedeId?: string | null;
+  sedeNombre?: string | null;
   subAreaClinica?: string;
   medicoTratanteNombre?: string;
   medicoTratante?: string;
@@ -333,24 +335,84 @@ export class EnfermeriaComponent implements OnInit {
   public triageAntecedenteDiabetes = signal<boolean>(false);
   public triageAntecedenteCardiopatia = signal<boolean>(false);
 
-  public type = computed(() => this.nursingAreaFilter());
+  public selectedFiltroSedeId = signal<string>('TODAS');
 
-  // Sedes de la BD
   public sedes = signal<SedeDto[]>([]);
   public selectedSedeId = signal<string | null>(null);
 
-  public sedesOperativas = computed(() => {
-    const allSedes = this.sedes();
-    const currentTab = normalizeTipoIngreso(this.nursingAreaFilter() || '');
+  public sedesClinicasActivas = computed(() =>
+    this.sedes().filter(s => {
+      if (s.activo === false || s.esPrincipal) return false;
+      const cod = (s.codigo || '').toUpperCase();
+      return Boolean(s.esAreaAtencion || s.tipoIngresoId != null || (cod !== 'CIRUGIA' && cod !== 'SEDE-CIRUGIA'));
+    })
+  );
 
-    const sedeFiltrada = allSedes.filter(s => {
+  public type = computed<TipoIngresoType>(() => {
+    const raw = this.nursingAreaFilter() as string;
+    if (raw && raw !== 'TODAS') {
+      return this.nursingAreaFilter();
+    }
+    const filtroId = this.selectedFiltroSedeId();
+    const targetSede =
+      (filtroId !== 'TODAS' ? this.sedesClinicasActivas().find(s => s.id === filtroId) : null) ||
+      (this.selectedSedeId() ? this.sedesClinicasActivas().find(s => s.id === this.selectedSedeId()) : null);
+    return targetSede ? this.resolverTipoIngresoDesdeSede(targetSede) : TIPO_INGRESO.HOSPITALIZACION;
+  });
+
+  public sedesOperativas = computed(() => {
+    const allClinicas = this.sedesClinicasActivas();
+    const filtroSede = this.selectedFiltroSedeId();
+    if (filtroSede && filtroSede !== 'TODAS') {
+      const exact = allClinicas.filter(s => s.id === filtroSede);
+      if (exact.length > 0) return exact;
+    }
+
+    const currentTabRaw = this.nursingAreaFilter() as string;
+    if (!currentTabRaw || currentTabRaw === 'TODAS') {
+      return allClinicas.length > 0 ? allClinicas : this.sedes();
+    }
+
+    const currentTab = normalizeTipoIngreso(currentTabRaw);
+    const sedeFiltrada = allClinicas.filter(s => {
+      const tipoNorm = normalizeTipoIngreso(s.tipoIngresoNombre || s.tipoIngresoCodigo || '');
       const nameNorm = normalizeTipoIngreso(s.nombre || '');
       const codeNorm = normalizeTipoIngreso(s.codigo || '');
-      return nameNorm.includes(currentTab) || currentTab.includes(nameNorm) || codeNorm === currentTab;
+      return (tipoNorm && tipoNorm === currentTab) ||
+        nameNorm.includes(currentTab) ||
+        currentTab.includes(nameNorm) ||
+        codeNorm === currentTab;
     });
 
-    return sedeFiltrada.length > 0 ? sedeFiltrada : allSedes;
+    return sedeFiltrada.length > 0 ? sedeFiltrada : (allClinicas.length > 0 ? allClinicas : this.sedes());
   });
+
+  private resolverTipoIngresoDesdeSede(sede: SedeDto | null | undefined): TipoIngresoType {
+    const code = (sede?.tipoIngresoCodigo || sede?.tipoIngresoNombre || '').toUpperCase();
+    if (code.includes('EMERG')) return TIPO_INGRESO.EMERGENCIA;
+    if (code.includes('UCI')) return TIPO_INGRESO.UCI;
+    if (code.includes('HOSP')) return TIPO_INGRESO.HOSPITALIZACION;
+    const nombreNorm = normalizeTipoIngreso(sede?.nombre || '');
+    if (nombreNorm.includes('EMERG')) return TIPO_INGRESO.EMERGENCIA;
+    if (nombreNorm.includes('UCI')) return TIPO_INGRESO.UCI;
+    return TIPO_INGRESO.HOSPITALIZACION;
+  }
+
+  public onFiltroSedeComboboxChange(sedeIdOrTodas: string): void {
+    const value = sedeIdOrTodas || 'TODAS';
+    this.selectedFiltroSedeId.set(value);
+    this.currentPage.set(1);
+
+    if (value === 'TODAS') {
+      this.nursingAreaFilter.set('TODAS' as unknown as TipoIngresoType);
+    } else {
+      const sede = this.sedesClinicasActivas().find(s => s.id === value);
+      this.nursingAreaFilter.set(this.resolverTipoIngresoDesdeSede(sede));
+      this.selectedSedeId.set(value);
+      this.loadCatalogForSede(value);
+    }
+    this.refreshAccounts();
+  }
 
   public currentAreaSedeId = computed<string>(() => {
     const activeId = this.selectedSedeId();
@@ -598,11 +660,28 @@ export class EnfermeriaComponent implements OnInit {
   public filteredAccounts = computed(() => {
     const list = this.activeAccounts();
     const term = this.searchTerm().trim();
-    const currentTab = this.nursingAreaFilter();
+    const filtroSede = this.selectedFiltroSedeId();
+    const currentTab = this.nursingAreaFilter() as string;
+    const clinicalSedes = this.sedesClinicasActivas();
+    const activeClinicalIds = new Set(clinicalSedes.map(s => (s.id || '').toLowerCase()));
 
-    const areaFiltered = list.filter(acc =>
-      matchTipoIngreso(acc.tipoIngreso, currentTab) && this.matchesDateFilter(acc)
-    );
+    const areaFiltered = list.filter(acc => {
+      if (!this.matchesDateFilter(acc)) return false;
+
+      if (filtroSede && filtroSede !== 'TODAS') {
+        if (acc.sedeId) return acc.sedeId.toLowerCase() === filtroSede.toLowerCase();
+        return matchTipoIngreso(acc.tipoIngreso, currentTab);
+      }
+
+      if (!currentTab || currentTab === 'TODAS') {
+        const tipoNorm = normalizeTipoIngreso(acc.tipoIngreso || '');
+        const isClinicalType = !tipoNorm || (tipoNorm !== 'PARTICULAR' && tipoNorm !== 'SEGURO');
+        const isActiveSede = !acc.sedeId || activeClinicalIds.size === 0 || activeClinicalIds.has(acc.sedeId.toLowerCase());
+        return isClinicalType && isActiveSede;
+      }
+
+      return matchTipoIngreso(acc.tipoIngreso, currentTab);
+    });
 
     let result = areaFiltered;
     if (term) {
@@ -693,14 +772,17 @@ export class EnfermeriaComponent implements OnInit {
     const list = this.sedesOperativas();
     if (!list || list.length === 0) return;
 
-    const targetRaw = account?.subAreaClinica || account?.areaClinicaNombre || account?.tipoIngreso || this.nursingAreaFilter();
-    const targetNorm = normalizeTipoIngreso(targetRaw || '');
+    let match = account?.sedeId ? list.find(s => s.id === account.sedeId) : undefined;
+    if (!match) {
+      const targetRaw = account?.subAreaClinica || account?.areaClinicaNombre || account?.tipoIngreso || this.type();
+      const targetNorm = normalizeTipoIngreso(targetRaw || '');
 
-    const match = list.find(s => {
-      const nameNorm = normalizeTipoIngreso(s.nombre || '');
-      const codeNorm = normalizeTipoIngreso(s.codigo || '');
-      return nameNorm.includes(targetNorm) || targetNorm.includes(nameNorm) || codeNorm === targetNorm;
-    });
+      match = list.find(s => {
+        const nameNorm = normalizeTipoIngreso(s.nombre || '');
+        const codeNorm = normalizeTipoIngreso(s.codigo || '');
+        return nameNorm.includes(targetNorm) || targetNorm.includes(nameNorm) || codeNorm === targetNorm;
+      });
+    }
 
     const targetSedeId = match ? match.id : list[0].id;
     if (this.selectedSedeId() !== targetSedeId) {

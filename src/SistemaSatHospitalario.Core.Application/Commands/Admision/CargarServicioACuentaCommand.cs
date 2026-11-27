@@ -544,6 +544,10 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 detalle.ModificarPreciosAdministrativos(detalle.Precio, totalHonorarios);
                 _logger.LogInformation("Asignados múltiples médicos para cirugía compleja en detalle {DetalleId}. Total Honorarios: {Total}", detalle.Id, totalHonorarios);
             }
+            else if (esConsulta && request.MedicoId.HasValue && request.MedicoId.Value != Guid.Empty)
+            {
+                detalle.AsignarMedicoResponsable(request.MedicoId.Value, detalle.Honorario);
+            }
             else if (detalle.Honorario > 0 && !esConsulta)
             {
                 Guid? serviceId = Guid.TryParse(request.ServicioId, out var sid) ? sid : null;

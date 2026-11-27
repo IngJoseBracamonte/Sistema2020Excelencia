@@ -71,19 +71,11 @@ test.describe('Billing Wizard Stabilization', () => {
       console.log('Selected first available doctor (LISA CUDDY not found in seed).');
     }
 
-    // 5. Open Appointment Scheduler
-    await page.click('button:has-text("AGENDAR CITA / SOLICITAR TURNO")');
-    console.log('Opened appointment scheduler modal.');
-
-    // Wait for the modal to be visible
-    const modalHeader = page.locator('text=Agenda:');
-    await expect(modalHeader).toBeVisible({ timeout: 10_000 });
-
-    // 6. Select the first available slot (AGREGAR)
-    const addSlotBtn = page.locator('button:has-text("AGREGAR")').first();
-    await expect(addSlotBtn).toBeVisible({ timeout: 10_000 });
-    await addSlotBtn.click();
-    console.log('Clicked first available slot AGREGAR button.');
+    // 5. Add Consultation directly by Order of Arrival (no schedule modal)
+    const addConsultBtn = page.locator('[data-testid="btn-agregar-consulta-orden-llegada"]');
+    await expect(addConsultBtn).toBeEnabled({ timeout: 10_000 });
+    await addConsultBtn.click();
+    console.log('Clicked direct consultation order-of-arrival button.');
 
     // 7. Verify the Suggestions Modal pops up
     const suggestionsHeader = page.locator('text=Servicios Referidos');

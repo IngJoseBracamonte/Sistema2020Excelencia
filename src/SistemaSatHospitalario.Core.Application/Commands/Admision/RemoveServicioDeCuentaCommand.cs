@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using SistemaSatHospitalario.Core.Application.Common.Interfaces;
+using SistemaSatHospitalario.Core.Domain.Constants;
 using SistemaSatHospitalario.Core.Domain.Entities.Admision;
 using SistemaSatHospitalario.Core.Domain.Enums;
 using SistemaSatHospitalario.Core.Domain.Interfaces;
@@ -46,7 +47,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             }
 
             await ValidarRestriccionImagenologiaAsync(request.CuentaId, detalle.Descripcion, cancellationToken);
-            await CancelarCitaMedicaSiAplicaAsync(request, cancellationToken);
+            await CancelarCitaMedicaSiAplicaAsync(request, detalle, cancellationToken);
             RemoverDetalleYDependencias(cuenta, request.DetalleId);
             await SincronizarCuentaPorCobrarAsync(cuenta.Id, cuenta.CalcularTotal(), cancellationToken);
 
@@ -70,11 +71,19 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             }
         }
 
-        private async Task CancelarCitaMedicaSiAplicaAsync(RemoveServicioDeCuentaCommand request, CancellationToken cancellationToken)
+        private async Task CancelarCitaMedicaSiAplicaAsync(
+            RemoveServicioDeCuentaCommand request,
+            DetalleServicioCuenta detalle,
+            CancellationToken cancellationToken)
         {
-            if (request.MedicoId.HasValue && request.HoraCita.HasValue)
+            var effectiveMedicoId = request.MedicoId ?? detalle.MedicoResponsableId;
+            bool esConsultaMedica = detalle.TipoServicioId == TipoServicioConstants.Medico;
+
+            if (effectiveMedicoId.HasValue
+                && effectiveMedicoId.Value != Guid.Empty
+                && (request.HoraCita.HasValue || esConsultaMedica))
             {
-                await _repository.CancelarCitaMedicaAsync(request.CuentaId, request.MedicoId.Value, request.HoraCita.Value, cancellationToken);
+                await _repository.CancelarCitaMedicaAsync(request.CuentaId, effectiveMedicoId.Value, request.HoraCita, cancellationToken);
             }
         }
 

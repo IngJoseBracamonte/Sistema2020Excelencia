@@ -3215,6 +3215,9 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("varchar(150)");
 
+                    b.Property<int?>("TipoIngresoId")
+                        .HasColumnType("int");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Activo");
@@ -3225,6 +3228,8 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
                     b.HasIndex("EsPrincipal");
 
                     b.HasIndex("Nombre");
+
+                    b.HasIndex("TipoIngresoId");
 
                     b.ToTable("Sedes", (string)null);
 
@@ -3243,7 +3248,8 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
                             Activo = true,
                             Codigo = "SEDE-EMG",
                             EsPrincipal = false,
-                            Nombre = "Depósito Emergencia"
+                            Nombre = "Depósito Emergencia",
+                            TipoIngresoId = 4
                         },
                         new
                         {
@@ -3251,7 +3257,8 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
                             Activo = true,
                             Codigo = "SEDE-HOSP",
                             EsPrincipal = false,
-                            Nombre = "Depósito Hospitalización"
+                            Nombre = "Depósito Hospitalización",
+                            TipoIngresoId = 3
                         },
                         new
                         {
@@ -3259,7 +3266,8 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
                             Activo = true,
                             Codigo = "SEDE-UCI",
                             EsPrincipal = false,
-                            Nombre = "Depósito UCI"
+                            Nombre = "Depósito UCI",
+                            TipoIngresoId = 5
                         },
                         new
                         {
@@ -5456,6 +5464,16 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
                     b.Navigation("ServicioClinico");
 
                     b.Navigation("UnidadMedidaNav");
+                });
+
+            modelBuilder.Entity("SistemaSatHospitalario.Core.Domain.Entities.Admision.Sede", b =>
+                {
+                    b.HasOne("SistemaSatHospitalario.Core.Domain.Entities.Admision.TipoIngreso", "TipoIngresoNav")
+                        .WithMany()
+                        .HasForeignKey("TipoIngresoId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("TipoIngresoNav");
                 });
 
             modelBuilder.Entity("SistemaSatHospitalario.Core.Domain.Entities.Admision.ServicioSugerencia", b =>

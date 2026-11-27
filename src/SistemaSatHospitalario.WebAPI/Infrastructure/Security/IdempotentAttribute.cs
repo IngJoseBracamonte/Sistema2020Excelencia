@@ -15,7 +15,8 @@ namespace SistemaSatHospitalario.WebAPI.Infrastructure.Security
 
         public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
         {
-            if (!context.HttpContext.Request.Headers.TryGetValue("X-Idempotency-Key", out var key))
+            if (!context.HttpContext.Request.Headers.TryGetValue("X-Idempotency-Key", out var key)
+                && !context.HttpContext.Request.Headers.TryGetValue("Idempotency-Key", out key))
             {
                 context.Result = new BadRequestObjectResult(new { Error = "Falta la cabecera 'X-Idempotency-Key' requerida para esta operación." });
                 return;

@@ -530,24 +530,25 @@
             </div>
         </div>
 
-        <!-- Selector de Sede de Monitoreo & Solicitud de Stock -->
+        <!-- Selector Dinámico de Área / Sede Clínica (Combobox DB-Driven) -->
         <div
-            class="flex flex-wrap items-center bg-black/40 p-1 sm:p-1.5 rounded-xl sm:rounded-[1.5rem] border border-white/5 mt-2 sm:mt-0 gap-1 w-full sm:w-auto justify-center sm:justify-start">
-            <button (click)="nursingAreaFilter.set(TIPO_INGRESO.EMERGENCIA); refreshAccounts()"
-                [class]="nursingAreaFilter() === TIPO_INGRESO.EMERGENCIA ? 'bg-rose-500 text-white shadow-xl' : 'text-slate-400 hover:text-white'"
-                class="px-3 sm:px-4 py-1.5 sm:py-2 text-[9px] sm:text-[10px] font-black uppercase tracking-widest rounded-lg sm:rounded-xl transition-all cursor-pointer">
-                Emergencia
-            </button>
-            <button (click)="nursingAreaFilter.set(TIPO_INGRESO.HOSPITALIZACION); refreshAccounts()"
-                [class]="nursingAreaFilter() === TIPO_INGRESO.HOSPITALIZACION ? 'bg-indigo-500 text-white shadow-xl' : 'text-slate-400 hover:text-white'"
-                class="px-3 sm:px-4 py-1.5 sm:py-2 text-[9px] sm:text-[10px] font-black uppercase tracking-widest rounded-lg sm:rounded-xl transition-all cursor-pointer">
-                Hospitalización
-            </button>
-            <button (click)="nursingAreaFilter.set(TIPO_INGRESO.UCI); refreshAccounts()"
-                [class]="nursingAreaFilter() === TIPO_INGRESO.UCI ? 'bg-amber-500 text-white shadow-xl' : 'text-slate-400 hover:text-white'"
-                class="px-3 sm:px-4 py-1.5 sm:py-2 text-[9px] sm:text-[10px] font-black uppercase tracking-widest rounded-lg sm:rounded-xl transition-all cursor-pointer">
-                UCI
-            </button>
+            class="flex items-center gap-2 bg-black/40 px-3 py-1.5 rounded-xl sm:rounded-[1.5rem] border border-white/10 mt-2 sm:mt-0 w-full sm:w-auto">
+            <label for="enfermeriaSedeCombobox"
+                class="text-[9px] font-black uppercase tracking-widest text-slate-400 whitespace-nowrap">
+                Área / Sede:
+            </label>
+            <select
+                id="enfermeriaSedeCombobox"
+                aria-label="Seleccionar área o sede clínica en enfermería"
+                data-testid="enfermeria-sede-combobox"
+                [ngModel]="selectedFiltroSedeId()"
+                (ngModelChange)="onFiltroSedeComboboxChange($event)"
+                class="bg-[#0b101d] border border-white/10 rounded-lg px-3 py-1.5 text-[11px] font-black text-white uppercase tracking-wider focus:outline-none focus:border-rose-500/60 cursor-pointer min-w-[200px]">
+                <option value="TODAS">Todas las Sedes Clínicas</option>
+                @for (sede of sedesClinicasActivas(); track sede.id) {
+                  <option [value]="sede.id">{{ sede.nombre }}</option>
+                }
+            </select>
         </div>
     </div>
 

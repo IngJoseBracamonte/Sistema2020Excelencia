@@ -286,6 +286,20 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
                     await EnsureColumnExistsAsync("CuentasPorCobrar", "Cuotas");
                     await EnsureColumnExistsAsync("CuentasPorCobrar", "FechaCompromiso");
                     await EnsureColumnExistsAsync("CuentasPorCobrar", "FechaVencimiento");
+                    await EnsureColumnExistsAsync("Sedes", "TipoIngresoId");
+
+                    try
+                    {
+                        await _context.Database.ExecuteSqlRawAsync(@"
+                            UPDATE Sedes SET TipoIngresoId = 4 WHERE Id = '10000000-0000-0000-0000-000000000002' AND TipoIngresoId IS NULL;
+                            UPDATE Sedes SET TipoIngresoId = 3 WHERE Id = '10000000-0000-0000-0000-000000000003' AND TipoIngresoId IS NULL;
+                            UPDATE Sedes SET TipoIngresoId = 5 WHERE Id = '10000000-0000-0000-0000-000000000004' AND TipoIngresoId IS NULL;
+                        "); // NOSONAR
+                    }
+                    catch (Exception exSedeTipo)
+                    {
+                        _logger.LogWarning(exSedeTipo, "Aviso al sincronizar TipoIngresoId en Sedes seed.");
+                    }
 
                     // Verificación defensiva de la columna GrupoOperacionId
                     try
@@ -584,6 +598,9 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
                     break;
                 case ("MovimientosInsumo", "OrdenCompraId"):
                     alterCmd.CommandText = "ALTER TABLE `MovimientosInsumo` ADD COLUMN `OrdenCompraId` char(36) COLLATE ascii_general_ci NULL;"; // NOSONAR
+                    break;
+                case ("Sedes", "TipoIngresoId"):
+                    alterCmd.CommandText = "ALTER TABLE `Sedes` ADD COLUMN `TipoIngresoId` int NULL, ADD INDEX `IX_Sedes_TipoIngresoId` (`TipoIngresoId`);"; // NOSONAR
                     break;
                 case ("CuentasPorCobrar", "DiasLiquidar"):
                     alterCmd.CommandText = "ALTER TABLE `CuentasPorCobrar` ADD COLUMN `DiasLiquidar` int NULL DEFAULT NULL;"; // NOSONAR

@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
 
-import { MultiSedeService } from '../../../core/services/multi-sede.service';
+import { MultiSedeService, SedeDto } from '../../../core/services/multi-sede.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { SignalrService } from '../../../core/services/signalr.service';
 import { HOSPITALIZACION_TABS, HospitalizacionTabType } from '../../../core/constants/module-tabs.constants';
@@ -173,10 +173,12 @@ export class HospitalizacionComponent implements OnInit, OnDestroy {
     // 2. Cargar Sedes activas (excluyendo Almacén Principal)
     this.sedeService.getSedes().subscribe({
       next: (res) => {
-        const clinicalSedes = res.filter(s => s.activo && !s.esPrincipal);
-        this.sedes.set(clinicalSedes);
-        if (clinicalSedes.length > 0) {
-          this.nuevaCama.sedeId = clinicalSedes[0].id;
+        const clinicalSedes = res.filter(s => s.activo && !s.esPrincipal && (s.esAreaAtencion || s.tipoIngresoId != null || (s.codigo !== 'CIRUGIA' && s.codigo !== 'SEDE-CIRUGIA')));
+        const noPrincipales = res.filter(s => s.activo && !s.esPrincipal);
+        this.sedes.set(clinicalSedes.length > 0 ? clinicalSedes : noPrincipales);
+        this.allActiveSedes.set(noPrincipales);
+        if (this.sedes().length > 0) {
+          this.nuevaCama.sedeId = this.sedes()[0].id;
         }
       },
       error: (err) => console.error('[HOSPITALIZACION] Error al cargar sedes:', err)
@@ -186,10 +188,21 @@ export class HospitalizacionComponent implements OnInit, OnDestroy {
     this.cargarQuirofanos();
   }
 
+  public allActiveSedes = signal<SedeDto[]>([]);
+
+  public sedesClinicasCombobox = computed(() =>
+    this.sedes().filter(s =>
+      s.activo &&
+      !s.esPrincipal &&
+      (s.esAreaAtencion || s.tipoIngresoId != null || (s.codigo !== 'CIRUGIA' && s.codigo !== 'SEDE-CIRUGIA'))
+    )
+  );
+
   public cargarQuirofanos() {
     this.sedeService.getAreasClinicas().subscribe({
       next: (areas: any[]) => {
-        const cirugiaSedeId = '10000000-0000-0000-0000-000000000005';
+        const sedeCirugia = this.allActiveSedes().find(s => !s.esPrincipal && !s.esAreaAtencion && (s.codigo === 'CIRUGIA' || s.codigo === 'SEDE-CIRUGIA'));
+        const cirugiaSedeId = sedeCirugia?.id || SEDE_IDS.CIRUGIA;
         const listaQuirofanos = (areas || []).filter(a =>
           a.activo !== false && (a.sedeId === cirugiaSedeId)
         );
@@ -220,20 +233,22 @@ export class HospitalizacionComponent implements OnInit, OnDestroy {
     });
   }
 
-  // Camas filtradas por sede seleccionada (excluyendo Almacén Principal y Quirófanos/Sala de Partos de Cirugía)
+  // Camas filtradas por sede seleccionada (excluyendo Almacén Principal, Quirófanos y Sedes desactivadas)
   public camasFiltradas = computed(() => {
+    const activeClinicalIds = new Set(this.sedes().filter(s => s.activo !== false).map(s => (s.id || '').toLowerCase()));
     const list = this.camas().filter(c =>
       !c.esPrincipal &&
       c.sedeId !== SEDE_IDS.PRINCIPAL &&
-      !CLASIFICACION_AREA_IDS.AREAS_QUIRURGICAS.includes(c.clasificacionId as any)
+      !CLASIFICACION_AREA_IDS.AREAS_QUIRURGICAS.includes(c.clasificacionId as any) &&
+      (activeClinicalIds.size === 0 || !c.sedeId || activeClinicalIds.has((c.sedeId || '').toLowerCase()))
     );
     const filter = this.selectedSedeFilter().toLowerCase().trim();
     if (!filter) return list;
-    return list.filter(c => 
+    return list.filter(c =>
+      (c.sedeId || '').toLowerCase() === filter ||
       (c.nombre || '').toLowerCase().includes(filter) ||
       (c.codigo || '').toLowerCase().includes(filter) ||
-      (c.sedeNombre || '').toLowerCase().includes(filter) || 
-      (c.sedeId || '').toLowerCase().includes(filter)
+      (c.sedeNombre || '').toLowerCase().includes(filter)
     );
   });
 

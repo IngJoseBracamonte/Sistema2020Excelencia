@@ -81,12 +81,12 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             camaDestino.MarcarComoOcupada();
 
             // Resolver nombre de la Sede/Área agrupadora y el nombre físico de la Cama/Habitación
-            string? sedeNombre = camaDestino.Sede?.Nombre;
-            if (string.IsNullOrWhiteSpace(sedeNombre) && _context.Sedes != null)
+            var sedeDestino = camaDestino.Sede;
+            if (sedeDestino == null && _context.Sedes != null)
             {
-                var sede = await _context.Sedes.FirstOrDefaultAsync(s => s.Id == camaDestino.SedeId, cancellationToken);
-                sedeNombre = sede?.Nombre;
+                sedeDestino = await _context.Sedes.FirstOrDefaultAsync(s => s.Id == camaDestino.SedeId, cancellationToken);
             }
+            string? sedeNombre = sedeDestino?.Nombre;
             if (string.IsNullOrWhiteSpace(sedeNombre))
             {
                 sedeNombre = !string.IsNullOrWhiteSpace(request.AreaDestino) ? request.AreaDestino : "Sede General";
@@ -94,14 +94,15 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
 
             var camaNombre = camaDestino.Nombre;
 
-            // 3. Actualiza el área clínica y subárea en la cuenta, y sincroniza el TipoIngreso (3FN)
+            // 3. Actualiza el área clínica y subárea en la cuenta, y sincroniza el TipoIngreso (3FN DB-Driven)
             cuenta.AsignarAreaClinica(camaDestino.Id, sedeNombre);
-            var nuevoTipoId = (sedeNombre ?? request.AreaDestino).ToUpperInvariant() switch
-            {
-                var a when a.Contains("UCI") || a.Contains("INTENSIV") => TipoIngresoConstants.UciId,
-                var a when a.Contains("EMERG") => TipoIngresoConstants.EmergenciaId,
-                _ => TipoIngresoConstants.HospitalizacionId
-            };
+            var nuevoTipoId = sedeDestino?.TipoIngresoId
+                ?? ((sedeNombre ?? request.AreaDestino).ToUpperInvariant() switch
+                {
+                    var a when a.Contains("UCI") || a.Contains("INTENSIV") => TipoIngresoConstants.UciId,
+                    var a when a.Contains("EMERG") => TipoIngresoConstants.EmergenciaId,
+                    _ => TipoIngresoConstants.HospitalizacionId
+                });
             cuenta.ActualizarTipoIngreso(nuevoTipoId);
 
             // 4. Si cambia el médico tratante, actualizar el médico asignado a la cuenta

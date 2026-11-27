@@ -37,7 +37,6 @@ import {
 } from 'lucide-angular';
 import { SettingsService, SecurityConfig } from '../../../core/services/settings.service';
 import { ConveniosService } from '../../../core/services/convenios.service';
-import { AppointmentsService } from '../../../core/services/appointments.service';
 import { ConfiguracionGeneral, UserDto } from '../../../core/models/settings.model';
 import { SeguroConvenio } from '../../../core/models/convenio.model';
 import { PermissionService } from '../../../core/services/permission.service';
@@ -57,14 +56,13 @@ import { CxcTasaFijaConfigPanelComponent } from './components/cxc-tasa-fija-conf
 export class SystemSettingsComponent implements OnInit {
   private readonly settingsService = inject(SettingsService);
   private readonly conveniosService = inject(ConveniosService);
-  private readonly appointmentsService = inject(AppointmentsService);
   public readonly permissionService = inject(PermissionService);
   private readonly route = inject(ActivatedRoute);
   private readonly catalogService = inject(CatalogService);
   private readonly patientService = inject(PatientService);
   private readonly cuentasService = inject(CuentasPorPagarService);
 
-  public activeTab: 'general' | 'convenios' | 'cuentasPorCobrar' | 'usuarios' | 'citas' | 'metodosPago' | 'pacientes' | 'anulaciones' = 'general';
+  public activeTab: 'general' | 'convenios' | 'cuentasPorCobrar' | 'usuarios' | 'metodosPago' | 'pacientes' | 'anulaciones' = 'general';
   public isLoading = signal<boolean>(false);
 
   // --- METODOS DE PAGO TAB ---
@@ -119,9 +117,6 @@ export class SystemSettingsComponent implements OnInit {
   public newU: any = { username: '', email: '', password: '', roles: [] };
   public confirmPassword = '';
   public editingUserId: string | null = null;
-
-  // --- MONITOR TAB ---
-  public activeAppointments = signal<any[]>([]);
 
   // --- PACIENTES TAB ---
   public searchPatientQuery = signal<string>('');
@@ -184,32 +179,9 @@ export class SystemSettingsComponent implements OnInit {
       this.settingsService.getUsers().subscribe(data => this.users.set(data));
     }
     if (this.activeTab === 'convenios') this.loadConvenios();
-    if (this.activeTab === 'citas') this.loadAppointments();
     if (this.activeTab === 'metodosPago') this.loadPaymentMethods();
     if (this.activeTab === 'pacientes') this.searchPatients();
     if (this.activeTab === 'anulaciones') this.loadOrdenesAnuladas();
-  }
-
-  loadAppointments() {
-    this.appointmentsService.getActiveAppointments().subscribe((res: any[]) => this.activeAppointments.set(res));
-  }
-
-  cancelAppointment(app: any) {
-    const isReserva = app.status === 'RESERVA' || app.pacienteNombre.includes('RESERVA');
-    const msg = isReserva ? 'RESERVA TEMPORAL' : 'CITA';
-    
-    if (confirm(`¿Está seguro que desea ANULAR esta ${msg}?`)) {
-      this.appointmentsService.adminManageSchedule({
-        action: 'Delete',
-        type: isReserva ? 'Reserva' : 'Cita',
-        targetId: app.id.toString()
-      }).subscribe({
-        next: () => {
-          this.loadAppointments();
-        },
-        error: (err) => alert(err.error?.error || 'Error al anular')
-      });
-    }
   }
 
   loadData() {
@@ -313,12 +285,6 @@ export class SystemSettingsComponent implements OnInit {
 
     this.settingsService.updateRolePermissions(role.name, newPerms).subscribe(() => {
       role.permissions = newPerms;
-    });
-  }
-
-  saveMedicoSchedule(medico: any) {
-    this.settingsService.syncMedicoSchedules(medico.medicoId, medico.horarios, medico.telefono).subscribe(() => {
-      alert(`Horario de ${medico.medicoNombre} sincronizado.`);
     });
   }
 

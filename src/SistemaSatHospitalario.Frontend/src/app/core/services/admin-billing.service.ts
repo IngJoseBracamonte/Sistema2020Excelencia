@@ -39,6 +39,7 @@ export interface CuentaAdministrativaDto {
   fechaCierre?: string;
   estado: string;
   tipoIngreso: string;
+  tipoIngresoId?: number;
   convenioId?: number;
   seguroNombre?: string;
   total: number;
@@ -48,6 +49,8 @@ export interface CuentaAdministrativaDto {
   numeroRecibo?: string;
   areaClinicaId?: string;
   areaClinicaNombre?: string;
+  sedeId?: string | null;
+  sedeNombre?: string | null;
   subAreaClinica?: string;
   medicoId?: string;
   medicoNombre?: string;
@@ -105,11 +108,17 @@ export class AdminBillingService {
   private readonly http = inject(HttpClient);
   private readonly apiUrl = `${environment.apiUrl}/api/Billing`;
 
-  getCuentasAdministrativas(searchTerm?: string, tipoIngreso?: string, estado?: string): Observable<CuentaAdministrativaDto[]> {
+  getCuentasAdministrativas(
+    searchTerm?: string,
+    tipoIngreso?: string,
+    estado?: string,
+    sedeId?: string
+  ): Observable<CuentaAdministrativaDto[]> {
     let params = new HttpParams();
     if (searchTerm) params = params.set('searchTerm', searchTerm);
     if (tipoIngreso) params = params.set('tipoIngreso', tipoIngreso);
     if (estado) params = params.set('estado', estado);
+    if (sedeId && sedeId !== 'TODAS') params = params.set('sedeId', sedeId);
     
     return this.http.get<CuentaAdministrativaDto[]>(`${this.apiUrl}/cuentas-administrativas`, { params });
   }
