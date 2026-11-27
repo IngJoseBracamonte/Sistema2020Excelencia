@@ -45,12 +45,13 @@ import { CatalogService } from '../../../core/services/catalog.service';
 import { PatientService, PatientRecord } from '../../../core/services/patient.service';
 import { CuentasPorPagarService } from '../../../core/services/cuentas-por-pagar.service';
 import { OrdenCompraInventario } from '../../../core/models/cuentas-por-pagar.model';
+import { CxcTasaFijaConfigPanelComponent } from './components/cxc-tasa-fija-config-panel/cxc-tasa-fija-config-panel.component';
 
 
 @Component({
   selector: 'app-system-settings',
   standalone: true,
-  imports: [CommonModule, FormsModule, LucideAngularModule],
+  imports: [CommonModule, FormsModule, LucideAngularModule, CxcTasaFijaConfigPanelComponent],
   templateUrl: './system-settings.component.html'
 })
 export class SystemSettingsComponent implements OnInit {
@@ -63,7 +64,7 @@ export class SystemSettingsComponent implements OnInit {
   private readonly patientService = inject(PatientService);
   private readonly cuentasService = inject(CuentasPorPagarService);
 
-  public activeTab: 'general' | 'convenios' | 'usuarios' | 'citas' | 'metodosPago' | 'pacientes' | 'anulaciones' = 'general';
+  public activeTab: 'general' | 'convenios' | 'cuentasPorCobrar' | 'usuarios' | 'citas' | 'metodosPago' | 'pacientes' | 'anulaciones' = 'general';
   public isLoading = signal<boolean>(false);
 
   // --- METODOS DE PAGO TAB ---

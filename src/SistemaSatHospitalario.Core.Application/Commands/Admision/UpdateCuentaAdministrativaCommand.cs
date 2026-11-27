@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using System.Text.Json;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using SistemaSatHospitalario.Core.Application.Common.Helpers;
 using SistemaSatHospitalario.Core.Application.Common.Interfaces;
 using SistemaSatHospitalario.Core.Domain.Constants;
 using SistemaSatHospitalario.Core.Domain.Entities.Admision;
@@ -257,11 +258,12 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 }
 
                 CuentaPorCobrar? arNueva = null;
+                var convenioTasaFijaId = await ConvenioTasaFijaHelper.ResolverIdVigenteAsync(_context, cuenta.ConvenioId, cancellationToken);
                 if (totalPagado < nuevoTotal)
                 {
                     if (arExistente == null)
                     {
-                        arNueva = new CuentaPorCobrar(cuenta.Id, cuenta.PacienteId, nuevoTotal, totalPagado);
+                        arNueva = new CuentaPorCobrar(cuenta.Id, cuenta.PacienteId, nuevoTotal, totalPagado, convenioTasaFijaId);
                         arNueva.ActualizarMontoTotalAdministrativo(nuevoTotal);
                         if (cuenta.ConvenioId == null)
                         {
@@ -272,11 +274,19 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                     else
                     {
                         arExistente.ActualizarMontoTotalAdministrativo(nuevoTotal);
+                        if (!string.IsNullOrEmpty(request.NuevoTipoIngreso) && arExistente.Estado != EstadoConstants.Cobrada)
+                        {
+                            arExistente.AsignarConvenioTasaFija(convenioTasaFijaId);
+                        }
                     }
                 }
                 else if (arExistente != null)
                 {
                     arExistente.ActualizarMontoTotalAdministrativo(nuevoTotal);
+                    if (!string.IsNullOrEmpty(request.NuevoTipoIngreso) && arExistente.Estado != EstadoConstants.Cobrada)
+                    {
+                        arExistente.AsignarConvenioTasaFija(convenioTasaFijaId);
+                    }
                 }
 
                 await _context.SaveChangesAsync(cancellationToken);

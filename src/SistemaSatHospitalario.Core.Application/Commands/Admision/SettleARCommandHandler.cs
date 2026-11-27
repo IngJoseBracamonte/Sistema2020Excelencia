@@ -46,14 +46,31 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             if (ar.Estado == EstadoConstants.Cobrada) 
                 throw new InvalidOperationException("Operación denegada: La cuenta por cobrar ya se encuentra totalmente saldada.");
 
-            // 2. Validación de la tasa de cambio activa
-            var tasaActual = await _context.TasaCambio
-                .AsNoTracking()
-                .Where(t => t.Activo)
-                .OrderByDescending(t => t.Fecha)
-                .FirstOrDefaultAsync(cancellationToken);
+            // 2. Resolución de Tasa Fija de convenio (inmutable) o tasa de cambio activa
+            decimal? tasaFijaCuenta = null;
+            if (ar.ConvenioTasaFija != null && ar.ConvenioTasaFija.TasaFijaBs > 0)
+            {
+                tasaFijaCuenta = ar.ConvenioTasaFija.TasaFijaBs;
+            }
+            else if (ar.ConvenioTasaFijaId.HasValue && _context.ConveniosTasasFijas != null)
+            {
+                tasaFijaCuenta = await _context.ConveniosTasasFijas
+                    .AsNoTracking()
+                    .Where(t => t.Id == ar.ConvenioTasaFijaId.Value)
+                    .Select(t => (decimal?)t.TasaFijaBs)
+                    .FirstOrDefaultAsync(cancellationToken);
+            }
 
-            if (tasaActual == null || tasaActual.Monto <= 0)
+            var tasaActual = _context.TasaCambio != null
+                ? await _context.TasaCambio
+                    .AsNoTracking()
+                    .Where(t => t.Activo)
+                    .OrderByDescending(t => t.Fecha)
+                    .FirstOrDefaultAsync(cancellationToken)
+                : null;
+
+            decimal tasaReferencia = tasaFijaCuenta ?? tasaActual?.Monto ?? 0m;
+            if (tasaReferencia <= 0)
                 throw new InvalidOperationException("No existe una tasa de cambio activa configurada en el sistema.");
 
             // 3. Resolución del ReciboFactura borrador por EstadoFiscalId (3FN estricto)
@@ -64,7 +81,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             if (recibo == null)
             {
                 var numeroComprobante = await GenerarSiguienteNumeroComprobanteAsync(cancellationToken);
-                var montosRecibo = new ReciboFacturaMontos(tasaActual.Monto, ar.MontoTotalBase, 0);
+                var montosRecibo = new ReciboFacturaMontos(tasaReferencia, ar.MontoTotalBase, 0);
                 var nuevoRecibo = new ReciboFactura(ar.CuentaServicioId, ar.PacienteId, null, montosRecibo, EstadoConstants.Borrador, numeroComprobante);
                 _context.RecibosFactura.Add(nuevoRecibo);
                 reciboId = nuevoRecibo.Id;
@@ -87,7 +104,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                     string.Equals(m.Nombre, payment.Method, StringComparison.OrdinalIgnoreCase));
 
                 decimal amountUSD = payment.Amount;
-                decimal tasaAplicada = payment.TasaAplicada > 0 ? payment.TasaAplicada : tasaActual.Monto;
+                decimal tasaAplicada = tasaFijaCuenta ?? (payment.TasaAplicada > 0 ? payment.TasaAplicada : tasaReferencia);
 
                 if (metodoPagoEntidad != null)
                 {
@@ -98,6 +115,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                     }
                     else if (metodoPagoEntidad.GrupoMoneda == 2) // Moneda Local / Bs
                     {
+                        tasaAplicada = tasaFijaCuenta ?? tasaAplicada;
                         if (tasaAplicada <= 0) 
                             throw new InvalidOperationException("La tasa de cambio debe ser mayor a cero para pagos en Bolívares.");
                         amountUSD = payment.AmountMoneda / tasaAplicada;
@@ -109,6 +127,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                     var lower = payment.Method?.ToLowerInvariant() ?? string.Empty;
                     if (lower.Contains("bs") || lower.Contains("móvil") || lower.Contains("movil") || lower.Contains("punto") || lower.Contains("transferencia"))
                     {
+                        tasaAplicada = tasaFijaCuenta ?? tasaAplicada;
                         if (tasaAplicada <= 0) 
                             throw new InvalidOperationException("La tasa de cambio debe ser mayor a cero para pagos en Bolívares.");
                         amountUSD = payment.AmountMoneda / tasaAplicada;

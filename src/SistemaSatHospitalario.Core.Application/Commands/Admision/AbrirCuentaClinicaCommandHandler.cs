@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using SistemaSatHospitalario.Core.Application.Common.Helpers;
 using SistemaSatHospitalario.Core.Application.Common.Interfaces;
 using SistemaSatHospitalario.Core.Application.Common.Services;
 using SistemaSatHospitalario.Core.Domain.Entities.Admision;
@@ -191,7 +192,8 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                     .FirstOrDefaultAsync(a => a.CuentaServicioId == nuevaCuenta.Id, cancellationToken);
                 if (arExistente == null)
                 {
-                    var nuevaAr = new CuentaPorCobrar(nuevaCuenta.Id, nuevaCuenta.PacienteId, totalInicial, 0m);
+                    var convenioTasaFijaId = await ConvenioTasaFijaHelper.ResolverIdVigenteAsync(_context, nuevaCuenta.ConvenioId, cancellationToken);
+                    var nuevaAr = new CuentaPorCobrar(nuevaCuenta.Id, nuevaCuenta.PacienteId, totalInicial, 0m, convenioTasaFijaId);
                     _context.CuentasPorCobrar.Add(nuevaAr);
                 }
             }

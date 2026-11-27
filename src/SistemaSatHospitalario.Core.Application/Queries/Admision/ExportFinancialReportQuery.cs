@@ -22,6 +22,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
         public bool? SoloGarantia { get; set; }
         public string? Estado { get; set; }
         public string? SearchTerm { get; set; }
+        public bool? SoloTasaFija { get; set; }
     }
 
     public class ExportFinancialReportQueryHandler : IRequestHandler<ExportFinancialReportQuery, byte[]>
@@ -73,6 +74,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                             FechaVencimiento = ar.FechaVencimiento,
                             InformacionAdicional = ar.InformacionAdicional,
                             ConvenioId = cta.ConvenioId,
+                            ConvenioTasaFijaId = ar.ConvenioTasaFijaId,
                             ConvenioNombre = conv != null ? conv.Nombre : EstadoConstants.Particular,
                             PacienteNombre = pac.NombreCorto,
                             PacienteCedula = pac.CedulaPasaporte,
@@ -137,6 +139,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                         FechaVencimiento = ordenados.Select(x => x.FechaVencimiento).FirstOrDefault(v => v.HasValue),
                         InformacionAdicional = ordenados.Select(x => x.InformacionAdicional).FirstOrDefault(v => !string.IsNullOrWhiteSpace(v)),
                         ConvenioId = primary.ConvenioId,
+                        ConvenioTasaFijaId = ordenados.Select(x => x.ConvenioTasaFijaId).FirstOrDefault(v => v.HasValue),
                         ConvenioNombre = primary.ConvenioNombre,
                         PacienteNombre = primary.PacienteNombre,
                         PacienteCedula = primary.PacienteCedula,
@@ -169,6 +172,30 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     .ToList();
             }
 
+            var tasaFijaIds = deduplicated
+                .Where(x => x.ConvenioTasaFijaId.HasValue)
+                .Select(x => x.ConvenioTasaFijaId!.Value)
+                .Distinct()
+                .ToList();
+
+            var tasasFijasMap = _context.ConveniosTasasFijas != null && tasaFijaIds.Count > 0
+                ? await _context.ConveniosTasasFijas
+                    .AsNoTracking()
+                    .Where(t => tasaFijaIds.Contains(t.Id))
+                    .ToDictionaryAsync(t => t.Id, t => t.TasaFijaBs, cancellationToken)
+                : new Dictionary<Guid, decimal>();
+
+            if (request.SoloTasaFija.HasValue)
+            {
+                deduplicated = deduplicated
+                    .Where(x =>
+                    {
+                        bool tieneTasaFija = x.ConvenioTasaFijaId.HasValue && tasasFijasMap.TryGetValue(x.ConvenioTasaFijaId.Value, out var tf) && tf > 0;
+                        return request.SoloTasaFija.Value == tieneTasaFija;
+                    })
+                    .ToList();
+            }
+
             var accountIds = deduplicated.Select(x => x.CuentaId).Distinct().ToList();
 
             var payments = accountIds.Count > 0 && _context.DetallesPago != null
@@ -182,6 +209,8 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                         Metodo = dp.MetodoPagoNav != null ? dp.MetodoPagoNav.Nombre : "Pago",
                         Referencia = dp.ReferenciaBancaria,
                         MontoBase = dp.EquivalenteAbonadoBase,
+                        MontoAbonadoMoneda = dp.MontoAbonadoMoneda,
+                        GrupoMoneda = dp.MetodoPagoNav != null ? dp.MetodoPagoNav.GrupoMoneda : 1,
                         FechaPago = dp.FechaPago,
                         ReciboFechaEmision = dp.ReciboFactura.FechaEmision
                     })
@@ -196,6 +225,10 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
 
             foreach (var x in deduplicated)
             {
+                decimal? tasaFija = x.ConvenioTasaFijaId.HasValue && tasasFijasMap.TryGetValue(x.ConvenioTasaFijaId.Value, out var tfVal) && tfVal > 0
+                    ? tfVal
+                    : null;
+
                 var accountPayments = paymentsByAccount.GetValueOrDefault(x.CuentaId, new List<PagoFinancialRow>());
                 var pagosDto = accountPayments
                     .Select(p => new FinancialReportPaymentDto
@@ -203,6 +236,9 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                         Metodo = p.Metodo,
                         Referencia = p.Referencia ?? string.Empty,
                         MontoBase = p.MontoBase,
+                        MontoBs = tasaFija.HasValue
+                            ? (p.GrupoMoneda == 2 && p.MontoAbonadoMoneda > 0 ? p.MontoAbonadoMoneda : Math.Round(p.MontoBase * tasaFija.Value, 2))
+                            : null,
                         FechaPago = p.FechaPago != default ? p.FechaPago : p.ReciboFechaEmision
                     })
                     .OrderBy(p => p.FechaPago)
@@ -235,6 +271,10 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     MontoTotal = x.MontoTotalBase,
                     MontoAbonado = montoPagado,
                     SaldoPendiente = saldo,
+                    TasaFijaBs = tasaFija,
+                    MontoTotalBs = tasaFija.HasValue ? Math.Round(x.MontoTotalBase * tasaFija.Value, 2) : null,
+                    MontoAbonadoBs = tasaFija.HasValue ? Math.Round(montoPagado * tasaFija.Value, 2) : null,
+                    SaldoPendienteBs = tasaFija.HasValue ? Math.Round(saldo * tasaFija.Value, 2) : null,
                     Estado = estadoEfectivo,
                     DiasLiquidar = x.DiasLiquidar,
                     FechaCompromiso = x.FechaCompromiso,
@@ -250,7 +290,9 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 });
             }
 
-            return _excelService.GenerateFinancialReport(reportData, request.IsAuditMode);
+            return request.SoloTasaFija == true
+                ? _excelService.GenerateFixedRateFinancialReport(reportData, request.IsAuditMode)
+                : _excelService.GenerateFinancialReport(reportData, request.IsAuditMode);
         }
 
         private static string DeterminarEstadoEfectivo(decimal saldoPendiente, decimal montoPagadoEfectivo)
@@ -309,6 +351,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
             public DateTime? FechaVencimiento { get; init; }
             public string? InformacionAdicional { get; init; }
             public int? ConvenioId { get; init; }
+            public Guid? ConvenioTasaFijaId { get; init; }
             public string ConvenioNombre { get; init; } = string.Empty;
             public string PacienteNombre { get; init; } = string.Empty;
             public string PacienteCedula { get; init; } = string.Empty;
@@ -326,6 +369,8 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
             public string Metodo { get; init; } = string.Empty;
             public string? Referencia { get; init; }
             public decimal MontoBase { get; init; }
+            public decimal MontoAbonadoMoneda { get; init; }
+            public int GrupoMoneda { get; init; }
             public DateTime FechaPago { get; init; }
             public DateTime ReciboFechaEmision { get; init; }
         }

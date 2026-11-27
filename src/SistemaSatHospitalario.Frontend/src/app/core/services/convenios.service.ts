@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { SeguroConvenio } from '../models/convenio.model';
+import { SeguroConvenio, ConvenioTasaFijaConfig, ConvenioTasaFijaBatchItem } from '../models/convenio.model';
 
 @Injectable({ providedIn: 'root' })
 export class ConveniosService {
@@ -31,5 +31,17 @@ export class ConveniosService {
 
   updatePrecio(command: any): Observable<any> {
     return this.http.post(`${this.apiUrl}/precios`, command);
+  }
+
+  getTasasFijas(): Observable<ConvenioTasaFijaConfig[]> {
+    return this.http.get<ConvenioTasaFijaConfig[]>(`${this.apiUrl}/tasa-fija`);
+  }
+
+  saveTasasFijasBatch(items: ConvenioTasaFijaBatchItem[]): Observable<{ count: number; message: string }> {
+    return this.http.post<{ count: number; message: string }>(`${this.apiUrl}/tasa-fija/batch`, { items });
+  }
+
+  removeTasaFija(convenioId: number): Observable<boolean> {
+    return this.http.delete<boolean>(`${this.apiUrl}/tasa-fija/${convenioId}`);
   }
 }

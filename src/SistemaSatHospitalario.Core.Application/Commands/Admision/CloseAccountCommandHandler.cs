@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using SistemaSatHospitalario.Core.Application.Commands.Admision;
+using SistemaSatHospitalario.Core.Application.Common.Helpers;
 using SistemaSatHospitalario.Core.Application.Common.Interfaces;
 using SistemaSatHospitalario.Core.Application.DTOs.Admision;
 using SistemaSatHospitalario.Core.Domain.Constants;
@@ -170,6 +171,14 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             if (arExistente != null)
             {
                 arExistente.SincronizarMontos(totalCuenta, totalPagadoAcumulado);
+                if (!arExistente.ConvenioTasaFijaId.HasValue)
+                {
+                    var tasaFijaId = await ConvenioTasaFijaHelper.ResolverIdVigenteAsync(_context, cuenta.ConvenioId, cancellationToken);
+                    if (tasaFijaId.HasValue)
+                    {
+                        arExistente.AsignarConvenioTasaFija(tasaFijaId);
+                    }
+                }
                 arExistente.ActualizarMetadataDocumentos(
                     request.QuienAutorizo,
                     request.DoctorProcedimiento,
@@ -186,7 +195,8 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             }
             else if (totalPagadoAcumulado < (totalCuenta - 0.005m))
             {
-                ar = new CuentaPorCobrar(cuenta.Id, cuenta.PacienteId, totalCuenta, totalPagadoAcumulado);
+                var tasaFijaId = await ConvenioTasaFijaHelper.ResolverIdVigenteAsync(_context, cuenta.ConvenioId, cancellationToken);
+                ar = new CuentaPorCobrar(cuenta.Id, cuenta.PacienteId, totalCuenta, totalPagadoAcumulado, tasaFijaId);
                 ar.ActualizarMetadataDocumentos(
                     request.QuienAutorizo,
                     request.DoctorProcedimiento,

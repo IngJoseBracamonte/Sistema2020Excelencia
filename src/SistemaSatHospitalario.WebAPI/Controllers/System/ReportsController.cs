@@ -30,7 +30,8 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.System
             [FromQuery] bool? soloCompromiso = null,
             [FromQuery] bool? soloGarantia = null,
             [FromQuery] string? estado = null,
-            [FromQuery] string? searchTerm = null)
+            [FromQuery] string? searchTerm = null,
+            [FromQuery] bool? soloTasaFija = null)
         {
             // Solo Administradores pueden ver el modo auditoría
             bool canSeeAudit = User.IsInRole(AuthorizationConstants.Admin) || User.IsInRole(AuthorizationConstants.Administrador);
@@ -45,11 +46,13 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.System
                 SoloCompromiso = soloCompromiso,
                 SoloGarantia = soloGarantia,
                 Estado = estado,
-                SearchTerm = searchTerm
+                SearchTerm = searchTerm,
+                SoloTasaFija = soloTasaFija
             };
 
             var fileBytes = await _mediator.Send(query);
-            string fileName = $"Reporte_Financiero_{DateTime.Now:yyyyMMdd_HHmm}.xlsx";
+            string prefijo = soloTasaFija == true ? "Reporte_CxC_TasaFija" : "Reporte_Financiero";
+            string fileName = $"{prefijo}_{DateTime.Now:yyyyMMdd_HHmm}.xlsx";
 
             return File(fileBytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
         }

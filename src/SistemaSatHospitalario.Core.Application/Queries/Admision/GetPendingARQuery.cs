@@ -14,5 +14,6 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
         public bool? SoloCompromiso { get; set; }
         public string? TipoCartera { get; set; } // TODOS, PARTICULAR, SEGURO
         public bool? SoloGarantia { get; set; }
+        public bool? SoloTasaFija { get; set; }
     }
 }

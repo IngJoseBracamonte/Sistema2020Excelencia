@@ -34,6 +34,13 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
             var deduplicatedList = DeduplicarCuentas(rawList);
             var cuentaIds = deduplicatedList.Select(r => r.CuentaId).Distinct().ToList();
 
+            var tasaFijaIds = deduplicatedList
+                .Where(r => r.ConvenioTasaFijaId.HasValue)
+                .Select(r => r.ConvenioTasaFijaId!.Value)
+                .Distinct()
+                .ToList();
+            var tasasFijasMap = await ObtenerTasasFijasMapAsync(tasaFijaIds, cancellationToken);
+
             var conceptos = await ObtenerConceptosAsync(cuentaIds, cancellationToken);
             var recibos = await ObtenerRecibosAsync(cuentaIds, cancellationToken);
             var reciboIds = recibos.Select(r => r.Id).Distinct().ToList();
@@ -41,7 +48,20 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
             var arIds = deduplicatedList.Select(r => r.ArId).Distinct().ToList();
             var garantiasPorAr = await ObtenerGarantiasPorArAsync(arIds, cancellationToken);
 
-            return MapearResultados(request, deduplicatedList, conceptos, recibos, pagos, garantiasPorAr);
+            return MapearResultados(request, deduplicatedList, conceptos, recibos, pagos, garantiasPorAr, tasasFijasMap);
+        }
+
+        private async Task<Dictionary<Guid, decimal>> ObtenerTasasFijasMapAsync(List<Guid> tasaFijaIds, CancellationToken cancellationToken)
+        {
+            if (_context.ConveniosTasasFijas == null || tasaFijaIds.Count == 0)
+            {
+                return new Dictionary<Guid, decimal>();
+            }
+
+            return await _context.ConveniosTasasFijas
+                .AsNoTracking()
+                .Where(t => tasaFijaIds.Contains(t.Id))
+                .ToDictionaryAsync(t => t.Id, t => t.TasaFijaBs, cancellationToken);
         }
 
         private async Task SincronizarCuentasHuerfanasAsync(CancellationToken cancellationToken)
@@ -121,6 +141,21 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 }
             }
 
+            Dictionary<int, Guid> tasaFijaPorConvenio = new();
+            if (_context.ConveniosTasasFijas != null)
+            {
+                var vigencias = await _context.ConveniosTasasFijas
+                    .AsNoTracking()
+                    .Where(t => t.Vigente)
+                    .OrderByDescending(t => t.FechaInicioVigencia)
+                    .Select(t => new { t.Id, t.ConvenioId })
+                    .ToListAsync(cancellationToken);
+
+                tasaFijaPorConvenio = vigencias
+                    .GroupBy(v => v.ConvenioId)
+                    .ToDictionary(g => g.Key, g => g.First().Id);
+            }
+
             bool huboInserciones = false;
             foreach (var cta in cuentasSinAr)
             {
@@ -130,7 +165,10 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 }
 
                 var pagadoPrevio = pagadoPorCuenta.GetValueOrDefault(cta.Id, 0m);
-                var nuevaAr = new CuentaPorCobrar(cta.Id, cta.PacienteId, totalServicios, pagadoPrevio);
+                Guid? convenioTasaFijaId = cta.ConvenioId.HasValue && tasaFijaPorConvenio.TryGetValue(cta.ConvenioId.Value, out var tfId)
+                    ? tfId
+                    : null;
+                var nuevaAr = new CuentaPorCobrar(cta.Id, cta.PacienteId, totalServicios, pagadoPrevio, convenioTasaFijaId);
 
                 _context.CuentasPorCobrar.Add(nuevaAr);
                 huboInserciones = true;
@@ -180,6 +218,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                                 FechaNacimiento = pac.FechaNacimiento,
                                 TelefonoContact = pac.TelefonoContact,
                                 ConvenioId = cta.ConvenioId,
+                                ConvenioTasaFijaId = ar.ConvenioTasaFijaId,
                                 ResponsableNombre = resp != null ? resp.NombresApellidos : null,
                                 ResponsableCedula = resp != null ? resp.CedulaPasaporte : null,
                                 ResponsableParentesco = resp != null ? resp.Parentesco : null,
@@ -268,6 +307,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                         FechaNacimiento = primary.FechaNacimiento,
                         TelefonoContact = primary.TelefonoContact,
                         ConvenioId = primary.ConvenioId,
+                        ConvenioTasaFijaId = ordenados.Select(x => x.ConvenioTasaFijaId).FirstOrDefault(v => v.HasValue),
                         ResponsableNombre = primary.ResponsableNombre,
                         ResponsableCedula = primary.ResponsableCedula,
                         ResponsableParentesco = primary.ResponsableParentesco,
@@ -366,12 +406,23 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
             List<ConceptoResumen> conceptos,
             List<ReciboResumen> recibos,
             List<PagoResumen> pagos,
-            Dictionary<Guid, List<GarantiaItemDto>> garantiasPorAr)
+            Dictionary<Guid, List<GarantiaItemDto>> garantiasPorAr,
+            Dictionary<Guid, decimal> tasasFijasMap)
         {
             var result = new List<PendingARDto>();
 
             foreach (var ar in deduplicatedList)
             {
+                decimal? tasaFija = ar.ConvenioTasaFijaId.HasValue && tasasFijasMap.TryGetValue(ar.ConvenioTasaFijaId.Value, out var tf) && tf > 0
+                    ? tf
+                    : null;
+                bool esTasaFija = tasaFija.HasValue;
+
+                if (request.SoloTasaFija.HasValue && request.SoloTasaFija.Value != esTasaFija)
+                {
+                    continue;
+                }
+
                 string fallbackAreaCuenta = !string.IsNullOrWhiteSpace(ar.AreaClinicaNombre)
                     ? ar.AreaClinicaNombre!
                     : (!string.IsNullOrWhiteSpace(ar.SubAreaClinica) ? ar.SubAreaClinica! : ar.TipoIngreso);
@@ -434,8 +485,13 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     SubAreaClinica = ar.SubAreaClinica,
                     SeguroNombre = ar.SeguroNombre,
                     ConvenioId = ar.ConvenioId,
+                    EsTasaFija = esTasaFija,
+                    TasaFijaBs = tasaFija,
                     MontoTotal = montoTotalEfectivo,
                     SaldoPendiente = saldoPendiente,
+                    MontoTotalBs = esTasaFija ? Math.Round(montoTotalEfectivo * tasaFija!.Value, 2) : null,
+                    MontoAbonadoBs = esTasaFija ? Math.Round(montoPagadoEfectivo * tasaFija!.Value, 2) : null,
+                    SaldoPendienteBs = esTasaFija ? Math.Round(saldoPendiente * tasaFija!.Value, 2) : null,
                     FechaEmision = ar.FechaEmision,
                     Estado = estadoEfectivo,
                     IsAudited = ar.IsAudited,
@@ -534,6 +590,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
         public DateTime? FechaNacimiento { get; init; }
         public string? TelefonoContact { get; init; }
         public int? ConvenioId { get; init; }
+        public Guid? ConvenioTasaFijaId { get; init; }
         public string? ResponsableNombre { get; init; }
         public string? ResponsableCedula { get; init; }
         public string? ResponsableParentesco { get; init; }

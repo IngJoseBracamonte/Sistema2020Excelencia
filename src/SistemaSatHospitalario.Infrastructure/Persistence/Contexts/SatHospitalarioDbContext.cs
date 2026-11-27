@@ -46,6 +46,7 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Contexts
         public DbSet<ServicioSugerencia> ServiciosSugerencias { get; set; }
         public DbSet<PrecioServicioConvenio> PreciosServicioConvenio { get; set; }
         public DbSet<CuentaPorCobrar> CuentasPorCobrar { get; set; }
+        public DbSet<ConvenioTasaFija> ConveniosTasasFijas { get; set; }
         public DbSet<ReservaTemporal> ReservasTemporales { get; set; }
         public DbSet<BloqueoHorario> BloqueosHorarios { get; set; }
         public DbSet<ErrorTicket> ErrorTickets { get; set; }
@@ -1078,12 +1079,46 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Contexts
 
                 entity.Property(c => c.UsuarioAuditoriaId).HasColumnType("char(36)");
 
+                entity.Property(c => c.ConvenioTasaFijaId).HasColumnType("char(36)").IsRequired(false);
+                entity.HasOne(c => c.ConvenioTasaFija)
+                    .WithMany()
+                    .HasForeignKey(c => c.ConvenioTasaFijaId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
                 entity.HasIndex(c => c.CuentaServicioId);
                 entity.HasIndex(c => c.PacienteId);
                 entity.HasIndex(c => c.UsuarioAuditoriaId);
+                entity.HasIndex(c => c.ConvenioTasaFijaId);
                 entity.HasIndex(c => c.Estado);
                 entity.HasIndex(c => c.FechaCreacion);
                 entity.HasIndex(c => c.FechaVencimiento);
+            });
+
+            builder.Entity<ConvenioTasaFija>(entity =>
+            {
+                entity.ToTable("ConveniosTasasFijas");
+                entity.HasKey(x => x.Id);
+
+                entity.Property(x => x.Id).HasColumnType("char(36)");
+                entity.Property(x => x.TasaFijaBs).HasPrecision(18, 4).IsRequired();
+                entity.Property(x => x.Vigente).IsRequired();
+                entity.Property(x => x.FechaInicioVigencia).IsRequired();
+                entity.Property(x => x.FechaFinVigencia)
+                    .IsRequired(false)
+                    .HasConversion<SistemaSatHospitalario.Infrastructure.Persistence.Conventions.NullableLocalDateTimeZeroConverter>();
+                entity.Property(x => x.UsuarioConfiguroId).HasColumnType("char(36)").IsRequired(false);
+
+                entity.HasOne(x => x.Convenio)
+                    .WithMany()
+                    .HasForeignKey(x => x.ConvenioId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasOne<UsuarioHospital>()
+                    .WithMany()
+                    .HasForeignKey(x => x.UsuarioConfiguroId)
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                entity.HasIndex(x => new { x.ConvenioId, x.Vigente });
             });
             
             builder.Entity<GarantiaItem>(entity =>
