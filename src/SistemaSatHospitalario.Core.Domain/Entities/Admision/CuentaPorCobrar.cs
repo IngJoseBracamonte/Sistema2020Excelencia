@@ -44,11 +44,13 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
         public int? Cuotas { get; private set; }
         public DateTime? FechaCompromiso { get; private set; }
         public DateTime? FechaVencimiento { get; private set; }
+        public Guid? ConvenioTasaFijaId { get; private set; }
 
         // Colección de ítems de garantía prendaria (1:N)
         public virtual ICollection<GarantiaItem> GarantiasItems { get; private set; } = new List<GarantiaItem>();
 
         public virtual CuentaServicios Cuenta { get; private set; } = null!;
+        public virtual ConvenioTasaFija? ConvenioTasaFija { get; private set; }
 
         // --- Patrón State (GoF) ---
         private ICuentaPorCobrarState? _currentState;
@@ -56,7 +58,7 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
 
         protected CuentaPorCobrar() { }
 
-        public CuentaPorCobrar(Guid cuentaId, Guid pacienteId, decimal total, decimal pagado)
+        public CuentaPorCobrar(Guid cuentaId, Guid pacienteId, decimal total, decimal pagado, Guid? convenioTasaFijaId = null)
         {
             Id = Guid.NewGuid();
             CuentaServicioId = cuentaId;
@@ -70,6 +72,7 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
             {
                 MontoPagadoBase = pagado;
             }
+            ConvenioTasaFijaId = convenioTasaFijaId;
             FechaCreacion = DateTime.UtcNow;
             _currentState = CuentaPorCobrarStateFactory.GetState(null, MontoTotalBase, MontoPagadoBase);
             Estado = _currentState.NombreEstado;
@@ -125,6 +128,8 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
         public void MarcarCompromisoGenerado() => CompromisoGenerado = true;
 
         public void MarcarGarantiaGenerada() => GarantiaGenerada = true;
+
+        public void AsignarConvenioTasaFija(Guid? convenioTasaFijaId) => ConvenioTasaFijaId = convenioTasaFijaId;
 
         public void ActualizarMetadataDocumentos(
             string? quienAutorizo,

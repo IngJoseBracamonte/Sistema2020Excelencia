@@ -165,6 +165,7 @@
             <div *ngIf="dropdownsOpen().reportes" class="pl-8 space-y-1 animate-fade-in">
                 <a *ngIf="permissionService.can('Permissions.Citas.ViewControl')" routerLink="/control-citas" routerLinkActive="active-sublink" class="nav-subitem">Control de Citas</a>
                 <a *ngIf="permissionService.can('Permissions.Reportes.ViewCxC')" routerLink="/cxc" routerLinkActive="active-sublink" class="nav-subitem">Cuentas por Cobrar</a>
+                <a *ngIf="permissionService.can('Permissions.Reportes.ViewCxC')" routerLink="/cxc-tasa-fija" routerLinkActive="active-sublink" class="nav-subitem text-amber-400 font-bold">CxC Tasa Fija (Bs.)</a>
                 <a *ngIf="permissionService.can('Permissions.Reportes.ViewExpediente')" routerLink="/expediente-facturacion" routerLinkActive="active-sublink" class="nav-subitem">Expediente de Facturación</a>
                 <a *ngIf="permissionService.can('Permissions.Reportes.ViewAudit')" routerLink="/admin/audit/cuentas" routerLinkActive="active-sublink" class="nav-subitem">Cuentas por Auditar</a>
                 <a *ngIf="isAdmin() || isSupervisor()" routerLink="/admin/audit/modificar-cuenta" routerLinkActive="active-sublink" class="nav-subitem text-amber-500 font-black italic">Modificación de Ingresos</a>
@@ -214,6 +215,7 @@
                 <a routerLink="/settings" [queryParams]="{tab: 'general'}" routerLinkActive="active-sublink" class="nav-subitem">General & Finanzas</a>
                 <a routerLink="/admision/hospitalizacion" routerLinkActive="active-sublink" class="nav-subitem">Habitaciones</a>
                 <a routerLink="/settings" [queryParams]="{tab: 'convenios'}" routerLinkActive="active-sublink" class="nav-subitem">Convenios</a>
+                <a routerLink="/settings" [queryParams]="{tab: 'cuentasPorCobrar'}" routerLinkActive="active-sublink" class="nav-subitem text-amber-400 font-bold">Cuentas por Cobrar</a>
                 <a *ngIf="isAdmin()" routerLink="/settings" [queryParams]="{tab: 'usuarios'}" routerLinkActive="active-sublink" class="nav-subitem">Usuarios y Roles</a>
                 <a *ngIf="isAdmin()" routerLink="/settings" [queryParams]="{tab: 'anulaciones'}" routerLinkActive="active-sublink" class="nav-subitem text-emerald-400 font-bold">Anulaciones</a>
                 <a *ngIf="isAdmin()" routerLink="/admin/reset-requests" routerLinkActive="active-sublink" class="nav-subitem">Solicitudes de Reset</a>

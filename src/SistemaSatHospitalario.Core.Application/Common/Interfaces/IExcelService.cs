@@ -18,6 +18,11 @@ namespace SistemaSatHospitalario.Core.Application.Common.Interfaces
         byte[] GenerateFinancialReport(IEnumerable<FinancialReportItemDto> data, bool isAuditMode);
 
         /// <summary>
+        /// Genera un archivo Excel maestro-detalle para Cuentas por Cobrar bajo régimen de Tasa Fija (Bs. + USD).
+        /// </summary>
+        byte[] GenerateFixedRateFinancialReport(IEnumerable<FinancialReportItemDto> data, bool isAuditMode);
+
+        /// <summary>
         /// Genera un reporte detallado de arqueo y transacciones agrupado por cajero.
         /// </summary>
         byte[] GenerateDetailedCashierReport(IEnumerable<CajeroReportDto> data, decimal grandTotalEsperado, decimal grandTotalRecaudado);
@@ -44,6 +49,10 @@ namespace SistemaSatHospitalario.Core.Application.Common.Interfaces
         public DateTime FechaCreacion { get; set; }
         public string UsuarioAuditoria { get; set; } = "N/A";
         public DateTime? FechaAuditoria { get; set; }
+        public decimal? TasaFijaBs { get; set; }
+        public decimal? MontoTotalBs { get; set; }
+        public decimal? MontoAbonadoBs { get; set; }
+        public decimal? SaldoPendienteBs { get; set; }
         public List<FinancialReportPaymentDto> Pagos { get; set; } = new();
     }
 
@@ -52,6 +61,7 @@ namespace SistemaSatHospitalario.Core.Application.Common.Interfaces
         public string Metodo { get; set; } = string.Empty;
         public string Referencia { get; set; } = string.Empty;
         public decimal MontoBase { get; set; }
+        public decimal? MontoBs { get; set; }
         public DateTime FechaPago { get; set; }
     }
 

@@ -5,6 +5,7 @@ using SistemaSatHospitalario.Core.Domain.Entities.Admision;
 using SistemaSatHospitalario.Core.Application.Common.Services;
 using SistemaSatHospitalario.Core.Domain.Interfaces;
 using SistemaSatHospitalario.Core.Domain.Interfaces.Legacy;
+using SistemaSatHospitalario.Core.Application.Common.Helpers;
 using SistemaSatHospitalario.Core.Application.Common.Interfaces;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -405,7 +406,8 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 }
                 else if (totalActual > 0.005m)
                 {
-                    var nuevaAr = new CuentaPorCobrar(cuenta.Id, cuenta.PacienteId, totalActual, 0m);
+                    var convenioTasaFijaId = await ConvenioTasaFijaHelper.ResolverIdVigenteAsync(_context, cuenta.ConvenioId, cancellationToken);
+                    var nuevaAr = new CuentaPorCobrar(cuenta.Id, cuenta.PacienteId, totalActual, 0m, convenioTasaFijaId);
                     _context.CuentasPorCobrar.Add(nuevaAr);
                 }
             }

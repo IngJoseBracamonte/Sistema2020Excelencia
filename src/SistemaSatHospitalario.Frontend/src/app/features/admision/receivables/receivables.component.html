@@ -10,23 +10,47 @@
                     <lucide-icon [name]="icons.DollarSign" class="w-6 h-6 sm:w-7 sm:h-7"></lucide-icon>
                 </div>
                 <div>
-                    <h1 class="text-xl sm:text-2xl font-black text-white/90 tracking-tight uppercase leading-none">Cuentas por
-                        Cobrar</h1>
-                    <p class="text-[8px] font-black text-slate-500 uppercase tracking-[0.2em] mt-1.5 sm:mt-2 italic">Gestión de
-                        Cobros y Liquidaciones</p>
+                    <h1 class="text-xl sm:text-2xl font-black text-white/90 tracking-tight uppercase leading-none">
+                        @if (modoTasaFija()) {
+                            Cuentas por Cobrar — Convenios Tasa Fija
+                        } @else {
+                            Cuentas por Cobrar
+                        }
+                    </h1>
+                    <p class="text-[8px] font-black text-slate-500 uppercase tracking-[0.2em] mt-1.5 sm:mt-2 italic">
+                        @if (modoTasaFija()) {
+                            Montos en Bolívares (Bs.) y USD según Tasa Fija Inmutable por Convenio
+                        } @else {
+                            Gestión de Cobros y Liquidaciones
+                        }
+                    </p>
                 </div>
             </div>
-            <div class="flex flex-wrap items-center gap-3">
+            <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+                <div class="inline-flex items-center p-1 rounded-xl bg-black/30 border border-white/10">
+                    <a [routerLink]="['/cxc']"
+                        [ngClass]="!modoTasaFija() ? 'bg-rose-500 text-white shadow-sm' : 'text-slate-400 hover:text-white'"
+                        class="px-3 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-widest transition-all">
+                        1. Estándar ($)
+                    </a>
+                    <a [routerLink]="['/cxc-tasa-fija']"
+                        [ngClass]="modoTasaFija() ? 'bg-amber-500 text-slate-950 shadow-sm' : 'text-slate-400 hover:text-white'"
+                        class="px-3 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-widest transition-all">
+                        2. Tasa Fija (Bs.)
+                    </a>
+                </div>
                 <button type="button" (click)="exportarReporteCxC()" [disabled]="isExportingReport()"
                     class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/20 text-[9px] font-black uppercase tracking-widest transition-all disabled:opacity-50 cursor-pointer">
                     <lucide-icon [name]="isExportingReport() ? icons.RefreshCcw : icons.FileSpreadsheet" [class.animate-spin]="isExportingReport()" class="w-4 h-4"></lucide-icon>
-                    <span>Reporte CxC (Excel)</span>
+                    <span>{{ modoTasaFija() ? 'Reporte CxC Tasa Fija (Excel)' : 'Reporte CxC (Excel)' }}</span>
                 </button>
-                <button type="button" (click)="exportarReporteGarantias()" [disabled]="isExportingReport()"
-                    class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-400 border border-indigo-500/20 text-[9px] font-black uppercase tracking-widest transition-all disabled:opacity-50 cursor-pointer">
-                    <lucide-icon [name]="icons.ShieldCheck" class="w-4 h-4"></lucide-icon>
-                    <span>Reporte Garantías (Excel)</span>
-                </button>
+                @if (!modoTasaFija()) {
+                    <button type="button" (click)="exportarReporteGarantias()" [disabled]="isExportingReport()"
+                        class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-400 border border-indigo-500/20 text-[9px] font-black uppercase tracking-widest transition-all disabled:opacity-50 cursor-pointer">
+                        <lucide-icon [name]="icons.ShieldCheck" class="w-4 h-4"></lucide-icon>
+                        <span>Reporte Garantías (Excel)</span>
+                    </button>
+                }
             </div>
         </div>
     </div>
@@ -119,58 +143,97 @@
     </div>
 
     <!-- Segmentación de Cartera (Particulares vs Seguros) y Resumen Rápido -->
-    <div class="grid grid-cols-1 xl:grid-cols-12 gap-3 px-1 animate-fade-in">
-        <div class="xl:col-span-5 flex flex-wrap items-center gap-2 bg-white/[0.02] border border-white/5 p-1.5 rounded-2xl">
-            <button type="button" (click)="setCartera('TODOS')"
-                [ngClass]="filterCartera() === 'TODOS' ? 'bg-rose-500 text-white shadow-lg shadow-rose-500/20' : 'text-slate-400 hover:text-white hover:bg-white/5'"
-                class="flex-1 px-3 py-2 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all">
-                Todas ({{ resumenCartera().totalCount }})
-            </button>
-            <button type="button" (click)="setCartera('PARTICULAR')"
-                [ngClass]="filterCartera() === 'PARTICULAR' ? 'bg-amber-500 text-white shadow-lg shadow-amber-500/20' : 'text-slate-400 hover:text-white hover:bg-white/5'"
-                class="flex-1 px-3 py-2 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all">
-                Particulares
-            </button>
-            <button type="button" (click)="setCartera('SEGURO')"
-                [ngClass]="filterCartera() === 'SEGURO' ? 'bg-indigo-500 text-white shadow-lg shadow-indigo-500/20' : 'text-slate-400 hover:text-white hover:bg-white/5'"
-                class="flex-1 px-3 py-2 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all">
-                Seguros / Convenios
-            </button>
-            @if (filterCartera() !== 'PARTICULAR' && segurosDisponibles().length > 0) {
-                <select aria-label="Filtrar por aseguradora"
-                    [ngModel]="filterSeguro()" (ngModelChange)="filterSeguro.set($event)"
-                    class="px-3 py-2 rounded-xl bg-black/40 border border-white/10 text-[9px] font-black uppercase tracking-wider text-indigo-300 outline-none cursor-pointer">
-                    <option value="Todos">Todas las Aseguradoras</option>
-                    @for (seg of segurosDisponibles(); track seg) {
-                        <option [value]="seg">{{ seg }}</option>
-                    }
-                </select>
-            }
-        </div>
+    @if (!modoTasaFija()) {
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-3 px-1 animate-fade-in">
+            <div class="xl:col-span-5 flex flex-wrap items-center gap-2 bg-white/[0.02] border border-white/5 p-1.5 rounded-2xl">
+                <button type="button" (click)="setCartera('TODOS')"
+                    [ngClass]="filterCartera() === 'TODOS' ? 'bg-rose-500 text-white shadow-lg shadow-rose-500/20' : 'text-slate-400 hover:text-white hover:bg-white/5'"
+                    class="flex-1 px-3 py-2 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all">
+                    Todas ({{ resumenCartera().totalCount }})
+                </button>
+                <button type="button" (click)="setCartera('PARTICULAR')"
+                    [ngClass]="filterCartera() === 'PARTICULAR' ? 'bg-amber-500 text-white shadow-lg shadow-amber-500/20' : 'text-slate-400 hover:text-white hover:bg-white/5'"
+                    class="flex-1 px-3 py-2 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all">
+                    Particulares
+                </button>
+                <button type="button" (click)="setCartera('SEGURO')"
+                    [ngClass]="filterCartera() === 'SEGURO' ? 'bg-indigo-500 text-white shadow-lg shadow-indigo-500/20' : 'text-slate-400 hover:text-white hover:bg-white/5'"
+                    class="flex-1 px-3 py-2 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all">
+                    Seguros / Convenios
+                </button>
+                @if (filterCartera() !== 'PARTICULAR' && segurosDisponibles().length > 0) {
+                    <select aria-label="Filtrar por aseguradora"
+                        [ngModel]="filterSeguro()" (ngModelChange)="filterSeguro.set($event)"
+                        class="px-3 py-2 rounded-xl bg-black/40 border border-white/10 text-[9px] font-black uppercase tracking-wider text-indigo-300 outline-none cursor-pointer">
+                        <option value="Todos">Todas las Aseguradoras</option>
+                        @for (seg of segurosDisponibles(); track seg) {
+                            <option [value]="seg">{{ seg }}</option>
+                        }
+                    </select>
+                }
+            </div>
 
-        <div class="xl:col-span-7 grid grid-cols-2 sm:grid-cols-5 gap-2">
-            <div class="px-3 py-2 rounded-2xl bg-white/[0.02] border border-white/5 flex flex-col justify-center">
-                <span class="text-[7px] font-black text-slate-500 uppercase tracking-widest">Facturado</span>
-                <span class="text-xs font-black text-white/90 font-mono">$ {{ resumenCartera().totalFacturado | number:'1.2-2' }}</span>
-            </div>
-            <div class="px-3 py-2 rounded-2xl bg-white/[0.02] border border-white/5 flex flex-col justify-center">
-                <span class="text-[7px] font-black text-slate-500 uppercase tracking-widest">Abonado</span>
-                <span class="text-xs font-black text-emerald-400 font-mono">$ {{ resumenCartera().totalAbonado | number:'1.2-2' }}</span>
-            </div>
-            <div class="px-3 py-2 rounded-2xl bg-white/[0.02] border border-white/5 flex flex-col justify-center">
-                <span class="text-[7px] font-black text-slate-500 uppercase tracking-widest">Particulares ({{ resumenCartera().particularesCount }})</span>
-                <span class="text-xs font-black text-amber-400 font-mono">$ {{ resumenCartera().particularesSaldo | number:'1.2-2' }}</span>
-            </div>
-            <div class="px-3 py-2 rounded-2xl bg-white/[0.02] border border-white/5 flex flex-col justify-center">
-                <span class="text-[7px] font-black text-slate-500 uppercase tracking-widest">Seguros ({{ resumenCartera().segurosCount }})</span>
-                <span class="text-xs font-black text-indigo-400 font-mono">$ {{ resumenCartera().segurosSaldo | number:'1.2-2' }}</span>
-            </div>
-            <div class="px-3 py-2 rounded-2xl bg-white/[0.02] border border-white/5 flex flex-col justify-center col-span-2 sm:col-span-1">
-                <span class="text-[7px] font-black text-slate-500 uppercase tracking-widest">Con Garantía</span>
-                <span class="text-xs font-black text-emerald-300 font-mono">{{ resumenCartera().garantiasCount }} cuentas</span>
+            <div class="xl:col-span-7 grid grid-cols-2 sm:grid-cols-5 gap-2">
+                <div class="px-3 py-2 rounded-2xl bg-white/[0.02] border border-white/5 flex flex-col justify-center">
+                    <span class="text-[7px] font-black text-slate-500 uppercase tracking-widest">Facturado</span>
+                    <span class="text-xs font-black text-white/90 font-mono">$ {{ resumenCartera().totalFacturado | number:'1.2-2' }}</span>
+                </div>
+                <div class="px-3 py-2 rounded-2xl bg-white/[0.02] border border-white/5 flex flex-col justify-center">
+                    <span class="text-[7px] font-black text-slate-500 uppercase tracking-widest">Abonado</span>
+                    <span class="text-xs font-black text-emerald-400 font-mono">$ {{ resumenCartera().totalAbonado | number:'1.2-2' }}</span>
+                </div>
+                <div class="px-3 py-2 rounded-2xl bg-white/[0.02] border border-white/5 flex flex-col justify-center">
+                    <span class="text-[7px] font-black text-slate-500 uppercase tracking-widest">Particulares ({{ resumenCartera().particularesCount }})</span>
+                    <span class="text-xs font-black text-amber-400 font-mono">$ {{ resumenCartera().particularesSaldo | number:'1.2-2' }}</span>
+                </div>
+                <div class="px-3 py-2 rounded-2xl bg-white/[0.02] border border-white/5 flex flex-col justify-center">
+                    <span class="text-[7px] font-black text-slate-500 uppercase tracking-widest">Seguros ({{ resumenCartera().segurosCount }})</span>
+                    <span class="text-xs font-black text-indigo-400 font-mono">$ {{ resumenCartera().segurosSaldo | number:'1.2-2' }}</span>
+                </div>
+                <div class="px-3 py-2 rounded-2xl bg-white/[0.02] border border-white/5 flex flex-col justify-center col-span-2 sm:col-span-1">
+                    <span class="text-[7px] font-black text-slate-500 uppercase tracking-widest">Con Garantía</span>
+                    <span class="text-xs font-black text-emerald-300 font-mono">{{ resumenCartera().garantiasCount }} cuentas</span>
+                </div>
             </div>
         </div>
-    </div>
+    } @else {
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-3 px-1 animate-fade-in">
+            <div class="xl:col-span-4 flex flex-wrap items-center justify-between gap-2 bg-amber-500/5 border border-amber-500/20 p-2 rounded-2xl">
+                <div class="flex items-center gap-2 px-2">
+                    <span class="text-[9px] font-black text-amber-400 uppercase tracking-widest">
+                        Convenios Tasa Fija ({{ resumenTasaFija().totalCount }})
+                    </span>
+                </div>
+                @if (segurosDisponibles().length > 0) {
+                    <select aria-label="Filtrar por convenio de tasa fija"
+                        [ngModel]="filterSeguro()" (ngModelChange)="filterSeguro.set($event)"
+                        class="px-3 py-2 rounded-xl bg-black/40 border border-white/10 text-[9px] font-black uppercase tracking-wider text-amber-300 outline-none cursor-pointer">
+                        <option value="Todos">Todos los Convenios</option>
+                        @for (seg of segurosDisponibles(); track seg) {
+                            <option [value]="seg">{{ seg }}</option>
+                        }
+                    </select>
+                }
+            </div>
+            <div class="xl:col-span-8 grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div class="px-4 py-2.5 rounded-2xl bg-white/[0.02] border border-white/5 flex flex-col justify-center">
+                    <span class="text-[7px] font-black text-slate-500 uppercase tracking-widest">Facturado (Bs. / USD)</span>
+                    <span class="text-xs font-black text-white/95 font-mono">Bs. {{ resumenTasaFija().totalFacturadoBs | number:'1.2-2' }}</span>
+                    <span class="text-[9px] font-bold text-slate-400 font-mono">Ref. $ {{ resumenTasaFija().totalFacturadoUsd | number:'1.2-2' }}</span>
+                </div>
+                <div class="px-4 py-2.5 rounded-2xl bg-white/[0.02] border border-white/5 flex flex-col justify-center">
+                    <span class="text-[7px] font-black text-slate-500 uppercase tracking-widest">Abonado (Bs. / USD)</span>
+                    <span class="text-xs font-black text-emerald-400 font-mono">Bs. {{ resumenTasaFija().totalAbonadoBs | number:'1.2-2' }}</span>
+                    <span class="text-[9px] font-bold text-emerald-500/70 font-mono">Ref. $ {{ resumenTasaFija().totalAbonadoUsd | number:'1.2-2' }}</span>
+                </div>
+                <div class="px-4 py-2.5 rounded-2xl bg-white/[0.02] border border-amber-500/20 flex flex-col justify-center">
+                    <span class="text-[7px] font-black text-amber-400 uppercase tracking-widest">Por Cobrar (Bs. / USD)</span>
+                    <span class="text-xs font-black text-rose-400 font-mono">Bs. {{ resumenTasaFija().totalSaldoBs | number:'1.2-2' }}</span>
+                    <span class="text-[9px] font-bold text-rose-300/70 font-mono">Ref. $ {{ resumenTasaFija().totalSaldoUsd | number:'1.2-2' }}</span>
+                </div>
+            </div>
+        </div>
+    }
 
     <!-- Clasificación por Área Clínica (Sincronizada con Cierre de Cuenta) -->
     <div class="flex flex-wrap items-center gap-2 px-1 animate-fade-in">
@@ -222,15 +285,19 @@
                         </th>
                         <th class="px-6 py-4 text-[9px] font-black text-slate-500 uppercase tracking-[0.2em]">Seguro /
                             Convenio</th>
+                        @if (modoTasaFija()) {
+                            <th class="px-6 py-4 text-[9px] font-black text-amber-400 uppercase tracking-[0.2em] text-right">
+                                Tasa Fija (Bs./$)</th>
+                        }
                         <th
                             class="px-6 py-4 text-[9px] font-black text-slate-500 uppercase tracking-[0.2em] text-right">
-                            Monto ($)</th>
+                            {{ modoTasaFija() ? 'Monto (Bs. / $)' : 'Monto ($)' }}</th>
                         <th
                             class="px-6 py-4 text-[9px] font-black text-slate-500 uppercase tracking-[0.2em] text-right">
-                            Abonado ($)</th>
+                            {{ modoTasaFija() ? 'Abonado (Bs. / $)' : 'Abonado ($)' }}</th>
                         <th
                             class="px-6 py-4 text-[9px] font-black text-slate-500 uppercase tracking-[0.2em] text-right">
-                            Por Cobrar ($)</th>
+                            {{ modoTasaFija() ? 'Por Cobrar (Bs. / $)' : 'Por Cobrar ($)' }}</th>
                         <th
                             class="px-6 py-4 text-[9px] font-black text-slate-500 uppercase tracking-[0.2em] text-center">
                             Acción</th>
@@ -239,7 +306,7 @@
                 <tbody class="divide-y divide-white/5">
                     <!-- Loading State -->
                     <tr *ngIf="isLoading()" class="bg-transparent">
-                        <td colspan="7" class="px-6 py-16 text-center opacity-40">
+                        <td [attr.colspan]="modoTasaFija() ? 8 : 7" class="px-6 py-16 text-center opacity-40">
                             <lucide-icon [name]="icons.RefreshCcw"
                                 class="w-8 h-8 animate-spin text-rose-500 mx-auto mb-4"></lucide-icon>
                             <p class="text-[9px] font-black uppercase tracking-[0.3em] text-slate-500">Sincronizando
@@ -249,7 +316,7 @@
 
                     <!-- Empty State -->
                     <tr *ngIf="!isLoading() && filteredReceivables().length === 0" class="bg-transparent">
-                        <td colspan="7" class="px-6 py-16 text-center opacity-40">
+                        <td [attr.colspan]="modoTasaFija() ? 8 : 7" class="px-6 py-16 text-center opacity-40">
                             <lucide-icon [name]="icons.Info" class="w-8 h-8 text-slate-500 mx-auto mb-4"></lucide-icon>
                             <p class="text-[9px] font-black uppercase tracking-[0.3em] text-slate-500">No hay registros
                                 bajo este filtro</p>
@@ -317,19 +384,52 @@
                                     </span>
                                 </div>
                             </td>
-                            <td class="px-6 py-4 text-right">
-                                <span class="text-xs font-bold text-white/70 font-mono tracking-tighter opacity-80">$ {{
-                                    ar.montoTotal | number:'1.2-2' }}</span>
-                            </td>
-                            <td class="px-6 py-4 text-right">
-                                <span class="text-xs font-bold text-emerald-400/70 font-mono tracking-tighter">$ {{
-                                    montoAbonado(ar) | number:'1.2-2' }}</span>
-                            </td>
-                            <td class="px-6 py-4 text-right">
-                                <span class="text-sm font-black font-mono tracking-tighter"
-                                    [ngClass]="(ar.estado === 'Pendiente' || ar.estado === 'Parcial') ? 'text-rose-500' : 'text-slate-600'">$ {{
-                                    ar.saldoPendiente | number:'1.2-2' }}</span>
-                            </td>
+                            @if (modoTasaFija()) {
+                                <td class="px-6 py-4 text-right">
+                                    <span class="inline-flex px-2.5 py-1 rounded-lg bg-amber-500/10 border border-amber-500/20 text-[11px] font-black text-amber-300 font-mono">
+                                        Bs. {{ (ar.tasaFijaBs ?? 0) | number:'1.2-4' }}
+                                    </span>
+                                </td>
+                                <td class="px-6 py-4 text-right">
+                                    <div class="flex flex-col items-end">
+                                        <span class="text-xs font-black text-white/90 font-mono tracking-tighter">Bs. {{
+                                            (ar.montoTotalBs ?? (ar.montoTotal * (ar.tasaFijaBs ?? 0))) | number:'1.2-2' }}</span>
+                                        <span class="text-[10px] font-bold text-slate-400 font-mono">$ {{
+                                            ar.montoTotal | number:'1.2-2' }}</span>
+                                    </div>
+                                </td>
+                                <td class="px-6 py-4 text-right">
+                                    <div class="flex flex-col items-end">
+                                        <span class="text-xs font-black text-emerald-400 font-mono tracking-tighter">Bs. {{
+                                            (ar.montoAbonadoBs ?? (montoAbonado(ar) * (ar.tasaFijaBs ?? 0))) | number:'1.2-2' }}</span>
+                                        <span class="text-[10px] font-bold text-emerald-500/70 font-mono">$ {{
+                                            montoAbonado(ar) | number:'1.2-2' }}</span>
+                                    </div>
+                                </td>
+                                <td class="px-6 py-4 text-right">
+                                    <div class="flex flex-col items-end">
+                                        <span class="text-sm font-black font-mono tracking-tighter"
+                                            [ngClass]="(ar.estado === 'Pendiente' || ar.estado === 'Parcial') ? 'text-rose-500' : 'text-slate-600'">Bs. {{
+                                            (ar.saldoPendienteBs ?? (ar.saldoPendiente * (ar.tasaFijaBs ?? 0))) | number:'1.2-2' }}</span>
+                                        <span class="text-[10px] font-bold text-rose-300/80 font-mono">$ {{
+                                            ar.saldoPendiente | number:'1.2-2' }}</span>
+                                    </div>
+                                </td>
+                            } @else {
+                                <td class="px-6 py-4 text-right">
+                                    <span class="text-xs font-bold text-white/70 font-mono tracking-tighter opacity-80">$ {{
+                                        ar.montoTotal | number:'1.2-2' }}</span>
+                                </td>
+                                <td class="px-6 py-4 text-right">
+                                    <span class="text-xs font-bold text-emerald-400/70 font-mono tracking-tighter">$ {{
+                                        montoAbonado(ar) | number:'1.2-2' }}</span>
+                                </td>
+                                <td class="px-6 py-4 text-right">
+                                    <span class="text-sm font-black font-mono tracking-tighter"
+                                        [ngClass]="(ar.estado === 'Pendiente' || ar.estado === 'Parcial') ? 'text-rose-500' : 'text-slate-600'">$ {{
+                                        ar.saldoPendiente | number:'1.2-2' }}</span>
+                                </td>
+                            }
                             <td class="px-6 py-4 text-center">
                                 <div class="flex items-center justify-center gap-2">
                                     <button *ngIf="ar.estado === 'Pendiente' || ar.estado === 'Parcial'"
@@ -381,7 +481,7 @@
                         <!-- Accordion Detail: Desglose de Cobros por Área + Historial de Pagos -->
                         <tr *ngIf="isExpanded(ar.id)"
                             class="bg-[#0b1120]/50 border-x-2 border-rose-500/10 animate-fade-in">
-                            <td colspan="7" class="px-6 sm:px-12 py-8">
+                            <td [attr.colspan]="modoTasaFija() ? 8 : 7" class="px-6 sm:px-12 py-8">
                                 <div *ngIf="ar.fechaVencimiento || ar.informacionAdicional || ar.diasLiquidar"
                                     class="mb-6 p-4 rounded-2xl bg-indigo-500/5 border border-indigo-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                                     <div class="flex flex-wrap items-center gap-6">
@@ -532,6 +632,11 @@
                             Cuenta</h3>
                         <p class="text-[8px] sm:text-[9px] font-black text-rose-400 uppercase tracking-widest mt-1 truncate">{{
                             selectedAR()?.pacienteNombre }} • {{ selectedAR()?.seguroNombre }}</p>
+                        @if (selectedAR()?.esTasaFija && (selectedAR()?.tasaFijaBs ?? 0) > 0) {
+                            <span class="inline-flex mt-1.5 px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/30 text-[8px] font-black text-amber-300 uppercase tracking-widest">
+                                Tasa Fija Convenio: Bs. {{ selectedAR()?.tasaFijaBs | number:'1.2-4' }} / $
+                            </span>
+                        }
                     </div>
                 </div>
                 <button (click)="selectedAR.set(null)"
@@ -570,6 +675,11 @@
                                 <!-- Se remueve el label secundario incorrecto (Bs. 100.00) solicitado por el usuario -->
                                 <p class="text-xl font-black text-white font-mono leading-none">$ {{ initialDebtUSD() |
                                     number:'1.2-2' }}</p>
+                                @if (selectedAR()?.esTasaFija && tasaEfectivaCobro() > 0) {
+                                    <p class="text-[9px] font-bold text-amber-300/90 font-mono mt-1 italic tracking-tighter">
+                                        (Bs. {{ (initialDebtUSD() * tasaEfectivaCobro()) | number:'1.2-2' }})
+                                    </p>
+                                }
                             </div>
                         </div>
                         <div class="p-4 rounded-3xl text-center border transition-all duration-500 overflow-hidden"
@@ -583,7 +693,7 @@
                                     [class.text-rose-500]="remainingBalanceUSD() > 0">$ {{ remainingBalanceUSD() |
                                     number:'1.2-2' }}</p>
                                 <p class="text-[9px] font-bold text-rose-400/80 font-mono mt-1 italic tracking-tighter overflow-hidden text-ellipsis w-full px-2"
-                                    *ngIf="remainingBalanceUSD() > 0 && tasaCambio() > 0">(Bs. {{ remainingBalanceBs() |
+                                    *ngIf="remainingBalanceUSD() > 0 && tasaEfectivaCobro() > 0">(Bs. {{ remainingBalanceBs() |
                                     number:'1.2-2' }})</p>
                                 <p class="text-[9px] font-bold text-emerald-400/80 font-mono mt-1 italic"
                                     *ngIf="remainingBalanceUSD() <= 0">(Bs. 0.00)</p>
@@ -707,7 +817,7 @@
                                         class="text-[8px] font-black text-emerald-500 uppercase tracking-widest">Equivalente
                                         en Bs.</span>
                                     <span class="text-[9px] font-black text-emerald-400 font-mono truncate ml-2">Bs. {{
-                                        (amSelected() * tasaCambio()) | number:'1.2-2' }}</span>
+                                        (amSelected() * tasaEfectivaCobro()) | number:'1.2-2' }}</span>
                                 </div>
                                 <div *ngIf="currentCurrency() === 'Bs.'"
                                     class="flex items-center justify-between px-2 py-1 bg-amber-500/5 border border-amber-500/10 rounded-lg animate-fade-in shrink-0">
@@ -715,7 +825,7 @@
                                         class="text-[8px] font-black text-amber-500 uppercase tracking-widest">Equivalente
                                         en USD</span>
                                     <span class="text-[9px] font-black text-amber-400 font-mono truncate ml-2"
-                                        *ngIf="tasaCambio() > 0">$ {{ (amSelected() / tasaCambio()) | number:'1.4-4'
+                                        *ngIf="tasaEfectivaCobro() > 0">$ {{ (amSelected() / tasaEfectivaCobro()) | number:'1.4-4'
                                         }}</span>
                                 </div>
                             </div>
@@ -765,7 +875,7 @@
                             <div *ngIf="currentChangeCurrency() === 'Bs.'"
                                 class="flex items-center justify-between px-2 py-1 bg-amber-500/5 border border-amber-500/10 rounded-lg animate-fade-in shrink-0">
                                 <span class="text-[8px] font-black text-amber-500 uppercase tracking-widest">Monto en Bs a Entregar</span>
-                                <span class="text-[9px] font-black text-amber-400 font-mono truncate ml-2">Bs. {{ (changeAmountUSD() * tasaCambio()) | number:'1.2-2' }}</span>
+                                <span class="text-[9px] font-black text-amber-400 font-mono truncate ml-2">Bs. {{ (changeAmountUSD() * tasaEfectivaCobro()) | number:'1.2-2' }}</span>
                             </div>
                             <button (click)="addVuelto()"
                                 class="w-full py-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-[1rem] font-black text-[9px] uppercase tracking-widest transition-all active:scale-95 flex items-center justify-center shadow-lg shadow-emerald-600/20">

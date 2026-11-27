@@ -47,6 +47,11 @@ namespace SistemaSatHospitalario.Core.Application.DTOs.Admision
         public string? ResponsableTelefono { get; set; }
         public string? ResponsableDireccion { get; set; }
         public int? ConvenioId { get; set; }
+        public bool EsTasaFija { get; set; }
+        public decimal? TasaFijaBs { get; set; }
+        public decimal? MontoTotalBs { get; set; }
+        public decimal? MontoAbonadoBs { get; set; }
+        public decimal? SaldoPendienteBs { get; set; }
         public List<GarantiaItemDto> GarantiasItems { get; set; } = new();
         public decimal MontoTotalGarantias { get; set; }
         public List<ConceptoFacturadoDto> Conceptos { get; set; } = new();

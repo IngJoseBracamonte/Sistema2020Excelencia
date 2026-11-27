@@ -115,6 +115,7 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
   }
 
   // Signals para estado
+  public readonly modoTasaFija = signal<boolean>(false);
   public tasaCambio = signal<number>(0);
   public receivables = signal<PendingAR[]>([]);
   public searchTerm = signal<string>('');
@@ -250,6 +251,41 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
     };
   });
 
+  public resumenTasaFija = computed(() => {
+    const list = this.filteredReceivables();
+    let totalFacturadoBs = 0;
+    let totalAbonadoBs = 0;
+    let totalSaldoBs = 0;
+    let totalFacturadoUsd = 0;
+    let totalAbonadoUsd = 0;
+    let totalSaldoUsd = 0;
+
+    for (const ar of list) {
+      const tasa = ar.tasaFijaBs ?? 0;
+      const totUsd = Number(ar.montoTotal || 0);
+      const aboUsd = this.montoAbonado(ar);
+      const salUsd = Number(ar.saldoPendiente || 0);
+
+      totalFacturadoUsd += totUsd;
+      totalAbonadoUsd += aboUsd;
+      totalSaldoUsd += salUsd;
+
+      totalFacturadoBs += ar.montoTotalBs ?? Math.round(totUsd * tasa * 100) / 100;
+      totalAbonadoBs += ar.montoAbonadoBs ?? Math.round(aboUsd * tasa * 100) / 100;
+      totalSaldoBs += ar.saldoPendienteBs ?? Math.round(salUsd * tasa * 100) / 100;
+    }
+
+    return {
+      totalCount: list.length,
+      totalFacturadoBs,
+      totalAbonadoBs,
+      totalSaldoBs,
+      totalFacturadoUsd,
+      totalAbonadoUsd,
+      totalSaldoUsd
+    };
+  });
+
   public actionMessage = signal<string | null>(null);
   public errorMessage = signal<string | null>(null);
   public settlementErrorMessage = signal<string | null>(null);
@@ -345,12 +381,29 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
     return remaining <= 0.005 ? 0 : remaining;
   });
 
+  public readonly tasaEfectivaCobro = computed<number>(() => {
+    const ar = this.selectedAR();
+    if (ar?.esTasaFija && (ar.tasaFijaBs ?? 0) > 0) {
+      return ar.tasaFijaBs!;
+    }
+    return this.tasaCambio();
+  });
+
   public remainingBalanceBs = computed(() => {
-    return this.remainingBalanceUSD() * this.tasaCambio();
+    return this.remainingBalanceUSD() * this.tasaEfectivaCobro();
   });
 
   ngOnInit() {
+    if (this.route.snapshot?.data?.['soloTasaFija'] === true) {
+      this.modoTasaFija.set(true);
+    }
     this.queryParamsSubscription = this.route.queryParams?.subscribe(params => {
+      const modoParam = params?.['modo'];
+      if (modoParam === 'tasa-fija') {
+        this.modoTasaFija.set(true);
+      } else if (this.route.snapshot?.data?.['soloTasaFija'] === undefined) {
+        this.modoTasaFija.set(false);
+      }
       const search = params?.['search'] || params?.['cedula'];
       if (search) {
         this.searchTerm.set(search);
@@ -429,7 +482,8 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
       this.endDate(),
       this.soloCompromiso(),
       cartera === 'TODOS' ? undefined : cartera,
-      soloGar
+      soloGar,
+      this.modoTasaFija()
     ).subscribe({
       next: (res: PendingAR[]) => {
         this.receivables.set(res);
@@ -446,6 +500,7 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
     this.errorMessage.set(null);
     this.isExportingReport.set(true);
     const cartera = this.filterCartera();
+    const esTasaFija = this.modoTasaFija();
     this.arService.exportarReporteCxCExcel(
       this.startDate() || undefined,
       this.endDate() || undefined,
@@ -453,10 +508,17 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
       this.soloCompromiso() || undefined,
       this.soloGarantia() || undefined,
       this.filterEstado() || undefined,
-      this.searchTerm() || undefined
+      this.searchTerm() || undefined,
+      false,
+      esTasaFija
     ).subscribe({
       next: (blob) => {
-        const sufijo = cartera === 'TODOS' ? 'General' : cartera;
+        let sufijo = 'General';
+        if (esTasaFija) {
+          sufijo = 'TasaFija';
+        } else if (cartera !== 'TODOS') {
+          sufijo = cartera;
+        }
         triggerFileDownload(blob, `Reporte_CxC_${sufijo}_${new Date().toLocaleDateString('sv-SE')}.xlsx`);
         this.isExportingReport.set(false);
       },
@@ -520,7 +582,8 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
 
   resetNewPayment(amountUSD: number = 0) {
     const isUSD = this.catalogMethods().find(m => m.value === this.pmSelected())?.isUSD ?? false;
-    const initialAmount = isUSD ? amountUSD : amountUSD * this.tasaCambio();
+    const tasa = this.tasaEfectivaCobro();
+    const initialAmount = isUSD ? amountUSD : amountUSD * tasa;
     
     this.amSelected.set(Math.max(0, initialAmount));
     this.rfSelected.set('');
@@ -531,21 +594,22 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
     const amountOriginal = this.amSelected();
     if (amountOriginal <= 0) return;
     
+    const tasa = this.tasaEfectivaCobro();
     let amountUSD = 0;
 
     // Normalización: Todo se convierte a USD ($) para el monto base
     if (this.currentCurrency() === 'USD') {
         amountUSD = amountOriginal;
     } else {
-        // Bs -> USD: Dividir por la tasa
-        amountUSD = this.tasaCambio() > 0 ? (amountOriginal / this.tasaCambio()) : 0;
+        // Bs -> USD: Dividir por la tasa efectiva (tasa fija si aplica)
+        amountUSD = tasa > 0 ? (amountOriginal / tasa) : 0;
     }
 
     this.payments.update(p => [...p, { 
         method: this.pmSelected(),
         amount: amountUSD, // Guardar normalizado en USD
         amountMoneda: amountOriginal, // Guardar original (Bs o $)
-        tasaAplicada: this.tasaCambio(),
+        tasaAplicada: tasa,
         reference: this.rfSelected()
     }]);
     
@@ -558,14 +622,15 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
 
     const method = this.catalogVueltos().find(m => m.value === this.methodVuelto());
     const isUSD = method?.isUSD ?? false;
+    const tasa = this.tasaEfectivaCobro();
     
-    const amountOriginal = isUSD ? amountUSD : amountUSD * this.tasaCambio();
+    const amountOriginal = isUSD ? amountUSD : amountUSD * tasa;
 
     this.payments.update(p => [...p, { 
         method: this.methodVuelto(),
         amount: -amountUSD, // Valor negativo para salida de caja
         amountMoneda: -amountOriginal, // Valor negativo para salida
-        tasaAplicada: this.tasaCambio(),
+        tasaAplicada: tasa,
         reference: 'VUELTO AL PACIENTE'
     }]);
   }
@@ -583,7 +648,7 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
       return;
     }
 
-    if (this.tasaCambio() <= 0) {
+    if (this.tasaEfectivaCobro() <= 0) {
       this.settlementErrorMessage.set("No se puede procesar el cobro: No existe una tasa de cambio cargada. Por favor espere a que se sincronice o contacte al administrador.");
       return;
     }

@@ -38,6 +38,7 @@ namespace SistemaSatHospitalario.Core.Application.Common.Interfaces
         DbSet<BloqueoHorario> BloqueosHorarios { get; }
         DbSet<PrecioServicioConvenio> PreciosServicioConvenio { get; }
         DbSet<CuentaPorCobrar> CuentasPorCobrar { get; }
+        DbSet<ConvenioTasaFija> ConveniosTasasFijas { get; }
         DbSet<CompromisoPago> CompromisosPago { get; }
         DbSet<MotivoAutorizacion> MotivosAutorizacion { get; }
         DbSet<ErrorTicket> ErrorTickets { get; }

@@ -12,7 +12,8 @@ namespace SistemaSatHospitalario.Infrastructure.Services
     public class ExcelService : IExcelService
     {
         private const string CurrencyFormatUsd = "$ #,##0.00";
-        private const string CurrencyFormatBs = "Bs. #,##0.00";
+        private const string CurrencyFormatBs = "\"Bs.\" #,##0.00";
+        private const string CurrencyFormatTasaBs = "\"Bs.\" #,##0.0000";
         private const string DateTimeFormat = "dd/MM/yyyy HH:mm";
 
         private static void SafeAdjustColumnsToContents(IXLWorksheet worksheet, int columnCount)
@@ -251,6 +252,228 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                     return stream.ToArray();
                 }
             }
+        }
+
+        public byte[] GenerateFixedRateFinancialReport(IEnumerable<FinancialReportItemDto> data, bool isAuditMode)
+        {
+            var items = data?.ToList() ?? new List<FinancialReportItemDto>();
+
+            using (var workbook = new XLWorkbook())
+            {
+                var worksheet = workbook.Worksheets.Add("CxC Tasa Fija");
+                int totalColumns = isAuditMode ? 22 : 18;
+                EscribirEncabezadosTasaFija(worksheet, isAuditMode, totalColumns);
+
+                int currentRow = 2;
+                foreach (var item in items)
+                {
+                    var tasaFija = item.TasaFijaBs ?? 0m;
+                    EscribirFilaMaestraTasaFija(worksheet, currentRow, item, tasaFija, isAuditMode);
+                    currentRow++;
+                    currentRow = EscribirDetallePagosTasaFija(worksheet, currentRow, item.Pagos, tasaFija);
+                }
+
+                if (items.Count > 0)
+                {
+                    EscribirTotalTasaFija(worksheet, currentRow, items, totalColumns);
+                }
+
+                SafeAdjustColumnsToContents(worksheet, totalColumns);
+
+                using (var stream = new MemoryStream())
+                {
+                    workbook.SaveAs(stream);
+                    return stream.ToArray();
+                }
+            }
+        }
+
+        private static void EscribirEncabezadosTasaFija(IXLWorksheet worksheet, bool isAuditMode, int totalColumns)
+        {
+            string[] headers =
+            {
+                "FECHA", "PACIENTE", "CEDULA", "CARTERA", "SEGURO / CONVENIO",
+                "TASA FIJA (BS/$)", "MONTO TOTAL (BS)", "ABONADO (BS)", "SALDO PENDIENTE (BS)",
+                "CANTIDAD ($ USD)", "ABONADO ($ USD)", "POR COBRAR ($ USD)",
+                "ESTADO", "PLAZO (DÍAS)", "FECHA VENCIMIENTO", "DÍAS VENCIDOS",
+                "COMENTARIOS / CONDICIONES", "AUDITADO"
+            };
+
+            for (int i = 0; i < headers.Length; i++)
+            {
+                worksheet.Cell(1, i + 1).Value = headers[i];
+            }
+
+            if (isAuditMode)
+            {
+                worksheet.Cell(1, 19).Value = "USUARIO INGRESO";
+                worksheet.Cell(1, 20).Value = "FECHA INGRESO";
+                worksheet.Cell(1, 21).Value = "USUARIO AUDITORIA";
+                worksheet.Cell(1, 22).Value = "FECHA AUDITORIA";
+            }
+
+            var headerRange = worksheet.Range(1, 1, 1, totalColumns);
+            headerRange.Style.Font.Bold = true;
+            headerRange.Style.Fill.BackgroundColor = XLColor.FromHtml("#0f172a");
+            headerRange.Style.Font.FontColor = XLColor.White;
+            headerRange.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+
+            if (isAuditMode)
+            {
+                var auditHeaders = worksheet.Range(1, 19, 1, 22);
+                auditHeaders.Style.Fill.BackgroundColor = XLColor.FromHtml("#fef3c7");
+                auditHeaders.Style.Font.FontColor = XLColor.FromHtml("#92400e");
+            }
+        }
+
+        private static void EscribirFilaMaestraTasaFija(IXLWorksheet worksheet, int row, FinancialReportItemDto item, decimal tasaFija, bool isAuditMode)
+        {
+            var montoTotalBs = item.MontoTotalBs ?? Math.Round(item.MontoTotal * tasaFija, 2);
+            var montoAbonadoBs = item.MontoAbonadoBs ?? Math.Round(item.MontoAbonado * tasaFija, 2);
+            var saldoPendienteBs = item.SaldoPendienteBs ?? Math.Round(item.SaldoPendiente * tasaFija, 2);
+
+            if (item.FechaEmision != default)
+            {
+                worksheet.Cell(row, 1).Value = VenezuelaTimeHelper.ToVenezuelaTime(item.FechaEmision);
+                worksheet.Cell(row, 1).Style.NumberFormat.Format = DateTimeFormat;
+            }
+            else
+            {
+                worksheet.Cell(row, 1).Value = Blank.Value;
+            }
+
+            worksheet.Cell(row, 2).Value = item.PacienteNombre;
+            worksheet.Cell(row, 3).Value = item.PacienteCedula;
+            worksheet.Cell(row, 4).Value = item.TipoCartera;
+            worksheet.Cell(row, 5).Value = item.ConvenioNombre;
+            worksheet.Cell(row, 6).Value = tasaFija;
+            worksheet.Cell(row, 7).Value = montoTotalBs;
+            worksheet.Cell(row, 8).Value = montoAbonadoBs;
+            worksheet.Cell(row, 9).Value = saldoPendienteBs;
+            worksheet.Cell(row, 10).Value = item.MontoTotal;
+            worksheet.Cell(row, 11).Value = item.MontoAbonado;
+            worksheet.Cell(row, 12).Value = item.SaldoPendiente;
+            worksheet.Cell(row, 13).Value = item.Estado;
+
+            worksheet.Cell(row, 14).Value = item.DiasLiquidar.HasValue && item.DiasLiquidar.Value > 0 ? item.DiasLiquidar.Value : "-";
+            worksheet.Cell(row, 14).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+
+            if (item.FechaVencimiento.HasValue && item.FechaVencimiento.Value != default)
+            {
+                worksheet.Cell(row, 15).Value = VenezuelaTimeHelper.ToVenezuelaTime(item.FechaVencimiento.Value).Date;
+                worksheet.Cell(row, 15).Style.NumberFormat.Format = "dd/MM/yyyy";
+            }
+            else
+            {
+                worksheet.Cell(row, 15).Value = "-";
+            }
+            worksheet.Cell(row, 15).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+
+            if (item.DiasVencidos.HasValue)
+            {
+                worksheet.Cell(row, 16).Value = item.DiasVencidos.Value;
+                if (item.DiasVencidos.Value > 0)
+                {
+                    worksheet.Cell(row, 16).Style.Font.FontColor = XLColor.Red;
+                    worksheet.Cell(row, 16).Style.Font.Bold = true;
+                }
+            }
+            else
+            {
+                worksheet.Cell(row, 16).Value = "-";
+            }
+            worksheet.Cell(row, 16).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+
+            worksheet.Cell(row, 17).Value = !string.IsNullOrWhiteSpace(item.InformacionAdicional) ? item.InformacionAdicional : "-";
+            worksheet.Cell(row, 18).Value = item.IsAudited ? "SÍ" : "NO";
+            worksheet.Cell(row, 18).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+
+            if (isAuditMode)
+            {
+                worksheet.Cell(row, 19).Value = string.IsNullOrWhiteSpace(item.UsuarioIngreso) ? "SISTEMA" : item.UsuarioIngreso;
+                if (item.FechaCreacion != default)
+                {
+                    worksheet.Cell(row, 20).Value = VenezuelaTimeHelper.ToVenezuelaTime(item.FechaCreacion);
+                    worksheet.Cell(row, 20).Style.NumberFormat.Format = DateTimeFormat;
+                }
+                else
+                {
+                    worksheet.Cell(row, 20).Value = Blank.Value;
+                }
+
+                worksheet.Cell(row, 21).Value = string.IsNullOrWhiteSpace(item.UsuarioAuditoria) ? "-" : item.UsuarioAuditoria;
+                if (item.FechaAuditoria.HasValue && item.FechaAuditoria.Value != default)
+                {
+                    worksheet.Cell(row, 22).Value = VenezuelaTimeHelper.ToVenezuelaTime(item.FechaAuditoria.Value);
+                    worksheet.Cell(row, 22).Style.NumberFormat.Format = DateTimeFormat;
+                }
+                else
+                {
+                    worksheet.Cell(row, 22).Value = Blank.Value;
+                }
+            }
+
+            worksheet.Cell(row, 6).Style.NumberFormat.Format = CurrencyFormatTasaBs;
+            worksheet.Cell(row, 7).Style.NumberFormat.Format = CurrencyFormatBs;
+            worksheet.Cell(row, 8).Style.NumberFormat.Format = CurrencyFormatBs;
+            worksheet.Cell(row, 9).Style.NumberFormat.Format = CurrencyFormatBs;
+            worksheet.Cell(row, 10).Style.NumberFormat.Format = CurrencyFormatUsd;
+            worksheet.Cell(row, 11).Style.NumberFormat.Format = CurrencyFormatUsd;
+            worksheet.Cell(row, 12).Style.NumberFormat.Format = CurrencyFormatUsd;
+        }
+
+        private static int EscribirDetallePagosTasaFija(IXLWorksheet worksheet, int currentRow, List<FinancialReportPaymentDto>? pagos, decimal tasaFija)
+        {
+            if (pagos == null || pagos.Count == 0) return currentRow;
+
+            worksheet.Cell(currentRow, 2).Value = "└─ DETALLE DE PAGOS:";
+            worksheet.Cell(currentRow, 2).Style.Font.Italic = true;
+            worksheet.Cell(currentRow, 2).Style.Font.FontSize = 9;
+            currentRow++;
+
+            foreach (var pago in pagos)
+            {
+                var fechaTexto = pago.FechaPago != default
+                    ? $" [{VenezuelaTimeHelper.ToVenezuelaTime(pago.FechaPago):dd/MM/yyyy HH:mm}]"
+                    : string.Empty;
+                var referencia = string.IsNullOrWhiteSpace(pago.Referencia) ? "SIN REF" : pago.Referencia;
+                worksheet.Cell(currentRow, 2).Value = $"   • {pago.Metodo} - Ref: {referencia}{fechaTexto}";
+
+                worksheet.Cell(currentRow, 8).Value = pago.MontoBs ?? Math.Round(pago.MontoBase * tasaFija, 2);
+                worksheet.Cell(currentRow, 8).Style.NumberFormat.Format = CurrencyFormatBs;
+                worksheet.Cell(currentRow, 8).Style.Font.FontColor = XLColor.Gray;
+                worksheet.Cell(currentRow, 8).Style.Font.FontSize = 9;
+
+                worksheet.Cell(currentRow, 11).Value = pago.MontoBase;
+                worksheet.Cell(currentRow, 11).Style.NumberFormat.Format = CurrencyFormatUsd;
+                worksheet.Cell(currentRow, 11).Style.Font.FontColor = XLColor.Gray;
+                worksheet.Cell(currentRow, 11).Style.Font.FontSize = 9;
+                currentRow++;
+            }
+
+            return currentRow;
+        }
+
+        private static void EscribirTotalTasaFija(IXLWorksheet worksheet, int row, List<FinancialReportItemDto> items, int totalColumns)
+        {
+            worksheet.Cell(row, 2).Value = "TOTAL CARTERA TASA FIJA";
+            worksheet.Cell(row, 3).Value = $"{items.Count} cuentas";
+            worksheet.Cell(row, 7).Value = items.Sum(x => x.MontoTotalBs ?? Math.Round(x.MontoTotal * (x.TasaFijaBs ?? 0m), 2));
+            worksheet.Cell(row, 8).Value = items.Sum(x => x.MontoAbonadoBs ?? Math.Round(x.MontoAbonado * (x.TasaFijaBs ?? 0m), 2));
+            worksheet.Cell(row, 9).Value = items.Sum(x => x.SaldoPendienteBs ?? Math.Round(x.SaldoPendiente * (x.TasaFijaBs ?? 0m), 2));
+            worksheet.Cell(row, 10).Value = items.Sum(x => x.MontoTotal);
+            worksheet.Cell(row, 11).Value = items.Sum(x => x.MontoAbonado);
+            worksheet.Cell(row, 12).Value = items.Sum(x => x.SaldoPendiente);
+
+            var totalRange = worksheet.Range(row, 1, row, totalColumns);
+            totalRange.Style.Font.Bold = true;
+            totalRange.Style.Fill.BackgroundColor = XLColor.FromHtml("#f1f5f9");
+            worksheet.Cell(row, 7).Style.NumberFormat.Format = CurrencyFormatBs;
+            worksheet.Cell(row, 8).Style.NumberFormat.Format = CurrencyFormatBs;
+            worksheet.Cell(row, 9).Style.NumberFormat.Format = CurrencyFormatBs;
+            worksheet.Cell(row, 10).Style.NumberFormat.Format = CurrencyFormatUsd;
+            worksheet.Cell(row, 11).Style.NumberFormat.Format = CurrencyFormatUsd;
+            worksheet.Cell(row, 12).Style.NumberFormat.Format = CurrencyFormatUsd;
         }
 
         public byte[] GenerateDetailedCashierReport(IEnumerable<CajeroReportDto> data, decimal grandTotalEsperado, decimal grandTotalRecaudado)

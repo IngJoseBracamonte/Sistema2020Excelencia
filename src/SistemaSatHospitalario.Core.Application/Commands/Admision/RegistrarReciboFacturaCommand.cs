@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using MediatR;
 using SistemaSatHospitalario.Core.Domain.Entities.Admision;
 using SistemaSatHospitalario.Core.Domain.Interfaces;
+using SistemaSatHospitalario.Core.Application.Common.Helpers;
 using SistemaSatHospitalario.Core.Application.Common.Interfaces;
 using SistemaSatHospitalario.Core.Domain.Constants;
 using Microsoft.EntityFrameworkCore;
@@ -141,7 +142,8 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 }
                 else
                 {
-                    var deuda = new CuentaPorCobrar(cuenta.Id, cuenta.PacienteId, totalCuenta, totalPagadoAcumulado);
+                    var tasaFijaId = await ConvenioTasaFijaHelper.ResolverIdVigenteAsync(_context, cuenta.ConvenioId, cancellationToken);
+                    var deuda = new CuentaPorCobrar(cuenta.Id, cuenta.PacienteId, totalCuenta, totalPagadoAcumulado, tasaFijaId);
                     if (cuenta.ConvenioId == null)
                     {
                         deuda.MarcarComoAuditada(_currentUserService.UserId);

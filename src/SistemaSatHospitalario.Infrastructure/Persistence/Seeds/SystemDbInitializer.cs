@@ -322,6 +322,45 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
                         _logger.LogWarning(exCol, "Aviso al verificar/agregar columna GrupoOperacionId en TransferenciasReposicionStock.");
                     }
 
+                    // Asegurar tabla ConveniosTasasFijas y FK ConvenioTasaFijaId en CuentasPorCobrar (compatible con casing Linux/Windows)
+                    try
+                    {
+                        await _context.Database.ExecuteSqlRawAsync(@"
+                            CREATE TABLE IF NOT EXISTS `ConveniosTasasFijas` (
+                                `Id` char(36) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL,
+                                `ConvenioId` int NOT NULL,
+                                `TasaFijaBs` decimal(18,4) NOT NULL,
+                                `Vigente` tinyint(1) NOT NULL DEFAULT 1,
+                                `FechaInicioVigencia` datetime(6) NOT NULL,
+                                `FechaFinVigencia` datetime(6) NULL DEFAULT NULL,
+                                `UsuarioConfiguroId` char(36) CHARACTER SET ascii COLLATE ascii_general_ci NULL DEFAULT NULL,
+                                PRIMARY KEY (`Id`),
+                                KEY `IX_ConveniosTasasFijas_ConvenioId_Vigente` (`ConvenioId`, `Vigente`)
+                            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+                        ");
+
+                        await _context.Database.ExecuteSqlRawAsync(@"
+                            SET @cxc_table = (SELECT TABLE_NAME FROM information_schema.TABLES
+                                WHERE TABLE_SCHEMA = DATABASE()
+                                AND LOWER(TABLE_NAME) = 'cuentasporcobrar'
+                                LIMIT 1);
+                            SET @col_cxc_exists = (SELECT COUNT(*) FROM information_schema.COLUMNS
+                                WHERE TABLE_SCHEMA = DATABASE()
+                                AND LOWER(TABLE_NAME) = 'cuentasporcobrar'
+                                AND LOWER(COLUMN_NAME) = 'conveniotasafijaid');
+                            SET @sql_cxc = IF(@cxc_table IS NOT NULL AND @col_cxc_exists = 0,
+                                CONCAT('ALTER TABLE `', @cxc_table, '` ADD COLUMN `ConvenioTasaFijaId` char(36) CHARACTER SET ascii COLLATE ascii_general_ci NULL DEFAULT NULL, ADD INDEX `IX_CuentasPorCobrar_ConvenioTasaFijaId` (`ConvenioTasaFijaId`);'),
+                                'SELECT 1;');
+                            PREPARE stmt_cxc FROM @sql_cxc;
+                            EXECUTE stmt_cxc;
+                            DEALLOCATE PREPARE stmt_cxc;
+                        ");
+                    }
+                    catch (Exception exTasaFija)
+                    {
+                        _logger.LogWarning(exTasaFija, "Aviso al verificar/crear esquema de ConveniosTasasFijas.");
+                    }
+
                     _logger.LogInformation("✅ Remediadas exhaustivamente todas las columnas legacy en base de datos SatHospitalario (NULL default permitido para 3FN).");
                 }
             }

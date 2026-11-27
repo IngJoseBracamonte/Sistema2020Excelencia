@@ -32,6 +32,11 @@ export interface PendingAR {
   pacienteCedula: string;
   tipoIngreso: string;
   convenioId?: number | null;
+  esTasaFija?: boolean;
+  tasaFijaBs?: number | null;
+  montoTotalBs?: number | null;
+  montoAbonadoBs?: number | null;
+  saldoPendienteBs?: number | null;
   areaClinicaId?: string;
   areaClinicaNombre?: string;
   subAreaClinica?: string;
@@ -93,7 +98,8 @@ export class ReceivablesService {
     endDate?: string,
     soloCompromiso?: boolean,
     tipoCartera?: string,
-    soloGarantia?: boolean
+    soloGarantia?: boolean,
+    soloTasaFija?: boolean
   ): Observable<PendingAR[]> {
     let params = new HttpParams();
     if (searchTerm) params = params.set('searchTerm', searchTerm);
@@ -107,6 +113,7 @@ export class ReceivablesService {
     if (soloCompromiso !== undefined) params = params.set('soloCompromiso', soloCompromiso.toString());
     if (tipoCartera && tipoCartera !== 'TODOS') params = params.set('tipoCartera', tipoCartera);
     if (soloGarantia !== undefined) params = params.set('soloGarantia', soloGarantia.toString());
+    if (soloTasaFija !== undefined) params = params.set('soloTasaFija', soloTasaFija.toString());
     
     return this.http.get<PendingAR[]>(`${this.baseUrl}/Pending`, { params });
   }
@@ -127,7 +134,8 @@ export class ReceivablesService {
     soloGarantia?: boolean,
     estado?: string,
     searchTerm?: string,
-    auditMode = false
+    auditMode = false,
+    soloTasaFija?: boolean
   ): Observable<Blob> {
     let params = new HttpParams();
     if (startDate) params = params.set('startDate', startDate);
@@ -142,6 +150,7 @@ export class ReceivablesService {
       params = params.set('searchTerm', searchTerm.trim());
     }
     if (auditMode) params = params.set('auditMode', 'true');
+    if (soloTasaFija !== undefined) params = params.set('soloTasaFija', soloTasaFija.toString());
     return this.http.get(`${this.reportsUrl}/financial`, { params, responseType: 'blob' });
   }
 
