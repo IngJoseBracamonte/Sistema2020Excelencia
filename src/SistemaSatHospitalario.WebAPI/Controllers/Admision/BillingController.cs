@@ -289,9 +289,19 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
 
         [HttpGet("cuentas-administrativas")]
         [Authorize(Roles = "Admin,Administrador,Supervisor,Asistente Particular,Asistente Seguro,Asistente de Seguros,Asistente Hospitalario,Asistente de Emergencia,Enfermera,Enfermero,Enfermeria")]
-        public async Task<IActionResult> GetCuentasAdministrativas([FromQuery] string? searchTerm, [FromQuery] string? tipoIngreso, [FromQuery] string? estado)
+        public async Task<IActionResult> GetCuentasAdministrativas(
+            [FromQuery] string? searchTerm,
+            [FromQuery] string? tipoIngreso,
+            [FromQuery] string? estado,
+            [FromQuery] Guid? sedeId = null)
         {
-            var query = new GetCuentasAdministrativasQuery { SearchTerm = searchTerm, TipoIngreso = tipoIngreso, Estado = estado };
+            var query = new GetCuentasAdministrativasQuery
+            {
+                SearchTerm = searchTerm,
+                TipoIngreso = tipoIngreso,
+                Estado = estado,
+                SedeId = sedeId
+            };
             var result = await _mediator.Send(query);
             return Ok(result);
         }

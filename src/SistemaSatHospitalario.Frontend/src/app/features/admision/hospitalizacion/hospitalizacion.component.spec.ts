@@ -100,4 +100,22 @@ describe('HospitalizacionComponent', () => {
     });
     expect(component.showCreateQuirofanoModal()).toBeFalse();
   });
+
+  it('debe filtrar camas por sedeId al seleccionar en el combobox y mostrar todas con filtro vacio', () => {
+    component.camas.set([
+      { id: 'c1', codigo: 'HAB-101', nombre: 'Habitación 101', sedeId: '10000000-0000-0000-0000-000000000003', sedeNombre: 'Hospitalización', estado: 'Disponible', esPrincipal: false },
+      { id: 'c2', codigo: 'PED-101', nombre: 'Cama Pediatría 1', sedeId: 'sede-ped', sedeNombre: 'Pediatría', estado: 'Disponible', esPrincipal: false }
+    ]);
+    component.sedes.set([
+      { id: '10000000-0000-0000-0000-000000000003', codigo: 'HOSPITALIZACION', nombre: 'Área de Hospitalización', esPrincipal: false, activo: true, esAreaAtencion: true },
+      { id: 'sede-ped', codigo: 'PED', nombre: 'Pediatría', esPrincipal: false, activo: true, esAreaAtencion: true }
+    ]);
+
+    component.selectedSedeFilter.set('sede-ped');
+    expect(component.camasFiltradas()).toHaveSize(1);
+    expect(component.camasFiltradas()[0].codigo).toBe('PED-101');
+
+    component.selectedSedeFilter.set('');
+    expect(component.camasFiltradas()).toHaveSize(2);
+  });
 });

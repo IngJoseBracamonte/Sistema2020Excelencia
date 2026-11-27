@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { MultiSedeService, Sede, AreaClinica } from '../../../core/services/multi-sede.service';
+import { CatalogLookupService } from '../../../core/services/catalog-lookup.service';
 import { environment } from '../../../../environments/environment';
 
 interface SedeConAreas extends Sede {
@@ -32,9 +33,10 @@ interface SedeConAreas extends Sede {
         </div>
         <div class="flex items-center gap-3">
           <!-- Toggle: Mostrar inactivas -->
-          <label class="flex items-center gap-2 cursor-pointer bg-surface-card border border-glass-border px-4 py-2.5 rounded-xl hover:border-white/10 transition-all select-none">
+          <label for="chkMostrarInactivas" class="flex items-center gap-2 cursor-pointer bg-surface-card border border-glass-border px-4 py-2.5 rounded-xl hover:border-white/10 transition-all select-none">
             <input type="checkbox"
               id="chkMostrarInactivas"
+              aria-label="Ver sedes y áreas desactivadas"
               [(ngModel)]="mostrarInactivas"
               class="w-4 h-4 rounded border-glass-border bg-surface text-primary focus:ring-primary cursor-pointer" />
             <span class="text-[10px] font-black uppercase tracking-wider"
@@ -55,15 +57,27 @@ interface SedeConAreas extends Sede {
         </div>
       </div>
 
+      @if (alertBanner) {
+        <div role="alert"
+          class="flex items-center justify-between gap-3 p-4 rounded-2xl border text-xs font-bold"
+          [ngClass]="alertBanner.tipo === 'error'
+            ? 'bg-rose-500/15 border-rose-500/40 text-rose-300'
+            : 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'">
+          <span>{{ alertBanner.texto }}</span>
+          <button type="button" (click)="alertBanner = null" class="px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-[10px] uppercase">Cerrar</button>
+        </div>
+      }
+
       <!-- Lista de Sedes -->
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div
-          *ngFor="let sede of sedes"
-          class="glass-card border border-glass-border rounded-2xl p-6 flex flex-col justify-between gap-4 shadow-md hover:border-white/10 transition-all"
+          *ngFor="let sede of sedesVisibles"
+          [ngClass]="sede.activo === false ? 'opacity-65 border-dashed border-white/15' : 'border-glass-border hover:border-white/10'"
+          class="glass-card border rounded-2xl p-6 flex flex-col justify-between gap-4 shadow-md transition-all"
         >
           <div>
-            <div class="flex items-center justify-between">
-              <div class="flex items-center gap-2">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="flex items-center gap-2 flex-wrap">
                 <span class="text-[10px] font-black tracking-widest uppercase bg-surface-card border border-glass-border text-muted px-2 py-1 rounded-lg">
                   {{ sede.codigo }}
                 </span>
@@ -73,16 +87,42 @@ interface SedeConAreas extends Sede {
                 >
                   Principal
                 </span>
+                @if (sede.tipoIngresoNombre) {
+                  <span class="text-[10px] font-black uppercase bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 px-2 py-0.5 rounded-full">
+                    Área Clínica: {{ sede.tipoIngresoNombre }}
+                  </span>
+                }
+                @if (sede.activo === false) {
+                  <span class="text-[10px] font-black uppercase bg-rose-500/15 text-rose-300 border border-rose-500/30 px-2 py-0.5 rounded-full">
+                    Desactivada
+                  </span>
+                }
               </div>
-              <div class="flex gap-3">
+              <div class="flex items-center gap-3">
                 <button (click)="editSede(sede)"
                   class="text-[10px] font-black uppercase tracking-wider text-muted hover:text-main transition-colors">
                   Editar
                 </button>
-                <button (click)="deleteSede(sede.id)"
-                  class="text-[10px] font-black uppercase tracking-wider text-rose-400/70 hover:text-rose-400 transition-colors">
-                  Desactivar
-                </button>
+                @if (sede.activo !== false) {
+                  @if (!sede.esPrincipal) {
+                    @if (confirmarDesactivarSedeId === sede.id) {
+                      <button type="button" (click)="confirmarDesactivarSede(sede.id)"
+                        class="px-2 py-0.5 rounded bg-rose-600 text-white text-[10px] font-black uppercase">Confirmar</button>
+                      <button type="button" (click)="cancelarDesactivarSede()"
+                        class="px-2 py-0.5 rounded bg-white/10 text-slate-300 text-[10px] font-black uppercase">Cancelar</button>
+                    } @else {
+                      <button (click)="solicitarDesactivarSede(sede.id)"
+                        class="text-[10px] font-black uppercase tracking-wider text-rose-400/70 hover:text-rose-400 transition-colors">
+                        Desactivar
+                      </button>
+                    }
+                  }
+                } @else {
+                  <button type="button" (click)="activarSede(sede.id)"
+                    class="text-[10px] font-black uppercase tracking-wider text-emerald-400 hover:text-emerald-300 transition-colors">
+                    Reactivar Sede
+                  </button>
+                }
               </div>
             </div>
 
@@ -108,10 +148,19 @@ interface SedeConAreas extends Sede {
                     class="text-xs flex items-center justify-between py-1.5 px-3 rounded-lg bg-surface-card border border-glass-border hover:border-white/10 transition-all"
                   >
                     <span class="text-main/80 font-bold">[{{ area.codigo }}] {{ area.nombre }}</span>
-                    <button (click)="deleteArea(area.id)"
-                      class="text-[10px] font-black uppercase tracking-wider text-rose-400/60 hover:text-rose-400 transition-colors">
-                      Eliminar
-                    </button>
+                    @if (confirmarDesactivarAreaId === area.id) {
+                      <div class="flex items-center gap-1.5">
+                        <button type="button" (click)="confirmarDeleteArea(area.id)"
+                          class="px-2 py-0.5 rounded bg-rose-600 text-white text-[9px] font-black uppercase">Confirmar</button>
+                        <button type="button" (click)="cancelarDeleteArea()"
+                          class="px-2 py-0.5 rounded bg-white/10 text-slate-300 text-[9px] font-black uppercase">No</button>
+                      </div>
+                    } @else {
+                      <button type="button" (click)="deleteArea(area.id)"
+                        class="text-[10px] font-black uppercase tracking-wider text-rose-400/60 hover:text-rose-400 transition-colors">
+                        Desactivar
+                      </button>
+                    }
                   </li>
                 </ul>
 
@@ -157,20 +206,41 @@ interface SedeConAreas extends Sede {
             <h3 class="text-sm font-black text-main uppercase tracking-widest">{{ isEditing ? 'Editar Sede' : 'Nueva Sede' }}</h3>
           </div>
           <div class="space-y-3">
+            @if (sedeModalError) {
+              <div role="alert" class="p-3 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-300 text-xs font-bold">
+                {{ sedeModalError }}
+              </div>
+            }
             <div>
-              <label class="text-[10px] text-muted font-black uppercase tracking-wider">Código</label>
-              <input [(ngModel)]="sedeForm.codigo"
+              <label for="sedeCodigo" class="text-[10px] text-muted font-black uppercase tracking-wider">Código</label>
+              <input id="sedeCodigo" aria-label="Código de la sede" [(ngModel)]="sedeForm.codigo"
                 class="w-full mt-1 bg-surface border border-glass-border rounded-xl px-3 py-2 text-sm text-main focus:outline-none focus:border-primary/50 transition-all" />
             </div>
             <div>
-              <label class="text-[10px] text-muted font-black uppercase tracking-wider">Nombre</label>
-              <input [(ngModel)]="sedeForm.nombre"
+              <label for="sedeNombre" class="text-[10px] text-muted font-black uppercase tracking-wider">Nombre</label>
+              <input id="sedeNombre" aria-label="Nombre de la sede" [(ngModel)]="sedeForm.nombre"
                 class="w-full mt-1 bg-surface border border-glass-border rounded-xl px-3 py-2 text-sm text-main focus:outline-none focus:border-primary/50 transition-all" />
             </div>
             <div class="flex items-center gap-3 pt-2 bg-surface-card/50 border border-glass-border rounded-xl px-3 py-2.5">
-              <input type="checkbox" id="esPrincipal" [(ngModel)]="sedeForm.esPrincipal"
+              <input type="checkbox" id="esPrincipal" [(ngModel)]="sedeForm.esPrincipal" (ngModelChange)="onEsPrincipalChange($event)"
                 class="rounded border-glass-border bg-surface text-primary focus:ring-primary w-4 h-4 cursor-pointer" />
               <label for="esPrincipal" class="text-xs text-main font-bold cursor-pointer">¿Establecer como Sede Principal?</label>
+            </div>
+            <div>
+              <label for="sedeTipoIngreso" class="text-[10px] text-muted font-black uppercase tracking-wider">
+                Tipo de Área Clínica (Combobox Hospitalización / Emergencia / UCI)
+              </label>
+              <select
+                id="sedeTipoIngreso"
+                aria-label="Tipo de área clínica de la sede"
+                [(ngModel)]="sedeForm.tipoIngresoId"
+                [disabled]="sedeForm.esPrincipal"
+                class="w-full mt-1 bg-surface border border-glass-border rounded-xl px-3 py-2 text-sm text-main focus:outline-none focus:border-primary/50 transition-all disabled:opacity-50">
+                <option [ngValue]="null">Solo Depósito / No Asistencial (ej. Quirófano o Almacén)</option>
+                @for (tipo of tiposIngresoClinicos(); track tipo.id) {
+                  <option [ngValue]="tipo.id">{{ tipo.nombre }}</option>
+                }
+              </select>
             </div>
           </div>
           <div class="flex justify-end gap-3 pt-2">
@@ -198,14 +268,19 @@ interface SedeConAreas extends Sede {
             <h3 class="text-sm font-black text-main uppercase tracking-widest">Agregar Área Clínica</h3>
           </div>
           <div class="space-y-3">
+            @if (areaModalError) {
+              <div role="alert" class="p-3 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-300 text-xs font-bold">
+                {{ areaModalError }}
+              </div>
+            }
             <div>
-              <label class="text-[10px] text-muted font-black uppercase tracking-wider">Código</label>
-              <input [(ngModel)]="areaForm.codigo"
+              <label for="areaCodigo" class="text-[10px] text-muted font-black uppercase tracking-wider">Código</label>
+              <input id="areaCodigo" aria-label="Código del área clínica" [(ngModel)]="areaForm.codigo"
                 class="w-full mt-1 bg-surface border border-glass-border rounded-xl px-3 py-2 text-sm text-main focus:outline-none focus:border-primary/50 transition-all" />
             </div>
             <div>
-              <label class="text-[10px] text-muted font-black uppercase tracking-wider">Nombre del Área</label>
-              <input [(ngModel)]="areaForm.nombre"
+              <label for="areaNombre" class="text-[10px] text-muted font-black uppercase tracking-wider">Nombre del Área</label>
+              <input id="areaNombre" aria-label="Nombre del área clínica" [(ngModel)]="areaForm.nombre"
                 class="w-full mt-1 bg-surface border border-glass-border rounded-xl px-3 py-2 text-sm text-main focus:outline-none focus:border-primary/50 transition-all" />
             </div>
           </div>
@@ -226,6 +301,7 @@ interface SedeConAreas extends Sede {
 })
 export class SedeManagementComponent implements OnInit {
   private readonly multiSedeService = inject(MultiSedeService);
+  private readonly catalogLookup = inject(CatalogLookupService);
   private readonly http = inject(HttpClient);
 
   public sedes: Sede[] = [];
@@ -234,25 +310,49 @@ export class SedeManagementComponent implements OnInit {
 
   public mostrarInactivas = false;
 
+  // Alertas y confirmaciones inline (Sin window.alert / window.confirm)
+  public alertBanner: { tipo: 'error' | 'success'; texto: string } | null = null;
+  public sedeModalError: string | null = null;
+  public areaModalError: string | null = null;
+  public confirmarDesactivarSedeId: string | null = null;
+  public confirmarDesactivarAreaId: string | null = null;
+
   // Form states
   public showSedeModal = false;
   public showAreaModal = false;
   public isEditing = false;
 
-  public sedeForm = { id: '', codigo: '', nombre: '', esPrincipal: false };
+  public sedeForm: { id: string; codigo: string; nombre: string; esPrincipal: boolean; tipoIngresoId: number | null } = {
+    id: '',
+    codigo: '',
+    nombre: '',
+    esPrincipal: false,
+    tipoIngresoId: null
+  };
   public areaForm = { sedeId: '', codigo: '', nombre: '' };
 
+  tiposIngresoClinicos() {
+    return this.catalogLookup.tiposIngreso().filter(
+      (t) => t.codigo !== 'PARTICULAR' && t.codigo !== 'SEGURO'
+    );
+  }
+
+  get sedesVisibles(): Sede[] {
+    return this.mostrarInactivas ? this.sedes : this.sedes.filter((s) => s.activo !== false);
+  }
+
   ngOnInit() {
+    this.catalogLookup.loadTiposIngreso().subscribe({ error: () => {} });
     this.loadData();
   }
 
   loadData() {
-    this.multiSedeService.getSedes().subscribe({
+    this.multiSedeService.getSedes(true).subscribe({
       next: (res) => {
-        this.sedes = res;
+        this.sedes = res || [];
         this.loadAllAreas();
       },
-      error: (err) => console.error(err)
+      error: () => this.showBanner('error', 'Error al cargar las sedes hospitalarias.')
     });
   }
 
@@ -290,73 +390,145 @@ export class SedeManagementComponent implements OnInit {
   }
 
   // --- SEDE METHODS ---
+  onEsPrincipalChange(esPrincipal: boolean) {
+    if (esPrincipal) {
+      this.sedeForm.tipoIngresoId = null;
+    }
+  }
+
   openCreateSedeModal() {
     this.isEditing = false;
-    this.sedeForm = { id: '', codigo: '', nombre: '', esPrincipal: false };
+    this.sedeModalError = null;
+    const defaultTipo = this.tiposIngresoClinicos()[0]?.id ?? null;
+    this.sedeForm = { id: '', codigo: '', nombre: '', esPrincipal: false, tipoIngresoId: defaultTipo };
     this.showSedeModal = true;
   }
 
   editSede(sede: Sede) {
     this.isEditing = true;
-    this.sedeForm = { id: sede.id, codigo: sede.codigo, nombre: sede.nombre, esPrincipal: sede.esPrincipal };
+    this.sedeModalError = null;
+    this.sedeForm = {
+      id: sede.id,
+      codigo: sede.codigo,
+      nombre: sede.nombre,
+      esPrincipal: sede.esPrincipal,
+      tipoIngresoId: sede.tipoIngresoId ?? null
+    };
     this.showSedeModal = true;
   }
 
   closeSedeModal() {
+    this.sedeModalError = null;
     this.showSedeModal = false;
   }
 
   saveSede() {
+    this.sedeModalError = null;
+    if (!this.sedeForm.codigo.trim() || !this.sedeForm.nombre.trim()) {
+      this.sedeModalError = 'El código y el nombre de la sede son obligatorios.';
+      return;
+    }
+    const payload = {
+      ...this.sedeForm,
+      codigo: this.sedeForm.codigo.trim(),
+      nombre: this.sedeForm.nombre.trim(),
+      tipoIngresoId: this.sedeForm.esPrincipal ? null : (this.sedeForm.tipoIngresoId ?? null)
+    };
     const action = this.isEditing
-      ? this.multiSedeService.updateSede(this.sedeForm.id, this.sedeForm)
-      : this.multiSedeService.createSede(this.sedeForm);
+      ? this.multiSedeService.updateSede(this.sedeForm.id, payload)
+      : this.multiSedeService.createSede(payload);
 
     action.subscribe({
       next: () => {
         this.loadData();
         this.closeSedeModal();
+        this.showBanner('success', this.isEditing ? 'Sede actualizada correctamente.' : 'Sede creada correctamente.');
       },
-      error: (err) => alert(err.error?.message || 'Error al procesar la sede')
+      error: (err) => {
+        this.sedeModalError = err.error?.message || err.error?.Error || 'Error al procesar la sede.';
+      }
     });
   }
 
-  deleteSede(id: string) {
-    if (confirm('¿Está seguro de desactivar esta sede?')) {
-      this.multiSedeService.deleteSede(id).subscribe(() => this.loadData());
-    }
+  solicitarDesactivarSede(id: string) {
+    this.confirmarDesactivarSedeId = id;
+    this.alertBanner = null;
+  }
+
+  cancelarDesactivarSede() {
+    this.confirmarDesactivarSedeId = null;
+  }
+
+  confirmarDesactivarSede(id: string) {
+    this.confirmarDesactivarSedeId = null;
+    this.multiSedeService.deleteSede(id).subscribe({
+      next: () => {
+        this.loadData();
+        this.showBanner('success', 'Sede desactivada correctamente.');
+      },
+      error: (err) => {
+        this.showBanner('error', err.error?.message || 'No se pudo desactivar la sede.');
+      }
+    });
+  }
+
+  activarSede(id: string) {
+    this.multiSedeService.activarSede(id).subscribe({
+      next: () => {
+        this.loadData();
+        this.showBanner('success', 'Sede reactivada correctamente.');
+      },
+      error: (err) => {
+        this.showBanner('error', err.error?.message || 'Error al reactivar la sede.');
+      }
+    });
   }
 
   // --- AREA METHODS ---
   openCreateAreaModal(sedeId: string) {
+    this.areaModalError = null;
     this.areaForm = { sedeId, codigo: '', nombre: '' };
     this.showAreaModal = true;
   }
 
   closeAreaModal() {
+    this.areaModalError = null;
     this.showAreaModal = false;
   }
 
   saveAreaClinica() {
+    this.areaModalError = null;
     this.multiSedeService.createAreaClinica(this.areaForm).subscribe({
       next: () => {
         this.multiSedeService.clearCache();
         this.loadData();
         this.closeAreaModal();
+        this.showBanner('success', 'Área clínica agregada correctamente.');
       },
-      error: (err) => alert(err.error?.message || 'Error al agregar el área')
+      error: (err) => {
+        this.areaModalError = err.error?.message || 'Error al agregar el área.';
+      }
     });
   }
 
   deleteArea(id: string) {
-    if (confirm('¿Desea desactivar esta área clínica?')) {
-      this.multiSedeService.deleteAreaClinica(id).subscribe({
-        next: () => {
-          this.multiSedeService.clearCache();
-          this.loadData();
-        },
-        error: (err) => alert(err.error?.message || 'Error al desactivar el área')
-      });
-    }
+    this.confirmarDesactivarAreaId = id;
+  }
+
+  cancelarDeleteArea() {
+    this.confirmarDesactivarAreaId = null;
+  }
+
+  confirmarDeleteArea(id: string) {
+    this.confirmarDesactivarAreaId = null;
+    this.multiSedeService.deleteAreaClinica(id).subscribe({
+      next: () => {
+        this.multiSedeService.clearCache();
+        this.loadData();
+        this.showBanner('success', 'Área clínica desactivada.');
+      },
+      error: (err) => this.showBanner('error', err.error?.message || 'Error al desactivar el área.')
+    });
   }
 
   activarArea(id: string) {
@@ -364,8 +536,13 @@ export class SedeManagementComponent implements OnInit {
       next: () => {
         this.multiSedeService.clearCache();
         this.loadData();
+        this.showBanner('success', 'Área clínica reactivada.');
       },
-      error: (err) => alert(err.error?.message || 'Error al activar el área')
+      error: (err) => this.showBanner('error', err.error?.message || 'Error al activar el área.')
     });
+  }
+
+  private showBanner(tipo: 'error' | 'success', texto: string) {
+    this.alertBanner = { tipo, texto };
   }
 }

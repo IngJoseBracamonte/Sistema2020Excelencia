@@ -775,6 +775,44 @@ describe('EnfermeriaComponent - Ordenamiento de Pacientes Activos por fecha más
       expect(component.cartItems()).toHaveSize(0);
     });
   });
+
+  describe('Combobox Dinámico de Áreas / Sedes Clínicas', () => {
+    it('debe filtrar sedesClinicasActivas excluyendo principal, inactivas y cirugía no asistencial', () => {
+      component.sedes.set([
+        { id: 's-prin', codigo: 'SEDE-PRINCIPAL', nombre: 'Almacén Central', esPrincipal: true, activo: true, esAreaAtencion: false },
+        { id: 's-emg', codigo: 'SEDE-EMG', nombre: 'Emergencia', esPrincipal: false, activo: true, tipoIngresoId: 4, tipoIngresoNombre: 'Emergencia', esAreaAtencion: true },
+        { id: 's-ped', codigo: 'SEDE-PED', nombre: 'Pediatría', esPrincipal: false, activo: true, tipoIngresoId: 3, tipoIngresoNombre: 'Hospitalización', esAreaAtencion: true },
+        { id: 's-uci-off', codigo: 'SEDE-UCI', nombre: 'UCI', esPrincipal: false, activo: false, tipoIngresoId: 5, tipoIngresoNombre: 'UCI', esAreaAtencion: true },
+        { id: 's-qx', codigo: 'SEDE-CIRUGIA', nombre: 'Quirófano', esPrincipal: false, activo: true, esAreaAtencion: false }
+      ]);
+
+      const activas = component.sedesClinicasActivas();
+      expect(activas).toHaveSize(2);
+      expect(activas.map(s => s.id)).toEqual(['s-emg', 's-ped']);
+    });
+
+    it('debe filtrar pacientes por sedeId al cambiar combobox y mostrar todas las sedes activas con TODAS', () => {
+      component.sedes.set([
+        { id: 's-emg', codigo: 'SEDE-EMG', nombre: 'Emergencia', esPrincipal: false, activo: true, tipoIngresoId: 4, tipoIngresoNombre: 'Emergencia', esAreaAtencion: true },
+        { id: 's-ped', codigo: 'SEDE-PED', nombre: 'Pediatría', esPrincipal: false, activo: true, tipoIngresoId: 3, tipoIngresoNombre: 'Hospitalización', esAreaAtencion: true }
+      ]);
+      component.activeAccounts.set([
+        { cuentaId: 'c1', pacienteId: 'p1', pacienteNombre: 'Ana', pacienteCedula: '1', tipoIngreso: 'Emergencia', sedeId: 's-emg', convenioId: null, fechaCarga: '2026-10-01T10:00:00Z' },
+        { cuentaId: 'c2', pacienteId: 'p2', pacienteNombre: 'Luis', pacienteCedula: '2', tipoIngreso: 'Hospitalización', sedeId: 's-ped', convenioId: null, fechaCarga: '2026-10-01T11:00:00Z' }
+      ]);
+
+      component.onFiltroSedeComboboxChange('s-ped');
+      expect(component.selectedFiltroSedeId()).toBe('s-ped');
+      expect(component.selectedSedeId()).toBe('s-ped');
+      expect(component.filteredAccounts()).toHaveSize(1);
+      expect(component.filteredAccounts()[0].cuentaId).toBe('c2');
+
+      component.onFiltroSedeComboboxChange('TODAS');
+      expect(component.selectedFiltroSedeId()).toBe('TODAS');
+      expect(component.filteredAccounts()).toHaveSize(2);
+      expect(component.type()).toBe('Hospitalizacion');
+    });
+  });
 });
 
 

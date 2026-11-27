@@ -1961,6 +1961,12 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Contexts
                 entity.Property(s => s.Nombre).IsRequired().HasMaxLength(150);
                 entity.Property(s => s.EsPrincipal).IsRequired().HasDefaultValue(false);
                 entity.Property(s => s.Activo).IsRequired().HasDefaultValue(true);
+                entity.Property(s => s.TipoIngresoId).IsRequired(false);
+
+                entity.HasOne(s => s.TipoIngresoNav)
+                    .WithMany()
+                    .HasForeignKey(s => s.TipoIngresoId)
+                    .OnDelete(DeleteBehavior.Restrict);
 
                 entity.HasMany(s => s.AreasClinicas)
                     .WithOne(a => a.Sede)
@@ -1971,12 +1977,13 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Contexts
                 entity.HasIndex(s => s.Nombre);
                 entity.HasIndex(s => s.Activo);
                 entity.HasIndex(s => s.EsPrincipal);
+                entity.HasIndex(s => s.TipoIngresoId);
 
                 entity.HasData(
                     new Sede("SEDE-PRINCIPAL", "Almacén Principal / Farmacia Central", esPrincipal: true, SeedConstants.SedeId_Principal),
-                    new Sede("SEDE-EMG", "Depósito Emergencia", esPrincipal: false, SeedConstants.SedeId_Emergencia),
-                    new Sede("SEDE-HOSP", "Depósito Hospitalización", esPrincipal: false, SeedConstants.SedeId_Hospitalizacion),
-                    new Sede("SEDE-UCI", "Depósito UCI", esPrincipal: false, SeedConstants.SedeId_UCI),
+                    new Sede("SEDE-EMG", "Depósito Emergencia", esPrincipal: false, SeedConstants.SedeId_Emergencia, TipoIngresoConstants.EmergenciaId),
+                    new Sede("SEDE-HOSP", "Depósito Hospitalización", esPrincipal: false, SeedConstants.SedeId_Hospitalizacion, TipoIngresoConstants.HospitalizacionId),
+                    new Sede("SEDE-UCI", "Depósito UCI", esPrincipal: false, SeedConstants.SedeId_UCI, TipoIngresoConstants.UciId),
                     new Sede("SEDE-CIRUGIA", "Quirófano / Pabellón Central", esPrincipal: false, SeedConstants.SedeId_Cirugia)
                 );
             });

@@ -1,11 +1,11 @@
 <div class="space-y-4 sm:space-y-6 animate-fade-in p-2 sm:p-4 lg:p-6 relative z-10">
     <!-- HEADER GENERAL DE SECCIÓN -->
-    <app-page-header [title]="selectedAccount() ? 'Cierre de Cuenta' : ('Pacientes Activos - ' + type())"
-        [subtitle]="selectedAccount() ? 'Revisión final y emisión de orden de egreso de episodio de atención' : (type() === 'Emergencia' || type() === 'Hospitalizacion' ? 'Monitoreo y administración clínica de pacientes en ' + (type() === 'Emergencia' ? 'urgencias' : 'hospitalización') : 'Seleccione un registro para gestionar el cierre de cuenta')"
+    <app-page-header [title]="selectedAccount() ? 'Cierre de Cuenta' : ('Pacientes Activos - ' + (type() === 'Clinicas' ? 'Todas las Áreas' : type()))"
+        [subtitle]="selectedAccount() ? 'Revisión final y emisión de orden de egreso de episodio de atención' : (esFlujoClinico() ? 'Monitoreo y administración clínica de pacientes en ' + (type() === 'Emergencia' ? 'urgencias' : (type() === 'Clinicas' ? 'todas las áreas asistenciales' : type())) : 'Seleccione un registro para gestionar el cierre de cuenta')"
         iconBgClass="bg-primary/10 text-primary border-primary/20 shadow-primary/5">
         <lucide-icon header-icon [name]="selectedAccount() ? icons.Activity : icons.FileText"
             class="w-5 h-5 sm:w-6 sm:h-6"></lucide-icon>
-        <div header-actions *ngIf="(type() !== 'Emergencia' && type() !== 'Hospitalizacion') || canCollectAndClose()"
+        <div header-actions *ngIf="!esFlujoClinico() || canCollectAndClose()"
             class="flex items-center justify-between sm:justify-end space-x-3 sm:space-x-4 w-full sm:w-auto bg-black/30 p-3 sm:p-4 rounded-xl sm:rounded-[2rem] border border-white/5 backdrop-blur-xl shrink-0">
             <div class="text-right">
                 <p *ngIf="!editandoTasa()"
@@ -918,16 +918,33 @@
                         </button>
                     </div>
 
-                    <!-- Search Bar Inside -->
-                    <div class="relative">
-                        <span
-                            class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-500">
-                            <lucide-icon [name]="icons.Search" class="w-4 h-4"></lucide-icon>
-                        </span>
-                        <input aria-label="Buscar paciente por Nombre o Cédula" type="text" [ngModel]="searchTerm()"
-                            (ngModelChange)="searchTerm.set($event)"
-                            placeholder="Buscar paciente por Nombre o Cédula..."
-                            class="w-full pl-11 pr-5 py-2.5 sm:py-3 bg-black/40 border border-white/10 rounded-xl text-xs text-white placeholder:text-slate-600 outline-none focus:border-primary/50 focus:ring-4 focus:ring-primary/10 transition-all font-bold">
+                    <!-- Combobox Área / Sede Clínica DB-Driven -->
+                    <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+                        <div class="md:col-span-5">
+                            <label for="cierreSedeCombobox" class="sr-only">Filtrar por Área o Sede Clínica</label>
+                            <select
+                                id="cierreSedeCombobox"
+                                aria-label="Filtrar pacientes por área o sede clínica"
+                                data-testid="cierre-sede-combobox"
+                                [ngModel]="selectedFiltroSedeId()"
+                                (ngModelChange)="onFiltroSedeCierreChange($event)"
+                                class="w-full py-2.5 sm:py-3 px-4 bg-black/40 border border-white/10 rounded-xl text-xs text-white font-black uppercase tracking-wider outline-none focus:border-primary/50 cursor-pointer">
+                                <option value="TODAS" class="bg-[#0a0f1d] text-white">Todas las Áreas Clínicas</option>
+                                @for (sede of sedesClinicasActivas(); track sede.id) {
+                                  <option [value]="sede.id" class="bg-[#0a0f1d] text-white">{{ sede.nombre }}</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="relative md:col-span-7">
+                            <span
+                                class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-500">
+                                <lucide-icon [name]="icons.Search" class="w-4 h-4"></lucide-icon>
+                            </span>
+                            <input aria-label="Buscar paciente por Nombre o Cédula" type="text" [ngModel]="searchTerm()"
+                                (ngModelChange)="searchTerm.set($event)"
+                                placeholder="Buscar paciente por Nombre o Cédula..."
+                                class="w-full pl-11 pr-5 py-2.5 sm:py-3 bg-black/40 border border-white/10 rounded-xl text-xs text-white placeholder:text-slate-600 outline-none focus:border-primary/50 focus:ring-4 focus:ring-primary/10 transition-all font-bold">
+                        </div>
                     </div>
                 </div>
 
@@ -1760,7 +1777,7 @@
                             {{ isLoading() ? 'Procesando...' : (
                             totalAPagarPaciente() > 0.005 && !cerrarConSaldoPendiente() ?
                             '💳 REGISTRAR ABONO Y MANTENER CUENTA ABIERTA' :
-                            (type() === 'Emergencia' || type() === 'Hospitalizacion' ? 'Procesar Cierre y Egreso' :
+                            (esFlujoClinico() ? 'Procesar Cierre y Egreso' :
                             'Procesar Cobro y Cerrar 100%')
                             ) }}
                         </button>
@@ -1791,7 +1808,7 @@
                         </div>
                         <div>
                             <h4 class="text-xs font-black text-white uppercase tracking-wider">Módulo de Carga Clínica
-                                ({{ type() === 'Emergencia' ? 'Emergencia' : 'Hospitalización' }})</h4>
+                                ({{ type() === 'Clinicas' ? 'Todas las Áreas' : type() }})</h4>
                             <p class="text-[9px] text-slate-400 font-bold leading-normal mt-1 max-w-lg">
                                 Los servicios y medicamentos registrados se acumularán en la cuenta del paciente. El
                                 cobro final y la facturación de egreso serán procesados en ventanilla por el personal
@@ -1807,7 +1824,7 @@
                     </div>
                 </div>
 
-                <div *ngIf="type() === 'Emergencia' || type() === 'Hospitalizacion'"
+                <div *ngIf="esFlujoClinico()"
                     class="border-t border-white/5 pt-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
                     <div class="space-y-1">
                         <span class="text-[9px] font-black text-rose-400 uppercase tracking-widest block">Condición y
@@ -1819,8 +1836,9 @@
                                 [ngModel]="destinoPaciente()" (ngModelChange)="destinoPaciente.set($event)"
                                 class="bg-black/40 border border-white/10 rounded-xl px-3 py-1.5 text-xs text-white uppercase focus:outline-none focus:border-rose-500">
                                 <option value="Alta Médica">Alta Médica</option>
-                                <option value="Hospitalización">Hospitalización</option>
-                                <option value="UCI">UCI</option>
+                                @for (sede of sedesClinicasActivas(); track sede.id) {
+                                  <option [value]="sede.nombre">{{ sede.nombre }}</option>
+                                }
                                 <option value="Traslado a Otra Institución">Traslado a Otra Institución</option>
                             </select>
                         </div>

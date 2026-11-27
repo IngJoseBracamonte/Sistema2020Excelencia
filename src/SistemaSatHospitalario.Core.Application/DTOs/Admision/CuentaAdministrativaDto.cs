@@ -13,6 +13,7 @@ namespace SistemaSatHospitalario.Core.Application.DTOs.Admision
         public DateTime? FechaCierre { get; set; }
         public string Estado { get; set; } = string.Empty;
         public string TipoIngreso { get; set; } = string.Empty;
+        public int TipoIngresoId { get; set; }
         public int? ConvenioId { get; set; }
         public string? SeguroNombre { get; set; }
         public decimal Total { get; set; }
@@ -22,6 +23,8 @@ namespace SistemaSatHospitalario.Core.Application.DTOs.Admision
         public string? NumeroRecibo { get; set; }
         public Guid? AreaClinicaId { get; set; }
         public string? AreaClinicaNombre { get; set; }
+        public Guid? SedeId { get; set; }
+        public string? SedeNombre { get; set; }
         public string? SubAreaClinica { get; set; }
         public Guid? MedicoId { get; set; }
         public string? MedicoNombre { get; set; }
