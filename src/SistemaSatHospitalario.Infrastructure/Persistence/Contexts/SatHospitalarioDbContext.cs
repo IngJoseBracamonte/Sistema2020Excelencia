@@ -371,9 +371,18 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Contexts
 
                 entity.Property(d => d.UsuarioCargaId).HasColumnType("char(36)");
 
+                entity.Property(d => d.Anulado).IsRequired().HasDefaultValue(false);
+                entity.Property(d => d.FechaAnulacion).IsRequired(false);
+                entity.Property(d => d.UsuarioAnulacionId).HasColumnType("char(36)").IsRequired(false);
+                entity.Property(d => d.MotivoAnulacion).HasMaxLength(500).IsRequired(false);
+
+                entity.HasQueryFilter(d => !d.Anulado);
+
                 entity.HasIndex(d => d.ReciboFacturaId);
                 entity.HasIndex(d => d.MetodoPagoId);
                 entity.HasIndex(d => d.UsuarioCargaId);
+                entity.HasIndex(d => d.UsuarioAnulacionId);
+                entity.HasIndex(d => d.Anulado);
                 entity.HasIndex(d => d.FechaPago);
             });
 
@@ -2627,6 +2636,13 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Contexts
                 entity.Property(p => p.UsuarioIdentityId).IsRequired(false);
                 entity.Property(p => p.Observaciones).HasMaxLength(1000);
 
+                entity.Property(p => p.Anulado).IsRequired().HasDefaultValue(false);
+                entity.Property(p => p.FechaAnulacion).IsRequired(false);
+                entity.Property(p => p.UsuarioAnulacionId).HasColumnType("char(36)").IsRequired(false);
+                entity.Property(p => p.MotivoAnulacion).HasMaxLength(500).IsRequired(false);
+
+                entity.HasQueryFilter(p => !p.Anulado);
+
                 entity.HasOne(p => p.OrdenCompra)
                     .WithMany(o => o.Pagos)
                     .HasForeignKey(p => p.OrdenCompraId)
@@ -2635,6 +2651,8 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Contexts
                 entity.HasIndex(p => p.OrdenCompraId);
                 entity.HasIndex(p => p.FechaPago);
                 entity.HasIndex(p => p.UsuarioIdentityId);
+                entity.HasIndex(p => p.UsuarioAnulacionId);
+                entity.HasIndex(p => p.Anulado);
             });
 
             builder.Entity<Proveedor>(entity =>

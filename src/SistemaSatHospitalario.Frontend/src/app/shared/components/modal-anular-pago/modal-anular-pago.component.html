@@ -1,0 +1,90 @@
+@if (isOpen && contexto; as ctx) {
+  <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md animate-fade-in">
+    <div class="w-full max-w-md bg-slate-900/95 border border-rose-500/30 rounded-3xl p-6 shadow-2xl space-y-5 relative overflow-hidden">
+      <div class="flex items-center justify-between border-b border-white/10 pb-3">
+        <h3 class="text-sm font-black uppercase tracking-wider text-white flex items-center gap-2">
+          <lucide-icon [name]="icons.Trash2" class="w-4 h-4 text-rose-400"></lucide-icon>
+          {{ ctx.tipo === 'paciente' ? 'Borrar / Anular Pago de Paciente' : 'Borrar / Anular Abono a Proveedor' }}
+        </h3>
+        <button (click)="onClose()" type="button" aria-label="Cerrar modal de anulación de pago" class="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-white/5 transition-colors">
+          <lucide-icon [name]="icons.X" class="w-4 h-4"></lucide-icon>
+        </button>
+      </div>
+
+      <div class="space-y-4">
+        @if (errorMessage) {
+          <div role="alert" class="p-3 bg-rose-500/20 border border-rose-500/40 rounded-xl text-rose-300 text-xs flex items-center gap-2">
+            <lucide-icon [name]="icons.AlertCircle" class="w-4 h-4 shrink-0"></lucide-icon>
+            <span>{{ errorMessage }}</span>
+          </div>
+        }
+
+        @if (ctx.cajaCerrada) {
+          <div class="p-3 bg-amber-500/15 border border-amber-500/40 rounded-xl text-amber-300 text-[11px] font-bold flex items-start gap-2">
+            <lucide-icon [name]="icons.AlertTriangle" class="w-4 h-4 shrink-0 mt-0.5"></lucide-icon>
+            <span>Este cobro pertenece a una Caja Diaria ya cerrada. Su anulación registrará una nota de ajuste administrativo post-cierre en auditoría.</span>
+          </div>
+        }
+
+        <div class="p-3.5 bg-black/40 border border-white/10 rounded-2xl space-y-1.5 text-xs">
+          <div class="flex justify-between gap-2">
+            <span class="text-slate-400 font-bold uppercase text-[10px]">{{ ctx.documentoLabel }}:</span>
+            <span class="font-mono font-black text-cyan-400">{{ ctx.documentoNumero }}</span>
+          </div>
+          <div class="flex justify-between gap-2">
+            <span class="text-slate-400 font-bold uppercase text-[10px]">{{ ctx.titularLabel }}:</span>
+            <span class="font-bold text-white uppercase text-right">{{ ctx.titularNombre }}</span>
+          </div>
+          <div class="flex justify-between gap-2">
+            <span class="text-slate-400 font-bold uppercase text-[10px]">Método / Ref.:</span>
+            <span class="font-bold text-slate-200">{{ ctx.metodoPago }} · <span class="font-mono text-slate-400">{{ ctx.referencia || 'S/R' }}</span></span>
+          </div>
+          <div class="flex justify-between items-baseline pt-1 border-t border-white/5">
+            <span class="text-slate-400 font-bold uppercase text-[10px]">Monto del Pago:</span>
+            <div class="text-right">
+              <span class="font-black text-amber-400">$ {{ ctx.montoUSD | number:'1.2-2' }}</span>
+              @if (ctx.montoBs) {
+                <div class="text-[10px] text-slate-400 font-mono">Bs. {{ ctx.montoBs | number:'1.2-2' }}</div>
+              }
+            </div>
+          </div>
+        </div>
+
+        <p class="text-[11px] text-slate-300 leading-relaxed">
+          El pago se marcará como anulado, recalculando automáticamente los saldos pendientes y excluyéndolo de reportes y arqueos. Si lo borra por equivocación, podrá restaurarlo desde la pestaña <strong>Pagos Anulados</strong>.
+        </p>
+
+        <div>
+          <label for="inputMotivoAnulacionPago" class="text-[9px] font-black uppercase tracking-wider text-rose-400 block mb-1">Motivo de Anulación</label>
+          <input
+            id="inputMotivoAnulacionPago"
+            aria-label="Motivo de anulación del pago"
+            type="text"
+            [ngModel]="motivo()"
+            (ngModelChange)="motivo.set($event)"
+            placeholder="Ej: Pago duplicado por error de carga..."
+            class="w-full bg-black/40 border border-white/10 rounded-xl px-3 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-rose-500/50"
+          />
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-3 pt-2">
+        <button
+          (click)="onClose()"
+          type="button"
+          class="px-4 py-2 text-xs font-bold text-slate-400 hover:text-white transition-colors">
+          Cancelar
+        </button>
+        <button
+          (click)="onConfirm()"
+          [disabled]="isDeleting"
+          type="button"
+          aria-label="Confirmar borrado del pago"
+          class="px-5 py-2.5 bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white font-black text-xs uppercase tracking-wider rounded-xl transition-all flex items-center gap-2 shadow-lg shadow-rose-500/20 active:scale-95">
+          <lucide-icon [name]="icons.Trash2" class="w-4 h-4"></lucide-icon>
+          {{ isDeleting ? 'Borrando...' : 'Borrar Pago' }}
+        </button>
+      </div>
+    </div>
+  </div>
+}

@@ -48,6 +48,13 @@ namespace SistemaSatHospitalario.Core.Application.DTOs.Inventario
         public string Referencia { get; set; } = string.Empty;
         public string UsuarioId { get; set; } = string.Empty;
         public string? Observaciones { get; set; }
+        public bool Anulado { get; set; }
+        public DateTime? FechaAnulacion { get; set; }
+        public Guid? UsuarioAnulacionId { get; set; }
+        public string? MotivoAnulacion { get; set; }
+        public string EstadoOrden { get; set; } = string.Empty;
+        public decimal SaldoPendienteOrdenUSD { get; set; }
+        public bool EsPosibleDuplicado { get; set; }
     }
 
     public class RegistrarPagoProveedorRequest

@@ -1,0 +1,499 @@
+<div class="space-y-6 animate-fade-in">
+  <!-- Cabecera y Sub-Navegación -->
+  <div class="flex flex-col lg:flex-row lg:items-center justify-between border-b border-white/5 pb-5 gap-4">
+    <div>
+      <h2 class="text-xl font-black text-white uppercase tracking-tighter">Control de Anulaciones &amp; Pagos Duplicados</h2>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2 bg-black/40 border border-white/10 p-1.5 rounded-2xl">
+      <button
+        type="button"
+        (click)="cambiarSubTab('pacientes')"
+        aria-label="Ver cobros de pacientes registrados"
+        [ngClass]="activeSubTab() === 'pacientes' ? 'bg-rose-600 text-white shadow-lg shadow-rose-600/30' : 'text-slate-400 hover:text-white hover:bg-white/5'"
+        class="px-3.5 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all flex items-center gap-1.5">
+        <lucide-icon [name]="icons.CreditCard" class="w-3.5 h-3.5"></lucide-icon>
+        Cobros Pacientes
+      </button>
+
+      <button
+        type="button"
+        (click)="cambiarSubTab('proveedores')"
+        aria-label="Ver abonos a proveedores registrados"
+        [ngClass]="activeSubTab() === 'proveedores' ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/30' : 'text-slate-400 hover:text-white hover:bg-white/5'"
+        class="px-3.5 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all flex items-center gap-1.5">
+        <lucide-icon [name]="icons.Package" class="w-3.5 h-3.5"></lucide-icon>
+        Abonos Proveedores
+      </button>
+
+      <button
+        type="button"
+        (click)="cambiarSubTab('pagos-anulados')"
+        aria-label="Ver papelera de pagos anulados"
+        [ngClass]="activeSubTab() === 'pagos-anulados' ? 'bg-amber-600 text-white shadow-lg shadow-amber-600/30' : 'text-slate-400 hover:text-white hover:bg-white/5'"
+        class="px-3.5 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all flex items-center gap-1.5">
+        <lucide-icon [name]="icons.Trash2" class="w-3.5 h-3.5"></lucide-icon>
+        Pagos Anulados
+      </button>
+
+      <button
+        type="button"
+        (click)="cambiarSubTab('ordenes-anuladas')"
+        aria-label="Ver órdenes de compra anuladas"
+        [ngClass]="activeSubTab() === 'ordenes-anuladas' ? 'bg-emerald-600 text-white shadow-lg shadow-emerald-600/30' : 'text-slate-400 hover:text-white hover:bg-white/5'"
+        class="px-3.5 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all flex items-center gap-1.5">
+        <lucide-icon [name]="icons.Shield" class="w-3.5 h-3.5"></lucide-icon>
+        Facturas Compra Anuladas
+      </button>
+    </div>
+  </div>
+
+  <!-- Barra de Filtros -->
+  <div class="grid grid-cols-1 md:grid-cols-12 gap-3 bg-black/30 border border-white/10 p-4 rounded-2xl items-end">
+    <div class="md:col-span-4">
+      <label for="inputBusquedaPagos" class="text-[9px] font-black uppercase tracking-widest text-slate-400 block mb-1">Buscar</label>
+      <div class="relative">
+        <input
+          id="inputBusquedaPagos"
+          aria-label="Buscar pago por cédula, titular, documento o referencia bancaria"
+          type="text"
+          [ngModel]="busqueda()"
+          (ngModelChange)="busqueda.set($event)"
+          (keyup.enter)="recargarSubTabActiva()"
+          placeholder="Cédula, paciente, proveedor, recibo o referencia..."
+          class="w-full bg-black/50 border border-white/10 rounded-xl pl-3.5 pr-9 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-rose-500/60"
+        />
+        <lucide-icon [name]="icons.Search" class="w-3.5 h-3.5 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2"></lucide-icon>
+      </div>
+    </div>
+
+    <div class="md:col-span-2">
+      <label for="inputFechaDesdePagos" class="text-[9px] font-black uppercase tracking-widest text-slate-400 block mb-1">Desde</label>
+      <input
+        id="inputFechaDesdePagos"
+        aria-label="Filtrar pagos desde fecha"
+        type="date"
+        [ngModel]="fechaDesde()"
+        (ngModelChange)="fechaDesde.set($event); recargarSubTabActiva()"
+        class="w-full bg-black/50 border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-rose-500/60"
+      />
+    </div>
+
+    <div class="md:col-span-2">
+      <label for="inputFechaHastaPagos" class="text-[9px] font-black uppercase tracking-widest text-slate-400 block mb-1">Hasta</label>
+      <input
+        id="inputFechaHastaPagos"
+        aria-label="Filtrar pagos hasta fecha"
+        type="date"
+        [ngModel]="fechaHasta()"
+        (ngModelChange)="fechaHasta.set($event); recargarSubTabActiva()"
+        class="w-full bg-black/50 border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-rose-500/60"
+      />
+    </div>
+
+    <div class="md:col-span-4 flex flex-wrap items-center justify-end gap-2">
+      @if (activeSubTab() === 'pacientes' || activeSubTab() === 'proveedores') {
+        <label for="chkSoloDuplicados" class="flex items-center gap-2 px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/30 cursor-pointer select-none">
+          <input
+            id="chkSoloDuplicados"
+            aria-label="Mostrar únicamente pagos con alerta de posible duplicado"
+            type="checkbox"
+            [ngModel]="soloPosiblesDuplicados()"
+            (ngModelChange)="onToggleSoloDuplicados($event)"
+            class="w-3.5 h-3.5 rounded bg-black/50 border-amber-500/40 text-amber-500 focus:ring-amber-500"
+          />
+          <span class="text-[10px] font-black uppercase tracking-wider text-amber-300">Solo Duplicados</span>
+        </label>
+      }
+
+      <button
+        type="button"
+        (click)="recargarSubTabActiva()"
+        aria-label="Ejecutar búsqueda y refrescar listado"
+        class="px-3.5 py-2 bg-white/10 hover:bg-white/15 border border-white/10 rounded-xl text-[10px] font-black uppercase tracking-wider text-white transition-all flex items-center gap-1.5">
+        <lucide-icon [name]="icons.RefreshCw" class="w-3.5 h-3.5"></lucide-icon>
+        Filtrar
+      </button>
+
+      <button
+        type="button"
+        (click)="limpiarFiltros()"
+        aria-label="Limpiar filtros de búsqueda"
+        class="px-3 py-2 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-[10px] font-bold uppercase tracking-wider text-slate-400 hover:text-white transition-all">
+        Limpiar
+      </button>
+    </div>
+  </div>
+
+  <!-- Banner de Feedback -->
+  @if (bannerMessage(); as msg) {
+    <div
+      role="alert"
+      [ngClass]="msg.type === 'success' ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300' : 'bg-rose-500/15 border-rose-500/40 text-rose-300'"
+      class="p-4 border rounded-2xl text-xs font-bold flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <lucide-icon [name]="msg.type === 'success' ? icons.Check : icons.AlertCircle" class="w-4 h-4 shrink-0"></lucide-icon>
+        <span>{{ msg.text }}</span>
+      </div>
+      <button type="button" (click)="bannerMessage.set(null)" aria-label="Cerrar notificación" class="text-slate-400 hover:text-white">
+        <lucide-icon [name]="icons.X" class="w-4 h-4"></lucide-icon>
+      </button>
+    </div>
+  }
+
+  <!-- SUB-TAB 1: COBROS DE PACIENTES -->
+  @if (activeSubTab() === 'pacientes') {
+    <div class="bg-black/40 border border-white/10 rounded-3xl overflow-hidden shadow-2xl">
+      <div class="overflow-x-auto custom-scrollbar">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-white/5 border-b border-white/10 text-[10px] font-black uppercase tracking-widest text-slate-400">
+              <th class="p-4">Fecha / Hora</th>
+              <th class="p-4">Paciente</th>
+              <th class="p-4">Recibo / Comp.</th>
+              <th class="p-4">Método &amp; Referencia</th>
+              <th class="p-4">Monto Abonado</th>
+              <th class="p-4">Estado</th>
+              <th class="p-4 text-center">Acción</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-white/5 text-xs">
+            @for (pago of pagosPacientes(); track pago.id) {
+              <tr
+                [ngClass]="pago.esPosibleDuplicado ? 'bg-amber-500/[0.06] hover:bg-amber-500/[0.1]' : 'hover:bg-white/[0.04]'"
+                class="transition-colors">
+                <td class="p-4 font-mono text-slate-300 whitespace-nowrap">
+                  {{ pago.fechaPago | date:'dd/MM/yyyy HH:mm' }}
+                </td>
+                <td class="p-4">
+                  <div class="font-bold text-white uppercase">{{ pago.pacienteNombre || 'Paciente Registrado' }}</div>
+                  <div class="text-[10px] font-mono text-slate-400">{{ pago.pacienteCedula || '—' }}</div>
+                </td>
+                <td class="p-4">
+                  <div class="font-mono font-black text-cyan-400">{{ pago.numeroRecibo }}</div>
+                  @if (pago.numeroComprobante) {
+                    <div class="text-[10px] font-mono text-slate-400">Comp: {{ pago.numeroComprobante }}</div>
+                  }
+                </td>
+                <td class="p-4">
+                  <div class="font-bold text-slate-200">{{ pago.metodoPagoNombre }}</div>
+                  <div class="text-[10px] font-mono text-slate-400">Ref: {{ pago.referenciaBancaria || 'S/R' }}</div>
+                </td>
+                <td class="p-4">
+                  <div class="font-black text-white">$ {{ pago.equivalenteAbonadoBase | number:'1.2-2' }}</div>
+                  @if (pago.grupoMoneda === 2) {
+                    <div class="text-[10px] text-slate-400 font-mono">Bs. {{ pago.montoAbonadoMoneda | number:'1.2-2' }}</div>
+                  }
+                </td>
+                <td class="p-4 space-y-1">
+                  @if (pago.esPosibleDuplicado) {
+                    <span class="px-2 py-0.5 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-300 text-[9px] font-black uppercase inline-flex items-center gap-1 mr-1">
+                      <lucide-icon [name]="icons.AlertTriangle" class="w-3 h-3"></lucide-icon>
+                      Posible Duplicado
+                    </span>
+                  }
+                  @if (pago.cajaCerrada) {
+                    <span class="px-2 py-0.5 rounded-lg bg-indigo-500/20 border border-indigo-500/40 text-indigo-300 text-[9px] font-black uppercase inline-block mr-1">
+                      Caja Cerrada
+                    </span>
+                  }
+                  @if (pago.esFacturaEmitida) {
+                    <span class="px-2 py-0.5 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[9px] font-black uppercase inline-block">
+                      Fiscal SENIAT
+                    </span>
+                  }
+                </td>
+                <td class="p-4 text-center">
+                  <button
+                    type="button"
+                    (click)="abrirModalAnularPaciente(pago)"
+                    [disabled]="pago.esFacturaEmitida"
+                    aria-label="Borrar pago de paciente"
+                    [title]="pago.esFacturaEmitida ? 'Las facturas fiscales emitidas requieren Nota de Crédito' : 'Borrar pago duplicado'"
+                    class="px-3.5 py-2 bg-rose-600/90 hover:bg-rose-500 disabled:opacity-35 disabled:cursor-not-allowed text-white rounded-xl text-[10px] font-black uppercase tracking-wider shadow-lg shadow-rose-500/15 inline-flex items-center gap-1.5 active:scale-95 transition-all">
+                    <lucide-icon [name]="icons.Trash2" class="w-3.5 h-3.5"></lucide-icon>
+                    Borrar Pago
+                  </button>
+                </td>
+              </tr>
+            }
+
+            @if (pagosPacientes().length === 0 && !isLoading()) {
+              <tr>
+                <td colspan="7" class="p-12 text-center text-slate-500 font-black uppercase text-xs tracking-widest">
+                  No se encontraron cobros de pacientes con los filtros seleccionados.
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  }
+
+  <!-- SUB-TAB 2: ABONOS A PROVEEDORES -->
+  @if (activeSubTab() === 'proveedores') {
+    <div class="bg-black/40 border border-white/10 rounded-3xl overflow-hidden shadow-2xl">
+      <div class="overflow-x-auto custom-scrollbar">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-white/5 border-b border-white/10 text-[10px] font-black uppercase tracking-widest text-slate-400">
+              <th class="p-4">Fecha Pago</th>
+              <th class="p-4">Nº Factura</th>
+              <th class="p-4">Proveedor</th>
+              <th class="p-4">Método &amp; Referencia</th>
+              <th class="p-4">Monto Abonado</th>
+              <th class="p-4">Alerta</th>
+              <th class="p-4 text-center">Acción</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-white/5 text-xs">
+            @for (abono of pagosProveedores(); track abono.id) {
+              <tr
+                [ngClass]="abono.esPosibleDuplicado ? 'bg-amber-500/[0.06] hover:bg-amber-500/[0.1]' : 'hover:bg-white/[0.04]'"
+                class="transition-colors">
+                <td class="p-4 font-mono text-slate-300 whitespace-nowrap">
+                  {{ abono.fechaPago | date:'dd/MM/yyyy HH:mm' }}
+                </td>
+                <td class="p-4 font-mono font-black text-cyan-400">{{ abono.numeroFactura }}</td>
+                <td class="p-4 font-bold text-white uppercase">{{ abono.proveedorNombre }}</td>
+                <td class="p-4">
+                  <div class="font-bold text-slate-200">{{ abono.metodoPago }}</div>
+                  <div class="text-[10px] font-mono text-slate-400">Ref: {{ abono.referencia || 'S/R' }}</div>
+                </td>
+                <td class="p-4">
+                  <div class="font-black text-white">$ {{ abono.montoAbonadoUSD | number:'1.2-2' }}</div>
+                  <div class="text-[10px] text-slate-400 font-mono">Bs. {{ abono.montoAbonadoBs | number:'1.2-2' }}</div>
+                </td>
+                <td class="p-4">
+                  @if (abono.esPosibleDuplicado) {
+                    <span class="px-2 py-0.5 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-300 text-[9px] font-black uppercase inline-flex items-center gap-1">
+                      <lucide-icon [name]="icons.AlertTriangle" class="w-3 h-3"></lucide-icon>
+                      Posible Duplicado
+                    </span>
+                  } @else {
+                    <span class="text-[10px] text-slate-500 font-bold uppercase">{{ abono.estadoOrden || 'Registrado' }}</span>
+                  }
+                </td>
+                <td class="p-4 text-center">
+                  <button
+                    type="button"
+                    (click)="abrirModalAnularProveedor(abono)"
+                    aria-label="Borrar abono a proveedor"
+                    class="px-3.5 py-2 bg-rose-600/90 hover:bg-rose-500 text-white rounded-xl text-[10px] font-black uppercase tracking-wider shadow-lg shadow-rose-500/15 inline-flex items-center gap-1.5 active:scale-95 transition-all">
+                    <lucide-icon [name]="icons.Trash2" class="w-3.5 h-3.5"></lucide-icon>
+                    Borrar Abono
+                  </button>
+                </td>
+              </tr>
+            }
+
+            @if (pagosProveedores().length === 0 && !isLoading()) {
+              <tr>
+                <td colspan="7" class="p-12 text-center text-slate-500 font-black uppercase text-xs tracking-widest">
+                  No se encontraron abonos a proveedores con los filtros seleccionados.
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  }
+
+  <!-- SUB-TAB 3: PAGOS ANULADOS (PAPELERA REVERSIBLE) -->
+  @if (activeSubTab() === 'pagos-anulados') {
+    <div class="space-y-6">
+      <!-- Cobros de Pacientes Anulados -->
+      <div class="bg-black/40 border border-white/10 rounded-3xl overflow-hidden shadow-2xl">
+        <div class="px-5 py-3 bg-white/5 border-b border-white/10">
+          <h3 class="text-[11px] font-black uppercase tracking-widest text-rose-300">Cobros de Pacientes Anulados</h3>
+        </div>
+        <div class="overflow-x-auto custom-scrollbar">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-white/10 text-[10px] font-black uppercase tracking-widest text-slate-400">
+                <th class="p-4">Paciente / Recibo</th>
+                <th class="p-4">Método / Ref.</th>
+                <th class="p-4">Monto</th>
+                <th class="p-4">Motivo de Anulación</th>
+                <th class="p-4">Fecha Anulación</th>
+                <th class="p-4 text-center">Acción</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-white/5 text-xs">
+              @for (p of pagosPacientesAnulados(); track p.id) {
+                <tr class="hover:bg-white/[0.04] transition-colors">
+                  <td class="p-4">
+                    <div class="font-bold text-white uppercase">{{ p.pacienteNombre }}</div>
+                    <div class="text-[10px] font-mono text-rose-400">{{ p.numeroRecibo }}</div>
+                  </td>
+                  <td class="p-4">
+                    <div class="font-bold text-slate-200">{{ p.metodoPagoNombre }}</div>
+                    <div class="text-[10px] font-mono text-slate-400">Ref: {{ p.referenciaBancaria || 'S/R' }}</div>
+                  </td>
+                  <td class="p-4 font-black text-white">$ {{ p.equivalenteAbonadoBase | number:'1.2-2' }}</td>
+                  <td class="p-4">
+                    <span class="px-2.5 py-1 bg-rose-500/10 border border-rose-500/20 text-rose-300 rounded-lg text-[10px] font-bold inline-block">
+                      {{ p.motivoAnulacion || 'Anulación administrativa' }}
+                    </span>
+                  </td>
+                  <td class="p-4 font-mono text-slate-400">{{ p.fechaAnulacion ? (p.fechaAnulacion | date:'dd/MM/yyyy HH:mm') : '—' }}</td>
+                  <td class="p-4 text-center">
+                    <button
+                      type="button"
+                      (click)="restaurarPagoPaciente(p)"
+                      [disabled]="isProcessingAction() === p.id"
+                      aria-label="Restaurar cobro de paciente anulado"
+                      class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white rounded-xl text-[10px] font-black uppercase tracking-wider inline-flex items-center gap-1.5 transition-all">
+                      <lucide-icon [name]="icons.RefreshCw" class="w-3.5 h-3.5"></lucide-icon>
+                      {{ isProcessingAction() === p.id ? 'Restaurando...' : 'Restaurar' }}
+                    </button>
+                  </td>
+                </tr>
+              }
+              @if (pagosPacientesAnulados().length === 0 && !isLoading()) {
+                <tr>
+                  <td colspan="6" class="p-8 text-center text-slate-500 font-black uppercase text-[11px] tracking-widest">
+                    Sin cobros de pacientes anulados.
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Abonos a Proveedores Anulados -->
+      <div class="bg-black/40 border border-white/10 rounded-3xl overflow-hidden shadow-2xl">
+        <div class="px-5 py-3 bg-white/5 border-b border-white/10">
+          <h3 class="text-[11px] font-black uppercase tracking-widest text-indigo-300">Abonos a Proveedores Anulados</h3>
+        </div>
+        <div class="overflow-x-auto custom-scrollbar">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-white/10 text-[10px] font-black uppercase tracking-widest text-slate-400">
+                <th class="p-4">Proveedor / Factura</th>
+                <th class="p-4">Método / Ref.</th>
+                <th class="p-4">Monto</th>
+                <th class="p-4">Motivo de Anulación</th>
+                <th class="p-4">Fecha Anulación</th>
+                <th class="p-4 text-center">Acción</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-white/5 text-xs">
+              @for (p of pagosProveedoresAnulados(); track p.id) {
+                <tr class="hover:bg-white/[0.04] transition-colors">
+                  <td class="p-4">
+                    <div class="font-bold text-white uppercase">{{ p.proveedorNombre }}</div>
+                    <div class="text-[10px] font-mono text-cyan-400">Factura: {{ p.numeroFactura }}</div>
+                  </td>
+                  <td class="p-4">
+                    <div class="font-bold text-slate-200">{{ p.metodoPago }}</div>
+                    <div class="text-[10px] font-mono text-slate-400">Ref: {{ p.referencia || 'S/R' }}</div>
+                  </td>
+                  <td class="p-4 font-black text-white">$ {{ p.montoAbonadoUSD | number:'1.2-2' }}</td>
+                  <td class="p-4">
+                    <span class="px-2.5 py-1 bg-rose-500/10 border border-rose-500/20 text-rose-300 rounded-lg text-[10px] font-bold inline-block">
+                      {{ p.motivoAnulacion || 'Anulación administrativa' }}
+                    </span>
+                  </td>
+                  <td class="p-4 font-mono text-slate-400">{{ p.fechaAnulacion ? (p.fechaAnulacion | date:'dd/MM/yyyy HH:mm') : '—' }}</td>
+                  <td class="p-4 text-center">
+                    <button
+                      type="button"
+                      (click)="restaurarPagoProveedor(p)"
+                      [disabled]="isProcessingAction() === p.id"
+                      aria-label="Restaurar abono a proveedor anulado"
+                      class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white rounded-xl text-[10px] font-black uppercase tracking-wider inline-flex items-center gap-1.5 transition-all">
+                      <lucide-icon [name]="icons.RefreshCw" class="w-3.5 h-3.5"></lucide-icon>
+                      {{ isProcessingAction() === p.id ? 'Restaurando...' : 'Restaurar' }}
+                    </button>
+                  </td>
+                </tr>
+              }
+              @if (pagosProveedoresAnulados().length === 0 && !isLoading()) {
+                <tr>
+                  <td colspan="6" class="p-8 text-center text-slate-500 font-black uppercase text-[11px] tracking-widest">
+                    Sin abonos a proveedores anulados.
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- SUB-TAB 4: ÓRDENES DE COMPRA ANULADAS -->
+  @if (activeSubTab() === 'ordenes-anuladas') {
+    <div class="bg-black/40 border border-white/10 rounded-3xl overflow-hidden shadow-2xl">
+      <div class="overflow-x-auto custom-scrollbar">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-white/5 border-b border-white/10 text-[10px] font-black uppercase tracking-widest text-slate-400">
+              <th class="p-4">Nº Orden / Factura</th>
+              <th class="p-4">Proveedor</th>
+              <th class="p-4">Fecha Emisión</th>
+              <th class="p-4">Monto Total</th>
+              <th class="p-4">Motivo de Anulación</th>
+              <th class="p-4">Fecha Anulación</th>
+              <th class="p-4 text-center">Acción</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-white/5 text-xs">
+            @for (orden of ordenesAnuladas(); track orden.id) {
+              <tr class="hover:bg-white/[0.04] transition-colors">
+                <td class="p-4 font-mono font-black text-rose-400">{{ orden.numeroFactura }}</td>
+                <td class="p-4 font-bold text-white uppercase">{{ orden.proveedorNombre }}</td>
+                <td class="p-4 font-mono text-slate-400">{{ orden.fechaEmision | date:'dd/MM/yyyy' }}</td>
+                <td class="p-4">
+                  <div class="font-black text-white">$ {{ orden.montoTotalUSD | number:'1.2-2' }}</div>
+                  @if (orden.montoTotalBs) {
+                    <div class="text-[9px] text-slate-400 font-bold">Bs. {{ orden.montoTotalBs | number:'1.2-2' }}</div>
+                  }
+                </td>
+                <td class="p-4 text-slate-300 max-w-xs">
+                  <span class="px-2.5 py-1 bg-rose-500/10 border border-rose-500/20 text-rose-300 rounded-lg text-[10px] font-bold inline-block">
+                    {{ orden.motivoAnulacion || 'Anulación administrativa' }}
+                  </span>
+                </td>
+                <td class="p-4 font-mono text-slate-400">
+                  {{ orden.fechaAnulacion ? (orden.fechaAnulacion | date:'dd/MM/yyyy HH:mm') : '—' }}
+                </td>
+                <td class="p-4 text-center">
+                  <button
+                    type="button"
+                    (click)="restaurarOrdenCompra(orden)"
+                    [disabled]="isProcessingAction() === orden.id"
+                    aria-label="Restaurar orden de compra anulada"
+                    class="px-4 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-50 text-white rounded-xl text-xs font-black uppercase tracking-wider shadow-lg shadow-emerald-500/15 inline-flex items-center gap-2 active:scale-95 transition-all">
+                    <lucide-icon [name]="icons.RefreshCw" class="w-3.5 h-3.5"></lucide-icon>
+                    {{ isProcessingAction() === orden.id ? 'Restaurando...' : 'Devolver Todo / Restaurar' }}
+                  </button>
+                </td>
+              </tr>
+            }
+            @if (ordenesAnuladas().length === 0 && !isLoading()) {
+              <tr>
+                <td colspan="7" class="p-12 text-center text-slate-500 font-black uppercase text-xs tracking-widest">
+                  No existen órdenes de compra anuladas en este momento.
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  }
+</div>
+
+<app-modal-anular-pago
+  [isOpen]="modalContext() !== null"
+  [contexto]="modalContext()"
+  [isDeleting]="isDeletingModal()"
+  [errorMessage]="modalErrorMessage()"
+  (confirm)="confirmarAnulacionModal($event)"
+  (close)="cerrarModalAnular()">
+</app-modal-anular-pago>

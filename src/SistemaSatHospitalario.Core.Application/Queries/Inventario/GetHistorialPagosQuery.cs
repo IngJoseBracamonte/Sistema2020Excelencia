@@ -7,6 +7,7 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using SistemaSatHospitalario.Core.Application.Common.Interfaces;
 using SistemaSatHospitalario.Core.Application.DTOs.Inventario;
+using SistemaSatHospitalario.Core.Domain.Common;
 
 namespace SistemaSatHospitalario.Core.Application.Queries.Inventario
 {
@@ -15,6 +16,8 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Inventario
         public string? Busqueda { get; set; }
         public DateTime? FechaDesde { get; set; }
         public DateTime? FechaHasta { get; set; }
+        public bool SoloAnulados { get; set; }
+        public bool SoloPosiblesDuplicados { get; set; }
     }
 
     public class GetHistorialPagosQueryHandler : IRequestHandler<GetHistorialPagosQuery, List<PagoProveedorDto>>
@@ -29,37 +32,81 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Inventario
         public async Task<List<PagoProveedorDto>> Handle(GetHistorialPagosQuery request, CancellationToken cancellationToken)
         {
             var query = _context.PagosProveedores
+                .IgnoreQueryFilters()
                 .AsNoTracking()
                 .Include(p => p.OrdenCompra.Proveedor)
-                .Where(p => !p.OrdenCompra.Anulada && p.OrdenCompra.Estado != "Anulada")
+                .Where(p => p.Anulado == request.SoloAnulados)
+                .Where(p => request.SoloAnulados || (!p.OrdenCompra.Anulada && p.OrdenCompra.Estado != "Anulada"))
                 .AsQueryable();
 
             if (!string.IsNullOrWhiteSpace(request.Busqueda))
             {
                 var term = request.Busqueda.Trim().ToLower();
-                query = query.Where(p => 
-                    (p.OrdenCompra.Proveedor != null && p.OrdenCompra.Proveedor.RazonSocial.ToLower().Contains(term)) || 
+                query = query.Where(p =>
+                    (p.OrdenCompra.Proveedor != null && p.OrdenCompra.Proveedor.RazonSocial.ToLower().Contains(term)) ||
                     p.OrdenCompra.NumeroFactura.ToLower().Contains(term) ||
                     p.Referencia.ToLower().Contains(term) ||
+                    (p.MotivoAnulacion != null && p.MotivoAnulacion.ToLower().Contains(term)) ||
                     (p.UsuarioIdentityId != null && p.UsuarioIdentityId.ToString()!.ToLower().Contains(term))
                 );
             }
 
             if (request.FechaDesde.HasValue)
             {
-                query = query.Where(p => p.FechaPago >= request.FechaDesde.Value);
+                query = query.Where(p => p.FechaPago >= request.FechaDesde.Value.Date);
             }
 
             if (request.FechaHasta.HasValue)
             {
-                query = query.Where(p => p.FechaPago <= request.FechaHasta.Value);
+                var hastaFin = request.FechaHasta.Value.Date.AddDays(1).AddTicks(-1);
+                query = query.Where(p => p.FechaPago <= hastaFin);
             }
 
             var pagos = await query
                 .OrderByDescending(p => p.FechaPago)
                 .ToListAsync(cancellationToken);
 
-            return pagos.Select(p => new PagoProveedorDto
+            var duplicateIds = new HashSet<Guid>();
+            if (!request.SoloAnulados)
+            {
+                var bySignature = pagos
+                    .GroupBy(p => new
+                    {
+                        p.OrdenCompraId,
+                        DiaVet = VenezuelaTimeHelper.ToVenezuelaTime(p.FechaPago).Date,
+                        MontoRedondeado = Math.Round(p.MontoAbonadoUSD, 2),
+                        MetodoNorm = (p.MetodoPago ?? string.Empty).Trim().ToUpperInvariant()
+                    })
+                    .Where(g => g.Count() > 1);
+
+                foreach (var grp in bySignature)
+                {
+                    foreach (var p in grp)
+                    {
+                        duplicateIds.Add(p.Id);
+                    }
+                }
+
+                var byRef = pagos
+                    .Where(p => !string.IsNullOrWhiteSpace(p.Referencia))
+                    .GroupBy(p => new
+                    {
+                        RefNorm = p.Referencia.Trim().ToUpperInvariant(),
+                        MontoRedondeado = Math.Round(p.MontoAbonadoUSD, 2),
+                        DiaVet = VenezuelaTimeHelper.ToVenezuelaTime(p.FechaPago).Date
+                    })
+                    .Where(g => g.Count() > 1);
+
+                foreach (var grp in byRef)
+                {
+                    foreach (var p in grp)
+                    {
+                        duplicateIds.Add(p.Id);
+                    }
+                }
+            }
+
+            var mapped = pagos.Select(p => new PagoProveedorDto
             {
                 Id = p.Id,
                 OrdenCompraId = p.OrdenCompraId,
@@ -71,9 +118,23 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Inventario
                 MontoAbonadoBs = p.MontoAbonadoBs,
                 MetodoPago = p.MetodoPago,
                 Referencia = p.Referencia,
-                UsuarioId = p.UsuarioIdentityId?.ToString() ?? "",
-                Observaciones = p.Observaciones
-            }).ToList();
+                UsuarioId = p.UsuarioIdentityId?.ToString() ?? string.Empty,
+                Observaciones = p.Observaciones,
+                Anulado = p.Anulado,
+                FechaAnulacion = p.FechaAnulacion,
+                UsuarioAnulacionId = p.UsuarioAnulacionId,
+                MotivoAnulacion = p.MotivoAnulacion,
+                EstadoOrden = p.OrdenCompra.Estado,
+                SaldoPendienteOrdenUSD = p.OrdenCompra.SaldoPendienteUSD,
+                EsPosibleDuplicado = duplicateIds.Contains(p.Id)
+            });
+
+            if (request.SoloPosiblesDuplicados)
+            {
+                mapped = mapped.Where(m => m.EsPosibleDuplicado);
+            }
+
+            return mapped.ToList();
         }
     }
 }

@@ -36,7 +36,7 @@ public class OrdenCompraInventario
     public virtual IReadOnlyCollection<PagoProveedor> Pagos => _pagos.AsReadOnly();
 
     // Propiedades calculadas en memoria (3FN Pura - No persistidas)
-    public decimal TotalAbonadoUSD => _pagos.Sum(p => p.MontoAbonadoUSD);
+    public decimal TotalAbonadoUSD => _pagos.Where(p => !p.Anulado).Sum(p => p.MontoAbonadoUSD);
     public decimal SaldoPendienteUSD => Math.Max(0m, MontoTotalUSD - TotalAbonadoUSD);
     public decimal MontoTotalFacturaBs => Math.Round(MontoTotalFacturaUSD * (TasaCambio > 0 ? TasaCambio : 1m), 2);
     public decimal MontoTotalBs => Math.Round(MontoTotalUSD * (TasaCambio > 0 ? TasaCambio : 1m), 2);
@@ -202,6 +202,16 @@ public class OrdenCompraInventario
         UsuarioAnulacionId = null;
         MotivoAnulacion = null;
         EstadoPrevioAnulacion = null;
+    }
+
+    public void RecalcularEstadoSegunPagos(decimal? totalAbonadoVigenteUSD = null)
+    {
+        if (Anulada || Estado == "Anulada")
+            return;
+
+        var abonado = totalAbonadoVigenteUSD ?? TotalAbonadoUSD;
+        var saldo = Math.Max(0m, MontoTotalUSD - abonado);
+        Estado = saldo <= 0.005m ? "Pagado" : "PorPagar";
     }
 }
 

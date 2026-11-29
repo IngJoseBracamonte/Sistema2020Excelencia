@@ -78,8 +78,11 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Inventario
 
                 return ordenes.Select(o =>
                 {
-                    var totalAbonado = (o.Pagos ?? Enumerable.Empty<PagoProveedor>())
-                        .Sum(p => p.MontoAbonadoUSD);
+                    var pagosActivos = (o.Pagos ?? Enumerable.Empty<PagoProveedor>())
+                        .Where(p => !p.Anulado)
+                        .ToList();
+
+                    var totalAbonado = pagosActivos.Sum(p => p.MontoAbonadoUSD);
 
                     return new OrdenCompraInventarioDto
                     {
@@ -109,7 +112,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Inventario
                         UsuarioAnulacionId = o.UsuarioAnulacionId,
                         MotivoAnulacion = o.MotivoAnulacion,
                         EstadoPrevioAnulacion = o.EstadoPrevioAnulacion,
-                        Pagos = (o.Pagos ?? new List<PagoProveedor>()).Select(p => new PagoProveedorDto
+                        Pagos = pagosActivos.Select(p => new PagoProveedorDto
                         {
                             Id = p.Id,
                             OrdenCompraId = o.Id,
@@ -122,7 +125,13 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Inventario
                             MetodoPago = p.MetodoPago,
                             Referencia = p.Referencia,
                             UsuarioId = p.UsuarioIdentityId?.ToString() ?? "",
-                            Observaciones = p.Observaciones
+                            Observaciones = p.Observaciones,
+                            Anulado = p.Anulado,
+                            FechaAnulacion = p.FechaAnulacion,
+                            UsuarioAnulacionId = p.UsuarioAnulacionId,
+                            MotivoAnulacion = p.MotivoAnulacion,
+                            EstadoOrden = o.Estado,
+                            SaldoPendienteOrdenUSD = Math.Max(0m, o.MontoTotalUSD - totalAbonado)
                         }).OrderByDescending(p => p.FechaPago).ToList()
                     };
                 }).ToList();

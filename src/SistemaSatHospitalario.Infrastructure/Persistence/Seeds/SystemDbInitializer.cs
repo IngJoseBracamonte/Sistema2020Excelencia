@@ -190,6 +190,11 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
                     "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND ((TABLE_NAME = 'ServiciosClinicos' AND COLUMN_NAME = 'MostrarEnCompromiso') OR (TABLE_NAME = 'OrdenesCompraInventario' AND COLUMN_NAME = 'MontoDescuentoUSD'));",
                     "20261013181342_AddMostrarEnCompromisoAndMontoDescuento");
 
+                // Conciliación Anulación Reversible de Pagos Duplicados (20261129001804_AddAnulacionPagosDuplicados3FN)
+                await SyncMigrationIfItemExistsAsync(
+                    "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'DetallesPago' AND COLUMN_NAME = 'Anulado';",
+                    "20261129001804_AddAnulacionPagosDuplicados3FN");
+
                 _logger.LogInformation("✅ Política de sesión y conciliación de migraciones base ejecutadas correctamente.");
             }
             catch (Exception ex)
@@ -287,6 +292,14 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
                     await EnsureColumnExistsAsync("CuentasPorCobrar", "FechaCompromiso");
                     await EnsureColumnExistsAsync("CuentasPorCobrar", "FechaVencimiento");
                     await EnsureColumnExistsAsync("Sedes", "TipoIngresoId");
+                    await EnsureColumnExistsAsync("DetallesPago", "Anulado");
+                    await EnsureColumnExistsAsync("DetallesPago", "FechaAnulacion");
+                    await EnsureColumnExistsAsync("DetallesPago", "UsuarioAnulacionId");
+                    await EnsureColumnExistsAsync("DetallesPago", "MotivoAnulacion");
+                    await EnsureColumnExistsAsync("PagosProveedores", "Anulado");
+                    await EnsureColumnExistsAsync("PagosProveedores", "FechaAnulacion");
+                    await EnsureColumnExistsAsync("PagosProveedores", "UsuarioAnulacionId");
+                    await EnsureColumnExistsAsync("PagosProveedores", "MotivoAnulacion");
 
                     try
                     {
@@ -613,6 +626,30 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
                     break;
                 case ("CuentasPorCobrar", "FechaVencimiento"):
                     alterCmd.CommandText = "ALTER TABLE `CuentasPorCobrar` ADD COLUMN `FechaVencimiento` datetime(6) NULL DEFAULT NULL, ADD INDEX `IX_CuentasPorCobrar_FechaVencimiento` (`FechaVencimiento`);"; // NOSONAR
+                    break;
+                case ("DetallesPago", "Anulado"):
+                    alterCmd.CommandText = "ALTER TABLE `DetallesPago` ADD COLUMN `Anulado` tinyint(1) NOT NULL DEFAULT 0, ADD INDEX `IX_DetallesPago_Anulado` (`Anulado`);"; // NOSONAR
+                    break;
+                case ("DetallesPago", "FechaAnulacion"):
+                    alterCmd.CommandText = "ALTER TABLE `DetallesPago` ADD COLUMN `FechaAnulacion` datetime(6) NULL DEFAULT NULL;"; // NOSONAR
+                    break;
+                case ("DetallesPago", "UsuarioAnulacionId"):
+                    alterCmd.CommandText = "ALTER TABLE `DetallesPago` ADD COLUMN `UsuarioAnulacionId` char(36) COLLATE ascii_general_ci NULL DEFAULT NULL, ADD INDEX `IX_DetallesPago_UsuarioAnulacionId` (`UsuarioAnulacionId`);"; // NOSONAR
+                    break;
+                case ("DetallesPago", "MotivoAnulacion"):
+                    alterCmd.CommandText = "ALTER TABLE `DetallesPago` ADD COLUMN `MotivoAnulacion` varchar(500) NULL DEFAULT NULL;"; // NOSONAR
+                    break;
+                case ("PagosProveedores", "Anulado"):
+                    alterCmd.CommandText = "ALTER TABLE `PagosProveedores` ADD COLUMN `Anulado` tinyint(1) NOT NULL DEFAULT 0, ADD INDEX `IX_PagosProveedores_Anulado` (`Anulado`);"; // NOSONAR
+                    break;
+                case ("PagosProveedores", "FechaAnulacion"):
+                    alterCmd.CommandText = "ALTER TABLE `PagosProveedores` ADD COLUMN `FechaAnulacion` datetime(6) NULL DEFAULT NULL;"; // NOSONAR
+                    break;
+                case ("PagosProveedores", "UsuarioAnulacionId"):
+                    alterCmd.CommandText = "ALTER TABLE `PagosProveedores` ADD COLUMN `UsuarioAnulacionId` char(36) COLLATE ascii_general_ci NULL DEFAULT NULL, ADD INDEX `IX_PagosProveedores_UsuarioAnulacionId` (`UsuarioAnulacionId`);"; // NOSONAR
+                    break;
+                case ("PagosProveedores", "MotivoAnulacion"):
+                    alterCmd.CommandText = "ALTER TABLE `PagosProveedores` ADD COLUMN `MotivoAnulacion` varchar(500) NULL DEFAULT NULL;"; // NOSONAR
                     break;
                 default:
                     return false;
