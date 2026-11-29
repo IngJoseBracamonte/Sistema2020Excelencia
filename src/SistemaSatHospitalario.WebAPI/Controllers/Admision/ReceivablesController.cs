@@ -8,6 +8,7 @@ using SistemaSatHospitalario.Core.Application.Commands.Admision;
 using SistemaSatHospitalario.Core.Application.Common.Interfaces;
 using SistemaSatHospitalario.Core.Application.DTOs.Admision;
 using SistemaSatHospitalario.Core.Application.Queries.Admision;
+using SistemaSatHospitalario.WebAPI.Infrastructure.Security;
 
 namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
 {
@@ -57,6 +58,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
         }
 
         [HttpPost("Settle")]
+        [Idempotent]
         public async Task<IActionResult> SettleAR([FromBody] SettleARCommand command)
         {
             command.UsuarioCarga = _currentUserService.UserId;

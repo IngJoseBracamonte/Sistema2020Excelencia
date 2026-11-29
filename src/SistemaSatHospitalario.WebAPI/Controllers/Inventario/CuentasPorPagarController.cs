@@ -9,6 +9,8 @@ using Microsoft.Extensions.Logging;
 using SistemaSatHospitalario.Core.Application.Commands.Inventario;
 using SistemaSatHospitalario.Core.Application.Queries.Inventario;
 using SistemaSatHospitalario.Core.Application.DTOs.Inventario;
+using SistemaSatHospitalario.Core.Domain.Constants;
+using SistemaSatHospitalario.WebAPI.Infrastructure.Security;
 
 namespace SistemaSatHospitalario.WebAPI.Controllers.Inventario
 {
@@ -142,6 +144,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Inventario
         }
 
         [HttpPost("registrar-pago")]
+        [Idempotent]
         public async Task<ActionResult<PagoProveedorDto>> RegistrarPago([FromBody] RegistrarPagoProveedorRequest request)
         {
             if (request == null) return BadRequest(new { message = "La solicitud de pago es requerida." });
@@ -175,17 +178,68 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Inventario
         public async Task<ActionResult<List<PagoProveedorDto>>> GetHistorialPagos(
             [FromQuery] string? busqueda,
             [FromQuery] DateTime? fechaDesde,
-            [FromQuery] DateTime? fechaHasta)
+            [FromQuery] DateTime? fechaHasta,
+            [FromQuery] bool soloAnulados = false,
+            [FromQuery] bool soloPosiblesDuplicados = false)
         {
             var query = new GetHistorialPagosQuery
             {
                 Busqueda = busqueda,
                 FechaDesde = fechaDesde,
-                FechaHasta = fechaHasta
+                FechaHasta = fechaHasta,
+                SoloAnulados = soloAnulados,
+                SoloPosiblesDuplicados = soloPosiblesDuplicados
             };
 
             var result = await _mediator.Send(query);
             return Ok(result);
+        }
+
+        [HttpPost("pagos/{id:guid}/anular")]
+        [Authorize(Roles = AuthorizationConstants.AdminRoles)]
+        public async Task<IActionResult> AnularPagoProveedor(
+            Guid id,
+            [FromBody] AnularOrdenCompraRequest? request)
+        {
+            try
+            {
+                var result = await _mediator.Send(new AnularPagoProveedorCommand
+                {
+                    PagoId = id,
+                    Motivo = request?.Motivo ?? string.Empty
+                });
+                return Ok(new { success = result });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+            catch (DbUpdateException ex)
+            {
+                return StatusCode(500, new { message = ex.InnerException?.Message ?? ex.Message });
+            }
+        }
+
+        [HttpPost("pagos/{id:guid}/restaurar")]
+        [Authorize(Roles = AuthorizationConstants.AdminRoles)]
+        public async Task<IActionResult> RestaurarPagoProveedor(Guid id)
+        {
+            try
+            {
+                var result = await _mediator.Send(new RestaurarPagoProveedorCommand
+                {
+                    PagoId = id
+                });
+                return Ok(new { success = result });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+            catch (DbUpdateException ex)
+            {
+                return StatusCode(500, new { message = ex.InnerException?.Message ?? ex.Message });
+            }
         }
 
         [HttpGet("exportar-excel")]

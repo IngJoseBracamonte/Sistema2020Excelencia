@@ -41,11 +41,13 @@ namespace SistemaSatHospitalario.Core.Application.Common.Helpers
 
             var list = new List<MetodoCalculadoResumen>();
 
+            var pagosActivos = allPayments.Where(p => !p.Anulado).ToList();
+
             foreach (var metodo in metodosPrincipales)
             {
                 string vueltoMetodoValor = ObtenerMetodoVueltoAsociado(metodo.Valor);
 
-                var pagosMetodo = allPayments
+                var pagosMetodo = pagosActivos
                     .Where(p => ((p.MetodoPagoNav != null && (p.MetodoPagoNav.Nombre == metodo.Valor || p.MetodoPagoNav.Valor == metodo.Valor)) || (p.MetodoPagoId.HasValue && p.MetodoPagoId.Value == metodo.Id)) && p.MontoAbonadoMoneda > 0)
                     .ToList();
 
@@ -56,7 +58,7 @@ namespace SistemaSatHospitalario.Core.Application.Common.Helpers
                 decimal esperadoVueltosBase = 0;
                 if (!string.IsNullOrEmpty(vueltoMetodoValor))
                 {
-                    var vueltosMetodo = allPayments
+                    var vueltosMetodo = pagosActivos
                         .Where(p => p.MetodoPagoNav != null && (p.MetodoPagoNav.Nombre == vueltoMetodoValor || p.MetodoPagoNav.Valor == vueltoMetodoValor))
                         .ToList();
 

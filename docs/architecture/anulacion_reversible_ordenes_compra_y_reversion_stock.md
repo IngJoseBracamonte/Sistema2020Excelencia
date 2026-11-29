@@ -73,5 +73,6 @@ sequenceDiagram
 - **Guardia de Integridad de Stock**: `AnularOrdenCompraCommandHandler` verifica que el stock actual en la Sede Principal sea suficiente para reversar las unidades ingresadas en la factura. Si el lote ya fue consumido o despachado a otra sub-sede, bloquea la anulación con un mensaje descriptivo dentro del modal.
 - **Auditoría Permanente**: Tanto la anulación/restauración como la modificación de proveedor preservan la identidad del operador y la marca de tiempo, previniendo alteraciones no trazables.
 - **Migración DDL Auto-Curativa**: `SystemDbInitializer` e `InventoryController.EnsureMontoDescuentoColumnAsync` verifican e inyectan en caliente las nuevas columnas en MySQL sin requerir recreación de contenedores.
+- **Extensión a Pagos Duplicados (Caja / CxC y CxP)**: El panel `/settings?tab=anulaciones` integra también la anulación reversible y restauración de cobros de pacientes (`DetallePago`) y abonos individuales a proveedores (`PagoProveedor`). Ver detalle completo en `docs/architecture/anulacion_reversible_pagos_duplicados_cxc_cxp.md`.
 
 

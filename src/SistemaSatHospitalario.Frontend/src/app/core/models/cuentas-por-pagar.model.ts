@@ -11,6 +11,13 @@ export interface PagoProveedor {
   referencia: string;
   usuarioId: string;
   observaciones?: string;
+  anulado?: boolean;
+  fechaAnulacion?: string;
+  usuarioAnulacionId?: string;
+  motivoAnulacion?: string;
+  estadoOrden?: string;
+  saldoPendienteOrdenUSD?: number;
+  esPosibleDuplicado?: boolean;
 }
 
 export interface OrdenCompraInventario {

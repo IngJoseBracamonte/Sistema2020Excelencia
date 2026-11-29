@@ -23,6 +23,12 @@ public class PagoProveedor
     public Guid? UsuarioIdentityId { get; private set; }
     public string? Observaciones { get; private set; }
 
+    // Auditoría de Anulación Reversible (3FN Pura)
+    public bool Anulado { get; private set; }
+    public DateTime? FechaAnulacion { get; private set; }
+    public Guid? UsuarioAnulacionId { get; private set; }
+    public string? MotivoAnulacion { get; private set; }
+
     protected PagoProveedor() { }
 
     public PagoProveedor(
@@ -72,5 +78,30 @@ public class PagoProveedor
             Guid.TryParse(usuarioId, out var parsed) ? parsed : null, 
             observaciones)
     {
+    }
+
+    public void Anular(Guid? usuarioId, string motivo)
+    {
+        if (Anulado)
+            throw new InvalidOperationException("El abono al proveedor ya se encuentra anulado.");
+
+        if (string.IsNullOrWhiteSpace(motivo))
+            throw new ArgumentException("El motivo de anulación es obligatorio.", nameof(motivo));
+
+        Anulado = true;
+        FechaAnulacion = DateTime.UtcNow;
+        UsuarioAnulacionId = (usuarioId.HasValue && usuarioId.Value != Guid.Empty) ? usuarioId : null;
+        MotivoAnulacion = motivo.Trim();
+    }
+
+    public void Restaurar()
+    {
+        if (!Anulado)
+            throw new InvalidOperationException("El abono al proveedor no se encuentra anulado.");
+
+        Anulado = false;
+        FechaAnulacion = null;
+        UsuarioAnulacionId = null;
+        MotivoAnulacion = null;
     }
 }

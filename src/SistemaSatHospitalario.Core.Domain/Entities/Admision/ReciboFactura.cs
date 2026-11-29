@@ -97,6 +97,14 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
             SetEstadoFiscal(EstadoFiscalConstants.AnuladaId);
         }
 
+        public void RestaurarBorrador()
+        {
+            if (EstadoFiscalId == EstadoFiscalConstants.EmitidaId)
+                throw new InvalidOperationException("No se puede restaurar a borrador una factura fiscal ya emitida.");
+
+            SetEstadoFiscal(EstadoFiscalConstants.BorradorId);
+        }
+
         public void AgregarDetallePago(string metodoPago, Guid metodoPagoId, string referencia, decimal montoCambiario, decimal equivalenteBase, decimal tasaCambioAplicada = 1.0m,Guid? usuarioCarga = null)
         {
             if (EstadoFiscalId == EstadoFiscalConstants.AnuladaId) throw new InvalidOperationException("No se pueden agregar pagos a un recibo anulado.");
@@ -104,7 +112,7 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
             _detallesPago.Add(new DetallePago(Id, metodoPagoId, referencia, montoCambiario, equivalenteBase, tasaCambioAplicada, usuarioCarga));
         }
 
-        public decimal ObtenerTotalPagadoBase() => _detallesPago.Sum(p => p.EquivalenteAbonadoBase);
+        public decimal ObtenerTotalPagadoBase() => _detallesPago.Where(p => !p.Anulado).Sum(p => p.EquivalenteAbonadoBase);
 
         public void CambiarPacienteAdministrativo(Guid nuevoPacienteId)
         {

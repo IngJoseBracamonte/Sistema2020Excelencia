@@ -42,15 +42,14 @@ import { SeguroConvenio } from '../../../core/models/convenio.model';
 import { PermissionService } from '../../../core/services/permission.service';
 import { CatalogService } from '../../../core/services/catalog.service';
 import { PatientService, PatientRecord } from '../../../core/services/patient.service';
-import { CuentasPorPagarService } from '../../../core/services/cuentas-por-pagar.service';
-import { OrdenCompraInventario } from '../../../core/models/cuentas-por-pagar.model';
 import { CxcTasaFijaConfigPanelComponent } from './components/cxc-tasa-fija-config-panel/cxc-tasa-fija-config-panel.component';
+import { GestionAnulacionPagosComponent } from './components/gestion-anulacion-pagos/gestion-anulacion-pagos.component';
 
 
 @Component({
   selector: 'app-system-settings',
   standalone: true,
-  imports: [CommonModule, FormsModule, LucideAngularModule, CxcTasaFijaConfigPanelComponent],
+  imports: [CommonModule, FormsModule, LucideAngularModule, CxcTasaFijaConfigPanelComponent, GestionAnulacionPagosComponent],
   templateUrl: './system-settings.component.html'
 })
 export class SystemSettingsComponent implements OnInit {
@@ -60,7 +59,6 @@ export class SystemSettingsComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly catalogService = inject(CatalogService);
   private readonly patientService = inject(PatientService);
-  private readonly cuentasService = inject(CuentasPorPagarService);
 
   public activeTab: 'general' | 'convenios' | 'cuentasPorCobrar' | 'usuarios' | 'metodosPago' | 'pacientes' | 'anulaciones' = 'general';
   public isLoading = signal<boolean>(false);
@@ -124,12 +122,6 @@ export class SystemSettingsComponent implements OnInit {
   public showPatientEditModal = false;
   public editingPatient: PatientRecord = { id: '', cedula: '', nombre: '', apellidos: '', celular: '', sexo: 'ND', correo: '' };
 
-  // --- ANULACIONES TAB ---
-  public ordenesAnuladas = signal<OrdenCompraInventario[]>([]);
-  public searchAnuladasQuery = signal<string>('');
-  public isRestaurandoOrden = signal<string | null>(null);
-  public anulacionesMessage = signal<{ type: 'success' | 'error'; text: string } | null>(null);
-
 
 
 
@@ -181,7 +173,6 @@ export class SystemSettingsComponent implements OnInit {
     if (this.activeTab === 'convenios') this.loadConvenios();
     if (this.activeTab === 'metodosPago') this.loadPaymentMethods();
     if (this.activeTab === 'pacientes') this.searchPatients();
-    if (this.activeTab === 'anulaciones') this.loadOrdenesAnuladas();
   }
 
   loadData() {
@@ -515,43 +506,6 @@ export class SystemSettingsComponent implements OnInit {
       error: (err: any) => {
         this.isLoading.set(false);
         alert(err.error?.error || 'Error al actualizar paciente.');
-      }
-    });
-  }
-
-  loadOrdenesAnuladas() {
-    this.isLoading.set(true);
-    this.cuentasService.getOrdenesAnuladas(this.searchAnuladasQuery().trim() || undefined).subscribe({
-      next: (data) => {
-        this.ordenesAnuladas.set(data || []);
-        this.isLoading.set(false);
-      },
-      error: () => {
-        this.ordenesAnuladas.set([]);
-        this.isLoading.set(false);
-      }
-    });
-  }
-
-  restaurarOrdenAnulada(orden: OrdenCompraInventario) {
-    this.isRestaurandoOrden.set(orden.id);
-    this.anulacionesMessage.set(null);
-
-    this.cuentasService.restaurarOrden(orden.id).subscribe({
-      next: () => {
-        this.isRestaurandoOrden.set(null);
-        this.anulacionesMessage.set({
-          type: 'success',
-          text: `La factura N° ${orden.numeroFactura} (${orden.proveedorNombre}) fue restaurada exitosamente junto con su stock y saldos.`
-        });
-        this.loadOrdenesAnuladas();
-      },
-      error: (err) => {
-        this.isRestaurandoOrden.set(null);
-        this.anulacionesMessage.set({
-          type: 'error',
-          text: err.error?.message || 'Error al restaurar la orden de compra.'
-        });
       }
     });
   }

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -8,6 +9,8 @@ using SistemaSatHospitalario.Core.Application.Commands.Admision;
 using SistemaSatHospitalario.Core.Application.DTOs.Admision;
 using SistemaSatHospitalario.Core.Application.Queries.Admision;
 using SistemaSatHospitalario.Core.Application.Common.Interfaces;
+using SistemaSatHospitalario.Core.Domain.Constants;
+using SistemaSatHospitalario.WebAPI.Infrastructure.Security;
 
 namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
 {
@@ -28,6 +31,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
         }
 
         [HttpPost("RegistrarPagoMultidivisa")]
+        [Idempotent]
         public async Task<IActionResult> RegistrarPago([FromBody] RegistrarReciboFacturaCommand command)
         {
             // Enriquecimiento de Auditoría (V15.0)
@@ -103,5 +107,67 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
             if (result) return Ok(new { Message = "Orden procesada con éxito." });
             return BadRequest(new { Error = "No se pudo marcar la orden como procesada." });
         }
+
+        [HttpGet("PagosRegistrados")]
+        [Authorize(Roles = AuthorizationConstants.AdminRoles)]
+        public async Task<ActionResult<List<PagoPacienteAuditoriaDto>>> GetPagosRegistrados(
+            [FromQuery] string? busqueda,
+            [FromQuery] DateTime? fechaDesde,
+            [FromQuery] DateTime? fechaHasta,
+            [FromQuery] bool soloAnulados = false,
+            [FromQuery] bool soloPosiblesDuplicados = false)
+        {
+            var result = await _mediator.Send(new GetPagosPacientesQuery
+            {
+                Busqueda = busqueda,
+                FechaDesde = fechaDesde,
+                FechaHasta = fechaHasta,
+                SoloAnulados = soloAnulados,
+                SoloPosiblesDuplicados = soloPosiblesDuplicados
+            });
+            return Ok(result);
+        }
+
+        [HttpPost("Pagos/{id:guid}/Anular")]
+        [Authorize(Roles = AuthorizationConstants.AdminRoles)]
+        public async Task<IActionResult> AnularPagoPaciente(Guid id, [FromBody] AnularPagoPacienteRequest? request)
+        {
+            try
+            {
+                var result = await _mediator.Send(new AnularDetallePagoCommand
+                {
+                    DetallePagoId = id,
+                    Motivo = request?.Motivo ?? string.Empty
+                });
+                return Ok(result);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
+
+        [HttpPost("Pagos/{id:guid}/Restaurar")]
+        [Authorize(Roles = AuthorizationConstants.AdminRoles)]
+        public async Task<IActionResult> RestaurarPagoPaciente(Guid id)
+        {
+            try
+            {
+                var result = await _mediator.Send(new RestaurarDetallePagoCommand
+                {
+                    DetallePagoId = id
+                });
+                return Ok(new { success = result });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
+    }
+
+    public class AnularPagoPacienteRequest
+    {
+        public string? Motivo { get; set; }
     }
 }
