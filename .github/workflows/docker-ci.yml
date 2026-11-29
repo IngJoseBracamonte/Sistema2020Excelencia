@@ -15,12 +15,59 @@ jobs:
     permissions:
       contents: read
       packages: write
+      pull-requests: read
     steps:
       - name: Checkout repository
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+        with:
+          fetch-depth: 50
+
+      - name: Resolve latest PR metadata
+        id: pr_info
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          PR_NUMBER=""
+          PR_TITLE=""
+
+          # 1. Buscar PR asociado al commit actual vía GitHub API
+          PR_JSON=$(gh api "repos/${{ github.repository }}/commits/${{ github.sha }}/pulls" --jq '[.[] | select(.merged_at != null)] | sort_by(.merged_at) | last // empty' 2>/dev/null || true)
+          if [ -n "$PR_JSON" ]; then
+            PR_NUMBER=$(echo "$PR_JSON" | jq -r '.number // empty')
+            PR_TITLE=$(echo "$PR_JSON" | jq -r '.title // empty')
+          fi
+
+          # 2. Fallback: inspeccionar los últimos commits en git buscando merge/squash PR
+          if [ -z "$PR_NUMBER" ]; then
+            PR_NUMBER=$(git log -n 50 --format='%s' | sed -nE 's/^Merge pull request #([0-9]+).*/\1/p; s/.*\(#([0-9]+)\).*/\1/p' | head -n 1 || true)
+            if [ -n "$PR_NUMBER" ]; then
+              PR_TITLE=$(gh api "repos/${{ github.repository }}/pulls/${PR_NUMBER}" --jq '.title // empty' 2>/dev/null || true)
+            fi
+          fi
+
+          # 3. Fallback: último PR mergeado a la rama base vía GitHub API
+          if [ -z "$PR_NUMBER" ]; then
+            PR_JSON=$(gh api "repos/${{ github.repository }}/pulls?state=closed&base=${{ github.ref_name }}&sort=updated&direction=desc&per_page=10" --jq '[.[] | select(.merged_at != null)] | sort_by(.merged_at) | last // empty' 2>/dev/null || true)
+            if [ -n "$PR_JSON" ]; then
+              PR_NUMBER=$(echo "$PR_JSON" | jq -r '.number // empty')
+              PR_TITLE=$(echo "$PR_JSON" | jq -r '.title // empty')
+            fi
+          fi
+
+          if [ -n "$PR_NUMBER" ]; then
+            LAST_PR="#${PR_NUMBER}"
+          else
+            LAST_PR=""
+          fi
+
+          LAST_PR_TITLE=$(printf '%s' "$PR_TITLE" | tr '\r\n' '  ' | sed 's/"/'"'"'/g' | cut -c1-160)
+
+          echo "Detected PR: ${LAST_PR} - ${LAST_PR_TITLE}"
+          echo "last_pr=${LAST_PR}" >> "$GITHUB_OUTPUT"
+          echo "last_pr_title=${LAST_PR_TITLE}" >> "$GITHUB_OUTPUT"
 
       - name: Log in to the Container registry
-        uses: docker/login-action@9780b0c442fbb1117ed29e0efdff1e18412f7567 # v3
+        uses: docker/login-action@9780b0c442fbb1117ed29e0efdff1e18412f567 # v3
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
@@ -34,6 +81,9 @@ jobs:
           file: ./src/SistemaSatHospitalario.WebAPI/Dockerfile
           push: true
           tags: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME_API }}:latest
+          build-args: |
+            LAST_PR=${{ steps.pr_info.outputs.last_pr }}
+            LAST_PR_TITLE=${{ steps.pr_info.outputs.last_pr_title }}
 
       # Build & Push Frontend
       - name: Build and push Frontend image
@@ -43,3 +93,6 @@ jobs:
           file: ./src/SistemaSatHospitalario.Frontend/Dockerfile
           push: true
           tags: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME_FE }}:latest
+          build-args: |
+            LAST_PR=${{ steps.pr_info.outputs.last_pr }}
+            LAST_PR_TITLE=${{ steps.pr_info.outputs.last_pr_title }}

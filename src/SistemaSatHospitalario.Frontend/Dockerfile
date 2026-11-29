@@ -1,4 +1,4 @@
-﻿# ══════════════════════════════════════════════════════════════════════════════
+# ══════════════════════════════════════════════════════════════════════════════
 # Dockerfile — Sistema Sat Hospitalario Frontend (Angular 19)
 # Multi-stage: Node 22 (build) → Nginx Alpine (serve)
 # ══════════════════════════════════════════════════════════════════════════════
@@ -7,13 +7,17 @@
 FROM node:22-alpine AS build
 WORKDIR /app
 
+ARG LAST_PR=""
+ARG LAST_PR_TITLE=""
+
 # Copiar package files e instalar dependencias (cache layer)
 COPY package*.json ./
 RUN npm ci --ignore-scripts --prefer-offline --no-audit --legacy-peer-deps
 
-# Copiar código fuente y compilar
+# Copiar código fuente, sincronizar versión/PR y compilar
 COPY . .
-RUN npm run build -- --configuration docker
+RUN node scripts/generate-version.mjs \
+    && npm run build -- --configuration docker
 
 # Stage Dev: Live reload with ng serve
 FROM node:22-alpine AS dev
@@ -31,7 +35,7 @@ FROM nginx:alpine AS final
 
 LABEL maintainer="SistemaSatHospitalario" \
       description="Hospital System Frontend PWA" \
-      version="1.0"
+      version="4.0.0"
 
 # Instalar curl, openssl y libcap para healthcheck, generación de certs SSL y bind de puertos no-root
 RUN apk add --no-cache curl openssl libcap \

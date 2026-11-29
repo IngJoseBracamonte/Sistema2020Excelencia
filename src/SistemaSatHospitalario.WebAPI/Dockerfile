@@ -1,4 +1,4 @@
-﻿# ══════════════════════════════════════════════════════════════════════════════
+# ══════════════════════════════════════════════════════════════════════════════
 # Dockerfile — Sistema Sat Hospitalario WebAPI (.NET 10)
 # Multi-stage: SDK (build) → ASP.NET Runtime (final)
 # ══════════════════════════════════════════════════════════════════════════════
@@ -38,9 +38,12 @@ RUN dotnet publish "SistemaSatHospitalario.WebAPI.csproj" -c Release -o /app/pub
 # Stage 3: Runtime
 FROM mcr.microsoft.com/dotnet/aspnet:9.0 AS final
 
+ARG LAST_PR=""
+ARG LAST_PR_TITLE=""
+
 LABEL maintainer="SistemaSatHospitalario" \
       description="Hospital System WebAPI" \
-      version="1.0"
+      version="4.0.0"
 
 WORKDIR /app
 
@@ -51,6 +54,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl tzdata lib
 ENV TZ=America/Caracas
 ENV ASPNETCORE_HTTP_PORTS=8080
 ENV ASPNETCORE_ENVIRONMENT=Production
+ENV SYSTEM_LAST_PR="${LAST_PR}"
+ENV SYSTEM_LAST_PR_TITLE="${LAST_PR_TITLE}"
 
 # Directorio para logs persistentes (montado como volumen)
 RUN mkdir -p /app/Logs
