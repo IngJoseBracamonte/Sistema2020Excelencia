@@ -140,6 +140,17 @@ describe('SidebarComponent', () => {
         fixture.detectChanges();
         expect(component.dropdownsOpen()['cirugia']).toBeTrue();
     });
+
+    it('debe mostrar la versión 4.0.0 y el último PR en el enlace de estado del sistema', () => {
+        fixture = TestBed.createComponent(SidebarComponent);
+        component = fixture.componentInstance;
+        fixture.detectChanges();
+        const compiled = fixture.nativeElement as HTMLElement;
+        const link = compiled.querySelector('a[routerLink="/github-test"]');
+        expect(link).not.toBeNull();
+        expect(link?.textContent).toContain('v4.0.0');
+        expect(link?.textContent).toContain(`Último PR: ${component.lastPr}`);
+    });
 });
 
 

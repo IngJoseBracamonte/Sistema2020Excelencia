@@ -25,8 +25,19 @@ import { environment } from '../../../environments/environment';
           Esto ha sido subido desde <span class="text-blue-400 font-bold">GitHub por PUSH</span>. 
           La automatización de despliegue continuo está funcionando correctamente.
           <br>
-          <span class="text-sm opacity-50 font-mono mt-4 block">Versión de Compilación: v{{ systemVersion }}</span>
+          <span class="text-sm opacity-75 font-mono mt-4 block">Versión de Compilación: v{{ systemVersion }}</span>
         </p>
+        <div *ngIf="lastPr" class="mb-8 py-4 px-6 bg-slate-950/60 rounded-2xl border border-blue-500/20 text-left">
+          <div class="text-[11px] font-black uppercase tracking-widest text-blue-400 mb-1">
+            Último Pull Request Integrado
+          </div>
+          <div class="text-sm font-mono text-white font-bold">
+            PR {{ lastPr }}
+          </div>
+          <div *ngIf="lastPrTitle" class="text-xs text-blue-200/75 mt-1 leading-relaxed">
+            {{ lastPrTitle }}
+          </div>
+        </div>
         <div class="flex items-center justify-center gap-3 py-4 px-6 bg-blue-500/10 rounded-2xl border border-blue-500/20 w-fit mx-auto">
           <div class="w-2 h-2 bg-green-500 rounded-full animate-ping"></div>
           <span class="text-green-400 text-xs font-black uppercase tracking-widest">Sistema Sincronizado</span>
@@ -37,4 +48,6 @@ import { environment } from '../../../environments/environment';
 })
 export class GithubTestComponent {
   public readonly systemVersion = environment.systemVersion;
+  public readonly lastPr = environment.lastPr;
+  public readonly lastPrTitle = environment.lastPrTitle;
 }

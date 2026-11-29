@@ -1,13 +1,17 @@
 {
   "name": "sistema-sat-hospitalario.frontend",
-  "version": "4.0.13",
+  "version": "4.0.0",
   "scripts": {
     "ng": "ng",
+    "version:sync": "node scripts/generate-version.mjs",
+    "prestart": "node scripts/generate-version.mjs",
     "start": "ng serve",
     "start:aspire": "ng serve --port %PORT%",
     "start:ssl": "ng serve --ssl --ssl-cert ../../ssl/server.crt --ssl-key ../../ssl/server.key",
     "serve:pwa": "npx http-server dist/sistema-sat-hospitalario.frontend/browser -S -C ../../ssl/server.crt -K ../../ssl/server.key -p 4200",
+    "prebuild": "node scripts/generate-version.mjs",
     "build": "ng build --configuration docker",
+    "prebuild:prod": "node scripts/generate-version.mjs",
     "build:prod": "ng build --configuration production",
     "watch": "ng build --watch --configuration docker",
     "test": "ng test"
