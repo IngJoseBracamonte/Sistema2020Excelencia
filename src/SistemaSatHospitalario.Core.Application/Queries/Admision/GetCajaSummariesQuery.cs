@@ -52,10 +52,14 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
         public Guid MetodoPagoId { get; set; }
         public string MetodoPago { get; set; } = string.Empty;
         public string NombreMetodoPago { get; set; } = string.Empty;
+        public string Nombre => NombreMetodoPago;
+        public bool EsUSD { get; set; }
         public decimal MontoIngreso { get; set; }
         public decimal MontoVueltos { get; set; }
+        public decimal TotalDeclarado => MontoIngreso - MontoVueltos;
         public decimal MontoEsperadoIngreso { get; set; }
         public decimal MontoEsperadoVueltos { get; set; }
+        public decimal TotalEsperado => MontoEsperadoIngreso - MontoEsperadoVueltos;
         public decimal DiferenciaOriginal { get; set; }
         public decimal DiferenciaBase { get; set; }
     }
@@ -111,31 +115,83 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 cajaUserIds,
                 cancellationToken); 
 
-            var list = listCajas.Select(c => new CajaDetailDto
+            var closedCajaIds = listCajas
+                .Where(c => c.EstadoId != EstadoCajaConstants.AbiertaId)
+                .Select(c => c.Id)
+                .ToList();
+
+            var tasaPorCajaCerrada = new Dictionary<Guid, decimal>();
+            if (closedCajaIds.Count > 0 && _context.RecibosFactura != null)
             {
-                Id = c.Id,
-                Usuario = c.UsuarioIdentityId.HasValue &&
-                          userMap.TryGetValue(c.UsuarioIdentityId.Value, out var nombre)
-                    ? nombre
-                    : "Sistema",
-                Apertura = c.FechaApertura,
-                Cierre = c.FechaCierre,
-                MontoInicialDivisa = c.MontoInicialDivisa,
-                MontoInicialBs = c.MontoInicialBs,
-                Estado = EstadoCajaConstants.ToLegacyString(c.EstadoId),
-                EstadoId = c.EstadoId,
-                Declaraciones = c.DeclaracionesPorMetodo.Select(d => new CajaDeclaracionMetodoDto
+                var tasasRecibos = await _context.RecibosFactura
+                    .AsNoTracking()
+                    .Where(r => r.CajaDiariaId.HasValue && closedCajaIds.Contains(r.CajaDiariaId.Value) && r.TasaCambioDia > 0)
+                    .Select(r => new { CajaId = r.CajaDiariaId!.Value, r.TasaCambioDia })
+                    .ToListAsync(cancellationToken);
+
+                foreach (var grp in tasasRecibos.GroupBy(x => x.CajaId))
+                {
+                    tasaPorCajaCerrada[grp.Key] = grp.First().TasaCambioDia;
+                }
+            }
+
+            var list = listCajas.Select(c =>
+            {
+                var declaracionesDto = c.DeclaracionesPorMetodo.Select(d => new CajaDeclaracionMetodoDto
                 {
                     MetodoPagoId = d.MetodoPagoId,
                     MetodoPago = d.MetodoPago?.Valor ?? string.Empty,
                     NombreMetodoPago = d.MetodoPago?.Nombre ?? string.Empty,
+                    EsUSD = d.MetodoPago != null && (d.MetodoPago.EsUSD || d.MetodoPago.GrupoMoneda == 1),
                     MontoIngreso = d.MontoIngresado,
                     MontoVueltos = d.MontoVueltos,
                     MontoEsperadoIngreso = d.MontoEsperadoIngreso,
                     MontoEsperadoVueltos = d.MontoEsperadoVueltos,
                     DiferenciaOriginal = d.DiferenciaOriginal,
                     DiferenciaBase = d.DiferenciaBase
-                }).ToList()
+                }).ToList();
+
+                decimal? totalIngresadoCerrada = null;
+                decimal? totalCobradoCerrada = null;
+                decimal? diferenciaCerrada = null;
+
+                if (c.EstadoId != EstadoCajaConstants.AbiertaId && declaracionesDto.Count > 0)
+                {
+                    var tasa = tasaPorCajaCerrada.TryGetValue(c.Id, out var tVal) && tVal > 0 ? tVal : 1m;
+                    decimal sumDeclaradoBase = 0m;
+                    decimal sumEsperadoBase = 0m;
+
+                    foreach (var dec in declaracionesDto)
+                    {
+                        var netoDec = dec.MontoIngreso - dec.MontoVueltos;
+                        var netoEsp = dec.MontoEsperadoIngreso - dec.MontoEsperadoVueltos;
+                        sumDeclaradoBase += dec.EsUSD ? netoDec : (tasa > 0 ? netoDec / tasa : 0m);
+                        sumEsperadoBase += dec.EsUSD ? netoEsp : (tasa > 0 ? netoEsp / tasa : 0m);
+                    }
+
+                    totalIngresadoCerrada = Math.Round(sumDeclaradoBase, 2);
+                    totalCobradoCerrada = Math.Round(sumEsperadoBase, 2);
+                    diferenciaCerrada = Math.Round(sumDeclaradoBase - sumEsperadoBase, 2);
+                }
+
+                return new CajaDetailDto
+                {
+                    Id = c.Id,
+                    Usuario = c.UsuarioIdentityId.HasValue &&
+                              userMap.TryGetValue(c.UsuarioIdentityId.Value, out var nombre)
+                        ? nombre
+                        : "Sistema",
+                    Apertura = c.FechaApertura,
+                    Cierre = c.FechaCierre,
+                    MontoInicialDivisa = c.MontoInicialDivisa,
+                    MontoInicialBs = c.MontoInicialBs,
+                    Estado = EstadoCajaConstants.ToLegacyString(c.EstadoId),
+                    EstadoId = c.EstadoId,
+                    TotalIngresado = totalIngresadoCerrada,
+                    TotalCobrado = totalCobradoCerrada,
+                    Diferencia = diferenciaCerrada,
+                    Declaraciones = declaracionesDto
+                };
             }).ToList();
 
             var openCajaIds = list
@@ -238,6 +294,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                             MetodoPagoId = metodo.Id,
                             MetodoPago = metodo.Valor,
                             NombreMetodoPago = metodo.Nombre,
+                            EsUSD = metodo.EsUSD || metodo.GrupoMoneda == 1,
                             MontoIngreso = esperadoIngresoOriginal,
                             MontoVueltos = esperadoVueltosOriginal,
                             MontoEsperadoIngreso = esperadoIngresoOriginal,

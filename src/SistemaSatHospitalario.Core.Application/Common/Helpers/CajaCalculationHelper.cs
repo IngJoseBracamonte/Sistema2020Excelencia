@@ -1,6 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
+using SistemaSatHospitalario.Core.Application.Common.Interfaces;
+using SistemaSatHospitalario.Core.Domain.Constants;
 using SistemaSatHospitalario.Core.Domain.Entities.Admision;
 
 namespace SistemaSatHospitalario.Core.Application.Common.Helpers
@@ -58,8 +63,11 @@ namespace SistemaSatHospitalario.Core.Application.Common.Helpers
                 decimal esperadoVueltosBase = 0;
                 if (!string.IsNullOrEmpty(vueltoMetodoValor))
                 {
+                    var metodoVuelto = catalogoMetodos.FirstOrDefault(m => m.Valor == vueltoMetodoValor || m.Nombre == vueltoMetodoValor);
                     var vueltosMetodo = pagosActivos
-                        .Where(p => p.MetodoPagoNav != null && (p.MetodoPagoNav.Nombre == vueltoMetodoValor || p.MetodoPagoNav.Valor == vueltoMetodoValor))
+                        .Where(p =>
+                            (p.MetodoPagoNav != null && (p.MetodoPagoNav.Nombre == vueltoMetodoValor || p.MetodoPagoNav.Valor == vueltoMetodoValor)) ||
+                            (metodoVuelto != null && p.MetodoPagoId.HasValue && p.MetodoPagoId.Value == metodoVuelto.Id))
                         .ToList();
 
                     esperadoVueltosOriginal = Math.Abs(vueltosMetodo.Sum(p => p.MontoAbonadoMoneda));
@@ -78,6 +86,96 @@ namespace SistemaSatHospitalario.Core.Application.Common.Helpers
             }
 
             return list;
+        }
+
+        /// <summary>
+        /// Recalcula y sincroniza las declaraciones de arqueo (<see cref="CajaDeclaracionMetodo"/>) de una caja ya cerrada
+        /// cuando un administrador anula o restaura un pago posterior al cierre.
+        /// </summary>
+        public static async Task SincronizarDeclaracionesCajaCerradaAsync(
+            IApplicationDbContext context,
+            Guid cajaDiariaId,
+            Guid? pagoExcluidoId,
+            DetallePago? pagoRestaurado,
+            CancellationToken cancellationToken)
+        {
+            if (cajaDiariaId == Guid.Empty
+                || context.CajasDeclaracionesMetodos == null
+                || context.CatalogoMetodosPago == null
+                || context.DetallesPago == null)
+            {
+                return;
+            }
+
+            var declaraciones = await context.CajasDeclaracionesMetodos
+                .Where(d => d.CajaDiariaId == cajaDiariaId)
+                .ToListAsync(cancellationToken);
+
+            if (declaraciones.Count == 0)
+            {
+                return;
+            }
+
+            var catalogoMetodos = await context.CatalogoMetodosPago
+                .AsNoTracking()
+                .Where(m => m.Activo)
+                .ToListAsync(cancellationToken);
+
+            var pagosCajaDb = await context.DetallesPago
+                .IgnoreQueryFilters()
+                .AsNoTracking()
+                .Include(d => d.MetodoPagoNav)
+                .Include(d => d.ReciboFactura)
+                .Where(d => d.ReciboFactura != null
+                    && d.ReciboFactura.CajaDiariaId == cajaDiariaId
+                    && !d.Anulado
+                    && (!pagoExcluidoId.HasValue || d.Id != pagoExcluidoId.Value))
+                .ToListAsync(cancellationToken);
+
+            if (pagoRestaurado != null && pagosCajaDb.All(p => p.Id != pagoRestaurado.Id))
+            {
+                pagosCajaDb.Add(pagoRestaurado);
+            }
+
+            decimal tasaCambioCaja = 1m;
+            if (context.RecibosFactura != null)
+            {
+                var tasaRecibo = await context.RecibosFactura
+                    .AsNoTracking()
+                    .Where(r => r.CajaDiariaId == cajaDiariaId && r.TasaCambioDia > 0)
+                    .Select(r => (decimal?)r.TasaCambioDia)
+                    .FirstOrDefaultAsync(cancellationToken);
+
+                if (tasaRecibo.HasValue && tasaRecibo.Value > 0)
+                {
+                    tasaCambioCaja = tasaRecibo.Value;
+                }
+            }
+
+            var calculados = CalcularMetodosEsperados(catalogoMetodos, pagosCajaDb);
+
+            foreach (var calc in calculados)
+            {
+                var declaracion = declaraciones.FirstOrDefault(d => d.MetodoPagoId == calc.Metodo.Id);
+                if (declaracion == null)
+                {
+                    continue;
+                }
+
+                decimal declaradoNetoOriginal = declaracion.MontoIngresado - declaracion.MontoVueltos;
+                decimal declaradoNetoBase = (calc.Metodo.GrupoMoneda == 1 || calc.Metodo.EsUSD)
+                    ? declaradoNetoOriginal
+                    : (tasaCambioCaja > 0 ? declaradoNetoOriginal / tasaCambioCaja : 0m);
+
+                decimal diferenciaOriginal = declaradoNetoOriginal - calc.EsperadoNetoOriginal;
+                decimal diferenciaBase = declaradoNetoBase - calc.EsperadoNetoBase;
+
+                declaracion.ActualizarEsperadoPostCierre(
+                    calc.EsperadoIngresoOriginal,
+                    calc.EsperadoVueltosOriginal,
+                    diferenciaOriginal,
+                    diferenciaBase);
+            }
         }
     }
 }

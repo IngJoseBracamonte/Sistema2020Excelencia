@@ -178,15 +178,26 @@ namespace SistemaSatHospitalario.UnitTests
         }
 
         [Fact]
-        public async Task AnularDetallePago_EnCajaCerrada_PermiteAlAdministradorYRegistraBanderaDeAuditoria()
+        public async Task AnularDetallePago_EnCajaCerrada_RecalculaDeclaracionesPostCierreYRegistraAuditLogPersistente()
         {
-            // Arrange: Caja Diaria ya cerrada
+            // Arrange: Caja Diaria ya cerrada con sobrepago duplicado ($40 físicos declarados vs $80 en sistema -> -$40 diferencia)
             var cajaCerrada = new CajaDiaria(0m, 0m, _adminUserId.ToString(), "cajero1");
-            cajaCerrada.CerrarCaja();
+            cajaCerrada.CerrarPorAsistente(40.00m, 80.00m, -40.00m);
 
             var cuentaId = Guid.NewGuid();
             var pacienteId = Guid.NewGuid();
             var metodoEfectivo = new CatalogoMetodoPago("Efectivo USD", "Dolar Efectivo", 1);
+
+            var declaracionCaja = new CajaDeclaracionMetodo(
+                cajaCerrada.Id,
+                metodoEfectivo.Id,
+                new CajaDeclaracionMontos(
+                    MontoIngresado: 40.00m,
+                    MontoVueltos: 0.00m,
+                    MontoEsperadoIngreso: 80.00m,
+                    MontoEsperadoVueltos: 0.00m,
+                    DiferenciaOriginal: -40.00m,
+                    DiferenciaBase: -40.00m));
 
             var recibo = new ReciboFactura(
                 cuentaId,
@@ -203,9 +214,17 @@ namespace SistemaSatHospitalario.UnitTests
             foreach (var dp in recibo.DetallesPago)
             {
                 typeof(DetallePago).GetProperty(nameof(DetallePago.ReciboFactura))?.SetValue(dp, recibo);
+                typeof(DetallePago).GetProperty(nameof(DetallePago.MetodoPagoNav))?.SetValue(dp, metodoEfectivo);
             }
 
             var duplicado = recibo.DetallesPago.Last();
+            var auditLogsMemory = new List<AuditLog>();
+            var mockAuditDbSet = auditLogsMemory.BuildMockDbSet();
+            mockAuditDbSet
+                .Setup(d => d.AddAsync(It.IsAny<AuditLog>(), It.IsAny<CancellationToken>()))
+                .Callback<AuditLog, CancellationToken>((log, _) => auditLogsMemory.Add(log))
+                .Returns((AuditLog log, CancellationToken _) => ValueTask.FromResult<Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry<AuditLog>>(null!));
+
             var mockContext = new Mock<IApplicationDbContext>();
             var mockAudit = new Mock<IUserAuditLogger>();
             var mockNotification = new Mock<INotificationService>();
@@ -213,6 +232,9 @@ namespace SistemaSatHospitalario.UnitTests
             mockContext.Setup(c => c.DetallesPago).Returns(recibo.DetallesPago.ToList().BuildMockDbSet().Object);
             mockContext.Setup(c => c.RecibosFactura).Returns(new List<ReciboFactura> { recibo }.BuildMockDbSet().Object);
             mockContext.Setup(c => c.CuentasPorCobrar).Returns(new List<CuentaPorCobrar>().BuildMockDbSet().Object);
+            mockContext.Setup(c => c.CatalogoMetodosPago).Returns(new List<CatalogoMetodoPago> { metodoEfectivo }.BuildMockDbSet().Object);
+            mockContext.Setup(c => c.CajasDeclaracionesMetodos).Returns(new List<CajaDeclaracionMetodo> { declaracionCaja }.BuildMockDbSet().Object);
+            mockContext.Setup(c => c.AuditLogs).Returns(mockAuditDbSet.Object);
             mockContext.Setup(c => c.SaveChangesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(1);
 
             var handler = new AnularDetallePagoCommandHandler(
@@ -221,21 +243,91 @@ namespace SistemaSatHospitalario.UnitTests
                 mockAudit.Object,
                 mockNotification.Object);
 
-            // Act
+            // Act 1: Anular duplicado después de haber hecho el cierre de caja
             var result = await handler.Handle(new AnularDetallePagoCommand
             {
                 DetallePagoId = duplicado.Id,
                 Motivo = "Corrección post-cierre autorizada por administración"
             }, CancellationToken.None);
 
-            // Assert
+            // Assert 1: Permite anular, recalcula esperado del cierre a $40 (diferencia $0) y deja log en BD + archivo
             Assert.True(result.CajaEstabaCerrada);
             Assert.True(duplicado.Anulado);
+            Assert.Equal(40.00m, declaracionCaja.MontoEsperadoIngreso);
+            Assert.Equal(0.00m, declaracionCaja.DiferenciaOriginal);
+            Assert.Equal(0.00m, declaracionCaja.DiferenciaBase);
+
+            Assert.Single(auditLogsMemory);
+            Assert.Equal("ANULACION_PAGO_PACIENTE", auditLogsMemory[0].ActionType);
+            Assert.Contains("CAJA CERRADA", auditLogsMemory[0].NewValue, StringComparison.OrdinalIgnoreCase);
+
             mockAudit.Verify(a => a.LogActionAsync(
                 "admin.hospital",
                 "ANULACION_PAGO_PACIENTE",
                 cuentaId,
                 It.Is<string>(s => s.Contains("CAJA CERRADA", StringComparison.OrdinalIgnoreCase))), Times.Once);
+
+            // Act 2: Consultar bitácora de logs desde GetLogsAnulacionesQueryHandler
+            mockContext.Setup(c => c.AuditLogs).Returns(auditLogsMemory.BuildMockDbSet().Object);
+            var logsQueryHandler = new GetLogsAnulacionesQueryHandler(mockContext.Object);
+            var logs = await logsQueryHandler.Handle(new GetLogsAnulacionesQuery(), CancellationToken.None);
+
+            Assert.Single(logs);
+            Assert.True(logs[0].EsPostCierreCaja);
+            Assert.False(logs[0].EsRestauracion);
+            Assert.Equal("admin.hospital", logs[0].UsuarioNombre);
+            Assert.Contains("Corrección post-cierre", logs[0].Detalle);
+        }
+
+        [Fact]
+        public async Task AnularDetallePago_EnReciboEmitidoSinControlFiscalSeniat_PermiteAnulacionPostCierre()
+        {
+            // Arrange: Recibo marcado con EstadoFiscalId = EmitidaId por flujo administrativo pero SIN NroControlFiscal SENIAT
+            var cuentaId = Guid.NewGuid();
+            var pacienteId = Guid.NewGuid();
+            var metodo = new CatalogoMetodoPago("Pago Móvil", "Pago Movil", 2);
+
+            var recibo = new ReciboFactura(
+                cuentaId,
+                pacienteId,
+                null,
+                new ReciboFacturaMontos(60.00m, 50.00m, 50.00m),
+                EstadoConstants.Emitida,
+                "291126-01");
+
+            recibo.AgregarDetallePago("Pago Movil", metodo.Id, "REF-111", 3000.00m, 50.00m, 60.00m, _adminUserId);
+            recibo.AgregarDetallePago("Pago Movil", metodo.Id, "REF-111", 3000.00m, 50.00m, 60.00m, _adminUserId);
+
+            foreach (var dp in recibo.DetallesPago)
+            {
+                typeof(DetallePago).GetProperty(nameof(DetallePago.ReciboFactura))?.SetValue(dp, recibo);
+                typeof(DetallePago).GetProperty(nameof(DetallePago.MetodoPagoNav))?.SetValue(dp, metodo);
+            }
+
+            var duplicado = recibo.DetallesPago.Last();
+            var mockContext = new Mock<IApplicationDbContext>();
+            mockContext.Setup(c => c.DetallesPago).Returns(recibo.DetallesPago.ToList().BuildMockDbSet().Object);
+            mockContext.Setup(c => c.RecibosFactura).Returns(new List<ReciboFactura> { recibo }.BuildMockDbSet().Object);
+            mockContext.Setup(c => c.CuentasPorCobrar).Returns(new List<CuentaPorCobrar>().BuildMockDbSet().Object);
+            mockContext.Setup(c => c.SaveChangesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(1);
+
+            var handler = new AnularDetallePagoCommandHandler(
+                mockContext.Object,
+                CreateAdminUserMock().Object,
+                new Mock<IUserAuditLogger>().Object,
+                new Mock<INotificationService>().Object);
+
+            // Act
+            var res = await handler.Handle(new AnularDetallePagoCommand
+            {
+                DetallePagoId = duplicado.Id,
+                Motivo = "Pago duplicado en recibo cerrado sin máquina fiscal"
+            }, CancellationToken.None);
+
+            // Assert
+            Assert.True(duplicado.Anulado);
+            Assert.Equal(50.00m, res.NuevoTotalPagadoUSD);
+            Assert.Equal(0.00m, res.NuevoSaldoPendienteUSD);
         }
 
         [Fact]

@@ -104,4 +104,31 @@ describe('AnulacionPagosService', () => {
     expect(reqRestaurar.request.method).toBe('POST');
     reqRestaurar.flush({ success: true });
   });
+
+  it('debe consultar la bitácora de logs de anulaciones con filtros', () => {
+    service.getLogsAnulaciones({ busqueda: 'POST-CIERRE' }).subscribe((logs) => {
+      expect(logs).toHaveSize(1);
+      expect(logs[0].esPostCierreCaja).toBeTrue();
+    });
+
+    const req = httpMock.expectOne(
+      (r) =>
+        r.url === `${environment.apiUrl}/api/ReciboFactura/LogsAnulaciones` &&
+        r.params.get('busqueda') === 'POST-CIERRE'
+    );
+    expect(req.request.method).toBe('GET');
+    req.flush([
+      {
+        id: 'log-1',
+        fechaEvento: '2026-11-29T12:00:00Z',
+        tipoAccion: 'ANULACION_PAGO_PACIENTE',
+        categoria: 'Cobro Paciente Anulado',
+        esRestauracion: false,
+        esPostCierreCaja: true,
+        usuarioNombre: 'admin.hospital',
+        estadoPrevio: 'Recibo: REC-001',
+        detalle: 'Pago anulado [CAJA CERRADA - AJUSTE POST-CIERRE]. Motivo: Doble clic.'
+      }
+    ]);
+  });
 });

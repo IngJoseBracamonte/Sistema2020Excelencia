@@ -42,6 +42,8 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             var tomorrow = today.AddDays(1);
 
             var cajasHoy = await _context.CajasDiarias
+                .Include(c => c.DeclaracionesPorMetodo)
+                    .ThenInclude(d => d.MetodoPago)
                 .Where(c => c.FechaApertura >= today && c.FechaApertura < tomorrow)
                 .ToListAsync(cancellationToken);
 
@@ -59,25 +61,61 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             var cierresPendientes = cajasHoy.Count(c => c.EstadoId == EstadoCajaConstants.CerradaPorAsistenteId);
             var cierresRealizados = cajasHoy.Count(c => c.EstadoId == EstadoCajaConstants.CerradaId);
 
-            var primeraCajaCerrada = cajasHoy.FirstOrDefault(c => c.EstadoId == EstadoCajaConstants.CerradaId);
-            decimal totalRecaudado = primeraCajaCerrada?.DeclaracionesPorMetodo.Sum(x => x.MontoIngresado) ?? 0;
-            decimal totalEsperado = primeraCajaCerrada?.DeclaracionesPorMetodo.Sum(x => x.MontoEsperadoIngreso) ?? 0;
-            decimal diferenciaNeta = totalRecaudado - totalEsperado;
+            var cajasCerradas = cajasHoy.Where(c => c.EstadoId == EstadoCajaConstants.CerradaId).ToList();
+            decimal totalRecaudado = 0m;
+            decimal totalEsperado = 0m;
 
-            // Efectivo en Bóveda: sumar lo ingresado en Efectivo de las cajas cerradas/consolidadas
-            // Para esto, sumamos el "TotalIngresado" de las cajas consolidadas (que ya está expresado en USD base)
+            foreach (var caja in cajasCerradas)
+            {
+                foreach (var dec in caja.DeclaracionesPorMetodo)
+                {
+                    var esUsd = dec.MetodoPago == null || dec.MetodoPago.EsUSD || dec.MetodoPago.GrupoMoneda == 1;
+                    var netoDec = dec.MontoIngresado - dec.MontoVueltos;
+                    var netoEsp = dec.MontoEsperadoIngreso - dec.MontoEsperadoVueltos;
+                    if (esUsd)
+                    {
+                        totalRecaudado += netoDec;
+                        totalEsperado += netoEsp;
+                    }
+                    else
+                    {
+                        // DiferenciaBase = DeclaradoBase - EsperadoBase
+                        totalDiferenciaFromDec(dec, netoDec, netoEsp, ref totalRecaudado, ref totalEsperado);
+                    }
+                }
+            }
+
+            decimal diferenciaNeta = totalRecaudado - totalEsperado;
             decimal efectivoEnBoveda = totalRecaudado;
 
             return new ConsolidarCajasResult
             {
-                TotalRecaudado = totalRecaudado,
-                TotalEsperado = totalEsperado,
-                DiferenciaNeta = diferenciaNeta,
+                TotalRecaudado = Math.Round(totalRecaudado, 2),
+                TotalEsperado = Math.Round(totalEsperado, 2),
+                DiferenciaNeta = Math.Round(diferenciaNeta, 2),
                 CajasActivas = cajasActivas,
                 CierresPendientes = cierresPendientes,
                 CierresRealizados = cierresRealizados,
-                EfectivoEnBoveda = efectivoEnBoveda
+                EfectivoEnBoveda = Math.Round(efectivoEnBoveda, 2)
             };
+        }
+
+        private static void totalDiferenciaFromDec(
+            SistemaSatHospitalario.Core.Domain.Entities.Admision.CajaDeclaracionMetodo dec,
+            decimal netoDecOriginal,
+            decimal netoEspOriginal,
+            ref decimal totalRecaudado,
+            ref decimal totalEsperado)
+        {
+            if (Math.Abs(dec.DiferenciaOriginal) > 0.0001m && Math.Abs(dec.DiferenciaBase) > 0.0001m)
+            {
+                var tasaInferida = dec.DiferenciaOriginal / dec.DiferenciaBase;
+                if (tasaInferida > 0)
+                {
+                    totalRecaudado += netoDecOriginal / tasaInferida;
+                    totalEsperado += netoEspOriginal / tasaInferida;
+                }
+            }
         }
     }
 }

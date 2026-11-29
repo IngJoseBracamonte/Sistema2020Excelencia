@@ -109,7 +109,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
         }
 
         [HttpGet("PagosRegistrados")]
-        [Authorize(Roles = AuthorizationConstants.AdminRoles)]
+        [Authorize(Roles = AuthorizationConstants.AdminAndSupervisorRoles)]
         public async Task<ActionResult<List<PagoPacienteAuditoriaDto>>> GetPagosRegistrados(
             [FromQuery] string? busqueda,
             [FromQuery] DateTime? fechaDesde,
@@ -128,8 +128,26 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
             return Ok(result);
         }
 
+        [HttpGet("LogsAnulaciones")]
+        [Authorize(Roles = AuthorizationConstants.AdminAndSupervisorRoles)]
+        public async Task<ActionResult<List<LogAnulacionDto>>> GetLogsAnulaciones(
+            [FromQuery] string? busqueda,
+            [FromQuery] DateTime? fechaDesde,
+            [FromQuery] DateTime? fechaHasta,
+            [FromQuery] int limite = 300)
+        {
+            var result = await _mediator.Send(new GetLogsAnulacionesQuery
+            {
+                Busqueda = busqueda,
+                FechaDesde = fechaDesde,
+                FechaHasta = fechaHasta,
+                Limite = limite
+            });
+            return Ok(result);
+        }
+
         [HttpPost("Pagos/{id:guid}/Anular")]
-        [Authorize(Roles = AuthorizationConstants.AdminRoles)]
+        [Authorize(Roles = AuthorizationConstants.AdminAndSupervisorRoles)]
         public async Task<IActionResult> AnularPagoPaciente(Guid id, [FromBody] AnularPagoPacienteRequest? request)
         {
             try
@@ -145,10 +163,18 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
             {
                 return BadRequest(new { message = ex.Message });
             }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+            catch (Microsoft.EntityFrameworkCore.DbUpdateException ex)
+            {
+                return StatusCode(StatusCodes.Status500InternalServerError, new { message = ex.InnerException?.Message ?? ex.Message });
+            }
         }
 
         [HttpPost("Pagos/{id:guid}/Restaurar")]
-        [Authorize(Roles = AuthorizationConstants.AdminRoles)]
+        [Authorize(Roles = AuthorizationConstants.AdminAndSupervisorRoles)]
         public async Task<IActionResult> RestaurarPagoPaciente(Guid id)
         {
             try
@@ -162,6 +188,14 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
             catch (InvalidOperationException ex)
             {
                 return BadRequest(new { message = ex.Message });
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+            catch (Microsoft.EntityFrameworkCore.DbUpdateException ex)
+            {
+                return StatusCode(StatusCodes.Status500InternalServerError, new { message = ex.InnerException?.Message ?? ex.Message });
             }
         }
     }

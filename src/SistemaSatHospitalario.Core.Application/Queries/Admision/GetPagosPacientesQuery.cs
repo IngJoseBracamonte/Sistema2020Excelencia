@@ -33,6 +33,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
         public bool Anulado { get; set; }
         public DateTime? FechaAnulacion { get; set; }
         public Guid? UsuarioAnulacionId { get; set; }
+        public string? UsuarioAnulacionNombre { get; set; }
         public string? MotivoAnulacion { get; set; }
         public bool EsPosibleDuplicado { get; set; }
     }
@@ -50,10 +51,14 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
     public class GetPagosPacientesQueryHandler : IRequestHandler<GetPagosPacientesQuery, List<PagoPacienteAuditoriaDto>>
     {
         private readonly IApplicationDbContext _context;
+        private readonly IUserResolverService? _userResolver;
 
-        public GetPagosPacientesQueryHandler(IApplicationDbContext context)
+        public GetPagosPacientesQueryHandler(
+            IApplicationDbContext context,
+            IUserResolverService? userResolver = null)
         {
             _context = context ?? throw new ArgumentNullException(nameof(context));
+            _userResolver = userResolver;
         }
 
         public async Task<List<PagoPacienteAuditoriaDto>> Handle(GetPagosPacientesQuery request, CancellationToken cancellationToken)
@@ -88,6 +93,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     PacienteId = d.ReciboFactura != null ? d.ReciboFactura.PacienteId : Guid.Empty,
                     NumeroRecibo = d.ReciboFactura != null ? d.ReciboFactura.NumeroRecibo : string.Empty,
                     NumeroComprobante = d.ReciboFactura != null ? d.ReciboFactura.NumeroComprobante : null,
+                    NroControlFiscal = d.ReciboFactura != null ? d.ReciboFactura.NroControlFiscal : null,
                     EstadoFiscalId = d.ReciboFactura != null ? d.ReciboFactura.EstadoFiscalId : EstadoFiscalConstants.BorradorId,
                     CajaCerrada = d.ReciboFactura != null && d.ReciboFactura.CajaDiaria != null && d.ReciboFactura.CajaDiaria.EstadoId != EstadoCajaConstants.AbiertaId,
                     d.MetodoPagoId,
@@ -123,6 +129,25 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 foreach (var p in pacientes)
                 {
                     pacientesDict[p.Id] = (p.NombreCorto ?? string.Empty, p.CedulaPasaporte ?? string.Empty);
+                }
+            }
+
+            var anuladorIds = rawRows
+                .Where(r => r.UsuarioAnulacionId.HasValue && r.UsuarioAnulacionId.Value != Guid.Empty)
+                .Select(r => r.UsuarioAnulacionId!.Value)
+                .Distinct()
+                .ToList();
+
+            var usuariosAnulacionMap = new Dictionary<Guid, string>();
+            if (anuladorIds.Count > 0 && _userResolver != null)
+            {
+                try
+                {
+                    usuariosAnulacionMap = await _userResolver.GetDisplayNameMapAsync(anuladorIds, cancellationToken);
+                }
+                catch
+                {
+                    // Resiliente ante resolución de identidad opcional
                 }
             }
 
@@ -173,6 +198,14 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
             var mapped = rawRows.Select(r =>
             {
                 pacientesDict.TryGetValue(r.PacienteId, out var pacInfo);
+                string? usuarioAnulacionNombre = null;
+                if (r.UsuarioAnulacionId.HasValue)
+                {
+                    usuarioAnulacionNombre = usuariosAnulacionMap.TryGetValue(r.UsuarioAnulacionId.Value, out var uname)
+                        ? uname
+                        : r.UsuarioAnulacionId.Value.ToString();
+                }
+
                 return new PagoPacienteAuditoriaDto
                 {
                     Id = r.Id,
@@ -190,11 +223,12 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     EquivalenteAbonadoBase = r.EquivalenteAbonadoBase,
                     TasaCambioAplicada = r.TasaCambioAplicada,
                     FechaPago = r.FechaPago,
-                    EsFacturaEmitida = r.EstadoFiscalId == EstadoFiscalConstants.EmitidaId,
+                    EsFacturaEmitida = r.EstadoFiscalId == EstadoFiscalConstants.EmitidaId && !string.IsNullOrWhiteSpace(r.NroControlFiscal),
                     CajaCerrada = r.CajaCerrada,
                     Anulado = r.Anulado,
                     FechaAnulacion = r.FechaAnulacion,
                     UsuarioAnulacionId = r.UsuarioAnulacionId,
+                    UsuarioAnulacionNombre = usuarioAnulacionNombre,
                     MotivoAnulacion = r.MotivoAnulacion,
                     EsPosibleDuplicado = duplicateIds.Contains(r.Id)
                 };

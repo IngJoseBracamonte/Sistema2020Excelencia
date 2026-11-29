@@ -45,5 +45,17 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
             DiferenciaOriginal = montos.DiferenciaOriginal;
             DiferenciaBase = montos.DiferenciaBase;
         }
+
+        public void ActualizarEsperadoPostCierre(
+            decimal nuevoEsperadoIngreso,
+            decimal nuevoEsperadoVueltos,
+            decimal nuevaDiferenciaOriginal,
+            decimal nuevaDiferenciaBase)
+        {
+            MontoEsperadoIngreso = nuevoEsperadoIngreso;
+            MontoEsperadoVueltos = nuevoEsperadoVueltos;
+            DiferenciaOriginal = nuevaDiferenciaOriginal;
+            DiferenciaBase = nuevaDiferenciaBase;
+        }
     }
 }

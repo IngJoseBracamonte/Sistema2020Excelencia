@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using SistemaSatHospitalario.Core.Application.Common.Helpers;
 using SistemaSatHospitalario.Core.Application.Common.Interfaces;
 using SistemaSatHospitalario.Core.Domain.Entities.Admision;
 using SistemaSatHospitalario.Core.Domain.Enums;
@@ -19,13 +20,16 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Inventario
     {
         private readonly IApplicationDbContext _context;
         private readonly ICurrentUserService _currentUserService;
+        private readonly IUserAuditLogger? _auditLogger;
 
         public RestaurarOrdenCompraCommandHandler(
             IApplicationDbContext context,
-            ICurrentUserService currentUserService)
+            ICurrentUserService currentUserService,
+            IUserAuditLogger? auditLogger = null)
         {
             _context = context;
             _currentUserService = currentUserService;
+            _auditLogger = auditLogger;
         }
 
         public async Task<bool> Handle(RestaurarOrdenCompraCommand request, CancellationToken cancellationToken)
@@ -58,6 +62,8 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Inventario
             var userId = (_currentUserService.UserId.HasValue && _currentUserService.UserId.Value != Guid.Empty)
                 ? _currentUserService.UserId
                 : null;
+
+            var motivoPrevio = orden.MotivoAnulacion ?? "Sin motivo previo";
 
             if (_context.MovimientosInsumo != null)
             {
@@ -103,6 +109,19 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Inventario
             }
 
             orden.Restaurar(userId);
+
+            var usuarioActor = _currentUserService.UserName ?? userId?.ToString() ?? "Administrador";
+            await AnulacionAuditLogHelper.RegistrarEventoAsync(
+                _context,
+                _auditLogger,
+                userId,
+                usuarioActor,
+                AnulacionAuditLogHelper.RestauracionOrdenCompra,
+                orden.Id,
+                $"Factura: '{orden.NumeroFactura}', MotivoAnulacionPrevio: '{motivoPrevio}'",
+                $"Factura de compra N° '{orden.NumeroFactura}' restaurada junto con su stock y saldos (Monto: ${orden.MontoTotalUSD:F2} USD).",
+                cancellationToken);
+
             await _context.SaveChangesAsync(cancellationToken);
             return true;
         }
