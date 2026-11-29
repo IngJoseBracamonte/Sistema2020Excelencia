@@ -23,10 +23,14 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Inventario
     public class GetHistorialPagosQueryHandler : IRequestHandler<GetHistorialPagosQuery, List<PagoProveedorDto>>
     {
         private readonly IApplicationDbContext _context;
+        private readonly IUserResolverService? _userResolver;
 
-        public GetHistorialPagosQueryHandler(IApplicationDbContext context)
+        public GetHistorialPagosQueryHandler(
+            IApplicationDbContext context,
+            IUserResolverService? userResolver = null)
         {
             _context = context;
+            _userResolver = userResolver;
         }
 
         public async Task<List<PagoProveedorDto>> Handle(GetHistorialPagosQuery request, CancellationToken cancellationToken)
@@ -65,6 +69,25 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Inventario
             var pagos = await query
                 .OrderByDescending(p => p.FechaPago)
                 .ToListAsync(cancellationToken);
+
+            var anuladorIds = pagos
+                .Where(p => p.UsuarioAnulacionId.HasValue && p.UsuarioAnulacionId.Value != Guid.Empty)
+                .Select(p => p.UsuarioAnulacionId!.Value)
+                .Distinct()
+                .ToList();
+
+            var usuariosAnulacionMap = new Dictionary<Guid, string>();
+            if (anuladorIds.Count > 0 && _userResolver != null)
+            {
+                try
+                {
+                    usuariosAnulacionMap = await _userResolver.GetDisplayNameMapAsync(anuladorIds, cancellationToken);
+                }
+                catch
+                {
+                    // Resiliente ante resolución de identidad opcional
+                }
+            }
 
             var duplicateIds = new HashSet<Guid>();
             if (!request.SoloAnulados)
@@ -106,27 +129,39 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Inventario
                 }
             }
 
-            var mapped = pagos.Select(p => new PagoProveedorDto
+            var mapped = pagos.Select(p =>
             {
-                Id = p.Id,
-                OrdenCompraId = p.OrdenCompraId,
-                NumeroFactura = p.OrdenCompra.NumeroFactura,
-                ProveedorNombre = p.OrdenCompra.Proveedor?.RazonSocial ?? string.Empty,
-                FechaPago = p.FechaPago,
-                MontoAbonadoUSD = p.MontoAbonadoUSD,
-                TasaCambio = p.TasaCambio,
-                MontoAbonadoBs = p.MontoAbonadoBs,
-                MetodoPago = p.MetodoPago,
-                Referencia = p.Referencia,
-                UsuarioId = p.UsuarioIdentityId?.ToString() ?? string.Empty,
-                Observaciones = p.Observaciones,
-                Anulado = p.Anulado,
-                FechaAnulacion = p.FechaAnulacion,
-                UsuarioAnulacionId = p.UsuarioAnulacionId,
-                MotivoAnulacion = p.MotivoAnulacion,
-                EstadoOrden = p.OrdenCompra.Estado,
-                SaldoPendienteOrdenUSD = p.OrdenCompra.SaldoPendienteUSD,
-                EsPosibleDuplicado = duplicateIds.Contains(p.Id)
+                string? usuarioAnulacionNombre = null;
+                if (p.UsuarioAnulacionId.HasValue)
+                {
+                    usuarioAnulacionNombre = usuariosAnulacionMap.TryGetValue(p.UsuarioAnulacionId.Value, out var uname)
+                        ? uname
+                        : p.UsuarioAnulacionId.Value.ToString();
+                }
+
+                return new PagoProveedorDto
+                {
+                    Id = p.Id,
+                    OrdenCompraId = p.OrdenCompraId,
+                    NumeroFactura = p.OrdenCompra.NumeroFactura,
+                    ProveedorNombre = p.OrdenCompra.Proveedor?.RazonSocial ?? string.Empty,
+                    FechaPago = p.FechaPago,
+                    MontoAbonadoUSD = p.MontoAbonadoUSD,
+                    TasaCambio = p.TasaCambio,
+                    MontoAbonadoBs = p.MontoAbonadoBs,
+                    MetodoPago = p.MetodoPago,
+                    Referencia = p.Referencia,
+                    UsuarioId = p.UsuarioIdentityId?.ToString() ?? string.Empty,
+                    Observaciones = p.Observaciones,
+                    Anulado = p.Anulado,
+                    FechaAnulacion = p.FechaAnulacion,
+                    UsuarioAnulacionId = p.UsuarioAnulacionId,
+                    UsuarioAnulacionNombre = usuarioAnulacionNombre,
+                    MotivoAnulacion = p.MotivoAnulacion,
+                    EstadoOrden = p.OrdenCompra.Estado,
+                    SaldoPendienteOrdenUSD = p.OrdenCompra.SaldoPendienteUSD,
+                    EsPosibleDuplicado = duplicateIds.Contains(p.Id)
+                };
             });
 
             if (request.SoloPosiblesDuplicados)

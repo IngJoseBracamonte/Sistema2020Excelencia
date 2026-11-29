@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using SistemaSatHospitalario.Core.Application.Common.Helpers;
 using SistemaSatHospitalario.Core.Application.Common.Interfaces;
 using SistemaSatHospitalario.Core.Application.DTOs.Admision;
 using SistemaSatHospitalario.Core.Domain.Constants;
@@ -43,6 +44,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             var detalle = await _context.DetallesPago
                 .IgnoreQueryFilters()
                 .Include(d => d.ReciboFactura)
+                    .ThenInclude(r => r.CajaDiaria)
                 .Include(d => d.MetodoPagoNav)
                 .FirstOrDefaultAsync(d => d.Id == request.DetallePagoId, cancellationToken);
 
@@ -56,14 +58,18 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             if (recibo == null && _context.RecibosFactura != null)
             {
                 recibo = await _context.RecibosFactura
+                    .Include(r => r.CajaDiaria)
                     .FirstOrDefaultAsync(r => r.Id == detalle.ReciboFacturaId, cancellationToken);
             }
 
             if (recibo == null)
                 throw new InvalidOperationException("No se encontró el recibo asociado al pago.");
 
-            if (recibo.EstadoFiscalId == EstadoFiscalConstants.EmitidaId)
-                throw new InvalidOperationException("No se puede modificar un recibo con factura fiscal emitida.");
+            if (recibo.EsFacturaFiscalSeniat)
+                throw new InvalidOperationException("No se puede modificar un recibo con factura fiscal emitida ante el SENIAT.");
+
+            var motivoAnulacionPrevio = detalle.MotivoAnulacion ?? "Sin motivo previo";
+            var cajaEstabaCerrada = recibo.CajaDiaria != null && !recibo.CajaDiaria.EstaAbierta;
 
             if (recibo.EsAnulada)
             {
@@ -118,14 +124,36 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 ar?.SincronizarMontos(totalCuentaUSD, totalPagadoCuenta);
             }
 
-            var metodoNombre = detalle.MetodoPagoNav?.Nombre ?? "Método Registrado";
-            var usuarioActor = _currentUserService.UserName ?? _currentUserService.UserId?.ToString() ?? "Administrador";
+            if (cajaEstabaCerrada && recibo.CajaDiariaId.HasValue)
+            {
+                await CajaCalculationHelper.SincronizarDeclaracionesCajaCerradaAsync(
+                    _context,
+                    recibo.CajaDiariaId.Value,
+                    null,
+                    detalle,
+                    cancellationToken);
+            }
 
-            await _auditLogger.LogActionAsync(
+            var userId = (_currentUserService.UserId.HasValue && _currentUserService.UserId.Value != Guid.Empty)
+                ? _currentUserService.UserId
+                : null;
+            var metodoNombre = detalle.MetodoPagoNav?.Nombre ?? "Método Registrado";
+            var usuarioActor = _currentUserService.UserName ?? userId?.ToString() ?? "Administrador";
+            var etiquetaCaja = cajaEstabaCerrada ? " [CAJA CERRADA - RESTAURACION POST-CIERRE]" : string.Empty;
+            var docRef = !string.IsNullOrWhiteSpace(recibo.NumeroComprobante)
+                ? $"{recibo.NumeroRecibo} (Comp: {recibo.NumeroComprobante})"
+                : recibo.NumeroRecibo;
+
+            await AnulacionAuditLogHelper.RegistrarEventoAsync(
+                _context,
+                _auditLogger,
+                userId,
                 usuarioActor,
-                "RESTAURACION_PAGO_PACIENTE",
+                AnulacionAuditLogHelper.RestauracionPagoPaciente,
                 cuentaId,
-                $"Pago restaurado ({metodoNombre}, Ref: '{detalle.ReferenciaBancaria}', Monto: ${detalle.EquivalenteAbonadoBase:F2} USD).");
+                $"Recibo: {docRef}, MotivoAnulacionPrevio: '{motivoAnulacionPrevio}'",
+                $"Pago restaurado en {docRef} ({metodoNombre}, Ref: '{detalle.ReferenciaBancaria}', Monto: ${detalle.EquivalenteAbonadoBase:F2} USD){etiquetaCaja}.",
+                cancellationToken);
 
             await _context.SaveChangesAsync(cancellationToken);
 

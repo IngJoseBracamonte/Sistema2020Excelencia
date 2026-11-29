@@ -25,7 +25,22 @@ export interface AnulacionPagoModalContext {
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class ModalAnularPagoComponent {
-  @Input() isOpen = false;
+  private _isOpen = false;
+
+  @Input()
+  get isOpen(): boolean {
+    return this._isOpen;
+  }
+  set isOpen(value: boolean) {
+    if (value && !this._isOpen) {
+      this.motivo.set('');
+    }
+    if (!value) {
+      this.motivo.set('');
+    }
+    this._isOpen = value;
+  }
+
   @Input() contexto: AnulacionPagoModalContext | null = null;
   @Input() isDeleting = false;
   @Input() errorMessage: string | null = null;

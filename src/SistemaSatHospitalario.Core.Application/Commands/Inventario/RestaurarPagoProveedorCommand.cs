@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using SistemaSatHospitalario.Core.Application.Common.Helpers;
 using SistemaSatHospitalario.Core.Application.Common.Interfaces;
 
 namespace SistemaSatHospitalario.Core.Application.Commands.Inventario
@@ -58,6 +59,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Inventario
             if (orden.Anulada || orden.Estado == "Anulada")
                 throw new InvalidOperationException("No se puede restaurar un abono perteneciente a una orden de compra anulada.");
 
+            var motivoPrevio = pago.MotivoAnulacion ?? "Sin motivo previo";
             var abonadoActual = await _context.PagosProveedores
                 .IgnoreQueryFilters()
                 .AsNoTracking()
@@ -74,12 +76,21 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Inventario
             pago.Restaurar();
             orden.RecalcularEstadoSegunPagos(abonadoActual + pago.MontoAbonadoUSD);
 
-            var usuarioActor = _currentUserService.UserName ?? _currentUserService.UserId?.ToString() ?? "Administrador";
-            await _auditLogger.LogActionAsync(
+            var userId = (_currentUserService.UserId.HasValue && _currentUserService.UserId.Value != Guid.Empty)
+                ? _currentUserService.UserId
+                : null;
+            var usuarioActor = _currentUserService.UserName ?? userId?.ToString() ?? "Administrador";
+
+            await AnulacionAuditLogHelper.RegistrarEventoAsync(
+                _context,
+                _auditLogger,
+                userId,
                 usuarioActor,
-                "RESTAURACION_PAGO_PROVEEDOR",
+                AnulacionAuditLogHelper.RestauracionPagoProveedor,
                 orden.Id,
-                $"Abono a proveedor restaurado (Factura: '{orden.NumeroFactura}', Método: {pago.MetodoPago}, Ref: '{pago.Referencia}', Monto: ${pago.MontoAbonadoUSD:F2} USD).");
+                $"Factura: '{orden.NumeroFactura}', MotivoAnulacionPrevio: '{motivoPrevio}'",
+                $"Abono a proveedor restaurado (Factura: '{orden.NumeroFactura}', Método: {pago.MetodoPago}, Ref: '{pago.Referencia}', Monto: ${pago.MontoAbonadoUSD:F2} USD).",
+                cancellationToken);
 
             await _context.SaveChangesAsync(cancellationToken);
             return true;

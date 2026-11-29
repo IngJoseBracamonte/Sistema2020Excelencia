@@ -138,7 +138,8 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 {
                     estadoFacturacion = "No Efectuado";
                 }
-                else if (x.c.EstadoId == EstadoCuentaConstants.FacturadaId && (x.c.ConvenioId == null || x.ar == null || x.ar.IsAudited))
+                else if (x.c.EstadoId == EstadoCuentaConstants.FacturadaId
+                    && (x.ar == null || x.ar.SaldoPendienteBase <= 0.005m || (x.c.ConvenioId != null && x.ar.IsAudited)))
                 {
                     estadoFacturacion = "Facturado";
                 }

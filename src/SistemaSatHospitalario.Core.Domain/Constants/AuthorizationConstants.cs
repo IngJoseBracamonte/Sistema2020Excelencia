@@ -27,6 +27,7 @@ namespace SistemaSatHospitalario.Core.Domain.Constants
 
         // Grupos Lógicos (Para [Authorize(Roles = ...)])
         public const string AdminRoles = Admin + "," + Administrador;
+        public const string AdminAndSupervisorRoles = AdminRoles + "," + Supervisor;
         public const string AllStaff = Admin + "," + Administrador + "," + Cajero + "," + Supervisor;
         public const string PersonalQuirurgico = AdminRoles + "," + Medico + "," + AsistenteHospitalario + "," + AsistenteEmergencia + "," + Cajero + "," + Supervisor;
 

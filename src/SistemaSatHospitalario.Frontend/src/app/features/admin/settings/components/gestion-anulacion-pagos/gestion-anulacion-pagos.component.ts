@@ -12,10 +12,12 @@ import {
   AlertTriangle,
   CreditCard,
   Package,
-  Shield
+  Shield,
+  FileText
 } from 'lucide-angular';
 import {
   AnulacionPagosService,
+  LogAnulacionAuditoria,
   PagoPacienteAuditoria
 } from '../../../../../core/services/anulacion-pagos.service';
 import { CuentasPorPagarService } from '../../../../../core/services/cuentas-por-pagar.service';
@@ -25,7 +27,7 @@ import {
   AnulacionPagoModalContext
 } from '../../../../../shared/components/modal-anular-pago/modal-anular-pago.component';
 
-export type SubTabAnulaciones = 'pacientes' | 'proveedores' | 'pagos-anulados' | 'ordenes-anuladas';
+export type SubTabAnulaciones = 'pacientes' | 'proveedores' | 'pagos-anulados' | 'ordenes-anuladas' | 'logs-anulaciones';
 
 @Component({
   selector: 'app-gestion-anulacion-pagos',
@@ -54,6 +56,7 @@ export class GestionAnulacionPagosComponent implements OnInit {
   public readonly pagosPacientesAnulados = signal<PagoPacienteAuditoria[]>([]);
   public readonly pagosProveedoresAnulados = signal<PagoProveedor[]>([]);
   public readonly ordenesAnuladas = signal<OrdenCompraInventario[]>([]);
+  public readonly logsAnulaciones = signal<LogAnulacionAuditoria[]>([]);
 
   // Modal y Feedback
   public readonly modalContext = signal<AnulacionPagoModalContext | null>(null);
@@ -79,7 +82,8 @@ export class GestionAnulacionPagosComponent implements OnInit {
     AlertTriangle,
     CreditCard,
     Package,
-    Shield
+    Shield,
+    FileText
   };
 
   ngOnInit(): void {
@@ -100,6 +104,8 @@ export class GestionAnulacionPagosComponent implements OnInit {
       this.cargarPagosProveedores();
     } else if (tab === 'pagos-anulados') {
       this.cargarPagosAnulados();
+    } else if (tab === 'logs-anulaciones') {
+      this.cargarLogsAnulaciones();
     } else {
       this.cargarOrdenesAnuladas();
     }
@@ -212,6 +218,26 @@ export class GestionAnulacionPagosComponent implements OnInit {
       });
   }
 
+  cargarLogsAnulaciones(): void {
+    this.isLoading.set(true);
+    this.anulacionService
+      .getLogsAnulaciones({
+        busqueda: this.busqueda(),
+        fechaDesde: this.fechaDesde() || undefined,
+        fechaHasta: this.fechaHasta() || undefined
+      })
+      .subscribe({
+        next: (logs) => {
+          this.logsAnulaciones.set(logs ?? []);
+          this.isLoading.set(false);
+        },
+        error: () => {
+          this.logsAnulaciones.set([]);
+          this.isLoading.set(false);
+        }
+      });
+  }
+
   calcularMontoBsPaciente(pago: PagoPacienteAuditoria): number | null {
     if (pago.grupoMoneda === 2) {
       return pago.montoAbonadoMoneda;
@@ -280,9 +306,12 @@ export class GestionAnulacionPagosComponent implements OnInit {
       this.anulacionService.anularPagoPaciente(ctx.id, motivo).subscribe({
         next: (res) => {
           this.cerrarModalAnular();
+          const sufijoCaja = res.cajaEstabaCerrada
+            ? ' Arqueo de caja cerrada actualizado y log post-cierre registrado.'
+            : ' Log de auditoría registrado.';
           this.bannerMessage.set({
             type: 'success',
-            text: `Pago anulado exitosamente. Saldo pendiente de la cuenta: $${res.nuevoSaldoPendienteUSD.toFixed(2)} (${res.estadoCuentaPorCobrar}).`
+            text: `Pago anulado exitosamente. Saldo pendiente de la cuenta: $${res.nuevoSaldoPendienteUSD.toFixed(2)} (${res.estadoCuentaPorCobrar}).${sufijoCaja}`
           });
           this.cargarPagosPacientes();
         },

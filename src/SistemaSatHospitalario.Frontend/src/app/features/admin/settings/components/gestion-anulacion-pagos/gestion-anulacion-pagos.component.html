@@ -45,6 +45,16 @@
         <lucide-icon [name]="icons.Shield" class="w-3.5 h-3.5"></lucide-icon>
         Facturas Compra Anuladas
       </button>
+
+      <button
+        type="button"
+        (click)="cambiarSubTab('logs-anulaciones')"
+        aria-label="Ver bitácora y logs de anulaciones"
+        [ngClass]="activeSubTab() === 'logs-anulaciones' ? 'bg-cyan-600 text-white shadow-lg shadow-cyan-600/30' : 'text-slate-400 hover:text-white hover:bg-white/5'"
+        class="px-3.5 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all flex items-center gap-1.5">
+        <lucide-icon [name]="icons.FileText" class="w-3.5 h-3.5"></lucide-icon>
+        Logs de Anulación
+      </button>
     </div>
   </div>
 
@@ -333,12 +343,24 @@
                     <div class="text-[10px] font-mono text-slate-400">Ref: {{ p.referenciaBancaria || 'S/R' }}</div>
                   </td>
                   <td class="p-4 font-black text-white">$ {{ p.equivalenteAbonadoBase | number:'1.2-2' }}</td>
-                  <td class="p-4">
+                  <td class="p-4 space-y-1">
                     <span class="px-2.5 py-1 bg-rose-500/10 border border-rose-500/20 text-rose-300 rounded-lg text-[10px] font-bold inline-block">
                       {{ p.motivoAnulacion || 'Anulación administrativa' }}
                     </span>
+                    @if (p.cajaCerrada) {
+                      <div>
+                        <span class="px-2 py-0.5 rounded-lg bg-indigo-500/20 border border-indigo-500/40 text-indigo-300 text-[9px] font-black uppercase inline-block">
+                          Ajuste en Caja Cerrada
+                        </span>
+                      </div>
+                    }
                   </td>
-                  <td class="p-4 font-mono text-slate-400">{{ p.fechaAnulacion ? (p.fechaAnulacion | date:'dd/MM/yyyy HH:mm') : '—' }}</td>
+                  <td class="p-4">
+                    <div class="font-mono text-slate-300">{{ p.fechaAnulacion ? (p.fechaAnulacion | date:'dd/MM/yyyy HH:mm') : '—' }}</div>
+                    @if (p.usuarioAnulacionNombre) {
+                      <div class="text-[10px] font-bold text-slate-400">Por: {{ p.usuarioAnulacionNombre }}</div>
+                    }
+                  </td>
                   <td class="p-4 text-center">
                     <button
                       type="button"
@@ -377,7 +399,7 @@
                 <th class="p-4">Método / Ref.</th>
                 <th class="p-4">Monto</th>
                 <th class="p-4">Motivo de Anulación</th>
-                <th class="p-4">Fecha Anulación</th>
+                <th class="p-4">Fecha / Usuario</th>
                 <th class="p-4 text-center">Acción</th>
               </tr>
             </thead>
@@ -398,7 +420,12 @@
                       {{ p.motivoAnulacion || 'Anulación administrativa' }}
                     </span>
                   </td>
-                  <td class="p-4 font-mono text-slate-400">{{ p.fechaAnulacion ? (p.fechaAnulacion | date:'dd/MM/yyyy HH:mm') : '—' }}</td>
+                  <td class="p-4">
+                    <div class="font-mono text-slate-300">{{ p.fechaAnulacion ? (p.fechaAnulacion | date:'dd/MM/yyyy HH:mm') : '—' }}</div>
+                    @if (p.usuarioAnulacionNombre) {
+                      <div class="text-[10px] font-bold text-slate-400">Por: {{ p.usuarioAnulacionNombre }}</div>
+                    }
+                  </td>
                   <td class="p-4 text-center">
                     <button
                       type="button"
@@ -479,6 +506,73 @@
               <tr>
                 <td colspan="7" class="p-12 text-center text-slate-500 font-black uppercase text-xs tracking-widest">
                   No existen órdenes de compra anuladas en este momento.
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  }
+
+  <!-- SUB-TAB 5: BITÁCORA / LOGS DE ANULACIÓN INMUTABLES -->
+  @if (activeSubTab() === 'logs-anulaciones') {
+    <div class="bg-black/40 border border-white/10 rounded-3xl overflow-hidden shadow-2xl">
+      <div class="px-5 py-3 bg-white/5 border-b border-white/10 flex items-center justify-between">
+        <h3 class="text-[11px] font-black uppercase tracking-widest text-cyan-300">
+          Bitácora Inmutable de Anulaciones y Restauraciones
+        </h3>
+        <span class="text-[10px] font-bold text-slate-400">{{ logsAnulaciones().length }} registros</span>
+      </div>
+      <div class="overflow-x-auto custom-scrollbar">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="border-b border-white/10 text-[10px] font-black uppercase tracking-widest text-slate-400">
+              <th class="p-4">Fecha / Hora</th>
+              <th class="p-4">Operación</th>
+              <th class="p-4">Administrador</th>
+              <th class="p-4">Contexto Previo</th>
+              <th class="p-4">Detalle &amp; Motivo Registrado</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-white/5 text-xs">
+            @for (log of logsAnulaciones(); track log.id) {
+              <tr class="hover:bg-white/[0.04] transition-colors">
+                <td class="p-4 font-mono text-slate-300 whitespace-nowrap">
+                  {{ log.fechaEvento | date:'dd/MM/yyyy HH:mm:ss' }}
+                </td>
+                <td class="p-4 space-y-1">
+                  <span
+                    [ngClass]="log.esRestauracion
+                      ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300'
+                      : 'bg-rose-500/20 border-rose-500/40 text-rose-300'"
+                    class="px-2.5 py-0.5 rounded-lg border text-[9px] font-black uppercase inline-block mr-1">
+                    {{ log.categoria }}
+                  </span>
+                  @if (log.esPostCierreCaja) {
+                    <div>
+                      <span class="px-2 py-0.5 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-300 text-[9px] font-black uppercase inline-flex items-center gap-1">
+                        <lucide-icon [name]="icons.AlertTriangle" class="w-3 h-3"></lucide-icon>
+                        Post-Cierre de Caja
+                      </span>
+                    </div>
+                  }
+                </td>
+                <td class="p-4 font-bold text-white uppercase whitespace-nowrap">
+                  {{ log.usuarioNombre }}
+                </td>
+                <td class="p-4 font-mono text-[11px] text-slate-400 max-w-xs">
+                  {{ log.estadoPrevio || '—' }}
+                </td>
+                <td class="p-4 text-slate-200 leading-relaxed max-w-xl">
+                  {{ log.detalle }}
+                </td>
+              </tr>
+            }
+            @if (logsAnulaciones().length === 0 && !isLoading()) {
+              <tr>
+                <td colspan="5" class="p-12 text-center text-slate-500 font-black uppercase text-xs tracking-widest">
+                  No existen registros en la bitácora de anulaciones para los filtros actuales.
                 </td>
               </tr>
             }

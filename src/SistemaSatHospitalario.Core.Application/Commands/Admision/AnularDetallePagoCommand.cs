@@ -79,14 +79,18 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             if (recibo == null)
                 throw new InvalidOperationException("No se encontró el recibo asociado al pago.");
 
-            if (recibo.EstadoFiscalId == EstadoFiscalConstants.EmitidaId)
+            if (recibo.EsFacturaFiscalSeniat)
             {
                 throw new InvalidOperationException(
                     "No se puede borrar un pago perteneciente a una factura fiscal ya emitida ante el SENIAT. Utilice una Nota de Crédito fiscal.");
             }
 
             var motivoClean = request.Motivo.Trim();
-            detalle.Anular(_currentUserService.UserId, motivoClean);
+            var userId = (_currentUserService.UserId.HasValue && _currentUserService.UserId.Value != Guid.Empty)
+                ? _currentUserService.UserId
+                : null;
+
+            detalle.Anular(userId, motivoClean);
 
             var cuentaId = recibo.CuentaServicioId;
             var cajaEstabaCerrada = recibo.CajaDiaria != null && !recibo.CajaDiaria.EstaAbierta;
@@ -123,7 +127,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                     .AsNoTracking()
                     .CountAsync(d => d.ReciboFacturaId == recibo.Id, cancellationToken);
 
-                if (totalDetallesRecibo > 0 && recibo.EsBorrador)
+                if (totalDetallesRecibo > 0 && !recibo.EsFacturaFiscalSeniat)
                 {
                     recibo.Anular();
                 }
@@ -142,8 +146,9 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 totalPagadoCuentaRestante += pagadoOtrosRecibos;
             }
 
-            // Reconciliar CuentaPorCobrar
+            // Reconciliar CuentaPorCobrar (incluso si la cuenta se cerró previamente de contado)
             CuentaPorCobrar? ar = null;
+            decimal saldoPrevioRef = Math.Max(0m, totalCuentaUSD - (totalPagadoCuentaRestante + detalle.EquivalenteAbonadoBase));
             if (_context.CuentasPorCobrar != null)
             {
                 ar = await _context.CuentasPorCobrar
@@ -151,44 +156,78 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
 
                 if (ar != null)
                 {
+                    saldoPrevioRef = ar.SaldoPendienteBase;
                     ar.SincronizarMontos(totalCuentaUSD, totalPagadoCuentaRestante);
                 }
                 else if (totalPagadoCuentaRestante < (totalCuentaUSD - 0.005m))
                 {
                     int? convenioId = null;
+                    Guid pacienteEfectivoId = recibo.PacienteId;
                     if (_context.CuentasServicios != null)
                     {
-                        convenioId = await _context.CuentasServicios
+                        var cuentaMeta = await _context.CuentasServicios
                             .AsNoTracking()
                             .Where(c => c.Id == cuentaId)
-                            .Select(c => c.ConvenioId)
+                            .Select(c => new { c.ConvenioId, c.PacienteId })
                             .FirstOrDefaultAsync(cancellationToken);
+
+                        if (cuentaMeta != null)
+                        {
+                            convenioId = cuentaMeta.ConvenioId;
+                            if (pacienteEfectivoId == Guid.Empty)
+                            {
+                                pacienteEfectivoId = cuentaMeta.PacienteId;
+                            }
+                        }
                     }
 
-                    var convenioTasaFijaId = await ConvenioTasaFijaHelper.ResolverIdVigenteAsync(_context, convenioId, cancellationToken);
-                    ar = new CuentaPorCobrar(cuentaId, recibo.PacienteId, totalCuentaUSD, totalPagadoCuentaRestante, convenioTasaFijaId);
-                    if (convenioId == null)
+                    if (pacienteEfectivoId != Guid.Empty)
                     {
-                        ar.MarcarComoAuditada(_currentUserService.UserId);
+                        var convenioTasaFijaId = await ConvenioTasaFijaHelper.ResolverIdVigenteAsync(_context, convenioId, cancellationToken);
+                        ar = new CuentaPorCobrar(cuentaId, pacienteEfectivoId, totalCuentaUSD, totalPagadoCuentaRestante, convenioTasaFijaId);
+                        if (convenioId == null && userId.HasValue)
+                        {
+                            ar.MarcarComoAuditada(userId);
+                        }
+                        _context.CuentasPorCobrar.Add(ar);
                     }
-                    _context.CuentasPorCobrar.Add(ar);
                 }
             }
 
-            var metodoNombre = detalle.MetodoPagoNav?.Nombre ?? "Método Registrado";
-            var usuarioActor = _currentUserService.UserName ?? _currentUserService.UserId?.ToString() ?? "Administrador";
-            var etiquetaCaja = cajaEstabaCerrada ? " [CAJA CERRADA - AJUSTE POST-CIERRE]" : string.Empty;
-
-            await _auditLogger.LogActionAsync(
-                usuarioActor,
-                "ANULACION_PAGO_PACIENTE",
-                cuentaId,
-                $"Pago anulado ({metodoNombre}, Ref: '{detalle.ReferenciaBancaria}', Monto: ${detalle.EquivalenteAbonadoBase:F2} USD / {detalle.MontoAbonadoMoneda:F2} Moneda){etiquetaCaja}. Motivo: {motivoClean}.");
-
-            await _context.SaveChangesAsync(cancellationToken);
+            // Si la caja diaria ya estaba cerrada o consolidada, recalcular el arqueo post-cierre automáticamente
+            if (cajaEstabaCerrada && recibo.CajaDiariaId.HasValue)
+            {
+                await CajaCalculationHelper.SincronizarDeclaracionesCajaCerradaAsync(
+                    _context,
+                    recibo.CajaDiariaId.Value,
+                    detalle.Id,
+                    null,
+                    cancellationToken);
+            }
 
             var saldoPendiente = ar?.SaldoPendienteBase ?? Math.Max(0m, totalCuentaUSD - totalPagadoCuentaRestante);
-            var estadoAr = ar?.Estado ?? (saldoPendiente <= 0.005m ? EstadoConstants.Cobrada : EstadoConstants.Pendiente);
+            var saldoEfectivo = saldoPendiente <= 0.005m ? 0m : saldoPendiente;
+            var estadoAr = ar?.Estado ?? (saldoEfectivo <= 0.005m ? EstadoConstants.Cobrada : EstadoConstants.Pendiente);
+
+            var metodoNombre = detalle.MetodoPagoNav?.Nombre ?? "Método Registrado";
+            var usuarioActor = _currentUserService.UserName ?? userId?.ToString() ?? "Administrador";
+            var etiquetaCaja = cajaEstabaCerrada ? " [CAJA CERRADA - AJUSTE POST-CIERRE]" : string.Empty;
+            var docRef = !string.IsNullOrWhiteSpace(recibo.NumeroComprobante)
+                ? $"{recibo.NumeroRecibo} (Comp: {recibo.NumeroComprobante})"
+                : recibo.NumeroRecibo;
+
+            await AnulacionAuditLogHelper.RegistrarEventoAsync(
+                _context,
+                _auditLogger,
+                userId,
+                usuarioActor,
+                AnulacionAuditLogHelper.AnulacionPagoPaciente,
+                cuentaId,
+                $"Recibo: {docRef}, SaldoPrevioUSD: ${saldoPrevioRef:F2}",
+                $"Pago anulado en {docRef} ({metodoNombre}, Ref: '{detalle.ReferenciaBancaria}', Monto: ${detalle.EquivalenteAbonadoBase:F2} USD / {detalle.MontoAbonadoMoneda:F2} Moneda, NuevoSaldoUSD: ${saldoEfectivo:F2}){etiquetaCaja}. Motivo: {motivoClean}.",
+                cancellationToken);
+
+            await _context.SaveChangesAsync(cancellationToken);
 
             if (ar != null)
             {
@@ -216,7 +255,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 DetallePagoId = detalle.Id,
                 CuentaServicioId = cuentaId,
                 NuevoTotalPagadoUSD = totalPagadoCuentaRestante,
-                NuevoSaldoPendienteUSD = saldoPendiente <= 0.005m ? 0m : saldoPendiente,
+                NuevoSaldoPendienteUSD = saldoEfectivo,
                 EstadoCuentaPorCobrar = estadoAr,
                 CajaEstabaCerrada = cajaEstabaCerrada
             };

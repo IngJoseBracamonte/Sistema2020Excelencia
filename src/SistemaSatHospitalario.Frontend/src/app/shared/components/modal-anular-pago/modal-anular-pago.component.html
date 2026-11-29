@@ -22,7 +22,7 @@
         @if (ctx.cajaCerrada) {
           <div class="p-3 bg-amber-500/15 border border-amber-500/40 rounded-xl text-amber-300 text-[11px] font-bold flex items-start gap-2">
             <lucide-icon [name]="icons.AlertTriangle" class="w-4 h-4 shrink-0 mt-0.5"></lucide-icon>
-            <span>Este cobro pertenece a una Caja Diaria ya cerrada. Su anulación registrará una nota de ajuste administrativo post-cierre en auditoría.</span>
+            <span>Este cobro pertenece a una Caja Diaria ya cerrada. El arqueo del cierre se ajustará automáticamente y quedará registrado como ajuste administrativo post-cierre en Logs de Anulación.</span>
           </div>
         }
 

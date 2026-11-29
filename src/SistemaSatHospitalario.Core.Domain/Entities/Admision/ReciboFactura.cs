@@ -71,6 +71,10 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
         /// <summary>3FN: indica si el recibo está anulado (fuente de verdad: EstadoFiscalId).</summary>
         public bool EsAnulada => EstadoFiscalId == EstadoFiscalConstants.AnuladaId;
 
+        /// <summary>Indica si el recibo ya posee una Factura Fiscal SENIAT emitida con número de control fiscal.</summary>
+        public bool EsFacturaFiscalSeniat =>
+            EstadoFiscalId == EstadoFiscalConstants.EmitidaId && !string.IsNullOrWhiteSpace(NroControlFiscal);
+
         public void Emitir(string nroControlFiscal, Guid? usuarioEmision)
         {
             if (EstadoFiscalId != EstadoFiscalConstants.BorradorId) throw new InvalidOperationException("Solo los borradores pueden emitirse como facturas fiscales.");
@@ -94,12 +98,15 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
 
         public void Anular()
         {
+            if (EsFacturaFiscalSeniat)
+                throw new InvalidOperationException("No se puede anular administrativamente una factura fiscal emitida ante el SENIAT.");
+
             SetEstadoFiscal(EstadoFiscalConstants.AnuladaId);
         }
 
         public void RestaurarBorrador()
         {
-            if (EstadoFiscalId == EstadoFiscalConstants.EmitidaId)
+            if (EsFacturaFiscalSeniat)
                 throw new InvalidOperationException("No se puede restaurar a borrador una factura fiscal ya emitida.");
 
             SetEstadoFiscal(EstadoFiscalConstants.BorradorId);

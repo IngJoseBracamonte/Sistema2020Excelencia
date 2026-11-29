@@ -321,7 +321,12 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                         {
                             var actType = a.ActionType ?? string.Empty;
                             string mod;
-                            if (actType.Contains("Factur", StringComparison.OrdinalIgnoreCase))
+                            if (actType.Contains("ANULACION", StringComparison.OrdinalIgnoreCase)
+                                || actType.Contains("RESTAURACION", StringComparison.OrdinalIgnoreCase))
+                            {
+                                mod = "Anulaciones";
+                            }
+                            else if (actType.Contains("Factur", StringComparison.OrdinalIgnoreCase))
                             {
                                 mod = "Facturación";
                             }

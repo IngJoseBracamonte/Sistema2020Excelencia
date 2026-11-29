@@ -14,6 +14,7 @@ export interface PagoProveedor {
   anulado?: boolean;
   fechaAnulacion?: string;
   usuarioAnulacionId?: string;
+  usuarioAnulacionNombre?: string;
   motivoAnulacion?: string;
   estadoOrden?: string;
   saldoPendienteOrdenUSD?: number;

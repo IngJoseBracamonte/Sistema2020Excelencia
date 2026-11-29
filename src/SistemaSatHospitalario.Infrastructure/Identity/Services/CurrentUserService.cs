@@ -46,7 +46,9 @@ namespace SistemaSatHospitalario.Infrastructure.Identity.Services
 
         public bool IsAdmin()
         {
-            return IsInRole(AuthorizationConstants.Admin);
+            return IsInRole(AuthorizationConstants.Admin)
+                || IsInRole(AuthorizationConstants.Administrador)
+                || AuthorizationConstants.IsAdmin(Role);
         }
     }
 }

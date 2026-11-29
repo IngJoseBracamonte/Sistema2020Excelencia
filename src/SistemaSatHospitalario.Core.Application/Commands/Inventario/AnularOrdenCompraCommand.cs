@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using SistemaSatHospitalario.Core.Application.Common.Helpers;
 using SistemaSatHospitalario.Core.Application.Common.Interfaces;
 using SistemaSatHospitalario.Core.Domain.Entities.Admision;
 using SistemaSatHospitalario.Core.Domain.Enums;
@@ -21,13 +22,16 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Inventario
     {
         private readonly IApplicationDbContext _context;
         private readonly ICurrentUserService _currentUserService;
+        private readonly IUserAuditLogger? _auditLogger;
 
         public AnularOrdenCompraCommandHandler(
             IApplicationDbContext context,
-            ICurrentUserService currentUserService)
+            ICurrentUserService currentUserService,
+            IUserAuditLogger? auditLogger = null)
         {
             _context = context;
             _currentUserService = currentUserService;
+            _auditLogger = auditLogger;
         }
 
         public async Task<bool> Handle(AnularOrdenCompraCommand request, CancellationToken cancellationToken)
@@ -48,6 +52,8 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Inventario
             var motivoClean = string.IsNullOrWhiteSpace(request.Motivo)
                 ? "Anulación administrativa de orden de compra"
                 : request.Motivo.Trim();
+
+            var estadoPrevio = orden.Estado;
 
             if (_context.MovimientosInsumo != null)
             {
@@ -93,6 +99,19 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Inventario
             }
 
             orden.Anular(userId, motivoClean);
+
+            var usuarioActor = _currentUserService.UserName ?? userId?.ToString() ?? "Administrador";
+            await AnulacionAuditLogHelper.RegistrarEventoAsync(
+                _context,
+                _auditLogger,
+                userId,
+                usuarioActor,
+                AnulacionAuditLogHelper.AnulacionOrdenCompra,
+                orden.Id,
+                $"Factura: '{orden.NumeroFactura}', EstadoPrevio: {estadoPrevio}, MontoUSD: ${orden.MontoTotalUSD:F2}",
+                $"Factura de compra N° '{orden.NumeroFactura}' anulada (Monto: ${orden.MontoTotalUSD:F2} USD). Motivo: {motivoClean}.",
+                cancellationToken);
+
             await _context.SaveChangesAsync(cancellationToken);
             return true;
         }

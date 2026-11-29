@@ -196,7 +196,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Inventario
         }
 
         [HttpPost("pagos/{id:guid}/anular")]
-        [Authorize(Roles = AuthorizationConstants.AdminRoles)]
+        [Authorize(Roles = AuthorizationConstants.AdminAndSupervisorRoles)]
         public async Task<IActionResult> AnularPagoProveedor(
             Guid id,
             [FromBody] AnularOrdenCompraRequest? request)
@@ -221,7 +221,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Inventario
         }
 
         [HttpPost("pagos/{id:guid}/restaurar")]
-        [Authorize(Roles = AuthorizationConstants.AdminRoles)]
+        [Authorize(Roles = AuthorizationConstants.AdminAndSupervisorRoles)]
         public async Task<IActionResult> RestaurarPagoProveedor(Guid id)
         {
             try

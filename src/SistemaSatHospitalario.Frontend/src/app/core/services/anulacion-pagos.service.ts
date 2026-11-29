@@ -25,8 +25,22 @@ export interface PagoPacienteAuditoria {
   anulado: boolean;
   fechaAnulacion?: string | null;
   usuarioAnulacionId?: string | null;
+  usuarioAnulacionNombre?: string | null;
   motivoAnulacion?: string | null;
   esPosibleDuplicado: boolean;
+}
+
+export interface LogAnulacionAuditoria {
+  id: string;
+  fechaEvento: string;
+  tipoAccion: string;
+  categoria: string;
+  esRestauracion: boolean;
+  esPostCierreCaja: boolean;
+  usuarioId?: string | null;
+  usuarioNombre: string;
+  estadoPrevio: string;
+  detalle: string;
 }
 
 export interface AnularDetallePagoResult {
@@ -73,6 +87,21 @@ export class AnulacionPagosService {
     }
 
     return this.http.get<PagoPacienteAuditoria[]>(`${this.reciboBaseUrl}/PagosRegistrados`, { params });
+  }
+
+  getLogsAnulaciones(filtros: Pick<FiltroPagosAuditoria, 'busqueda' | 'fechaDesde' | 'fechaHasta'> = {}): Observable<LogAnulacionAuditoria[]> {
+    let params = new HttpParams();
+    if (filtros.busqueda?.trim()) {
+      params = params.set('busqueda', filtros.busqueda.trim());
+    }
+    if (filtros.fechaDesde) {
+      params = params.set('fechaDesde', filtros.fechaDesde);
+    }
+    if (filtros.fechaHasta) {
+      params = params.set('fechaHasta', filtros.fechaHasta);
+    }
+
+    return this.http.get<LogAnulacionAuditoria[]>(`${this.reciboBaseUrl}/LogsAnulaciones`, { params });
   }
 
   anularPagoPaciente(id: string, motivo: string): Observable<AnularDetallePagoResult> {
