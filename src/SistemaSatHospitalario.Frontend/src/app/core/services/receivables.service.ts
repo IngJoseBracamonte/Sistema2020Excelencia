@@ -1,7 +1,8 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { generateSecureUuid } from '../utils/secure-id';
 
 export interface ConceptoFacturadoDto {
   descripcion: string;
@@ -118,8 +119,10 @@ export class ReceivablesService {
     return this.http.get<PendingAR[]>(`${this.baseUrl}/Pending`, { params });
   }
 
-  settle(request: SettleARRequest): Observable<any> {
-    return this.http.post(`${this.baseUrl}/Settle`, request);
+  settle(request: SettleARRequest, idempotencyKey?: string): Observable<any> {
+    const key = idempotencyKey?.trim() || generateSecureUuid();
+    const headers = new HttpHeaders().set('X-Idempotency-Key', key);
+    return this.http.post(`${this.baseUrl}/Settle`, request, { headers });
   }
 
   audit(arId: string): Observable<any> {

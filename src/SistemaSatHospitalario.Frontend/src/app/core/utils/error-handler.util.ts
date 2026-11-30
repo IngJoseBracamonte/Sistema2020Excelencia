@@ -34,10 +34,15 @@ function extractValidationErrors(errors: unknown): string | null {
 function extractFromBodyObject(body: Record<string, unknown>): string | null {
   return (
     extractString(body['detail']) ??
+    extractString(body['Detail']) ??
     extractString(body['message']) ??
+    extractString(body['Message']) ??
     extractString(body['error']) ??
+    extractString(body['Error']) ??
     extractValidationErrors(body['errors']) ??
-    extractString(body['title'])
+    extractValidationErrors(body['Errors']) ??
+    extractString(body['title']) ??
+    extractString(body['Title'])
   );
 }
 

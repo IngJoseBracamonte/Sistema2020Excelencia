@@ -11,7 +11,13 @@ namespace SistemaSatHospitalario.WebAPI.Infrastructure.Security
     [AttributeUsage(AttributeTargets.Method)]
     public class IdempotentAttribute : Attribute, IAsyncActionFilter
     {
-        private static readonly ConcurrentDictionary<string, object> _cache = new();
+        private sealed record IdempotencyEntry(string Status, DateTime TimestampUtc);
+
+        private static readonly ConcurrentDictionary<string, IdempotencyEntry> _cache = new(StringComparer.Ordinal);
+        private static readonly TimeSpan CompletedRetention = TimeSpan.FromHours(24);
+        private static readonly TimeSpan ProcessingTimeout = TimeSpan.FromMinutes(5);
+
+        public static void ClearCacheForTesting() => _cache.Clear();
 
         public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
         {
@@ -22,30 +28,76 @@ namespace SistemaSatHospitalario.WebAPI.Infrastructure.Security
                 return;
             }
 
-            string idempotencyKey = key.ToString();
+            string rawKey = key.ToString().Trim();
+            if (string.IsNullOrWhiteSpace(rawKey))
+            {
+                context.Result = new BadRequestObjectResult(new { Error = "Falta la cabecera 'X-Idempotency-Key' requerida para esta operación." });
+                return;
+            }
 
-            // Verificamos si ya existe (Simplificación de auditoría)
-            // En Producción real, esto debería usar Redis o una tabla de auditoría con tiempo de expiración.
-            if (_cache.ContainsKey(idempotencyKey))
+            PruneExpiredEntries();
+
+            string pathPrefix = context.HttpContext.Request.Path.Value?.TrimEnd('/').ToLowerInvariant() ?? string.Empty;
+            string cacheKey = $"{pathPrefix}:{rawKey}";
+            var now = DateTime.UtcNow;
+
+            if (_cache.TryGetValue(cacheKey, out var existing))
+            {
+                bool isStaleProcessing = existing.Status == "Processing" && (now - existing.TimestampUtc) > ProcessingTimeout;
+                bool isExpiredCompleted = existing.Status == "Completed" && (now - existing.TimestampUtc) > CompletedRetention;
+                if (isStaleProcessing || isExpiredCompleted)
+                {
+                    _cache.TryRemove(cacheKey, out _);
+                }
+            }
+
+            if (!_cache.TryAdd(cacheKey, new IdempotencyEntry("Processing", now)))
             {
                 context.Result = new ConflictObjectResult(new { Error = "Esta petición ya ha sido procesada o está en curso. Por favor, espere o verifique el estado." });
                 return;
             }
 
-            // Marcamos como en curso
-            _cache.TryAdd(idempotencyKey, new { Status = "Processing", Timestamp = DateTime.UtcNow });
-
             try
             {
-                await next();
-                
-                // Si hubo error, podríamos querer removerla para reintentos, 
-                // pero si fue éxito, la dejamos para evitar duplicados.
+                var executedContext = await next();
+
+                bool hasUnhandledException = executedContext.Exception != null && !executedContext.ExceptionHandled;
+                int? resultStatusCode = (executedContext.Result as Microsoft.AspNetCore.Mvc.Infrastructure.IStatusCodeActionResult)?.StatusCode;
+                bool hasErrorStatus = (resultStatusCode.HasValue && resultStatusCode.Value >= 400)
+                    || context.HttpContext.Response.StatusCode >= 400;
+
+                if (hasUnhandledException || hasErrorStatus || executedContext.Canceled)
+                {
+                    _cache.TryRemove(cacheKey, out _);
+                }
+                else
+                {
+                    _cache[cacheKey] = new IdempotencyEntry("Completed", DateTime.UtcNow);
+                }
             }
             catch
             {
-                _cache.TryRemove(idempotencyKey, out _);
+                _cache.TryRemove(cacheKey, out _);
                 throw;
+            }
+        }
+
+        private static void PruneExpiredEntries()
+        {
+            if (_cache.Count < 512)
+            {
+                return;
+            }
+
+            var now = DateTime.UtcNow;
+            foreach (var kvp in _cache)
+            {
+                var age = now - kvp.Value.TimestampUtc;
+                if ((kvp.Value.Status == "Completed" && age > CompletedRetention)
+                    || (kvp.Value.Status == "Processing" && age > ProcessingTimeout))
+                {
+                    _cache.TryRemove(kvp.Key, out _);
+                }
             }
         }
     }

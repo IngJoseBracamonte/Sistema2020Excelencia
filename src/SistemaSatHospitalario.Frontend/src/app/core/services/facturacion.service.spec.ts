@@ -41,6 +41,7 @@ describe('FacturacionService', () => {
         const req = httpMock.expectOne(`${environment.apiUrl}/api/Billing/cargar-servicio`);
         expect(req.request.method).toBe('POST');
         expect(req.request.body).toEqual(payload);
+        expect(req.request.headers.get('X-Idempotency-Key')).toBeTruthy();
         req.flush({ cuentaId: 'c1', detalleId: 'd1' });
     });
 
@@ -59,6 +60,7 @@ describe('FacturacionService', () => {
 
         const req = httpMock.expectOne(`${environment.apiUrl}/api/Billing/recibo-factura`);
         expect(req.request.method).toBe('POST');
+        expect(req.request.headers.get('X-Idempotency-Key')).toBeTruthy();
         req.flush({ facturaId: 'fac-123', numeroFactura: 'REC-001' });
     });
 
