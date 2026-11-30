@@ -641,7 +641,7 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
   }
 
   liquidar() {
-    if (!this.selectedAR() || this.payments().length === 0) return;
+    if (this.isSettling() || !this.selectedAR() || this.payments().length === 0) return;
 
     if ((this.selectedAR()?.saldoPendiente ?? 0) <= 0.005 || this.selectedAR()?.estado === 'Cobrada' || this.selectedAR()?.estado === 'Saldada') {
       this.settlementErrorMessage.set("Operación cancelada: La cuenta ya se encuentra saldada en su totalidad.");

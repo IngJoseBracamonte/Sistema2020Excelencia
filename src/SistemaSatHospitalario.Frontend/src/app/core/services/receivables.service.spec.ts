@@ -36,7 +36,7 @@ describe('ReceivablesService', () => {
         req.flush(mockARs);
     });
 
-    it('debe enviar la liquidación de una cuenta correctamente', () => {
+    it('debe enviar la liquidación de una cuenta incluyendo X-Idempotency-Key automáticamente', () => {
         const payload: SettleARRequest = {
             arId: 'ar-123',
             payments: [{ method: 'Efectivo', amount: 100, amountMoneda: 100, tasaAplicada: 1.0, reference: 'REF-001' }],
@@ -50,6 +50,21 @@ describe('ReceivablesService', () => {
         const req = httpMock.expectOne(`${environment.apiUrl}/api/Receivables/Settle`);
         expect(req.request.method).toBe('POST');
         expect(req.request.body).toEqual(payload);
+        expect(req.request.headers.get('X-Idempotency-Key')).toBeTruthy();
+        req.flush({ success: true });
+    });
+
+    it('debe respetar una clave X-Idempotency-Key explícita en settle cuando se suministra', () => {
+        const payload: SettleARRequest = {
+            arId: 'ar-456',
+            payments: [{ method: 'PUNTO', amount: 110, amountMoneda: 101899.6, tasaAplicada: 926.36, reference: 'N/A' }],
+            observaciones: ''
+        };
+
+        service.settle(payload, 'idem-fixed-key-001').subscribe();
+
+        const req = httpMock.expectOne(`${environment.apiUrl}/api/Receivables/Settle`);
+        expect(req.request.headers.get('X-Idempotency-Key')).toBe('idem-fixed-key-001');
         req.flush({ success: true });
     });
 });

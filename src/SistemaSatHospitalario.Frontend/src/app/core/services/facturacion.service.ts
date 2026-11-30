@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { generateSecureUuid } from '../utils/secure-id';
 
 export interface DetallePagoDto {
   metodoPago: string;
@@ -214,10 +215,8 @@ export class FacturacionService {
   }
 
   syncBulk(payload: any, idempotencyKey?: string): Observable<any> {
-    let headers = new HttpHeaders();
-    if (idempotencyKey) {
-      headers = headers.set('X-Idempotency-Key', idempotencyKey);
-    }
+    const key = idempotencyKey?.trim() || generateSecureUuid();
+    const headers = new HttpHeaders().set('X-Idempotency-Key', key);
     return this.http.post<any>(`${this.apiUrl}/SincronizarCarrito`, payload, { headers });
   }
 
@@ -270,10 +269,8 @@ export class FacturacionService {
   }
 
   cargarServicio(request: CargarServicioACuentaRequest, idempotencyKey?: string): Observable<{ cuentaId: string; detalleId: string }> {
-    let headers = new HttpHeaders();
-    if (idempotencyKey) {
-      headers = headers.set('X-Idempotency-Key', idempotencyKey);
-    }
+    const key = idempotencyKey?.trim() || generateSecureUuid();
+    const headers = new HttpHeaders().set('X-Idempotency-Key', key);
     return this.http.post<{ cuentaId: string; detalleId: string }>(`${this.apiUrl}/cargar-servicio`, request, { headers });
   }
 
@@ -281,8 +278,10 @@ export class FacturacionService {
     return this.http.post<{ cuentaId: string }>(`${this.apiUrl}/sync-carrito`, request);
   }
 
-  registrarReciboFactura(request: RegistrarReciboFacturaRequest): Observable<{ facturaId: string; numeroFactura: string }> {
-    return this.http.post<{ facturaId: string; numeroFactura: string }>(`${this.apiUrl}/recibo-factura`, request);
+  registrarReciboFactura(request: RegistrarReciboFacturaRequest, idempotencyKey?: string): Observable<{ facturaId: string; numeroFactura: string }> {
+    const key = idempotencyKey?.trim() || generateSecureUuid();
+    const headers = new HttpHeaders().set('X-Idempotency-Key', key);
+    return this.http.post<{ facturaId: string; numeroFactura: string }>(`${this.apiUrl}/recibo-factura`, request, { headers });
   }
 
   getFacturaPrintData(facturaId: string): Observable<ReceiptPrintData> {

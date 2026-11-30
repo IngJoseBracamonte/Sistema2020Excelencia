@@ -1,8 +1,9 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { OrdenCompraInventario, PagoProveedor, RegistrarPagoRequest } from '../models/cuentas-por-pagar.model';
+import { generateSecureUuid } from '../utils/secure-id';
 
 @Injectable({
   providedIn: 'root'
@@ -25,8 +26,10 @@ export class CuentasPorPagarService {
     return this.getOrdenes(estado, busqueda, fechaDesde, fechaHasta);
   }
 
-  registrarPago(request: RegistrarPagoRequest): Observable<PagoProveedor> {
-    return this.http.post<PagoProveedor>(`${this.baseUrl}/registrar-pago`, request);
+  registrarPago(request: RegistrarPagoRequest, idempotencyKey?: string): Observable<PagoProveedor> {
+    const key = idempotencyKey?.trim() || generateSecureUuid();
+    const headers = new HttpHeaders().set('X-Idempotency-Key', key);
+    return this.http.post<PagoProveedor>(`${this.baseUrl}/registrar-pago`, request, { headers });
   }
 
   getHistorialPagos(busqueda?: string, fechaDesde?: string, fechaHasta?: string): Observable<PagoProveedor[]> {

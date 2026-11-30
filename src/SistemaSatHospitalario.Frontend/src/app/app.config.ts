@@ -8,6 +8,7 @@ import localeEsVe from '@angular/common/locales/es-VE';
 import { routes } from './app.routes';
 import { provideServiceWorker } from '@angular/service-worker';
 import { jwtInterceptor } from './core/interceptors/jwt.interceptor';
+import { idempotencyInterceptor } from './core/interceptors/idempotency.interceptor';
 import { loggingInterceptor } from './core/interceptors/logging.interceptor';
 import { TelemetryService } from './core/services/telemetry.service';
 import { GlobalErrorHandler } from './core/errors/global-error-handler';
@@ -30,7 +31,7 @@ export const appConfig: ApplicationConfig = {
   providers: [
     provideZoneChangeDetection({ eventCoalescing: true }),
     provideRouter(routes),
-    provideHttpClient(withInterceptors([jwtInterceptor, loggingInterceptor])),
+    provideHttpClient(withInterceptors([jwtInterceptor, idempotencyInterceptor, loggingInterceptor])),
     provideServiceWorker('ngsw-worker.js', {
       enabled: !isDevMode(),
       registrationStrategy: 'registerWhenStable:30000'

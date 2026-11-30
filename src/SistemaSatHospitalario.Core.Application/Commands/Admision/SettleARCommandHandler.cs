@@ -160,7 +160,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 var totalPagadoPrevioRecibos = await _context.RecibosFactura
                     .AsNoTracking()
                     .Where(r => r.CuentaServicioId == ar.CuentaServicioId && r.EstadoFiscalId != EstadoFiscalConstants.AnuladaId)
-                    .SelectMany(r => r.DetallesPago)
+                    .SelectMany(r => r.DetallesPago.Where(dp => !dp.Anulado))
                     .SumAsync(dp => (decimal?)dp.EquivalenteAbonadoBase, cancellationToken) ?? 0m;
 
                 if (totalRealServicios > 0.005m)

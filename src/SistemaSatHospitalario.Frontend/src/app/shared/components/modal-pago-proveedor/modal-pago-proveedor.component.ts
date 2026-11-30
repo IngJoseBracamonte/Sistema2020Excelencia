@@ -9,6 +9,7 @@ import {
   MONEDA_USD_ID,
   MONEDA_BS_ID
 } from '../../../core/models/cuentas-por-pagar.model';
+import { extractErrorMessage } from '../../../core/utils/error-handler.util';
 
 @Component({
   selector: 'app-modal-pago-proveedor',
@@ -147,6 +148,7 @@ export class ModalPagoProveedorComponent {
   }
 
   public confirmarPago(): void {
+    if (this.isSubmittingPago()) return;
     const ord = this.orden();
     if (!ord) return;
 
@@ -200,9 +202,9 @@ export class ModalPagoProveedorComponent {
           this.close();
         }, 1200);
       },
-      error: (err: { error?: { message?: string } }) => {
+      error: (err: unknown) => {
         this.isSubmittingPago.set(false);
-        this.errorMessage.set(err?.error?.message || 'Ocurrió un error al procesar el pago al proveedor.');
+        this.errorMessage.set(extractErrorMessage(err, 'Ocurrió un error al procesar el pago al proveedor.'));
       }
     });
   }
