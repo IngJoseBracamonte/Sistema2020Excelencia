@@ -28,20 +28,25 @@ describe('idempotencyInterceptor & CuentasPorPagarService', () => {
     httpMock.verify();
   });
 
-  it('debe adjuntar automáticamente X-Idempotency-Key en peticiones POST hacia /api/ sin cabecera previa', () => {
+  it('debe adjuntar automáticamente X-Idempotency-Key, Idempotency-Key y respaldo en body JSON en peticiones POST hacia /api/', () => {
     http.post(`${environment.apiUrl}/api/ReciboFactura/RegistrarPagoMultidivisa`, { monto: 50 }).subscribe();
 
     const req = httpMock.expectOne(`${environment.apiUrl}/api/ReciboFactura/RegistrarPagoMultidivisa`);
-    expect(req.request.headers.get('X-Idempotency-Key')).toBeTruthy();
+    const key = req.request.headers.get('X-Idempotency-Key');
+    expect(key).toBeTruthy();
+    expect(req.request.headers.get('Idempotency-Key')).toBe(key);
+    expect(req.request.body.idempotencyKey).toBe(key);
     req.flush({ ok: true });
   });
 
-  it('debe preservar X-Idempotency-Key existente si el servicio ya la definió', () => {
+  it('debe preservar X-Idempotency-Key existente si el servicio ya la definió y propagarla al respaldo', () => {
     const headers = new HttpHeaders().set('X-Idempotency-Key', 'custom-key-999');
-    http.post(`${environment.apiUrl}/api/Receivables/Settle`, {}, { headers }).subscribe();
+    http.post(`${environment.apiUrl}/api/Receivables/Settle`, { arId: 'ar-1' }, { headers }).subscribe();
 
     const req = httpMock.expectOne(`${environment.apiUrl}/api/Receivables/Settle`);
     expect(req.request.headers.get('X-Idempotency-Key')).toBe('custom-key-999');
+    expect(req.request.headers.get('Idempotency-Key')).toBe('custom-key-999');
+    expect(req.request.body.idempotencyKey).toBe('custom-key-999');
     req.flush({ ok: true });
   });
 

@@ -220,5 +220,52 @@ namespace SistemaSatHospitalario.UnitTests
             Assert.Equal(540m, ar.MontoPagadoBase);
             Assert.Equal(5, detallesPagoList.Count);
         }
+
+        [Fact]
+        public async Task IdempotentAttribute_ShouldAcceptBodyIdempotencyKey_WhenProxyStripsHeaders()
+        {
+            IdempotentAttribute.ClearCacheForTesting();
+            var filter = new IdempotentAttribute();
+            var key = Guid.NewGuid().ToString();
+
+            var httpContext = new DefaultHttpContext();
+            httpContext.Request.Path = "/api/Receivables/Settle";
+            var actionContext = new ActionContext(httpContext, new RouteData(), new ActionDescriptor());
+            var command = new SettleARCommand
+            {
+                ArId = Guid.NewGuid(),
+                IdempotencyKey = key
+            };
+
+            var firstCtx = new ActionExecutingContext(
+                actionContext,
+                new List<IFilterMetadata>(),
+                new Dictionary<string, object?> { ["command"] = command },
+                controller: new object());
+
+            bool invoked = false;
+            await filter.OnActionExecutionAsync(firstCtx, () =>
+            {
+                invoked = true;
+                return Task.FromResult(new ActionExecutedContext(firstCtx, new List<IFilterMetadata>(), new object())
+                {
+                    Result = new OkObjectResult(new { Success = true })
+                });
+            });
+
+            Assert.True(invoked);
+            Assert.Null(firstCtx.Result);
+
+            var duplicateCtx = new ActionExecutingContext(
+                actionContext,
+                new List<IFilterMetadata>(),
+                new Dictionary<string, object?> { ["command"] = command },
+                controller: new object());
+
+            await filter.OnActionExecutionAsync(duplicateCtx, () =>
+                Task.FromResult(new ActionExecutedContext(duplicateCtx, new List<IFilterMetadata>(), new object())));
+
+            Assert.IsType<ConflictObjectResult>(duplicateCtx.Result);
+        }
     }
 }
