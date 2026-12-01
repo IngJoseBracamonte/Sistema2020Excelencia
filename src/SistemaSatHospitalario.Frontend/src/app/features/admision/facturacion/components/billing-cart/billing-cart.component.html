@@ -1,13 +1,13 @@
 <div class="bg-surface-card rounded-[2.5rem] p-8 shadow-2xl border border-white/5 overflow-hidden relative">
     <div class="absolute top-0 right-0 w-32 h-32 bg-rose-500/5 rounded-bl-full -z-10 blur-3xl"></div>
-    <div class="flex items-center justify-between mb-10 pb-4 border-b border-white/5">
+    <div class="flex items-center justify-between mb-6 pb-4 border-b border-white/5">
         <h3 class="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">Servicios en Cuenta</h3>
         <div class="flex items-center space-x-3">
             <span class="text-[9px] bg-black text-white px-4 py-1.5 rounded-full font-black uppercase tracking-widest">{{ serviciosCargados().length }} SERVICIOS</span>
         </div>
     </div>
     
-    <div class="space-y-3 max-h-[300px] overflow-y-auto px-1 custom-scrollbar mb-10">
+    <div class="space-y-3 max-h-[300px] overflow-y-auto px-1 custom-scrollbar mb-6">
         <div *ngFor="let s of serviciosCargados(); let i = index" 
              class="flex justify-between items-center bg-white/2 p-4 rounded-2xl border border-white/5 group hover:border-rose-500/40 hover:bg-white/5 transition-all shadow-sm">
             <div class="flex items-center space-x-4 overflow-hidden">
@@ -107,30 +107,88 @@
     </div>
 
     <!-- Totales -->
-    <div class="space-y-6 pt-6 border-t border-white/5">
+    <div class="space-y-4 pt-5 border-t border-white/5">
         <div class="flex justify-between items-center px-2">
             <p class="text-[10px] text-slate-500 font-black uppercase tracking-[0.2em]">Base Imponible (USD)</p>
             <p class="text-sm font-black text-white font-mono">$ {{ totalCargadoUSD() | number:'1.2-2' }}</p>
         </div>
 
-
-        
-        <div class="grid grid-cols-2 gap-4">
-            <div class="bg-black/20 p-6 rounded-3xl border border-white/5 relative overflow-hidden group">
-                <div class="absolute top-0 left-0 w-1 h-full bg-rose-500 opacity-20 group-hover:opacity-100 transition-opacity"></div>
+        <div class="grid grid-cols-2 gap-3">
+            <!-- Total USD -->
+            <div class="bg-black/20 px-5 py-4 rounded-2xl border border-white/5 relative overflow-hidden group">
+                <div class="absolute top-0 left-0 w-1 h-full bg-rose-500 opacity-30 group-hover:opacity-100 transition-opacity"></div>
                 <p class="text-[9px] text-rose-500 font-black uppercase tracking-[0.2em] mb-1">Total USD</p>
                 <div class="flex flex-col">
-                    <p class="text-xl font-black text-white tracking-tighter font-mono truncate leading-tight">$ {{ totalCargadoUSD() | number:'1.2-2' }}</p>
-                    <p class="text-[10px] font-bold text-slate-500 mt-1">Ref: Bs. {{ totalCargadoBS() | currencyBs }}</p>
+                    <p class="text-lg font-black text-white tracking-tighter font-mono truncate leading-tight">$ {{ totalCargadoUSD() | number:'1.2-2' }}</p>
+                    <p class="text-[10px] font-bold text-slate-500 font-mono truncate mt-1">Ref: Bs. {{ totalCargadoBS() | currencyBs }}</p>
                 </div>
             </div>
             
-            <div class="bg-black/20 p-6 rounded-3xl border border-white/5 relative overflow-hidden group">
-                <div class="absolute top-0 left-0 w-1 h-full bg-emerald-500 opacity-20 group-hover:opacity-100 transition-opacity"></div>
+            <!-- Abonado (USD) -->
+            <div class="bg-black/20 px-5 py-4 rounded-2xl border border-white/5 relative overflow-hidden group">
+                <div class="absolute top-0 left-0 w-1 h-full bg-emerald-500 opacity-30 group-hover:opacity-100 transition-opacity"></div>
                 <p class="text-[9px] text-emerald-500 font-black uppercase tracking-[0.2em] mb-1">Abonado (USD)</p>
                 <div class="flex flex-col">
-                    <p class="text-xl font-black text-emerald-400 tracking-tighter font-mono truncate leading-tight">$ {{ totalFacturadoUSD() | number:'1.2-2' }}</p>
-                    <p class="text-[10px] font-bold text-slate-500 mt-1">Ref: Bs. {{ totalFacturadoBS() | currencyBs }}</p>
+                    <p class="text-lg font-black text-emerald-400 tracking-tighter font-mono truncate leading-tight">$ {{ totalFacturadoUSD() | number:'1.2-2' }}</p>
+                    <p class="text-[10px] font-bold text-slate-500 font-mono truncate mt-1">Ref: Bs. {{ totalFacturadoBS() | currencyBs }}</p>
+                </div>
+            </div>
+
+            <!-- Falta por Pagar (Destacado - Full Width) -->
+            <div data-testid="card-falta-por-pagar"
+                class="col-span-2 px-5 py-4 rounded-3xl border relative overflow-hidden transition-all duration-200"
+                [ngClass]="{
+                    'bg-gradient-to-r from-amber-500/15 via-amber-500/10 to-black/30 border-amber-400/40 shadow-[0_0_24px_rgba(245,158,11,0.12)]': saldoPendienteUSD() > 0,
+                    'bg-emerald-500/10 border-emerald-500/30': estaSaldado(),
+                    'bg-black/20 border-white/5': totalCargadoUSD() === 0
+                }">
+                <div class="absolute top-0 left-0 w-1.5 h-full transition-colors"
+                    [ngClass]="{
+                        'bg-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.6)]': saldoPendienteUSD() > 0,
+                        'bg-emerald-400': estaSaldado(),
+                        'bg-slate-600/40': totalCargadoUSD() === 0
+                    }"></div>
+                <div *ngIf="saldoPendienteUSD() > 0"
+                    class="absolute -top-6 -right-6 w-24 h-24 bg-amber-500/15 rounded-full blur-2xl pointer-events-none"></div>
+
+                <div class="flex items-center justify-between gap-3 mb-1.5">
+                    <p class="text-[9px] font-black uppercase tracking-[0.2em]"
+                        [ngClass]="{
+                            'text-amber-400': saldoPendienteUSD() > 0,
+                            'text-emerald-400': estaSaldado(),
+                            'text-slate-500': totalCargadoUSD() === 0
+                        }">
+                        Falta por Pagar (USD)
+                    </p>
+                    <span *ngIf="saldoPendienteUSD() > 0"
+                        class="text-[8px] font-black uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30">
+                        Pendiente
+                    </span>
+                    <span *ngIf="estaSaldado()"
+                        class="text-[8px] font-black uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                        Saldado
+                    </span>
+                </div>
+
+                <div class="flex items-baseline justify-between gap-3 flex-wrap">
+                    <p data-testid="monto-falta-por-pagar-usd"
+                        class="text-2xl font-black tracking-tighter font-mono leading-none"
+                        [ngClass]="{
+                            'text-amber-300': saldoPendienteUSD() > 0,
+                            'text-emerald-400': estaSaldado(),
+                            'text-slate-400': totalCargadoUSD() === 0
+                        }">
+                        $ {{ saldoPendienteUSD() | number:'1.2-2' }}
+                    </p>
+                    <p data-testid="monto-falta-por-pagar-bs"
+                        class="text-xs font-bold font-mono"
+                        [ngClass]="{
+                            'text-amber-200/80': saldoPendienteUSD() > 0,
+                            'text-emerald-300/70': estaSaldado(),
+                            'text-slate-500': totalCargadoUSD() === 0
+                        }">
+                        Ref: Bs. {{ saldoPendienteBS() | currencyBs }}
+                    </p>
                 </div>
             </div>
         </div>
