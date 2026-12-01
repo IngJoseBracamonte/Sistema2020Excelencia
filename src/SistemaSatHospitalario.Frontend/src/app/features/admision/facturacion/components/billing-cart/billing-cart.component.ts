@@ -61,6 +61,12 @@ export class BillingCartComponent {
 
   // Cálculos Derivados para UI
   public totalFacturadoBS = computed(() => this.totalFacturadoUSD() * this.tasaCambio());
+  public saldoPendienteUSD = computed(() => {
+    const diff = this.totalCargadoUSD() - this.totalFacturadoUSD();
+    return diff <= 0.005 ? 0 : Math.max(0, diff);
+  });
+  public saldoPendienteBS = computed(() => this.saldoPendienteUSD() * this.tasaCambio());
+  public estaSaldado = computed(() => this.totalCargadoUSD() > 0 && this.saldoPendienteUSD() === 0);
 
   public isConsultationItem(s: any): boolean {
     return isConsultationItem(s);

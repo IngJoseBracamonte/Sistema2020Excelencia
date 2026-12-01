@@ -218,4 +218,46 @@ describe('BillingCartComponent', () => {
       expect(component.itemRequiereInforme(informeItem)).toBeFalse();
     });
   });
+
+  describe('Resumen de Saldo Pendiente (Falta por Pagar)', () => {
+    it('debe calcular y resaltar el monto que falta por pagar en USD y Bs cuando hay abono parcial', () => {
+      mockBillingFacade.totalCargadoUSD.set(10);
+      mockBillingFacade.totalCargadoBS.set(9263.6);
+      mockBillingFacade.totalFacturadoUSD.set(3000 / 926.36);
+      mockBillingFacade.tasaCambioDia.set(926.36);
+      fixture.detectChanges();
+
+      expect(component.saldoPendienteUSD()).toBeCloseTo(6.7615, 3);
+      expect(component.saldoPendienteBS()).toBeCloseTo(6263.6, 2);
+      expect(component.estaSaldado()).toBeFalse();
+
+      const card = fixture.debugElement.query(By.css('[data-testid="card-falta-por-pagar"]'));
+      expect(card).toBeTruthy();
+      expect(card.nativeElement.textContent).toContain('Pendiente');
+      expect(card.nativeElement.className).toContain('border-amber-400/40');
+    });
+
+    it('debe mostrar estado Saldado cuando el abonado cubre el total cargado', () => {
+      mockBillingFacade.totalCargadoUSD.set(50);
+      mockBillingFacade.totalFacturadoUSD.set(50);
+      fixture.detectChanges();
+
+      expect(component.saldoPendienteUSD()).toBe(0);
+      expect(component.saldoPendienteBS()).toBe(0);
+      expect(component.estaSaldado()).toBeTrue();
+
+      const card = fixture.debugElement.query(By.css('[data-testid="card-falta-por-pagar"]'));
+      expect(card.nativeElement.textContent).toContain('Saldado');
+      expect(card.nativeElement.className).toContain('border-emerald-500/30');
+    });
+
+    it('debe retornar 0 sin marcar saldado cuando el carrito está vacío', () => {
+      mockBillingFacade.totalCargadoUSD.set(0);
+      mockBillingFacade.totalFacturadoUSD.set(0);
+      fixture.detectChanges();
+
+      expect(component.saldoPendienteUSD()).toBe(0);
+      expect(component.estaSaldado()).toBeFalse();
+    });
+  });
 });
