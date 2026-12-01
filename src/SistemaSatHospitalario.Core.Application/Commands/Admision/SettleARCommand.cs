@@ -11,6 +11,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
         public List<PaymentItem> Payments { get; set; } = new List<PaymentItem>();
         public string Observaciones { get; set; }
         public Guid? UsuarioCarga { get; set; }
+        public string? IdempotencyKey { get; set; }
     }
 
     public class PaymentItem

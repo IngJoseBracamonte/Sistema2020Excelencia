@@ -21,14 +21,7 @@ namespace SistemaSatHospitalario.WebAPI.Infrastructure.Security
 
         public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
         {
-            if (!context.HttpContext.Request.Headers.TryGetValue("X-Idempotency-Key", out var key)
-                && !context.HttpContext.Request.Headers.TryGetValue("Idempotency-Key", out key))
-            {
-                context.Result = new BadRequestObjectResult(new { Error = "Falta la cabecera 'X-Idempotency-Key' requerida para esta operación." });
-                return;
-            }
-
-            string rawKey = key.ToString().Trim();
+            string? rawKey = ResolveIdempotencyKey(context);
             if (string.IsNullOrWhiteSpace(rawKey))
             {
                 context.Result = new BadRequestObjectResult(new { Error = "Falta la cabecera 'X-Idempotency-Key' requerida para esta operación." });
@@ -80,6 +73,45 @@ namespace SistemaSatHospitalario.WebAPI.Infrastructure.Security
                 _cache.TryRemove(cacheKey, out _);
                 throw;
             }
+        }
+
+        private static string? ResolveIdempotencyKey(ActionExecutingContext context)
+        {
+            var headers = context.HttpContext.Request.Headers;
+            if (headers.TryGetValue("X-Idempotency-Key", out var xKey) && !string.IsNullOrWhiteSpace(xKey.ToString()))
+            {
+                return xKey.ToString().Trim();
+            }
+
+            if (headers.TryGetValue("Idempotency-Key", out var stdKey) && !string.IsNullOrWhiteSpace(stdKey.ToString()))
+            {
+                return stdKey.ToString().Trim();
+            }
+
+            if (context.HttpContext.Request.Query.TryGetValue("idempotencyKey", out var queryKey)
+                && !string.IsNullOrWhiteSpace(queryKey.ToString()))
+            {
+                return queryKey.ToString().Trim();
+            }
+
+            foreach (var arg in context.ActionArguments.Values)
+            {
+                if (arg == null)
+                {
+                    continue;
+                }
+
+                var prop = arg.GetType().GetProperty(
+                    "IdempotencyKey",
+                    System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.IgnoreCase);
+
+                if (prop?.PropertyType == typeof(string) && prop.GetValue(arg) is string bodyKey && !string.IsNullOrWhiteSpace(bodyKey))
+                {
+                    return bodyKey.Trim();
+                }
+            }
+
+            return null;
         }
 
         private static void PruneExpiredEntries()

@@ -31,6 +31,7 @@ import { SignalrService } from '../../../core/services/signalr.service';
 import { extractErrorMessage } from '../../../core/utils/error-handler.util';
 import { openBlobInNewTab, triggerFileDownload } from '../../../core/utils/file-download.util';
 import { buildCompromisoDto, formatTelefonoVenezolano, ResponsableDocInfo } from '../../../core/utils/compromiso-pdf.util';
+import { generateSecureUuid } from '../../../core/utils/secure-id';
 import { Subscription } from 'rxjs';
 
 @Component({
@@ -656,16 +657,18 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
     this.isSettling.set(true);
     this.settlementErrorMessage.set(null);
 
+    const idempotencyKey = generateSecureUuid();
     const command: SettleARRequest = {
       arId: this.selectedAR()!.id,
       payments: this.payments(),
-      observaciones: this.observaciones()
+      observaciones: this.observaciones(),
+      idempotencyKey
     };
 
     const paciente = this.selectedAR()?.pacienteNombre;
     const total = this.totalPaidUSD();
 
-    this.arService.settle(command).subscribe({
+    this.arService.settle(command, idempotencyKey).subscribe({
       next: () => {
         this.isSettling.set(false);
         this.settlementErrorMessage.set(null);

@@ -74,6 +74,7 @@ export interface SettleARRequest {
   arId: string;
   payments: PaymentItemDto[];
   observaciones: string;
+  idempotencyKey?: string;
 }
 
 export interface PaymentItemDto {
@@ -120,8 +121,10 @@ export class ReceivablesService {
   }
 
   settle(request: SettleARRequest, idempotencyKey?: string): Observable<any> {
-    const key = idempotencyKey?.trim() || generateSecureUuid();
-    const headers = new HttpHeaders().set('X-Idempotency-Key', key);
+    const key = idempotencyKey?.trim() || request.idempotencyKey?.trim() || generateSecureUuid();
+    const headers = new HttpHeaders()
+      .set('X-Idempotency-Key', key)
+      .set('Idempotency-Key', key);
     return this.http.post(`${this.baseUrl}/Settle`, request, { headers });
   }
 
