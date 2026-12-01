@@ -45,12 +45,15 @@ describe('RxOrdersComponent - Gestión de Órdenes de Imagenología', () => {
   ];
 
   beforeEach(async () => {
-    authServiceSpy = jasmine.createSpyObj('AuthService', [], {
+    authServiceSpy = jasmine.createSpyObj('AuthService', ['getToken', 'logout'], {
       currentUser: signal({ id: 'user-rx-1', username: 'tecnico_rx', role: 'Radiologia' })
     });
+    authServiceSpy.getToken.and.returnValue('fake-jwt-token');
 
     signalRServiceMock = {
-      incomingTickets: signal<any[]>([])
+      incomingTickets: signal<any[]>([]),
+      startConnection: jasmine.createSpy('startConnection'),
+      stopConnection: jasmine.createSpy('stopConnection')
     };
 
     patientServiceSpy = jasmine.createSpyObj('PatientService', ['searchPatients']);
@@ -72,26 +75,79 @@ describe('RxOrdersComponent - Gestión de Órdenes de Imagenología', () => {
     httpMock = TestBed.inject(HttpTestingController);
   });
 
+  const flushInitialRequests = (ordersPayload: any[] = mockOrders) => {
+    const req = httpMock.expectOne(r => r.url.includes('/api/Imaging/history'));
+    expect(req.request.method).toBe('GET');
+    req.flush(ordersPayload);
+
+    const medicosReqs = httpMock.match(r => r.url.includes('/api/Medicos'));
+    medicosReqs.forEach(mReq => mReq.flush([
+      { id: 'med-img-1', nombre: 'DR. RADIOLOGO', especialidad: 'RADIOLOGIA', activo: true }
+    ]));
+  };
+
   afterEach(() => {
     httpMock.verify();
   });
 
   it('debe crearse e inicializar el listado consultando la API de Imaging/history', () => {
     fixture.detectChanges(); // Ejecuta ngOnInit
-
-    const req = httpMock.expectOne(req => req.url.includes('/api/Imaging/history'));
-    expect(req.request.method).toBe('GET');
-    req.flush(mockOrders);
+    flushInitialRequests(mockOrders);
 
     expect(component).toBeTruthy();
     expect(component.incomingTickets()).toHaveSize(1); // Filtro inicial 'Pendiente'
     expect(component.incomingTickets()[0].patientName).toBe('CARLOS LOPEZ');
   });
 
+  it('debe mostrar CON INFORME para una orden con requiereInforme=true y SIN INFORME para requiereInforme=false', () => {
+    const mixedRxOrders = [
+      {
+        id: 201,
+        estado: 'Pendiente',
+        pacienteNombre: 'PACIENTE CON INFORME',
+        pacienteCedula: 'V-10000001',
+        estudio: 'RX TORAX PA',
+        tipoServicio: 'RX',
+        fechaCreacion: '2026-12-01T14:00:00Z',
+        requiereInforme: true,
+        medicoInterpreteId: 'med-img-1',
+        informe: null
+      },
+      {
+        id: 202,
+        estado: 'Pendiente',
+        pacienteNombre: 'PACIENTE SIN INFORME',
+        pacienteCedula: 'V-10000002',
+        estudio: 'RX MANO AP',
+        tipoServicio: 'RX',
+        fechaCreacion: '2026-12-01T14:01:00Z',
+        requiereInforme: false,
+        informe: null
+      }
+    ];
+
+    fixture.detectChanges();
+    flushInitialRequests(mixedRxOrders);
+    fixture.detectChanges();
+
+    const tickets = component.incomingTickets();
+    expect(tickets).toHaveSize(2);
+    expect(tickets[0].requiereInforme).toBeTrue();
+    expect(tickets[1].requiereInforme).toBeFalse();
+
+    const htmlText = (fixture.nativeElement as HTMLElement).textContent || '';
+    expect(htmlText).toContain('CON INFORME');
+    expect(htmlText).toContain('SIN INFORME');
+
+    // Al hacer clic en PROCESAR sobre la orden con informe debe abrir el modal de asignación de imagenólogo
+    component.onProcesarClick(tickets[0]);
+    expect(component.showProcessModal()).toBeTrue();
+    expect(component.selectedMedicoIdForProcess()).toBe('med-img-1');
+  });
+
   it('debe expandir y contraer una fila de orden de estudio', () => {
     fixture.detectChanges();
-    const req = httpMock.expectOne(req => req.url.includes('/api/Imaging/history'));
-    req.flush(mockOrders);
+    flushInitialRequests(mockOrders);
 
     expect(component.isExpanded(101)).toBeFalse();
 
@@ -104,8 +160,7 @@ describe('RxOrdersComponent - Gestión de Órdenes de Imagenología', () => {
 
   it('debe filtrar órdenes por término de búsqueda (nombre o cédula)', () => {
     fixture.detectChanges();
-    const req = httpMock.expectOne(req => req.url.includes('/api/Imaging/history'));
-    req.flush(mockOrders);
+    flushInitialRequests(mockOrders);
 
     component.filterAudit.set('Pendiente');
     component.searchTerm.set('CARLOS');
@@ -119,8 +174,7 @@ describe('RxOrdersComponent - Gestión de Órdenes de Imagenología', () => {
 
   it('debe procesar una orden directamente sin imagenólogo cuando no hay informe previo', () => {
     fixture.detectChanges();
-    const req = httpMock.expectOne(req => req.url.includes('/api/Imaging/history'));
-    req.flush(mockOrders);
+    flushInitialRequests(mockOrders);
 
     component.procesarOrdenDirectamente(101);
 
@@ -138,8 +192,7 @@ describe('RxOrdersComponent - Gestión de Órdenes de Imagenología', () => {
   it('debe rechazar emitir orden directa si no hay paciente seleccionado ni estudios agregados', () => {
     spyOn(window, 'alert');
     fixture.detectChanges();
-    const req = httpMock.expectOne(req => req.url.includes('/api/Imaging/history'));
-    req.flush([]);
+    flushInitialRequests([]);
 
     component.selectedPatient.set(null);
     component.studiesList.set([]);
@@ -152,8 +205,7 @@ describe('RxOrdersComponent - Gestión de Órdenes de Imagenología', () => {
 
   it('debe emitir una orden directa con payload válido y notificar éxito', () => {
     fixture.detectChanges();
-    const req = httpMock.expectOne(req => req.url.includes('/api/Imaging/history'));
-    req.flush([]);
+    flushInitialRequests([]);
 
     component.selectedPatient.set({ id: 'pac-99', nombre: 'PEDRO', apellidos: 'GARCIA' });
     component.studiesList.set(['RX COLUMNA CERVICAL']);

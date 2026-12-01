@@ -109,8 +109,12 @@ export class RxOrdersComponent implements OnInit {
 
   // Combinamos los tickets de SignalR (si el filtro es Pendiente) con los de la base de datos
   public incomingTickets = computed(() => {
-    const live = this.signalRService.incomingTickets().map(t => this.normalizeOrder(t));
     const local = this.localTickets();
+    const localById = new Map(local.map(item => [item.orderId, item]));
+    const live = this.signalRService.incomingTickets().map(t => {
+      const base = localById.get(t.orderId ?? (t as any).id);
+      return this.normalizeOrder(base ? { ...base, ...t } : t);
+    });
     const isTomo = this.isTomoRoute();
     const currentFilter = this.filterAudit();
 
@@ -209,6 +213,10 @@ export class RxOrdersComponent implements OnInit {
         next: (orders) => {
           const mapped = orders.map(o => this.normalizeOrder(o));
           this.localTickets.set(mapped);
+          if (statusTarget === 'Pendiente' && typeof this.signalRService.incomingTickets?.update === 'function') {
+            const refreshedIds = new Set(mapped.map(m => m.orderId));
+            this.signalRService.incomingTickets.update(tickets => tickets.filter(t => !refreshedIds.has(t.orderId)));
+          }
           this.isLoading.set(false);
         },
         error: (err) => {
@@ -218,29 +226,44 @@ export class RxOrdersComponent implements OnInit {
       });
   }
 
-
+  private normalizeStatus(rawStatus: any): string {
+    if (rawStatus === 0 || rawStatus === '0') return 'Pendiente';
+    if (rawStatus === 1 || rawStatus === '1' || rawStatus === 'Procesada') return 'Procesado';
+    if (rawStatus === 2 || rawStatus === '2') return 'Anulado';
+    return rawStatus ?? 'Pendiente';
+  }
 
   private normalizeOrder(o: any): any {
+    const informeText = o.informe ?? o.Informe;
+    const linkInforme = o.linkInforme ?? o.LinkInforme;
+    const requiereInforme = Boolean(
+      o.requiereInforme ?? o.RequiereInforme ?? Boolean(informeText?.trim() || linkInforme?.trim())
+    );
+
     return {
       orderId: o.orderId ?? o.id,
-      status: o.status ?? o.estado,
+      status: this.normalizeStatus(o.status ?? o.estado),
       patientName: o.patientName ?? o.pacienteNombre,
       patientCedula: o.patientCedula ?? o.pacienteCedula,
       servicioNombre: o.servicioNombre ?? o.estudio,
-      tipoServicio: o.tipoServicio ?? o.tipoServicio,
-      fechaCreacion: o.fechaCreacion,
-      procesadoPor: o.procesadoPor,
-      fechaProcesado: o.fechaProcesado,
+      tipoServicio: o.tipoServicio ?? o.TipoServicio,
+      fechaCreacion: o.fechaCreacion ?? o.FechaCreacion,
+      procesadoPor: o.procesadoPor ?? o.ProcesadoPor,
+      fechaProcesado: o.fechaProcesado ?? o.FechaProcesado,
       esDirecta: o.esDirecta ?? o.EsDirecta ?? false,
       requiereValidacion: o.requiereValidacion ?? o.RequiereValidacion ?? false,
       validada: o.validada ?? o.Validada ?? false,
-      validadorPor: o.validadorPor ?? o.validadorPor,
-      fechaValidacion: o.fechaValidacion ?? o.fechaValidacion,
-      medicoSolicitanteId: o.medicoSolicitanteId,
-      medicoSolicitanteNombre: o.medicoSolicitanteNombre,
-      pacienteId: o.pacienteId,
-      informe: o.informe,
-      tempInforme: o.informe || ''
+      validadorPor: o.validadorPor ?? o.ValidadorPor,
+      fechaValidacion: o.fechaValidacion ?? o.FechaValidacion,
+      medicoSolicitanteId: o.medicoSolicitanteId ?? o.MedicoSolicitanteId,
+      medicoSolicitanteNombre: o.medicoSolicitanteNombre ?? o.MedicoSolicitanteNombre,
+      medicoInterpreteId: o.medicoInterpreteId ?? o.MedicoInterpreteId,
+      pacienteId: o.pacienteId ?? o.PacienteId,
+      requiereInforme,
+      linkInforme,
+      observacionesMedico: o.observacionesMedico ?? o.ObservacionesMedico,
+      informe: informeText,
+      tempInforme: informeText || ''
     };
   }
 
@@ -261,10 +284,10 @@ export class RxOrdersComponent implements OnInit {
   }
 
   public onProcesarClick(order: any): void {
-    if (!order.informe?.trim()) {
+    if (!order.requiereInforme && !order.informe?.trim()) {
       this.procesarOrdenDirectamente(order.orderId);
     } else {
-      this.openProcessModal(order.orderId);
+      this.openProcessModal(order.orderId, order.medicoInterpreteId);
     }
   }
 
@@ -287,9 +310,9 @@ export class RxOrdersComponent implements OnInit {
       });
   }
 
-  public openProcessModal(id: number): void {
+  public openProcessModal(id: number, preselectedMedicoId?: string): void {
     this.orderIdBeingProcessed.set(id);
-    this.selectedMedicoIdForProcess.set('');
+    this.selectedMedicoIdForProcess.set(preselectedMedicoId || '');
     this.showProcessModal.set(true);
   }
 

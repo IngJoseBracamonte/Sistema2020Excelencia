@@ -82,13 +82,15 @@ namespace SistemaSatHospitalario.Infrastructure.Integration
             // Broadcast real vía SignalR con ID real de DB
             await _hubContext.Clients.All.SendAsync("ReceiveTicketUpdate", new {
                 orderId = orden.Id,
-                status = orden.Estado,
+                status = orden.Estado.ToString(),
                 patientName = p.Paciente,
                 patientCedula = patientCedula,
                 servicioNombre = orden.Estudio,
                 tipoServicio = orden.TipoServicio,
+                fechaCreacion = orden.FechaCreacion,
                 informe = orden.Informe,
-                requiereInforme = orden.RequiereInforme
+                requiereInforme = orden.RequiereInforme,
+                medicoInterpreteId = orden.MedicoInterpreteId
             }, cancellationToken);
         }
 

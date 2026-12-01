@@ -8,9 +8,15 @@ export interface TicketUpdate {
   patientName: string;
   patientCedula?: string;
   servicioNombre: string;
-  pacienteId?: number;
+  pacienteId?: number | string;
   tipoServicio: string; // RX o TOMO
   informe?: string;
+  requiereInforme?: boolean;
+  medicoInterpreteId?: string;
+  fechaCreacion?: string;
+  esDirecta?: boolean;
+  requiereValidacion?: boolean;
+  validada?: boolean;
 }
 
 export interface ARUpdate {
@@ -88,7 +94,11 @@ export class SignalrService {
 
   private addTicketUpdatesListener = () => {
     this.hubConnection?.on('ReceiveTicketUpdate', (data: TicketUpdate) => {
-      this.incomingTickets.update(tickets => [data, ...tickets]);
+      this.incomingTickets.update(tickets => {
+        const existing = tickets.find(t => t.orderId === data.orderId);
+        const merged = existing ? { ...existing, ...data } : data;
+        return [merged, ...tickets.filter(t => t.orderId !== data.orderId)];
+      });
     });
 
     this.hubConnection?.on('ReceiveCamaUpdate', (data: any) => {

@@ -37,6 +37,7 @@ export interface ImagingOrder {
   procesadoPor?: string;
   fechaProcesado?: string;
   linkInforme?: string;
+  informe?: string;
   observacionesMedico?: string;
   medicoInterpreteId?: string;
   requiereInforme?: boolean;
