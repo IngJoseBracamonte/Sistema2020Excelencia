@@ -11,7 +11,7 @@ import { tap, catchError, switchMap } from 'rxjs/operators';
 import { toSignal, toObservable } from '@angular/core/rxjs-interop';
 import { SettingsService } from './settings.service';
 import { generateSecureUuid } from '../utils/secure-id';
-import { resolverDetallesInformeServicio } from '../utils/servicio-informe.resolver';
+import { resolverDetallesInformeServicio, esServicioInforme, esEstudioTecnico } from '../utils/servicio-informe.resolver';
 
 /**
  * BillingFacadeService (Pachón Pro V7.0)
@@ -274,8 +274,22 @@ export class BillingFacadeService {
 
     const user = usuarioCarga || this.authService.currentUser()?.username || '';
 
-    const hasInformeInCart = items.some(it => it.esServicioInforme || it.tipo === 'INFORME' || it.tipoServicioId === 6 || it.codigo === 'S006' || it.descripcion?.toUpperCase().includes('INFORME'));
-    const informeItem = items.find(it => it.esServicioInforme || it.tipo === 'INFORME' || it.tipoServicioId === 6 || it.codigo === 'S006' || it.descripcion?.toUpperCase().includes('INFORME'));
+    const informeItems = items.filter(it => esServicioInforme(it));
+    const hasInformeInCart = informeItems.length > 0;
+    const informeItem = informeItems[0];
+
+    // Emparejar 1 a 1 cada Informe Médico Especializado con los estudios de imagenología del carrito
+    const imagingIndices = items
+      .map((item, idx) => ({ item, idx }))
+      .filter(({ item }) => !esServicioInforme(item) && esEstudioTecnico(item.tipoServicioId, item.servicioInformeId))
+      .sort((a, b) => {
+        const aPrio = a.item.requiereInforme === true ? 0 : (a.item.requiereInforme === undefined ? 1 : 2);
+        const bPrio = b.item.requiereInforme === true ? 0 : (b.item.requiereInforme === undefined ? 1 : 2);
+        return aPrio !== bPrio ? aPrio - bPrio : b.idx - a.idx;
+      })
+      .slice(0, informeItems.length)
+      .map(({ idx }) => idx);
+    const assignedInformeSet = new Set<number>(imagingIndices);
 
     const payload: SyncCarritoMasivoRequest = {
       pacienteId,
@@ -285,7 +299,7 @@ export class BillingFacadeService {
       usuarioCarga: user,
       convenioId: convenioId || undefined,
       supervisorKey: this.currentSupervisorKey() || undefined,
-      items: items.map(s => {
+      items: items.map((s, idx) => {
         // Motor de Normalización USD-First (V11.2)
         // Si el item viene del legado y solo tiene precio en Bs, se divide por la tasa
         const precioBaseUsd = s.precioUsd || s.PrecioUsd;
@@ -295,8 +309,8 @@ export class BillingFacadeService {
         const normalizedPrice = Number.isFinite(rawPrice) ? rawPrice : 0;
 
         const { isImaging, reqInforme, interprete } = resolverDetallesInformeServicio(s, informeItem?.medicoId || s.medicoId, hasInformeInCart);
-        const resolvedReqInf = isImaging ? hasInformeInCart : (s.requiereInforme ?? reqInforme);
-        const resolvedInterprete = s.medicoInterpreteId || (isImaging && informeItem?.medicoId ? informeItem.medicoId : interprete);
+        const resolvedReqInf = isImaging ? assignedInformeSet.has(idx) : (s.requiereInforme ?? reqInforme);
+        const resolvedInterprete = s.medicoInterpreteId || (resolvedReqInf && informeItem?.medicoId ? informeItem.medicoId : interprete);
 
         return {
           servicioId: s.id,

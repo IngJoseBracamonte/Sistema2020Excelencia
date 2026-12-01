@@ -175,8 +175,8 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
                 if (!string.IsNullOrEmpty(dto.LinkInforme)) order.LinkInforme = dto.LinkInforme;
                 if (!string.IsNullOrEmpty(dto.ObservacionesMedico)) order.ObservacionesMedico = dto.ObservacionesMedico;
                 if (!string.IsNullOrEmpty(dto.Informe)) order.Informe = dto.Informe;
-                if (dto.MedicoId.HasValue) order.MedicoInterpreteId = dto.MedicoId.Value;
             }
+            if (selectedMedicoId.HasValue) order.MedicoInterpreteId = selectedMedicoId.Value;
 
             // ═══ Cerrar ciclo de Honorarios: Marcar DetalleServicioCuenta como Realizado ═══
             // Buscar el detalle de facturación vinculado por CuentaId + Estudio (descripción).
@@ -195,6 +195,23 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
                         detalle.MarcarRealizado(_currentUserService.UserId.Value);
                     }
 
+                    // Si la orden requiere informe, ubicar también el detalle del Informe Médico vinculado donde reside el honorario
+                    DetalleServicioCuenta? informeDetalle = null;
+                    if (order.RequiereInforme)
+                    {
+                        informeDetalle = await _context.DetallesServicioCuenta
+                            .FirstOrDefaultAsync(d => d.CuentaServicioId == order.CuentaId
+                                                   && !d.Realizado
+                                                   && (d.DetallePadreId == detalle.Id
+                                                       || (d.DetallePadreId == null && d.TipoServicioId == TipoServicioConstants.Informe)));
+
+                        if (informeDetalle != null && _currentUserService.UserId.HasValue)
+                        {
+                            informeDetalle.MarcarRealizado(_currentUserService.UserId.Value);
+                        }
+                    }
+
+                    var targetHonorarioDetalle = (informeDetalle != null && detalle.Honorario == 0) ? informeDetalle : detalle;
                     var categoria = await _mapperService.MapToCategoryAsync(order.TipoServicio);
 
                     // 2. Asignar médico responsable si se especifica
@@ -202,26 +219,26 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
                     {
                         decimal? honorarioConfigurado = null;
                         // Asignamos el médico con el honorario configurado (o null si se maneja por defecto)
-                        detalle.AsignarMedicoResponsable(selectedMedicoId.Value, honorarioConfigurado);
+                        targetHonorarioDetalle.AsignarMedicoResponsable(selectedMedicoId.Value, honorarioConfigurado);
 
                         var medicoNombre = (await _context.Medicos.FindAsync(selectedMedicoId.Value))?.Nombre;
                         _context.LogsAsignacionHonorario.Add(new LogAsignacionHonorario(
-                            detalle.Id, detalle.Descripcion, HonorarioConstants.AccionAsignacionManual,
+                            targetHonorarioDetalle.Id, targetHonorarioDetalle.Descripcion, HonorarioConstants.AccionAsignacionManual,
                             new MedicoCambioAuditInfo(null, null, selectedMedicoId.Value, medicoNombre),
                             _currentUserService.UserId, "Asignado manualmente al procesar orden de imagen"));
                     }
                     // 3. Fallback: Si no tiene médico asignado y tiene honorario, auto-asignar desde HonorarioConfig
-                    else if (detalle.MedicoResponsableId == null && detalle.Honorario > 0 && categoria != HonorarioConstants.CategoriaOtros)
+                    else if (targetHonorarioDetalle.MedicoResponsableId == null && targetHonorarioDetalle.Honorario > 0 && categoria != HonorarioConstants.CategoriaOtros)
                     {
                         var config = await _context.HonorariosConfig
                             .FirstOrDefaultAsync(h => h.CategoriaServicio == categoria);
                         if (config?.MedicoDefaultId != null)
                         {
-                            detalle.AsignarMedicoResponsable(config.MedicoDefaultId.Value);
+                            targetHonorarioDetalle.AsignarMedicoResponsable(config.MedicoDefaultId.Value);
 
                             var medicoNombre = (await _context.Medicos.FindAsync(config.MedicoDefaultId.Value))?.Nombre;
                             _context.LogsAsignacionHonorario.Add(new LogAsignacionHonorario(
-                                detalle.Id, detalle.Descripcion, HonorarioConstants.AccionAsignacionDefault,
+                                targetHonorarioDetalle.Id, targetHonorarioDetalle.Descripcion, HonorarioConstants.AccionAsignacionDefault,
                                 new MedicoCambioAuditInfo(null, null, config.MedicoDefaultId.Value, medicoNombre),
                                 _currentUserService.UserId, "Auto-asignado al procesar orden de imagen"));
                         }
@@ -240,12 +257,15 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
             await _hubContext.Clients.All.SendAsync(EventReceiveTicketUpdate, new
             {
                 orderId = order.Id,
-                status = order.Estado,
+                status = order.Estado.ToString(),
                 patientName = patientData?.NombreCompleto ?? "N/A",
                 patientCedula = patientData?.CedulaPasaporte ?? "N/A",
                 servicioNombre = order.Estudio,
                 tipoServicio = order.TipoServicio,
-                informe = order.Informe
+                fechaCreacion = order.FechaCreacion,
+                informe = order.Informe,
+                requiereInforme = order.RequiereInforme,
+                medicoInterpreteId = order.MedicoInterpreteId
             });
 
             return Ok(new { Message = "Orden marcada como procesada." });
@@ -277,7 +297,9 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
                 patientCedula = patientData?.CedulaPasaporte ?? "N/A",
                 servicioNombre = order.Estudio,
                 tipoServicio = order.TipoServicio,
-                informe = order.Informe
+                fechaCreacion = order.FechaCreacion,
+                informe = order.Informe,
+                requiereInforme = order.RequiereInforme
             });
 
             return Ok(new { Message = "Orden marcada como anulada." });
@@ -370,14 +392,16 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
                 // Broadcast SignalR update para actualizar la Estación de RX
                 await _hubContext.Clients.All.SendAsync(EventReceiveTicketUpdate, new {
                     orderId = order.Id,
-                    status = order.Estado,
+                    status = order.Estado.ToString(),
                     patientName = request.PacienteNombre,
                     patientCedula = patientCedula,
                     servicioNombre = order.Estudio,
                     tipoServicio = order.TipoServicio,
+                    fechaCreacion = order.FechaCreacion,
                     esDirecta = true,
                     requiereValidacion = true,
-                    informe = order.Informe
+                    informe = order.Informe,
+                    requiereInforme = order.RequiereInforme
                 });
             }
 
@@ -419,7 +443,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
                                     ValidadorPor = o.ValidadorPor,
                                     FechaValidacion = o.FechaValidacion,
                                     MedicoSolicitanteId = o.MedicoSolicitanteId,
-
+                                    RequiereInforme = o.RequiereInforme,
                                     Informe = o.Informe
                                 })
                 .OrderByDescending(o => o.FechaCreacion)
@@ -590,7 +614,9 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
                 patientCedula = patientData?.CedulaPasaporte ?? "N/A",
                 servicioNombre = order.Estudio,
                 tipoServicio = order.TipoServicio,
-                informe = order.Informe
+                fechaCreacion = order.FechaCreacion,
+                informe = order.Informe,
+                requiereInforme = order.RequiereInforme
             });
 
             return Ok(new { Message = "Informe guardado con éxito." });

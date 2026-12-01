@@ -459,10 +459,46 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             var paciente = await _context.PacientesAdmision.AsNoTracking().FirstOrDefaultAsync(p => p.Id == patientId, ct);
             string nombrePaciente = paciente?.NombreCompleto ?? "Paciente Desconocido";
 
+            var informeServiceIds = new HashSet<Guid>();
+            if (_context.ServiciosClinicos != null)
+            {
+                var allServiceIds = detalles
+                    .Where(d => d.ServicioId != Guid.Empty)
+                    .Select(d => d.ServicioId)
+                    .Distinct()
+                    .ToList();
+
+                if (allServiceIds.Any())
+                {
+                    var infIds = await _context.ServiciosClinicos.AsNoTracking()
+                        .Where(s => allServiceIds.Contains(s.Id)
+                                 && (s.EsServicioInforme
+                                     || s.TipoServicioId == TipoServicioConstants.Informe
+                                     || s.TipoServicio == TipoServicioConstants.InformeString
+                                     || s.Codigo == "S006"))
+                        .Select(s => s.Id)
+                        .ToListAsync(ct);
+
+                    foreach (var id in infIds) informeServiceIds.Add(id);
+                }
+            }
+
+            bool EsDetalleInforme(DetalleServicioCuenta d) =>
+                d.TipoServicioId == TipoServicioConstants.Informe
+                || (d.TipoServicioNav != null && d.TipoServicioNav.Nombre == TipoServicioConstants.InformeString)
+                || (d.ServicioId != Guid.Empty && informeServiceIds.Contains(d.ServicioId));
+
+            var consumedInformeIds = new HashSet<Guid>();
+            // Reservar primero los informes que ya tienen vínculo explícito DetallePadreId con algún estudio de la cuenta
+            var explicitlyLinkedParentIds = detalles
+                .Where(d => d.DetallePadreId.HasValue)
+                .Select(d => d.Id)
+                .ToHashSet();
+
             foreach (var item in items)
             {
-                // Vinculación Inteligente de Informe (DB-Driven):
-                // 1. Consultar el catálogo para verificar si el estudio tiene ServicioInformeId o es informe
+                // Vinculación Inteligente de Informe (DB-Driven, 1 a 1):
+                // 1. Consultar el catálogo para verificar si el estudio tiene ServicioInformeId
                 Guid? servicioInformeId = null;
                 if (item.ServicioId != Guid.Empty && _context.ServiciosClinicos != null)
                 {
@@ -474,12 +510,26 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                     }
                 }
 
-                // 2. Buscar si en la cuenta existe un detalle de Informe vinculado (hijo) o facturado en conjunto
-                var informeDetail = detalles.FirstOrDefault(d => 
-                    d.DetallePadreId == item.Id
-                    || (servicioInformeId.HasValue && d.ServicioId == servicioInformeId.Value)
-                    || d.TipoServicioId == TipoServicioConstants.Informe
-                    || (d.TipoServicioNav != null && d.TipoServicioNav.Nombre == TipoServicioConstants.InformeString));
+                // 2. Priorizar el detalle de Informe vinculado explícitamente por DetallePadreId
+                var informeDetail = detalles.FirstOrDefault(d =>
+                    !consumedInformeIds.Contains(d.Id)
+                    && d.DetallePadreId == item.Id);
+
+                // 3. Si no hay vínculo explícito, tomar un informe disponible en la misma cuenta que no esté reservado para otro estudio
+                if (informeDetail == null)
+                {
+                    informeDetail = detalles.FirstOrDefault(d =>
+                        d.Id != item.Id
+                        && d.CuentaServicioId == item.CuentaServicioId
+                        && !consumedInformeIds.Contains(d.Id)
+                        && !explicitlyLinkedParentIds.Contains(d.Id)
+                        && ((servicioInformeId.HasValue && d.ServicioId == servicioInformeId.Value) || EsDetalleInforme(d)));
+                }
+
+                if (informeDetail != null)
+                {
+                    consumedInformeIds.Add(informeDetail.Id);
+                }
 
                 bool tieneInformeVinculado = informeDetail != null;
                 bool requiereInforme = item.MedicoResponsableId.HasValue || tieneInformeVinculado;

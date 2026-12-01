@@ -4,7 +4,7 @@ import { LucideAngularModule, User, Edit3, Check, X, ShieldCheck, Slash, Trash2,
 import { FormsModule } from '@angular/forms';
 import { BillingFacadeService } from '../../../../../core/services/billing-facade.service';
 import { CurrencyBsPipe } from '../../../../../shared/pipes/currency-bs.pipe';
-import { esEstudioTecnico, esServicioInforme, hayInformeEnCuenta } from '../../../../../core/utils/servicio-informe.resolver';
+import { esEstudioTecnico, esServicioInforme, hayInformeEnCuenta, contarInformesEnCuenta } from '../../../../../core/utils/servicio-informe.resolver';
 
 import { resolveItemPriceBs, resolveItemPriceUsd } from '../../../../../core/utils/currency.util';
 import { isConsultationItem } from '../../../../../core/models/priced-item.model';
@@ -90,11 +90,28 @@ export class BillingCartComponent {
     if (esServicioInforme(s)) {
       return false;
     }
+    const items = this.serviciosCargados();
+    const informesCount = contarInformesEnCuenta(items);
     // Regla Clínica: El requiere informe es SOLO si ingresan el Informe Médico Especializado
-    if (!this.hasInformeInCart()) {
+    if (informesCount === 0) {
       return false;
     }
-    return !!s.requiereInforme || this.isImagingStudyItem(s);
+    if (!this.isImagingStudyItem(s)) {
+      return !!s.requiereInforme;
+    }
+    const imagingStudies = items
+      .map((item: any, idx: number) => ({ item, idx }))
+      .filter(({ item }: { item: any }) => !esServicioInforme(item) && this.isImagingStudyItem(item))
+      .sort((a: { item: any; idx: number }, b: { item: any; idx: number }) => {
+        const aPrio = a.item.requiereInforme === true ? 0 : (a.item.requiereInforme === undefined ? 1 : 2);
+        const bPrio = b.item.requiereInforme === true ? 0 : (b.item.requiereInforme === undefined ? 1 : 2);
+        return aPrio !== bPrio ? aPrio - bPrio : b.idx - a.idx;
+      });
+    const targetPos = imagingStudies.findIndex(({ item }) => item === s || (s._index !== undefined && item._index === s._index && item._isBackend === s._isBackend));
+    if (targetPos === -1) {
+      return !!s.requiereInforme;
+    }
+    return targetPos < informesCount;
   }
 
   public getItemBasePriceUsd(s: any): number {

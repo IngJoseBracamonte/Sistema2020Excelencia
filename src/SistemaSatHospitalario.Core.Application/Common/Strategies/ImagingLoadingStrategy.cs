@@ -63,47 +63,66 @@ namespace SistemaSatHospitalario.Core.Application.Common.Strategies
 
             if (requiereInforme)
             {
-                ServicioClinico? reportService = null;
-                if (baseService?.ServicioInforme != null)
-                {
-                    reportService = baseService.ServicioInforme;
-                }
-                else if (baseService?.ServicioInformeId.HasValue == true)
-                {
-                    reportService = await _context.ServiciosClinicos.FirstOrDefaultAsync(s => s.Id == baseService.ServicioInformeId.Value, cancellationToken);
-                }
+                var existingUnlinkedReport = cuenta.Detalles.FirstOrDefault(d =>
+                    d.Id != detalle.Id
+                    && d.DetallePadreId == null
+                    && (d.TipoServicioId == TipoServicioConstants.Informe
+                        || (d.TipoServicioNav != null && d.TipoServicioNav.Nombre == TipoServicioConstants.InformeString)));
 
-                if (reportService == null)
+                if (existingUnlinkedReport != null)
                 {
-                    // Fallback a cualquier informe de imagenología activo catalogado
-                    reportService = await _context.ServiciosClinicos
-                        .FirstOrDefaultAsync(s => s.Activo && (s.EsServicioInforme || s.TipoServicioId == TipoServicioConstants.Informe || s.TipoServicio == TipoServicioConstants.InformeString), cancellationToken);
-                }
-
-                if (reportService != null)
-                {
-                    // Inyectar el detalle del Informe Médico vinculado al estudio base via DetallePadreId
-                    var reportDetail = cuenta.AgregarServicio(
-                        reportService.Id, 
-                        reportService.Descripcion, 
-                        new ServicioItemPrecios(reportService.PrecioBase, reportService.HonorarioBase, 1),
-                        new DetalleServicioConfig(
-                            UsuarioCargaId: _currentUserService.UserId,
-                            AreaClinicaId: request.AreaClinicaId,
-                            TipoServicioTexto: TipoServicioConstants.InformeString
-                        ));
-
-                    reportDetail.AsignarDetallePadre(detalle.Id);
-
-                    var medicoId = request.MedicoInterpreteId ?? request.MedicoId;
-                    if (medicoId.HasValue)
+                    existingUnlinkedReport.AsignarDetallePadre(detalle.Id);
+                    var medicoExistente = existingUnlinkedReport.MedicoResponsableId ?? request.MedicoInterpreteId ?? request.MedicoId;
+                    if (medicoExistente.HasValue && existingUnlinkedReport.MedicoResponsableId == null)
                     {
-                        reportDetail.AsignarMedicoResponsable(medicoId.Value, reportService.HonorarioBase);
+                        existingUnlinkedReport.AsignarMedicoResponsable(medicoExistente.Value, existingUnlinkedReport.Honorario);
+                    }
+                }
+                else if (!request.OmitirAutoInyeccionInforme)
+                {
+                    ServicioClinico? reportService = null;
+                    if (baseService?.ServicioInforme != null)
+                    {
+                        reportService = baseService.ServicioInforme;
+                    }
+                    else if (baseService?.ServicioInformeId.HasValue == true)
+                    {
+                        reportService = await _context.ServiciosClinicos.FirstOrDefaultAsync(s => s.Id == baseService.ServicioInformeId.Value, cancellationToken);
                     }
 
-                    if (_context.DetallesServicioCuenta != null)
+                    if (reportService == null)
                     {
-                        _context.DetallesServicioCuenta.Add(reportDetail);
+                        // Fallback a cualquier informe de imagenología activo catalogado
+                        reportService = await _context.ServiciosClinicos
+                            .FirstOrDefaultAsync(s => s.Activo && (s.EsServicioInforme || s.TipoServicioId == TipoServicioConstants.Informe || s.TipoServicio == TipoServicioConstants.InformeString), cancellationToken);
+                    }
+
+                    if (reportService != null)
+                    {
+                        // Inyectar el detalle del Informe Médico vinculado al estudio base via DetallePadreId
+                        var reportDetail = cuenta.AgregarServicio(
+                            reportService.Id, 
+                            reportService.Descripcion, 
+                            new ServicioItemPrecios(reportService.PrecioBase, reportService.HonorarioBase, 1),
+                            new DetalleServicioConfig(
+                                TipoServicioId: TipoServicioConstants.Informe,
+                                UsuarioCargaId: _currentUserService.UserId,
+                                AreaClinicaId: request.AreaClinicaId,
+                                TipoServicioTexto: TipoServicioConstants.InformeString
+                            ));
+
+                        reportDetail.AsignarDetallePadre(detalle.Id);
+
+                        var medicoId = request.MedicoInterpreteId ?? request.MedicoId;
+                        if (medicoId.HasValue)
+                        {
+                            reportDetail.AsignarMedicoResponsable(medicoId.Value, reportService.HonorarioBase);
+                        }
+
+                        if (_context.DetallesServicioCuenta != null)
+                        {
+                            _context.DetallesServicioCuenta.Add(reportDetail);
+                        }
                     }
                 }
             }

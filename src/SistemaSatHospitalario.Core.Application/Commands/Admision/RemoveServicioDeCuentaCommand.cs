@@ -48,11 +48,66 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
 
             await ValidarRestriccionImagenologiaAsync(request.CuentaId, detalle.Descripcion, cancellationToken);
             await CancelarCitaMedicaSiAplicaAsync(request, detalle, cancellationToken);
+            var padreId = detalle.DetallePadreId;
+            var eraInforme = detalle.TipoServicioId == TipoServicioConstants.Informe || padreId.HasValue;
+            var padreDescripcion = padreId.HasValue
+                ? cuenta.Detalles.FirstOrDefault(d => d.Id == padreId.Value)?.Descripcion
+                : null;
             RemoverDetalleYDependencias(cuenta, request.DetalleId);
+            if (eraInforme)
+            {
+                await RevertirRequiereInformeSiAplicaAsync(cuenta, padreId, padreDescripcion, cancellationToken);
+            }
             await SincronizarCuentaPorCobrarAsync(cuenta.Id, cuenta.CalcularTotal(), cancellationToken);
 
             await _repository.GuardarCambiosAsync(cancellationToken);
+            if (_context != null && eraInforme)
+            {
+                await _context.SaveChangesAsync(cancellationToken);
+            }
             return true;
+        }
+
+        private async Task RevertirRequiereInformeSiAplicaAsync(
+            CuentaServicios cuenta,
+            Guid? padreId,
+            string? padreDescripcion,
+            CancellationToken cancellationToken)
+        {
+            if (_context?.OrdenesImagenes == null) return;
+
+            if (!string.IsNullOrEmpty(padreDescripcion))
+            {
+                bool sigueConInforme = cuenta.Detalles.Any(d => d.DetallePadreId == padreId);
+                if (!sigueConInforme)
+                {
+                    var ordenVinculada = await _context.OrdenesImagenes
+                        .Where(o => o.CuentaId == cuenta.Id && o.Estudio == padreDescripcion && o.Estado == EstadoOrdenImagen.Pendiente)
+                        .OrderByDescending(o => o.FechaCreacion)
+                        .FirstOrDefaultAsync(cancellationToken);
+                    if (ordenVinculada != null && string.IsNullOrEmpty(ordenVinculada.Informe))
+                    {
+                        ordenVinculada.RequiereInforme = false;
+                    }
+                }
+                return;
+            }
+
+            int informesRestantes = cuenta.Detalles.Count(d => d.TipoServicioId == TipoServicioConstants.Informe);
+            var ordenesConInforme = await _context.OrdenesImagenes
+                .Where(o => o.CuentaId == cuenta.Id && o.Estado == EstadoOrdenImagen.Pendiente && o.RequiereInforme)
+                .OrderByDescending(o => o.FechaCreacion)
+                .ToListAsync(cancellationToken);
+
+            while (ordenesConInforme.Count > informesRestantes && ordenesConInforme.Count > 0)
+            {
+                var candidata = ordenesConInforme[0];
+                if (string.IsNullOrEmpty(candidata.Informe))
+                {
+                    candidata.RequiereInforme = false;
+                }
+                ordenesConInforme.RemoveAt(0);
+            }
         }
 
         private async Task ValidarRestriccionImagenologiaAsync(Guid cuentaId, string descripcionEstudio, CancellationToken cancellationToken)

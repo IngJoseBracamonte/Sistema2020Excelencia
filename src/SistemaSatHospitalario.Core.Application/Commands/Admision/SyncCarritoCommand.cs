@@ -429,14 +429,34 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                         }
                     }
 
+                    bool esInformeItem = (baseService != null && (baseService.EsServicioInforme
+                                            || baseService.TipoServicioId == TipoServicioConstants.Informe
+                                            || string.Equals(baseService.TipoServicio, TipoServicioConstants.InformeString, StringComparison.OrdinalIgnoreCase)
+                                            || string.Equals(baseService.Codigo, "S006", StringComparison.OrdinalIgnoreCase)))
+                                         || string.Equals(item.TipoServicio, TipoServicioConstants.InformeString, StringComparison.OrdinalIgnoreCase);
+
+                    bool loteIncluyeInformeExplicito = request.Items.Any(x =>
+                        string.Equals(x.TipoServicio, TipoServicioConstants.InformeString, StringComparison.OrdinalIgnoreCase)
+                        || (x.Descripcion != null && x.Descripcion.Contains("INFORME", StringComparison.OrdinalIgnoreCase)
+                            && !string.Equals(x.TipoServicio, EstadoConstants.RX, StringComparison.OrdinalIgnoreCase)
+                            && !string.Equals(x.TipoServicio, EstadoConstants.TOMO, StringComparison.OrdinalIgnoreCase)));
+
+                    int? resolvedTipoServicioId = esInformeItem
+                        ? TipoServicioConstants.Informe
+                        : (baseService?.TipoServicioId > 0 ? baseService.TipoServicioId : null);
+                    string resolvedTipoServicioTexto = esInformeItem
+                        ? TipoServicioConstants.InformeString
+                        : item.TipoServicio;
+
                     var detalle = cuenta.AgregarServicio(
                         serviceGuid, 
                         item.Descripcion, 
                         new ServicioItemPrecios(finalPrecio, finalHonorario, item.Cantidad), 
                         new DetalleServicioConfig(
+                            TipoServicioId: resolvedTipoServicioId,
                             UsuarioCargaId: _currentUserService.UserId,
                             LegacyMappingId: legacyId,
-                            TipoServicioTexto: item.TipoServicio,
+                            TipoServicioTexto: resolvedTipoServicioTexto,
                             MostrarEnCompromiso: baseService?.MostrarEnCompromiso ?? false
                         ));
 
@@ -458,15 +478,44 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                             Precio = item.Precio,
                             Honorario = item.Honorario,
                             Cantidad = item.Cantidad,
-                            TipoServicio = item.TipoServicio,
+                            TipoServicio = resolvedTipoServicioTexto,
                             UsuarioOperadorId = _currentUserService.UserId,
                             MedicoId = item.MedicoId,
                             HoraCita = item.HoraCita,
                             Comentario = item.Comentario,
                             RequiereInforme = item.RequiereInforme,
-                            MedicoInterpreteId = item.MedicoInterpreteId
+                            MedicoInterpreteId = item.MedicoInterpreteId,
+                            OmitirAutoInyeccionInforme = loteIncluyeInformeExplicito
                         };
                         await strategy.ExecuteAsync(itemRequest, cuenta, paciente, detalle, baseService, ct);
+                    }
+
+                    if (esInformeItem && detalle.DetallePadreId == null)
+                    {
+                        var estudioSinInformeVinculado = cuenta.Detalles.LastOrDefault(d =>
+                            d.Id != detalle.Id
+                            && (d.TipoServicioId == TipoServicioConstants.RX || d.TipoServicioId == TipoServicioConstants.Tomo)
+                            && !cuenta.Detalles.Any(h => h.Id != detalle.Id && h.DetallePadreId == d.Id));
+
+                        if (estudioSinInformeVinculado != null)
+                        {
+                            detalle.AsignarDetallePadre(estudioSinInformeVinculado.Id);
+                            if (_context.OrdenesImagenes != null)
+                            {
+                                var ordenPendiente = await _context.OrdenesImagenes
+                                    .Where(o => o.CuentaId == cuenta.Id && o.Estudio == estudioSinInformeVinculado.Descripcion)
+                                    .OrderByDescending(o => o.FechaCreacion)
+                                    .FirstOrDefaultAsync(ct);
+                                if (ordenPendiente != null)
+                                {
+                                    ordenPendiente.RequiereInforme = true;
+                                    if (item.MedicoId.HasValue || item.MedicoInterpreteId.HasValue)
+                                    {
+                                        ordenPendiente.MedicoInterpreteId = item.MedicoInterpreteId ?? item.MedicoId;
+                                    }
+                                }
+                            }
+                        }
                     }
 
                     // Deduct stock for inventory items associated with this synced service

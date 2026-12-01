@@ -46,6 +46,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
         // Datos para Imagenología (RX / Tomografía con Informe opcional u obligatorio por Seguro)
         public bool RequiereInforme { get; set; }
         public Guid? MedicoInterpreteId { get; set; }
+        public bool OmitirAutoInyeccionInforme { get; set; }
 
         // Datos para Cirugía/Procedimiento Complejo con Múltiples Médicos
         public global::System.Collections.Generic.List<MedicoRolInputDto>? MedicosRoles { get; set; }
@@ -321,16 +322,26 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 servicioGuid = parsedServicioGuid;
             }
 
+            bool esInforme = string.Equals(tipoServicioEfectivo, TipoServicioConstants.InformeString, StringComparison.OrdinalIgnoreCase)
+                             || (baseService != null && (baseService.EsServicioInforme
+                                 || baseService.TipoServicioId == TipoServicioConstants.Informe
+                                 || string.Equals(baseService.TipoServicio, TipoServicioConstants.InformeString, StringComparison.OrdinalIgnoreCase)
+                                 || string.Equals(baseService.Codigo, "S006", StringComparison.OrdinalIgnoreCase)));
+
+            int? resolvedTipoServicioId = esInforme
+                ? TipoServicioConstants.Informe
+                : (baseService?.TipoServicioId > 0 ? baseService.TipoServicioId : null);
+
             var detalle = cuenta.AgregarServicio(
                 servicioGuid, 
                 request.Descripcion, 
                 new ServicioItemPrecios(finalPrecio, finalHonorario, finalCantidad),
                 new DetalleServicioConfig(
-                    TipoServicioId: baseService?.TipoServicioId > 0 ? baseService.TipoServicioId : null,
+                    TipoServicioId: resolvedTipoServicioId,
                     AreaClinicaId: effectiveAreaClinicaId,
                     UsuarioCargaId: _currentUserService.UserId,
                     LegacyMappingId: legacyId,
-                    TipoServicioTexto: tipoServicioEfectivo,
+                    TipoServicioTexto: esInforme ? TipoServicioConstants.InformeString : tipoServicioEfectivo,
                     MostrarEnCompromiso: baseService?.MostrarEnCompromiso ?? false
                 ));
 
@@ -348,6 +359,48 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             // Invocar la estrategia correspondiente mediante la Factory (GoF Pattern)
             var strategy = _strategyFactory.GetStrategy(tipoServicioEfectivo, baseService);
             await strategy.ExecuteAsync(request, cuenta, paciente, detalle, baseService, cancellationToken);
+
+            // Si se acaba de cargar el Informe Médico Especializado en una cuenta con un estudio RX/TOMO previo sin informe vinculado,
+            // enlazar DetallePadreId y notificar a la estación de imagenología para que la orden refleje "CON INFORME" de inmediato.
+            if (esInforme && detalle.DetallePadreId == null)
+            {
+                var estudioSinInformeVinculado = cuenta.Detalles.LastOrDefault(d =>
+                    d.Id != detalle.Id
+                    && (d.TipoServicioId == TipoServicioConstants.RX || d.TipoServicioId == TipoServicioConstants.Tomo)
+                    && !cuenta.Detalles.Any(h => h.Id != detalle.Id && h.DetallePadreId == d.Id));
+
+                if (estudioSinInformeVinculado != null)
+                {
+                    detalle.AsignarDetallePadre(estudioSinInformeVinculado.Id);
+                    var medicoInterprete = detalle.MedicoResponsableId ?? request.MedicoInterpreteId ?? request.MedicoId;
+                    string nombrePaciente = paciente.NombreCompleto ?? paciente.NombreCorto ?? "Paciente Desconocido";
+
+                    if (estudioSinInformeVinculado.TipoServicioId == TipoServicioConstants.RX)
+                    {
+                        await _externaService.EnviarOrdenRXAsync(cuenta.Id, paciente.Id, estudioSinInformeVinculado.Descripcion, nombrePaciente, cancellationToken, true, medicoInterprete);
+                    }
+                    else
+                    {
+                        await _externaService.EnviarOrdenTomoAsync(cuenta.Id, paciente.Id, estudioSinInformeVinculado.Descripcion, nombrePaciente, cancellationToken, true, medicoInterprete);
+                    }
+
+                    if (_context.OrdenesImagenes != null)
+                    {
+                        var ordenPendiente = await _context.OrdenesImagenes
+                            .Where(o => o.CuentaId == cuenta.Id && o.Estudio == estudioSinInformeVinculado.Descripcion)
+                            .OrderByDescending(o => o.FechaCreacion)
+                            .FirstOrDefaultAsync(cancellationToken);
+                        if (ordenPendiente != null)
+                        {
+                            ordenPendiente.RequiereInforme = true;
+                            if (medicoInterprete.HasValue)
+                            {
+                                ordenPendiente.MedicoInterpreteId = medicoInterprete;
+                            }
+                        }
+                    }
+                }
+            }
 
             // Deducir stock del almacén de la zona de origen para cualquier servicio cargado (BOM/Receta)
             Guid? targetSedeId = request.SedeId;
@@ -423,6 +476,14 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
 
         private static string ResolveTipoServicioEfectivo(ServicioClinico? servicio, string tipoSolicitado)
         {
+            if (servicio != null && (servicio.EsServicioInforme
+                || servicio.TipoServicioId == TipoServicioConstants.Informe
+                || string.Equals(servicio.TipoServicio, TipoServicioConstants.InformeString, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(servicio.Codigo, "S006", StringComparison.OrdinalIgnoreCase)))
+            {
+                return TipoServicioConstants.InformeString;
+            }
+
             if (servicio == null || servicio.TipoServicioId <= 0)
             {
                 return tipoSolicitado;

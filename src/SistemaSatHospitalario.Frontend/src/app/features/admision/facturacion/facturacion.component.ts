@@ -26,7 +26,7 @@ import { PrintService } from '../../../core/services/print.service';
 import { ConveniosService } from '../../../core/services/convenios.service';
 import { SettingsService } from '../../../core/services/settings.service';
 import { generateSecureUuid } from '../../../core/utils/secure-id';
-import { resolverDetallesInformeServicio, esEstudioTecnico, permiteRepeticionEnCarrito, hayInformeEnCuenta, esServicioInforme } from '../../../core/utils/servicio-informe.resolver';
+import { resolverDetallesInformeServicio, esEstudioTecnico, permiteRepeticionEnCarrito, hayInformeEnCuenta, contarInformesEnCuenta, hayInformeSinAsignarEnCuenta, esServicioInforme } from '../../../core/utils/servicio-informe.resolver';
 import { TipoServicioEnum } from '../../../core/models/tipo-servicio.enum';
 import { TIPO_INGRESO, esTipoIngresoAcumulativo } from '../../../core/constants/tipo-ingreso.constants';
 import { ACCIONES_CIERRE, AccionCierreType } from '../../../core/constants/billing-action.constants';
@@ -1112,12 +1112,15 @@ export class FacturacionComponent {
     }
 
     const { finalDescripcion, finalHonorary, finalPrecio, doctorHonorary } = this.calculateServicePricing(s, esConsulta);
-    const hasInformeEnCuentaActual = hayInformeEnCuenta(this.serviciosCargados());
-    const { reqInforme, interprete } = resolverDetallesInformeServicio(s, this.selectedMedicoId(), hasInformeEnCuentaActual);
+    const hasInformeSinAsignar = hayInformeSinAsignarEnCuenta(this.serviciosCargados());
+    const { reqInforme, interprete } = resolverDetallesInformeServicio(s, this.selectedMedicoId(), hasInformeSinAsignar);
 
     const pId = this.pacienteId();
     if (pId === null) {
       this.addServiceToLocalCart(s, finalDescripcion, finalPrecio, finalHonorary, doctorHonorary, esConsulta, reqInforme, interprete, skipSuggestions);
+      if (esServicioInforme(s)) {
+        this.sincronizarEstudiosConInformesEnCuenta();
+      }
       return;
     }
 
@@ -1168,6 +1171,9 @@ export class FacturacionComponent {
         requiereInforme: reqInforme,
         medicoInterpreteId: interprete
       })]);
+      if (esServicioInforme(s)) {
+        this.sincronizarEstudiosConInformesEnCuenta();
+      }
       this.resetCitaSelection();
       this.actionMessage.set("Servicio cargado exitosamente.");
 
@@ -1243,6 +1249,46 @@ export class FacturacionComponent {
     }));
   }
 
+  private sincronizarEstudiosConInformesEnCuenta(): void {
+    const allItems = this.serviciosCargados();
+    const totalInformes = contarInformesEnCuenta(allItems);
+    if (totalInformes <= 0) return;
+
+    const yaAsignados = allItems.filter(
+      it => !esServicioInforme(it) && esEstudioTecnico(it.tipoServicioId, it.servicioInformeId) && it.requiereInforme === true
+    ).length;
+
+    let restantesPorAsignar = totalInformes - yaAsignados;
+    if (restantesPorAsignar <= 0) return;
+
+    // Priorizar el estudio más reciente en carritoLocal y luego en serviciosEnBackend
+    this.carritoLocal.update(items => {
+      const next = [...items];
+      for (let i = next.length - 1; i >= 0 && restantesPorAsignar > 0; i--) {
+        const it = next[i];
+        if (!esServicioInforme(it) && esEstudioTecnico(it.tipoServicioId, it.servicioInformeId) && !it.requiereInforme) {
+          next[i] = new CatalogItem({ ...it, requiereInforme: true });
+          restantesPorAsignar--;
+        }
+      }
+      return next;
+    });
+
+    if (restantesPorAsignar > 0) {
+      this.serviciosEnBackend.update(items => {
+        const next = [...items];
+        for (let i = next.length - 1; i >= 0 && restantesPorAsignar > 0; i--) {
+          const it = next[i];
+          if (!esServicioInforme(it) && esEstudioTecnico(it.tipoServicioId, it.servicioInformeId) && !it.requiereInforme) {
+            next[i] = new CatalogItem({ ...it, requiereInforme: true });
+            restantesPorAsignar--;
+          }
+        }
+        return next;
+      });
+    }
+  }
+
   public async aceptarSugerencias() {
     const selectedIds = Object.entries(this.selectedSuggestions())
       .filter(([_, selected]) => selected)
@@ -1263,22 +1309,7 @@ export class FacturacionComponent {
       this.activeSuggestions.set([]);
       this.selectedSuggestions.set({});
 
-      // Si ahora hay informe en la cuenta, sincronizar estudios técnicos de imagenología a requiereInforme: true
-      const hasInforme = hayInformeEnCuenta(this.serviciosCargados());
-      if (hasInforme) {
-        this.serviciosEnBackend.update(items => items.map(it => {
-          if (esEstudioTecnico(it.tipoServicioId, it.servicioInformeId)) {
-            return new CatalogItem({ ...it, requiereInforme: true });
-          }
-          return it;
-        }));
-        this.carritoLocal.update(items => items.map(it => {
-          if (esEstudioTecnico(it.tipoServicioId, it.servicioInformeId)) {
-            return new CatalogItem({ ...it, requiereInforme: true });
-          }
-          return it;
-        }));
-      }
+      this.sincronizarEstudiosConInformesEnCuenta();
     }
   }
 

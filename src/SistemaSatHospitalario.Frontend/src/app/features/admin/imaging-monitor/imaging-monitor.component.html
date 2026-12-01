@@ -216,10 +216,10 @@
                                         }">
                                         {{ order.tipoServicio }}
                                     </span>
-                                    <span *ngIf="order.requiereInforme" class="inline-flex items-center px-2 py-0.5 rounded-lg text-[8px] font-black tracking-widest uppercase bg-purple-500/10 border border-purple-500/20 text-purple-300">
+                                    <span *ngIf="order.requiereInforme || order.informe" class="inline-flex items-center px-2 py-0.5 rounded-lg text-[8px] font-black tracking-widest uppercase bg-purple-500/10 border border-purple-500/20 text-purple-300">
                                         CON INFORME
                                     </span>
-                                    <span *ngIf="!order.requiereInforme" class="inline-flex items-center px-2 py-0.5 rounded-lg text-[8px] font-black tracking-widest uppercase bg-slate-500/10 border border-slate-500/20 text-slate-500">
+                                    <span *ngIf="!order.requiereInforme && !order.informe" class="inline-flex items-center px-2 py-0.5 rounded-lg text-[8px] font-black tracking-widest uppercase bg-slate-500/10 border border-slate-500/20 text-slate-500">
                                         SIN INFORME
                                     </span>
                                 </div>
