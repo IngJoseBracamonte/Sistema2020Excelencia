@@ -66,6 +66,7 @@ namespace SistemaSatHospitalario.Core.Application.DTOs.Inventario
         public string MetodoPago { get; set; } = "Transferencia";
         public string Referencia { get; set; } = string.Empty;
         public string? Observaciones { get; set; }
+        public string? IdempotencyKey { get; set; }
     }
 
     public class AnularOrdenCompraRequest

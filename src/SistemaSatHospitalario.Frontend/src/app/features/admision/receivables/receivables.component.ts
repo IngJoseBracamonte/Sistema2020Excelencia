@@ -657,35 +657,41 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
     this.isSettling.set(true);
     this.settlementErrorMessage.set(null);
 
-    const idempotencyKey = generateSecureUuid();
-    const command: SettleARRequest = {
-      arId: this.selectedAR()!.id,
-      payments: this.payments(),
-      observaciones: this.observaciones(),
-      idempotencyKey
-    };
+    try {
+      const idempotencyKey = generateSecureUuid();
+      const command: SettleARRequest = {
+        arId: this.selectedAR()!.id,
+        payments: this.payments(),
+        observaciones: this.observaciones(),
+        idempotencyKey
+      };
 
-    const paciente = this.selectedAR()?.pacienteNombre;
-    const total = this.totalPaidUSD();
+      const paciente = this.selectedAR()?.pacienteNombre;
+      const total = this.totalPaidUSD();
 
-    this.arService.settle(command, idempotencyKey).subscribe({
-      next: () => {
-        this.isSettling.set(false);
-        this.settlementErrorMessage.set(null);
-        this.selectedAR.set(null);
-        this.payments.set([]);
-        this.refresh();
-        
-        // Mensaje de éxito "que anuncie bien" (Senior UX)
-        this.actionMessage.set(`¡LIQUIDACIÓN COMPLETADA! Se procesó el cobro de $${total.toFixed(2)} para ${paciente} exitosamente.`);
-        setTimeout(() => this.actionMessage.set(null), 8000); 
-      },
-      error: (err: any) => {
-        this.isSettling.set(false);
-        const serverError = extractErrorMessage(err, "Error al procesar el cobro.");
-        this.settlementErrorMessage.set(serverError);
-      }
-    });
+      this.arService.settle(command, idempotencyKey).subscribe({
+        next: () => {
+          this.isSettling.set(false);
+          this.settlementErrorMessage.set(null);
+          this.selectedAR.set(null);
+          this.payments.set([]);
+          this.refresh();
+
+          // Mensaje de éxito "que anuncie bien" (Senior UX)
+          this.actionMessage.set(`¡LIQUIDACIÓN COMPLETADA! Se procesó el cobro de $${total.toFixed(2)} para ${paciente} exitosamente.`);
+          setTimeout(() => this.actionMessage.set(null), 8000);
+        },
+        error: (err: any) => {
+          this.isSettling.set(false);
+          const serverError = extractErrorMessage(err, "Error al procesar el cobro.");
+          this.settlementErrorMessage.set(serverError);
+        }
+      });
+    } catch (err: any) {
+      this.isSettling.set(false);
+      const localError = extractErrorMessage(err, "Error inesperado al preparar la liquidación.");
+      this.settlementErrorMessage.set(localError);
+    }
   }
 
   onFilterChange(newVal: any) {

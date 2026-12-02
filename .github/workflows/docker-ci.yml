@@ -97,3 +97,4 @@ jobs:
           build-args: |
             LAST_PR=${{ steps.pr_info.outputs.last_pr }}
             LAST_PR_TITLE=${{ steps.pr_info.outputs.last_pr_title }}
+            BUILD_SHA=${{ github.sha }}

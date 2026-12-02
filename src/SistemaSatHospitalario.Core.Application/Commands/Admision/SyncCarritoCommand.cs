@@ -31,6 +31,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
         public string? SupervisorKey { get; set; } // V1.0 Security Matrix
         public bool IsPrivilegedUser { get; set; } // V1.0 Security Matrix
         public List<ServicioCarritoDto> Items { get; set; } = new();
+        public string? IdempotencyKey { get; set; }
     }
 
     public class ServicioCarritoDto

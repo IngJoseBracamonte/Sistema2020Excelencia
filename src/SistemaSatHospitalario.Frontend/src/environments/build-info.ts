@@ -4,11 +4,13 @@ export interface SystemBuildInfo {
   lastPr: string;
   lastPrTitle: string;
   fullVersion: string;
+  buildId: string;
 }
 
 export const BUILD_INFO: SystemBuildInfo = {
   version: "4.0.0",
-  lastPr: "#115",
-  lastPrTitle: "feat(anulaciones): apartado de anulación reversible de pagos duplicados en Caja/CxC y Proveedores/CxP",
-  fullVersion: "4.0.0 (PR #115)"
+  lastPr: "#121",
+  lastPrTitle: "fix(rx,facturacion): preservar indicador CON/SIN INFORME en estación de RX y vinculación 1 a 1",
+  fullVersion: "4.0.0 (PR #121)",
+  buildId: "4.0.0-pr121-a87fde755486"
 };

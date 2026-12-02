@@ -18,9 +18,19 @@ SERVER_CERT="$CERT_DIR/selfsigned.crt"
 
 mkdir -p "$CERT_DIR" "$KEY_DIR" "$HTML_DIR"
 
-# 1. Verificar si existen certificados personalizados montados en /etc/nginx/ssl
+# 1. Verificar si existen certificados personalizados montados en /etc/nginx/ssl con SAN válido para servidorex y 192.168.0.2
+USE_MOUNTED_CERT="false"
 if [ -f "/etc/nginx/ssl/server.crt" ] && [ -f "/etc/nginx/ssl/server.key" ]; then
-    echo "[Entrypoint] ✅ Certificados SSL montados encontrados en /etc/nginx/ssl."
+    SAN_TEXT=$(openssl x509 -in /etc/nginx/ssl/server.crt -noout -ext subjectAltName 2>/dev/null || true)
+    if echo "$SAN_TEXT" | grep -qi "servidorex" && echo "$SAN_TEXT" | grep -q "192\.168\.0\.2"; then
+        USE_MOUNTED_CERT="true"
+    else
+        echo "[Entrypoint] ⚠️ Certificado montado en /etc/nginx/ssl no contiene SAN para servidorex y 192.168.0.2; generando certificado interno completo..."
+    fi
+fi
+
+if [ "$USE_MOUNTED_CERT" = "true" ]; then
+    echo "[Entrypoint] ✅ Certificados SSL montados válidos encontrados en /etc/nginx/ssl."
     FINAL_CERT="/etc/nginx/ssl/server.crt"
     FINAL_KEY="/etc/nginx/ssl/server.key"
     if [ -f "/etc/nginx/ssl/hospital-ca.crt" ]; then
@@ -61,17 +71,17 @@ else
     if [ -z "$PRIMARY_IP" ] && [ -f "/etc/nginx/ssl/host_info.env" ]; then
         PRIMARY_IP=$(grep -E '^LOCAL_IP=' /etc/nginx/ssl/host_info.env | cut -d'=' -f2 | tr -d ' ' | tr -d '\r' || true)
     fi
-    if [ -z "$PRIMARY_IP" ]; then
-        PRIMARY_IP=$(hostname -i 2>/dev/null | awk '{print $1}')
-    fi
-    if [ -z "$PRIMARY_IP" ]; then
-        PRIMARY_IP="127.0.0.1"
-    fi
+    # Evitar tomar IPs internas del bridge Docker (172.16-31.x.x); usar 192.168.0.2 como IP oficial de servidorex
+    case "$PRIMARY_IP" in
+        ""|172.1[6-9].*|172.2[0-9].*|172.3[0-1].*)
+            PRIMARY_IP="192.168.0.2"
+            ;;
+    esac
 
     SERVER_NAME="${DOMAIN_NAME:-hospital.local}"
 
     echo "[Entrypoint] 🖥️ Nombre de Servidor Autodetectado: $HOST_UPPER / $HOST_LOWER"
-    echo "[Entrypoint] 🌐 IP Primaria Autodetectada: $PRIMARY_IP"
+    echo "[Entrypoint] 🌐 IP Primaria Autodetectada: $PRIMARY_IP (Fija LAN: 192.168.0.2)"
 
     # 4. Crear archivo de configuración OpenSSL con extensiones v3_req / SAN
     EXT_FILE="/tmp/server_san.cnf"
@@ -110,8 +120,12 @@ DNS.10 = *.local
 DNS.11 = hospital.local
 DNS.12 = $SERVER_NAME
 IP.1   = 127.0.0.1
-IP.2   = $PRIMARY_IP
+IP.2   = 192.168.0.2
 EOF
+
+    if [ "$PRIMARY_IP" != "127.0.0.1" ] && [ "$PRIMARY_IP" != "192.168.0.2" ]; then
+        echo "IP.3   = $PRIMARY_IP" >> "$EXT_FILE"
+    fi
 
     # 5. Generar clave privada del servidor y Solicitud de Certificado (CSR)
     CSR_FILE="/tmp/server.csr"

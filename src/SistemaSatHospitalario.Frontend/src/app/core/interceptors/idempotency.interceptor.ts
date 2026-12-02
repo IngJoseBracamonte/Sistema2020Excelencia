@@ -19,9 +19,17 @@ export const idempotencyInterceptor: HttpInterceptorFn = (req, next) => {
     req.url.startsWith('api/');
 
   if (isApiUrl && MUTATING_METHODS.has(req.method.toUpperCase())) {
+    const existingBodyKey =
+      isPlainJsonObject(req.body) && typeof req.body['idempotencyKey'] === 'string'
+        ? req.body['idempotencyKey'].trim()
+        : '';
+
     const existingKey =
       req.headers.get('X-Idempotency-Key')?.trim() ||
-      req.headers.get('Idempotency-Key')?.trim();
+      req.headers.get('Idempotency-Key')?.trim() ||
+      req.params.get('idempotencyKey')?.trim() ||
+      existingBodyKey;
+
     const key = existingKey || generateSecureUuid();
 
     const setHeaders: Record<string, string> = {};
@@ -32,12 +40,17 @@ export const idempotencyInterceptor: HttpInterceptorFn = (req, next) => {
       setHeaders['Idempotency-Key'] = key;
     }
 
+    const params = req.params.get('idempotencyKey')?.trim()
+      ? req.params
+      : req.params.set('idempotencyKey', key);
+
     const shouldAugmentBody =
       isPlainJsonObject(req.body) &&
       (typeof req.body['idempotencyKey'] !== 'string' || !req.body['idempotencyKey'].trim());
 
     req = req.clone({
       setHeaders,
+      params,
       ...(shouldAugmentBody ? { body: { ...(req.body as Record<string, unknown>), idempotencyKey: key } } : {})
     });
   }

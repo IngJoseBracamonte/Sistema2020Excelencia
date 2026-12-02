@@ -28,8 +28,10 @@ export class CuentasPorPagarService {
 
   registrarPago(request: RegistrarPagoRequest, idempotencyKey?: string): Observable<PagoProveedor> {
     const key = idempotencyKey?.trim() || generateSecureUuid();
-    const headers = new HttpHeaders().set('X-Idempotency-Key', key);
-    return this.http.post<PagoProveedor>(`${this.baseUrl}/registrar-pago`, request, { headers });
+    const headers = new HttpHeaders()
+      .set('X-Idempotency-Key', key)
+      .set('Idempotency-Key', key);
+    return this.http.post<PagoProveedor>(`${this.baseUrl}/registrar-pago`, { ...request, idempotencyKey: key }, { headers });
   }
 
   getHistorialPagos(busqueda?: string, fechaDesde?: string, fechaHasta?: string): Observable<PagoProveedor[]> {

@@ -1,19 +1,18 @@
 services:
   watchtower:
-    image: containrrr/watchtower
+    image: nickfedor/watchtower:latest
     container_name: sat-watchtower
     restart: always
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
-      # Credenciales de Docker (Usa la variable DOCKER_CONFIG_PATH o busca en la carpeta del usuario actual)
-      - ${USERPROFILE}\.docker\config.json:/config.json:ro
     environment:
       - WATCHTOWER_POLL_INTERVAL=60
       - WATCHTOWER_CLEANUP=true
       - WATCHTOWER_INCLUDE_RESTARTING=true
       - WATCHTOWER_INCLUDE_STOPPED=true
       - WATCHTOWER_REVIVE_STOPPED=true
-      - DOCKER_API_VERSION=1.41
       - WATCHTOWER_LOG_LEVEL=info
       - WATCHTOWER_MONITOR_ONLY=${WATCHTOWER_MONITOR_ONLY:-false}
+      - REPO_USER=${GHCR_USER:-IngJoseBracamonte}
+      - REPO_PASS=${GHCR_TOKEN:-}
     command: sat-api sat-frontend

@@ -9,6 +9,7 @@ WORKDIR /app
 
 ARG LAST_PR=""
 ARG LAST_PR_TITLE=""
+ARG BUILD_SHA=""
 
 # Copiar package files e instalar dependencias (cache layer)
 COPY package*.json ./

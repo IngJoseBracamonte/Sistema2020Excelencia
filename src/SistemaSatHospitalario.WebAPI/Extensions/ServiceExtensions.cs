@@ -20,7 +20,8 @@ namespace SistemaSatHospitalario.WebAPI.Extensions
     {
         public static IServiceCollection AddCustomCors(this IServiceCollection services, IConfiguration configuration, string policyName)
         {
-            var allowedOriginsStr = configuration["AllowedOrigins"] ?? "https://localhost:4200,http://localhost:4200";
+            var allowedOriginsStr = configuration["AllowedOrigins"]
+                ?? "https://localhost:4200,http://localhost:4200,http://servidorex,https://servidorex,http://SERVIDOREX,https://SERVIDOREX,http://servidorex.local,https://servidorex.local,http://192.168.0.2,https://192.168.0.2";
             var allowedOrigins = allowedOriginsStr.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             var deployMode = configuration["DeploymentSettings:Mode"] ?? "Local";
 
@@ -33,6 +34,7 @@ namespace SistemaSatHospitalario.WebAPI.Extensions
                         policy.WithOrigins(allowedOrigins)
                               .AllowAnyHeader()
                               .AllowAnyMethod()
+                              .WithExposedHeaders("X-Idempotency-Key", "Idempotency-Key")
                               .AllowCredentials();
                     }
                     else
@@ -40,6 +42,7 @@ namespace SistemaSatHospitalario.WebAPI.Extensions
                         policy.SetIsOriginAllowed(origin => true)
                               .AllowAnyHeader()
                               .AllowAnyMethod()
+                              .WithExposedHeaders("X-Idempotency-Key", "Idempotency-Key")
                               .AllowCredentials();
                     }
                 });
