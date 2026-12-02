@@ -51,8 +51,8 @@ services:
       - JwtConfig__Issuer=${JWT_ISSUER:-SistemaSatHospitalarioAPI}
       - JwtConfig__Audience=${JWT_AUDIENCE:-SistemaSatHospitalario_PWA}
 
-      # --- CORS DinÃ¡mico (Soporta cambios de IP y Hostname) ---
-      - AllowedOrigins=http://${DOMAIN_NAME:-hospital.local},http://${LOCAL_IP:-127.0.0.1},http://${PC_NAME:-localhost},http://localhost,http://127.0.0.1,http://localhost:80,http://SERVIDOREX,http://servidorex,http://JOSEBRACAMONTE,http://josebracamonte
+      # --- CORS Dinámico (Soporta servidorex, 192.168.0.2, cambios de IP y Hostname) ---
+      - AllowedOrigins=http://${DOMAIN_NAME:-hospital.local},https://${DOMAIN_NAME:-hospital.local},http://${LOCAL_IP:-192.168.0.2},https://${LOCAL_IP:-192.168.0.2},http://${PC_NAME:-servidorex},https://${PC_NAME:-servidorex},http://192.168.0.2,https://192.168.0.2,http://SERVIDOREX,https://SERVIDOREX,http://servidorex,https://servidorex,http://servidorex.local,https://servidorex.local,http://JOSEBRACAMONTE,https://JOSEBRACAMONTE,http://josebracamonte,https://josebracamonte,http://localhost,https://localhost,http://127.0.0.1,http://localhost:80
 
       # --- Deployment ---
       - DeploymentSettings__Mode=Docker
@@ -93,10 +93,10 @@ services:
       - "${HOST_PORT:-80}:80"
       - "${HOST_SSL_PORT:-443}:443"
     environment:
-      - LOCAL_IP=${LOCAL_IP:-}
+      - LOCAL_IP=${LOCAL_IP:-192.168.0.2}
       - DOMAIN_NAME=${DOMAIN_NAME:-hospital.local}
       - PC_NAME=${PC_NAME:-${COMPUTERNAME:-servidorex}}
-      - HOST_COMPUTERNAME=${COMPUTERNAME:-}
+      - HOST_COMPUTERNAME=${COMPUTERNAME:-servidorex}
     volumes:
       - ./ssl:/etc/nginx/ssl:ro
     depends_on:
@@ -111,9 +111,9 @@ services:
     networks:
       - sat-network
 
-  # --- Watchtower ---
+  # --- Watchtower (Compatible con Docker Engine 28/29+ API >= 1.44 y GHCR) ---
   watchtower:
-    image: containrrr/watchtower
+    image: nickfedor/watchtower:latest
     container_name: sat-watchtower
     restart: always
     volumes:
@@ -124,9 +124,11 @@ services:
       - WATCHTOWER_INCLUDE_RESTARTING=true
       - WATCHTOWER_INCLUDE_STOPPED=true
       - WATCHTOWER_REVIVE_STOPPED=true
-      - DOCKER_API_VERSION=1.41
       - WATCHTOWER_LOG_LEVEL=info
       - WATCHTOWER_MONITOR_ONLY=${WATCHTOWER_MONITOR_ONLY:-false}
+      - REPO_USER=${GHCR_USER:-IngJoseBracamonte}
+      - REPO_PASS=${GHCR_TOKEN:-}
+    command: sat-api sat-frontend
     networks:
       - sat-network
 

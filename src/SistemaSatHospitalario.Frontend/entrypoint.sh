@@ -22,7 +22,8 @@ else
     openssl req -x509 -nodes -days 3650 -newkey rsa:2048 \
         -keyout "$INTERNAL_KEY" \
         -out "$INTERNAL_CRT" \
-        -subj "/C=VE/ST=DistritoCapital/L=Caracas/O=SatHospitalario/CN=localhost" \
+        -subj "/C=VE/ST=DistritoCapital/L=Caracas/O=SatHospitalario/CN=SERVIDOREX" \
+        -addext "subjectAltName=DNS:localhost,DNS:servidorex,DNS:SERVIDOREX,DNS:servidorex.local,DNS:hospital.local,IP:127.0.0.1,IP:192.168.0.2" \
         2>/dev/null
 
     echo "=> [SSL] Certificado autofirmado (2048 bits, 10 años) generado exitosamente."

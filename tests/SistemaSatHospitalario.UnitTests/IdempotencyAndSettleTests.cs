@@ -267,5 +267,120 @@ namespace SistemaSatHospitalario.UnitTests
 
             Assert.IsType<ConflictObjectResult>(duplicateCtx.Result);
         }
+
+        [Fact]
+        public async Task IdempotentAttribute_ShouldAcceptQueryIdempotencyKey_AndOtherCommandDtos()
+        {
+            IdempotentAttribute.ClearCacheForTesting();
+            var filter = new IdempotentAttribute();
+            var queryKey = Guid.NewGuid().ToString();
+
+            var httpContext = new DefaultHttpContext();
+            httpContext.Request.Path = "/api/CuentasPorPagar/registrar-pago";
+            httpContext.Request.QueryString = new QueryString($"?idempotencyKey={queryKey}");
+            var actionContext = new ActionContext(httpContext, new RouteData(), new ActionDescriptor());
+
+            var firstCtx = new ActionExecutingContext(
+                actionContext,
+                new List<IFilterMetadata>(),
+                new Dictionary<string, object?>(),
+                controller: new object());
+
+            bool queryInvoked = false;
+            await filter.OnActionExecutionAsync(firstCtx, () =>
+            {
+                queryInvoked = true;
+                return Task.FromResult(new ActionExecutedContext(firstCtx, new List<IFilterMetadata>(), new object())
+                {
+                    Result = new OkObjectResult(new { ok = true })
+                });
+            });
+
+            Assert.True(queryInvoked);
+            Assert.Null(firstCtx.Result);
+
+            var dtoKey = Guid.NewGuid().ToString();
+            var bodyHttpContext = new DefaultHttpContext();
+            bodyHttpContext.Request.Path = "/api/CuentasPorPagar/registrar-pago";
+            var bodyActionContext = new ActionContext(bodyHttpContext, new RouteData(), new ActionDescriptor());
+            var cxpRequest = new SistemaSatHospitalario.Core.Application.DTOs.Inventario.RegistrarPagoProveedorRequest
+            {
+                OrdenCompraId = Guid.NewGuid(),
+                MontoAbonadoUSD = 200m,
+                TasaCambio = 920m,
+                IdempotencyKey = dtoKey
+            };
+
+            var dtoCtx = new ActionExecutingContext(
+                bodyActionContext,
+                new List<IFilterMetadata>(),
+                new Dictionary<string, object?> { ["request"] = cxpRequest },
+                controller: new object());
+
+            bool dtoInvoked = false;
+            await filter.OnActionExecutionAsync(dtoCtx, () =>
+            {
+                dtoInvoked = true;
+                return Task.FromResult(new ActionExecutedContext(dtoCtx, new List<IFilterMetadata>(), new object())
+                {
+                    Result = new OkObjectResult(new { ok = true })
+                });
+            });
+
+            Assert.True(dtoInvoked);
+            Assert.Null(dtoCtx.Result);
+        }
+
+        [Fact]
+        public async Task IdempotentAttribute_ShouldApplyDeterministicSha256Fallback_WhenLegacyCachedTabSendsBoundCommandWithoutHeaders()
+        {
+            IdempotentAttribute.ClearCacheForTesting();
+            var filter = new IdempotentAttribute();
+
+            var httpContext = new DefaultHttpContext();
+            httpContext.Request.Path = "/api/Receivables/Settle";
+            var actionContext = new ActionContext(httpContext, new RouteData(), new ActionDescriptor());
+
+            var command = new SettleARCommand
+            {
+                ArId = Guid.NewGuid(),
+                Observaciones = "Liquidación desde pestaña en http://192.168.0.2/cxc",
+                Payments = new List<PaymentItem>
+                {
+                    new() { Method = "EFECTIVO DOLAR", Amount = 2000m, AmountMoneda = 2000m, TasaAplicada = 1m, Reference = "TRANS 1" }
+                }
+            };
+
+            var firstCtx = new ActionExecutingContext(
+                actionContext,
+                new List<IFilterMetadata>(),
+                new Dictionary<string, object?> { ["command"] = command },
+                controller: new object());
+
+            bool firstExecuted = false;
+            await filter.OnActionExecutionAsync(firstCtx, () =>
+            {
+                firstExecuted = true;
+                return Task.FromResult(new ActionExecutedContext(firstCtx, new List<IFilterMetadata>(), new object())
+                {
+                    Result = new OkObjectResult(new { Success = true })
+                });
+            });
+
+            Assert.True(firstExecuted);
+            Assert.Null(firstCtx.Result);
+
+            // Un segundo clic idéntico dentro de la ventana de 30s es rechazado con 409 Conflict
+            var doubleClickCtx = new ActionExecutingContext(
+                actionContext,
+                new List<IFilterMetadata>(),
+                new Dictionary<string, object?> { ["command"] = command },
+                controller: new object());
+
+            await filter.OnActionExecutionAsync(doubleClickCtx, () =>
+                Task.FromResult(new ActionExecutedContext(doubleClickCtx, new List<IFilterMetadata>(), new object())));
+
+            Assert.IsType<ConflictObjectResult>(doubleClickCtx.Result);
+        }
     }
 }

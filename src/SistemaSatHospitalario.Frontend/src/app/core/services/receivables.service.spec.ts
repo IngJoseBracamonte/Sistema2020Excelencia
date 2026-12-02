@@ -49,8 +49,10 @@ describe('ReceivablesService', () => {
 
         const req = httpMock.expectOne(`${environment.apiUrl}/api/Receivables/Settle`);
         expect(req.request.method).toBe('POST');
-        expect(req.request.body).toEqual(payload);
-        expect(req.request.headers.get('X-Idempotency-Key')).toBeTruthy();
+        const generatedKey = req.request.headers.get('X-Idempotency-Key');
+        expect(generatedKey).toBeTruthy();
+        expect(req.request.headers.get('Idempotency-Key')).toBe(generatedKey);
+        expect(req.request.body).toEqual({ ...payload, idempotencyKey: generatedKey! });
         req.flush({ success: true });
     });
 
@@ -65,6 +67,8 @@ describe('ReceivablesService', () => {
 
         const req = httpMock.expectOne(`${environment.apiUrl}/api/Receivables/Settle`);
         expect(req.request.headers.get('X-Idempotency-Key')).toBe('idem-fixed-key-001');
+        expect(req.request.headers.get('Idempotency-Key')).toBe('idem-fixed-key-001');
+        expect(req.request.body.idempotencyKey).toBe('idem-fixed-key-001');
         req.flush({ success: true });
     });
 });

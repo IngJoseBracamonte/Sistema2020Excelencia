@@ -125,7 +125,10 @@ export class ReceivablesService {
     const headers = new HttpHeaders()
       .set('X-Idempotency-Key', key)
       .set('Idempotency-Key', key);
-    return this.http.post(`${this.baseUrl}/Settle`, request, { headers });
+    const payload: SettleARRequest = request.idempotencyKey?.trim()
+      ? request
+      : { ...request, idempotencyKey: key };
+    return this.http.post(`${this.baseUrl}/Settle`, payload, { headers });
   }
 
   audit(arId: string): Observable<any> {

@@ -113,7 +113,28 @@ if (!lastPr) {
   }
 }
 
+const publicVersionJsonPath = resolve(frontendRoot, 'public/version.json');
+
+function detectGitShortSha() {
+  const envSha = String(process.env.BUILD_SHA || '').trim();
+  if (envSha) {
+    return envSha.slice(0, 12);
+  }
+  try {
+    return execFileSync('git', ['rev-parse', '--short=12', 'HEAD'], {
+      cwd: frontendRoot,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore']
+    }).trim();
+  } catch {
+    return '';
+  }
+}
+
 const fullVersion = lastPr ? `${version} (PR ${lastPr})` : version;
+const shortSha = detectGitShortSha();
+const prToken = lastPr ? lastPr.replace('#', 'pr') : 'base';
+const buildId = shortSha ? `${version}-${prToken}-${shortSha}` : `${version}-${prToken}`;
 
 const output = `// Archivo sincronizado automáticamente por scripts/generate-version.mjs
 export interface SystemBuildInfo {
@@ -121,20 +142,40 @@ export interface SystemBuildInfo {
   lastPr: string;
   lastPrTitle: string;
   fullVersion: string;
+  buildId: string;
 }
 
 export const BUILD_INFO: SystemBuildInfo = {
   version: ${JSON.stringify(version)},
   lastPr: ${JSON.stringify(lastPr)},
   lastPrTitle: ${JSON.stringify(lastPrTitle)},
-  fullVersion: ${JSON.stringify(fullVersion)}
+  fullVersion: ${JSON.stringify(fullVersion)},
+  buildId: ${JSON.stringify(buildId)}
 };
 `;
 
 const currentContent = existsSync(buildInfoPath) ? readFileSync(buildInfoPath, 'utf8') : '';
 if (currentContent !== output) {
   writeFileSync(buildInfoPath, output, 'utf8');
-  console.log(`[version] build-info.ts actualizado -> v${fullVersion}`);
+  console.log(`[version] build-info.ts actualizado -> v${fullVersion} [${buildId}]`);
 } else {
-  console.log(`[version] build-info.ts ya está sincronizado -> v${fullVersion}`);
+  console.log(`[version] build-info.ts ya está sincronizado -> v${fullVersion} [${buildId}]`);
+}
+
+const versionManifest = `${JSON.stringify(
+  {
+    version,
+    lastPr,
+    lastPrTitle,
+    fullVersion,
+    buildId
+  },
+  null,
+  2
+)}\n`;
+
+const currentManifest = existsSync(publicVersionJsonPath) ? readFileSync(publicVersionJsonPath, 'utf8') : '';
+if (currentManifest !== versionManifest) {
+  writeFileSync(publicVersionJsonPath, versionManifest, 'utf8');
+  console.log(`[version] public/version.json actualizado -> ${buildId}`);
 }

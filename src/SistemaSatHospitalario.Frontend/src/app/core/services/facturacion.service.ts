@@ -216,7 +216,9 @@ export class FacturacionService {
 
   syncBulk(payload: any, idempotencyKey?: string): Observable<any> {
     const key = idempotencyKey?.trim() || generateSecureUuid();
-    const headers = new HttpHeaders().set('X-Idempotency-Key', key);
+    const headers = new HttpHeaders()
+      .set('X-Idempotency-Key', key)
+      .set('Idempotency-Key', key);
     return this.http.post<any>(`${this.apiUrl}/SincronizarCarrito`, payload, { headers });
   }
 
@@ -270,7 +272,9 @@ export class FacturacionService {
 
   cargarServicio(request: CargarServicioACuentaRequest, idempotencyKey?: string): Observable<{ cuentaId: string; detalleId: string }> {
     const key = idempotencyKey?.trim() || generateSecureUuid();
-    const headers = new HttpHeaders().set('X-Idempotency-Key', key);
+    const headers = new HttpHeaders()
+      .set('X-Idempotency-Key', key)
+      .set('Idempotency-Key', key);
     return this.http.post<{ cuentaId: string; detalleId: string }>(`${this.apiUrl}/cargar-servicio`, request, { headers });
   }
 
@@ -280,7 +284,9 @@ export class FacturacionService {
 
   registrarReciboFactura(request: RegistrarReciboFacturaRequest, idempotencyKey?: string): Observable<{ facturaId: string; numeroFactura: string }> {
     const key = idempotencyKey?.trim() || generateSecureUuid();
-    const headers = new HttpHeaders().set('X-Idempotency-Key', key);
+    const headers = new HttpHeaders()
+      .set('X-Idempotency-Key', key)
+      .set('Idempotency-Key', key);
     return this.http.post<{ facturaId: string; numeroFactura: string }>(`${this.apiUrl}/recibo-factura`, request, { headers });
   }
 

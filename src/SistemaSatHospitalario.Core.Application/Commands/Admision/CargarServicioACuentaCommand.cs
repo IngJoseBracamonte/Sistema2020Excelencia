@@ -50,6 +50,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
 
         // Datos para Cirugía/Procedimiento Complejo con Múltiples Médicos
         public global::System.Collections.Generic.List<MedicoRolInputDto>? MedicosRoles { get; set; }
+        public string? IdempotencyKey { get; set; }
     }
 
     public class MedicoRolInputDto

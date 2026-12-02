@@ -27,6 +27,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
         public string CajeroUserId { get; set; } = string.Empty;
         public decimal TasaCambioDia { get; set; }
         public List<DetallesPagoDto> PagosMultidivisa { get; set; } = new();
+        public string? IdempotencyKey { get; set; }
     }
 
     public class RegistrarReciboFacturaCommandHandler : IRequestHandler<RegistrarReciboFacturaCommand, Guid>
