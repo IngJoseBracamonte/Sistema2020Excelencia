@@ -258,8 +258,20 @@ namespace SistemaSatHospitalario.Infrastructure.Identity.Services
             var user = await _userManager.FindByNameAsync(username);
             if (user == null) return false;
 
-            // Remove existing password and set new one
-            await _userManager.RemovePasswordAsync(user);
+            foreach (var validator in _userManager.PasswordValidators)
+            {
+                var validationResult = await validator.ValidateAsync(_userManager, user, newPassword);
+                if (!validationResult.Succeeded)
+                {
+                    return false;
+                }
+            }
+
+            if (await _userManager.HasPasswordAsync(user))
+            {
+                await _userManager.RemovePasswordAsync(user);
+            }
+
             var result = await _userManager.AddPasswordAsync(user, newPassword);
             
             if (result.Succeeded)

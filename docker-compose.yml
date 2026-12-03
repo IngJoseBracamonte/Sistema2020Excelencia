@@ -7,11 +7,11 @@
 # =========================================================
 
 services:
-  # --- Redis (CachÃ© Distribuido) ---
+  # --- Redis (Caché Distribuido) ---
   redis:
     image: redis:7-alpine
     container_name: sat-redis
-    restart: unless-stopped
+    restart: always
     command: redis-server --maxmemory 128mb --maxmemory-policy allkeys-lru
     healthcheck:
       test: [ "CMD", "redis-cli", "ping" ]
@@ -31,7 +31,7 @@ services:
     #   context: ./src
     #   dockerfile: SistemaSatHospitalario.WebAPI/Dockerfile
     container_name: sat-api
-    restart: unless-stopped
+    restart: always
     ports:
       - "5000:8080"
     environment:
@@ -54,10 +54,11 @@ services:
       # --- CORS Dinámico (Soporta servidorex, 192.168.0.2, cambios de IP y Hostname) ---
       - AllowedOrigins=http://${DOMAIN_NAME:-hospital.local},https://${DOMAIN_NAME:-hospital.local},http://${LOCAL_IP:-192.168.0.2},https://${LOCAL_IP:-192.168.0.2},http://${PC_NAME:-servidorex},https://${PC_NAME:-servidorex},http://192.168.0.2,https://192.168.0.2,http://SERVIDOREX,https://SERVIDOREX,http://servidorex,https://servidorex,http://servidorex.local,https://servidorex.local,http://JOSEBRACAMONTE,https://JOSEBRACAMONTE,http://josebracamonte,https://josebracamonte,http://localhost,https://localhost,http://127.0.0.1,http://localhost:80
 
-      # --- Deployment ---
+      # --- Deployment & Seed Resilience ---
       - DeploymentSettings__Mode=Docker
       - DeploymentSettings__ApplyAggressiveRepair=false
       - DeploymentSettings__SkipMigrations=false
+      - SeedSettings__ForceResetPasswords=false
 
       # --- Email ---
       - EmailSettings__SmtpHost=${SMTP_HOST:-}
@@ -74,7 +75,7 @@ services:
       interval: 30s
       timeout: 10s
       retries: 5
-      start_period: 45s
+      start_period: 90s
     networks:
       - sat-network
     volumes:
@@ -88,7 +89,7 @@ services:
     #   context: ./src/SistemaSatHospitalario.Frontend
     #   dockerfile: Dockerfile
     container_name: sat-frontend
-    restart: unless-stopped
+    restart: always
     ports:
       - "${HOST_PORT:-80}:80"
       - "${HOST_SSL_PORT:-443}:443"
