@@ -74,6 +74,20 @@ describe('AuthService', () => {
         req.error(new ErrorEvent('Unauthorized'), { status: 401 });
     });
 
+    it('debe informar claramente cuando el servidor aún está iniciando (502/503)', () => {
+        const credentials: LoginRequest = { username: 'admin', password: 'CustomHospitalPassword1!' };
+
+        service.login(credentials).subscribe({
+            next: () => fail('debería haber fallado temporalmente'),
+            error: (error) => {
+                expect(error.message).toBe('El servidor está iniciando tras el reinicio. Espere unos segundos e intente nuevamente.');
+            }
+        });
+
+        const req = httpMock.expectOne(`${environment.apiUrl}/api/Auth/login`);
+        req.error(new ErrorEvent('Bad Gateway'), { status: 502 });
+    });
+
     it('debe limpiar LocalStorage al cerrar sesión', () => {
         localStorage.setItem('jwt_token', 'token');
         service.currentUser.set({ token: 'token', username: 'u', role: 'r', id: '1', permissions: [], requirePasswordReset: false });

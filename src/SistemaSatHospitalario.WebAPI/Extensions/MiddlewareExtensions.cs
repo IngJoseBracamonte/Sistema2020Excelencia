@@ -25,92 +25,114 @@ namespace SistemaSatHospitalario.WebAPI.Extensions
             return app;
         }
 
-        [System.Diagnostics.CodeAnalysis.SuppressMessage("Security", "csharpsquid:S2077", Justification = "Database name is validated against strict alphanumeric regex; CREATE DATABASE DDL cannot be parameterized.")]
         public static async Task UseDatabaseInitializationAsync(this WebApplication app)
         {
-            using (var scope = app.Services.CreateScope())
-            {
-                var services = scope.ServiceProvider;
-                var logger = services.GetRequiredService<ILogger<Program>>();
-                var context = services.GetRequiredService<SatHospitalarioDbContext>();
-                var configuration = services.GetRequiredService<IConfiguration>();
+            using var scope = app.Services.CreateScope();
+            var services = scope.ServiceProvider;
+            var logger = services.GetRequiredService<ILogger<Program>>();
+            var context = services.GetRequiredService<SatHospitalarioDbContext>();
+            var configuration = services.GetRequiredService<IConfiguration>();
 
+            try
+            {
+                logger.LogInformation("Iniciando secuencia de robustecimiento: verificando conexión a Base de Datos...");
+
+                var canConnect = await WaitForDatabaseServerAsync(configuration, context, logger);
+                if (!canConnect)
+                {
+                    throw new InvalidOperationException("No se pudo alcanzar el servidor de base de datos tras agotar los reintentos.");
+                }
+
+                await EnsureDatabasesExistAsync(configuration, logger);
+
+                logger.LogInformation("Iniciando secuencia de inicialización de esquemas...");
+                var initializers = services.GetServices<IDatabaseInitializer>();
+
+                foreach (var initializer in initializers)
+                {
+                    logger.LogInformation("Ejecutando inicializador: {InitializerType}", initializer.GetType().Name);
+                    await initializer.InitializeAsync();
+                }
+
+                logger.LogInformation("Secuencia de inicialización completada exitosamente.");
+            }
+            catch (Exception ex)
+            {
+                logger.LogCritical(ex, "ERROR CRÍTICO durante la inicialización de bases de datos. La aplicación iniciará en modo degradado.");
+            }
+        }
+
+        private static async Task<bool> WaitForDatabaseServerAsync(
+            IConfiguration configuration,
+            SatHospitalarioDbContext context,
+            ILogger logger)
+        {
+            int retries = configuration.GetValue("DatabaseInitialization:MaxRetries", 15);
+            int delaySeconds = configuration.GetValue("DatabaseInitialization:DelaySeconds", 4);
+
+            var rawConStr = configuration.GetConnectionString("mysql-system")
+                ?? context.Database.GetConnectionString()
+                ?? string.Empty;
+
+            for (int attempt = 1; attempt <= retries; attempt++)
+            {
                 try
                 {
-                    logger.LogInformation("Iniciando secuencia de robustecimiento: verificando conexión a Base de Datos...");
-                    
-                    // [NEW] Garantizar existencia de bases de datos antes de continuar
-                    var connStrings = new[] { "mysql-system", "mysql-identity", "LegacyConnection" };
-                    foreach (var connKey in connStrings)
+                    if (!string.IsNullOrWhiteSpace(rawConStr) && rawConStr.Contains('='))
                     {
-                        var fullConStr = configuration.GetConnectionString(connKey);
-                        if (!string.IsNullOrEmpty(fullConStr))
-                        {
-                            var builder = new MySqlConnectionStringBuilder(fullConStr);
-                            var dbName = builder.Database;
-                            if (string.IsNullOrWhiteSpace(dbName) || !System.Text.RegularExpressions.Regex.IsMatch(dbName, @"^[a-zA-Z0-9_]+$", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromMilliseconds(250)))
-                            {
-                                continue;
-                            }
-                            builder.Database = ""; // Conectar al servidor sin DB específica
-
-                            using var conn = new MySqlConnection(builder.ConnectionString);
-                            await conn.OpenAsync();
-                            using var cmd = conn.CreateCommand();
-                            cmd.CommandText = $"CREATE DATABASE IF NOT EXISTS `{dbName}` CHARACTER SET utf8mb4;"; // NOSONAR csharpsquid:S2077
-                            await cmd.ExecuteNonQueryAsync();
-                            logger.LogInformation("Garantizada existencia de base de datos: {Database}", dbName);
-                        }
+                        var serverBuilder = new MySqlConnectionStringBuilder(rawConStr) { Database = "" };
+                        logger.LogDebug("Intento {Attempt}/{Total}: Probando conexión al servidor MySQL {Server}:{Port}...", attempt, retries, serverBuilder.Server, serverBuilder.Port);
+                        using var serverConn = new MySqlConnection(serverBuilder.ConnectionString);
+                        await serverConn.OpenAsync();
+                    }
+                    else
+                    {
+                        await context.Database.OpenConnectionAsync();
+                        await context.Database.CloseConnectionAsync();
                     }
 
-                    bool canConnect = false;
-                    int retries = 5;
-                    int delaySeconds = 3;
-
-                    for (int i = 1; i <= retries; i++)
-                    {
-                        try
-                        {
-                            var builderCon = new MySqlConnector.MySqlConnectionStringBuilder(context.Database.GetConnectionString() ?? string.Empty);
-                            logger.LogDebug("Intento {Attempt}/{Total}: Probando conexión a {Server} (DB: {Database})...", i, retries, builderCon.Server, builderCon.Database);
-
-                            await context.Database.OpenConnectionAsync();
-                            await context.Database.CloseConnectionAsync();
-                            canConnect = true;
-                            logger.LogInformation("✅ Conexión a Base de Datos establecida correctamente.");
-                            break;
-                        }
-                        catch (Exception ex)
-                        {
-                            logger.LogWarning(ex, "❌ Intento {Attempt}/{Total} FALLIDO. Motivo: {ErrorMessage}", i, retries, ex.Message);
-                            
-                            // Si el error es "Access denied" o similar y estamos en modo diseño, podríamos continuar
-                            if ((ex.Message.Contains("Access denied") || ex.Message.Contains("Unknown database") || ex.Message.Contains("Connect failure")) && i == retries)
-                            {
-                                logger.LogWarning("⚠️ No se pudo conectar a la DB. Continuando carga de host para permitir herramientas de diseño (Migrations).");
-                            }
-
-                            if (i < retries) await Task.Delay(TimeSpan.FromSeconds(delaySeconds));
-                        }
-                    }
-
-                    if (!canConnect) throw new InvalidOperationException("No se pudo alcanzar el servidor de base de datos.");
-
-                    logger.LogInformation("Iniciando secuencia de inicialización de esquemas...");
-                    var initializers = services.GetServices<IDatabaseInitializer>();
-                    
-                    foreach (var initializer in initializers)
-                    {
-                        logger.LogInformation("Ejecutando inicializador: {InitializerType}", initializer.GetType().Name);
-                        await initializer.InitializeAsync();
-                    }
- 
-                    logger.LogInformation("Secuencia de inicialización completada exitosamente.");
+                    logger.LogInformation("Conexión al servidor de Base de Datos establecida correctamente en el intento {Attempt}.", attempt);
+                    return true;
                 }
                 catch (Exception ex)
                 {
-                    logger.LogCritical(ex, "ERROR CRÍTICO durante la inicialización de bases de datos. La aplicación iniciará en modo degradado.");
+                    logger.LogWarning(ex, "Intento {Attempt}/{Total} de conexión a BD en espera (recuperación post-apagado). Motivo: {ErrorMessage}", attempt, retries, ex.Message);
+                    if (attempt < retries)
+                    {
+                        await Task.Delay(TimeSpan.FromSeconds(delaySeconds));
+                    }
                 }
+            }
+
+            return false;
+        }
+
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Security", "csharpsquid:S2077", Justification = "Database name is validated against strict alphanumeric regex; CREATE DATABASE DDL cannot be parameterized.")]
+        private static async Task EnsureDatabasesExistAsync(IConfiguration configuration, ILogger logger)
+        {
+            var connStrings = new[] { "mysql-system", "mysql-identity", "LegacyConnection" };
+            foreach (var connKey in connStrings)
+            {
+                var fullConStr = configuration.GetConnectionString(connKey);
+                if (string.IsNullOrEmpty(fullConStr) || !fullConStr.Contains('='))
+                {
+                    continue;
+                }
+
+                var builder = new MySqlConnectionStringBuilder(fullConStr);
+                var dbName = builder.Database;
+                if (string.IsNullOrWhiteSpace(dbName) || !System.Text.RegularExpressions.Regex.IsMatch(dbName, @"^[a-zA-Z0-9_]+$", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromMilliseconds(250)))
+                {
+                    continue;
+                }
+
+                builder.Database = "";
+                using var conn = new MySqlConnection(builder.ConnectionString);
+                await conn.OpenAsync();
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = $"CREATE DATABASE IF NOT EXISTS `{dbName}` CHARACTER SET utf8mb4;"; // NOSONAR csharpsquid:S2077
+                await cmd.ExecuteNonQueryAsync();
+                logger.LogInformation("Garantizada existencia de base de datos: {Database}", dbName);
             }
         }
 

@@ -57,8 +57,9 @@ ENV ASPNETCORE_ENVIRONMENT=Production
 ENV SYSTEM_LAST_PR="${LAST_PR}"
 ENV SYSTEM_LAST_PR_TITLE="${LAST_PR_TITLE}"
 
-# Directorio para logs persistentes (montado como volumen)
-RUN mkdir -p /app/Logs
+# Directorios para logs y llaves DataProtection persistentes con permisos para el usuario no-root 'app'
+RUN mkdir -p /app/Logs /home/app/.aspnet/DataProtection-Keys \
+    && chown -R app:app /app/Logs /home/app
 
 COPY --from=publish /app/publish .
 
@@ -67,8 +68,8 @@ USER app
 
 EXPOSE 8080
 
-# Health check nativo Docker — verifica endpoint /health del sistema
-HEALTHCHECK --interval=30s --timeout=10s --retries=5 --start-period=45s \
+# Health check nativo Docker — verifica endpoint /health del sistema (90s de gracia para recuperación post-apagón de MySQL)
+HEALTHCHECK --interval=30s --timeout=10s --retries=5 --start-period=90s \
     CMD curl -f http://localhost:8080/health || exit 1
 
 ENTRYPOINT ["dotnet", "SistemaSatHospitalario.WebAPI.dll"]

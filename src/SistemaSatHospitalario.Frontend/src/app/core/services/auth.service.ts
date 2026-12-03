@@ -158,7 +158,12 @@ export class AuthService {
           this.router.navigate(['/reset-password']);
         }
       }),
-      catchError(err => throwError(() => new Error('Credenciales inválidas o Error en el Servidor')))
+      catchError(err => {
+        if (err?.status === 0 || err?.status === 502 || err?.status === 503 || err?.status === 504) {
+          return throwError(() => new Error('El servidor está iniciando tras el reinicio. Espere unos segundos e intente nuevamente.'));
+        }
+        return throwError(() => new Error('Credenciales inválidas o Error en el Servidor'));
+      })
     );
   }
 
