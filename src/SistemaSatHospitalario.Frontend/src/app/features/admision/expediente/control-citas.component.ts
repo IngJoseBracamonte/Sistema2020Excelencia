@@ -64,7 +64,7 @@ export class ControlCitasComponent implements OnInit {
   public isExporting = signal<boolean>(false);
   public actionMessage = signal<string | null>(null);
   public errorMessage = signal<string | null>(null);
-  public pendingAction = signal<{ type: 'atender' | 'cancelar'; id: string; paciente: string } | null>(null);
+  public pendingAction = signal<{ type: 'atender' | 'cancelar'; id: string; paciente: string; honorario?: number } | null>(null);
   public whatsappModal = signal<{ doc: { name: string; citas: ControlCitaRow[] }; telefono: string } | null>(null);
   public whatsappModalError = signal<string | null>(null);
   
@@ -145,14 +145,20 @@ export class ControlCitasComponent implements OnInit {
     });
   }
 
-  markAtendida(id: string, paciente: string) {
-    this.errorMessage.set(null);
-    this.pendingAction.set({ type: 'atender', id, paciente });
+  public getHonorario(row: ControlCitaRow): number {
+    return row.montoHonorario !== undefined && row.montoHonorario !== null
+      ? row.montoHonorario
+      : row.montoUSD;
   }
 
-  cancelCita(id: string, paciente: string) {
+  markAtendida(id: string, paciente: string, honorario?: number) {
     this.errorMessage.set(null);
-    this.pendingAction.set({ type: 'cancelar', id, paciente });
+    this.pendingAction.set({ type: 'atender', id, paciente, honorario });
+  }
+
+  cancelCita(id: string, paciente: string, honorario?: number) {
+    this.errorMessage.set(null);
+    this.pendingAction.set({ type: 'cancelar', id, paciente, honorario });
   }
 
   confirmarAccionCita() {
@@ -241,7 +247,7 @@ export class ControlCitasComponent implements OnInit {
 
     citasActivas.forEach((c) => {
       const tipo = c.tipoIngreso || 'Particular';
-      const valHonorario = (c.montoHonorario !== undefined && c.montoHonorario > 0) ? c.montoHonorario : c.montoUSD;
+      const valHonorario = this.getHonorario(c);
       const honorario = `$${valHonorario.toFixed(2)}`;
       
       // Determinamos habitación/box de forma consistente y determinista
