@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Data;
 using System.IO;
+using SistemaSatHospitalario.Core.Application.DTOs.Admision;
 
 namespace SistemaSatHospitalario.Core.Application.Common.Interfaces
 {
@@ -11,6 +12,11 @@ namespace SistemaSatHospitalario.Core.Application.Common.Interfaces
         /// Genera un archivo Excel (.xlsx) a partir de un DataTable.
         /// </summary>
         byte[] GenerateExcel(DataTable data, string sheetName = "Reporte");
+
+        /// <summary>
+        /// Genera un reporte de Kárdex con resumen de balances y detalle de movimientos.
+        /// </summary>
+        byte[] GenerateKardexReport(KardexResultDto data);
 
         /// <summary>
         /// Genera un archivo Excel complejo (Maestro-Detalle) para reportes financieros.

@@ -284,6 +284,18 @@
                         </button>
                     </div>
                 </div>
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-end gap-3">
+                    <p *ngIf="kardexExportError()" role="alert" class="text-xs font-bold text-rose-400">
+                        {{ kardexExportError() }}
+                    </p>
+                    <button type="button" (click)="exportarKardexExcel()"
+                            [disabled]="isKardexExporting() || isKardexLoading() || !kardexResult()"
+                            class="h-10 px-4 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-400 rounded-xl flex items-center justify-center gap-2 font-black uppercase text-[9px] tracking-widest transition-all active:scale-95 disabled:opacity-50">
+                        <lucide-icon [name]="isKardexExporting() ? icons.RefreshCcw : icons.FileSpreadsheet"
+                                     [class.animate-spin]="isKardexExporting()" class="w-3.5 h-3.5"></lucide-icon>
+                        <span>{{ isKardexExporting() ? 'Generando Excel...' : 'Exportar Kárdex a Excel' }}</span>
+                    </button>
+                </div>
             </div>
         </div>
 

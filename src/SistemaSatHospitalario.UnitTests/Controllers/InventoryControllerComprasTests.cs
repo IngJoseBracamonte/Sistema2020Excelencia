@@ -27,6 +27,7 @@ namespace SistemaSatHospitalario.UnitTests.Controllers
         private readonly Mock<ILogger<InventoryController>> _mockLogger;
         private readonly Mock<ICurrentUserService> _mockUserService;
         private readonly Mock<ICatalogLookupService> _mockCatalogLookup;
+        private readonly Mock<IExcelService> _mockExcelService;
         private readonly InventoryController _controller;
 
         public InventoryControllerComprasTests()
@@ -37,6 +38,7 @@ namespace SistemaSatHospitalario.UnitTests.Controllers
             _mockLogger = new Mock<ILogger<InventoryController>>();
             _mockUserService = new Mock<ICurrentUserService>();
             _mockCatalogLookup = new Mock<ICatalogLookupService>();
+            _mockExcelService = new Mock<IExcelService>();
 
             _mockUserService.Setup(u => u.UserId).Returns(Guid.NewGuid());
             _mockContext.Setup(c => c.Proveedores).Returns(new List<Proveedor>().BuildMockDbSet().Object);
@@ -47,7 +49,8 @@ namespace SistemaSatHospitalario.UnitTests.Controllers
                 _mockMediator.Object,
                 _mockLogger.Object,
                 _mockUserService.Object,
-                _mockCatalogLookup.Object
+                _mockCatalogLookup.Object,
+                _mockExcelService.Object
             );
         }
 
