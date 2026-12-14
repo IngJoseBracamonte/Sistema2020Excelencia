@@ -47,11 +47,11 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 .Where(p => pacienteIds.Contains(p.Id))
                 .ToDictionaryAsync(p => p.Id, cancellationToken);
 
-            // Obtener exclusivamente los detalles correspondientes a consultas médicas
-            // (Regla del negocio: en control de citas se arrastra únicamente el monto de la consulta, excluyendo ecocardiogramas, insumos y otros estudios)
+            // Obtener los detalles correspondientes a consultas/servicios médicos y sus médicos responsables
             var detallesConsultas = await _context.DetallesServicioCuenta
+                .Include(d => d.MedicosResponsables)
                 .Where(d => cuentaIds.Contains(d.CuentaServicioId) &&
-                           (d.TipoServicioId == TipoServicioConstants.Medico || d.MedicoResponsableId != null))
+                           (d.TipoServicioId == TipoServicioConstants.Medico || d.MedicoResponsableId != null || d.MedicosResponsables.Any()))
                 .ToListAsync(cancellationToken);
 
             var conveniosMap = await _context.SegurosConvenios
@@ -76,14 +76,24 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     if (paciente.FechaNacimiento.Value.Date > DateTime.Today.AddYears(-edad.Value)) edad--;
                 }
 
-                // Filtrar los detalles de servicio que correspondan a la consulta de este médico en esta cuenta
-                var matchingDetails = detallesConsultas
+                // Filtrar los detalles de servicio que correspondan específicamente a este médico en esta cuenta
+                // Prioridad 1: asignación directa por MedicoResponsableId o MedicosResponsables (evita mezclar otros servicios sin médico)
+                var exactMatches = detallesConsultas
                     .Where(d => d.CuentaServicioId == cita.CuentaServicioId &&
-                               (d.MedicoResponsableId == cita.MedicoId || 
-                                (!d.MedicoResponsableId.HasValue && d.TipoServicioId == TipoServicioConstants.Medico)))
+                               (d.MedicoResponsableId == cita.MedicoId ||
+                                (d.MedicosResponsables != null && d.MedicosResponsables.Any(mr => mr.MedicoId == cita.MedicoId))))
                     .ToList();
 
-                if (!matchingDetails.Any())
+                var matchingDetails = exactMatches.Count > 0
+                    ? exactMatches
+                    : detallesConsultas
+                        .Where(d => d.CuentaServicioId == cita.CuentaServicioId &&
+                                   !d.MedicoResponsableId.HasValue &&
+                                   (d.MedicosResponsables == null || !d.MedicosResponsables.Any()) &&
+                                   d.TipoServicioId == TipoServicioConstants.Medico)
+                        .ToList();
+
+                if (matchingDetails.Count == 0)
                 {
                     matchingDetails = detallesConsultas
                         .Where(d => d.CuentaServicioId == cita.CuentaServicioId && d.TipoServicioId == TipoServicioConstants.Medico)
@@ -91,7 +101,21 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 }
 
                 decimal montoTotal = matchingDetails.Sum(x => x.Precio * x.Cantidad);
-                decimal montoHonorario = matchingDetails.Sum(x => x.Honorario > 0 ? (x.Honorario * x.Cantidad) : (x.Precio * x.Cantidad));
+                decimal medicoBase = cita.Medico?.HonorarioBase ?? 0m;
+                decimal montoHonorario = matchingDetails.Count > 0
+                    ? matchingDetails.Sum(x =>
+                    {
+                        var asignadoMulti = x.MedicosResponsables?
+                            .Where(mr => mr.MedicoId == cita.MedicoId)
+                            .Sum(mr => mr.MontoHonorario) ?? 0m;
+                        if (asignadoMulti > 0m) return asignadoMulti;
+
+                        decimal unitHonorario = x.Honorario > 0m
+                            ? x.Honorario
+                            : (medicoBase > 0m ? medicoBase : x.Precio);
+                        return unitHonorario * x.Cantidad;
+                    })
+                    : medicoBase;
                 
                 string formaPago = "PARTICULAR";
                 if (cita.CuentaServicio?.ConvenioId.HasValue == true && conveniosMap.TryGetValue(cita.CuentaServicio.ConvenioId.Value, out var convenioNombre))

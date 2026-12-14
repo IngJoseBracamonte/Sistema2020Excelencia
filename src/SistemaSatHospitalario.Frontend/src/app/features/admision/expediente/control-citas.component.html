@@ -157,7 +157,7 @@
                     <th class="px-6 py-4 text-[9px] font-black text-slate-500 uppercase tracking-[0.2em]">Paciente</th>
                     <th class="px-6 py-4 text-[9px] font-black text-slate-500 uppercase tracking-[0.2em]">Edad</th>
                     <th class="px-6 py-4 text-[9px] font-black text-slate-500 uppercase tracking-[0.2em]">Payer / Convenio</th>
-                    <th class="px-6 py-4 text-[9px] font-black text-slate-500 uppercase tracking-[0.2em] text-right">Monto USD ($)</th>
+                    <th class="px-6 py-4 text-[9px] font-black text-slate-500 uppercase tracking-[0.2em] text-right">Honorario USD ($)</th>
                     <th class="px-6 py-4 text-[9px] font-black text-slate-500 uppercase tracking-[0.2em] text-center">Estado</th>
                     <th class="px-6 py-4 text-[9px] font-black text-slate-500 uppercase tracking-[0.2em] text-center">Acciones</th>
                 </tr>
@@ -186,7 +186,10 @@
                             <span class="text-[9px] font-black text-slate-500 uppercase tracking-tight">{{ row.formaPago }}</span>
                         </td>
                         <td class="px-6 py-4 text-right">
-                            <span class="text-xs font-black text-white/90 font-mono tracking-tighter">$ {{ row.montoUSD | number:'1.2-2' }}</span>
+                            <span class="text-xs font-black text-emerald-400 font-mono tracking-tighter"
+                                [title]="row.montoUSD !== getHonorario(row) ? 'Monto total cobrado: $' + (row.montoUSD | number:'1.2-2') : ''">
+                                $ {{ getHonorario(row) | number:'1.2-2' }}
+                            </span>
                         </td>
                         <td class="px-6 py-4 text-center">
                             <span [ngClass]="{
@@ -200,11 +203,11 @@
                         <td class="px-6 py-4 text-center">
                             <div class="flex items-center justify-center gap-2">
                                 @if (row.estado === 'Pendiente') {
-                                    <button (click)="markAtendida(row.id, row.pacienteNombre)" 
+                                    <button (click)="markAtendida(row.id, row.pacienteNombre, getHonorario(row))" 
                                         class="p-2 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-500 rounded-lg transition-all" title="Marcar Atendida">
                                         <lucide-icon [name]="icons.Check" class="w-4 h-4"></lucide-icon>
                                     </button>
-                                    <button (click)="cancelCita(row.id, row.pacienteNombre)" 
+                                    <button (click)="cancelCita(row.id, row.pacienteNombre, getHonorario(row))" 
                                         class="p-2 bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 rounded-lg transition-all" title="Cancelar Cita">
                                         <lucide-icon [name]="icons.X" class="w-4 h-4"></lucide-icon>
                                     </button>
@@ -250,6 +253,12 @@
                         ¿Está seguro de <span class="text-rose-400 font-bold">CANCELAR</span> la cita de <strong class="text-white">{{ action.paciente }}</strong>?
                     }
                 </p>
+                @if (action.type === 'atender' && action.honorario !== undefined) {
+                    <div class="px-4 py-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-between">
+                        <span class="text-[10px] font-black uppercase tracking-widest text-emerald-300">Honorario médico correspondiente</span>
+                        <span class="text-sm font-black font-mono text-emerald-400">$ {{ action.honorario | number:'1.2-2' }} USD</span>
+                    </div>
+                }
                 <div class="flex justify-end gap-3 pt-2">
                     <button type="button" (click)="pendingAction.set(null)"
                         class="px-5 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 text-[10px] font-black uppercase tracking-widest transition-all">
