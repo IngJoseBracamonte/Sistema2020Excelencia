@@ -175,6 +175,15 @@ export class InventoryService {
     return this.http.get<any>(`${this.apiUrl}/kardex`, { params });
   }
 
+  exportarKardexExcel(sedeId?: string, insumoId?: string, fechaDesde?: string, fechaHasta?: string): Observable<Blob> {
+    let params = new HttpParams();
+    if (sedeId && sedeId !== 'TODAS') params = params.set('sedeId', sedeId);
+    if (insumoId && insumoId !== 'TODOS') params = params.set('insumoId', insumoId);
+    if (fechaDesde) params = params.set('fechaDesde', fechaDesde);
+    if (fechaHasta) params = params.set('fechaHasta', fechaHasta);
+    return this.http.get(`${this.apiUrl}/kardex/exportar-excel`, { params, responseType: 'blob' });
+  }
+
   performClosing(dto: PerformClosing): Observable<any> {
     return this.http.post<any>(`${this.apiUrl}/cierre`, dto);
   }

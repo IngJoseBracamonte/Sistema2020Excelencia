@@ -34,6 +34,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
         private readonly ILogger<InventoryController> _logger;
         private readonly ICurrentUserService _currentUserService;
         private readonly ICatalogLookupService _catalogLookup;
+        private readonly IExcelService? _excelService;
 
         public InventoryController(
             IApplicationDbContext context, 
@@ -41,7 +42,8 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
             IMediator mediator,
             ILogger<InventoryController> logger,
             ICurrentUserService currentUserService,
-            ICatalogLookupService catalogLookup)
+            ICatalogLookupService catalogLookup,
+            IExcelService? excelService = null)
         {
             _context = context;
             _inventoryService = inventoryService;
@@ -49,6 +51,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
             _logger = logger;
             _currentUserService = currentUserService;
             _catalogLookup = catalogLookup;
+            _excelService = excelService;
         }
 
         /// <summary>
@@ -535,6 +538,28 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
             };
             var result = await _mediator.Send(query, ct);
             return Ok(result);
+        }
+
+        [HttpGet("kardex/exportar-excel")]
+        public async Task<IActionResult> ExportarKardexExcel(
+            [FromQuery] Guid? sedeId,
+            [FromQuery] Guid? insumoId,
+            [FromQuery] DateTime? fechaDesde,
+            [FromQuery] DateTime? fechaHasta,
+            CancellationToken ct)
+        {
+            var result = await _mediator.Send(new GetKardexQuery
+            {
+                SedeId = sedeId,
+                InsumoId = insumoId,
+                FechaDesde = fechaDesde,
+                FechaHasta = fechaHasta
+            }, ct);
+
+            var bytes = (_excelService ?? throw new InvalidOperationException("El servicio de Excel no está configurado."))
+                .GenerateKardexReport(result);
+            var fecha = DateTime.Now.ToString("yyyyMMdd_HHmm");
+            return File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", $"Kardex_{fecha}.xlsx");
         }
 
         [HttpPost("insumos")]

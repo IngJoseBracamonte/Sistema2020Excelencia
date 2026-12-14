@@ -43,7 +43,8 @@ describe('StockMultisedeComponent', () => {
             fecha: new Date().toISOString()
           }
         ]
-      }))
+      })),
+      exportarKardexExcel: jasmine.createSpy('exportarKardexExcel').and.returnValue(of(new Blob()))
     };
 
     multiSedeServiceMock = {
@@ -82,5 +83,22 @@ describe('StockMultisedeComponent', () => {
     expect(component.activeTab()).toBe('kardex');
     expect(inventoryServiceMock.getKardex).toHaveBeenCalled();
     expect(component.kardexResult()?.finalBalance).toBe(25);
+  });
+
+  it('debe exportar el Kárdex con los filtros seleccionados', () => {
+    component.kardexSedeId.set('s1');
+    component.kardexInsumoId.set('1');
+    component.kardexFechaDesde.set('2025-01-01');
+    component.kardexFechaHasta.set('2025-01-31');
+
+    component.exportarKardexExcel();
+
+    expect(inventoryServiceMock.exportarKardexExcel).toHaveBeenCalledWith(
+      's1',
+      '1',
+      '2025-01-01',
+      '2025-01-31'
+    );
+    expect(component.isKardexExporting()).toBeFalse();
   });
 });

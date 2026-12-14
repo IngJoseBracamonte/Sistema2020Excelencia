@@ -68,6 +68,8 @@ export class StockMultisedeComponent implements OnInit {
   public kardexFechaHasta = signal<string>(new Date().toISOString().split('T')[0]);
   public kardexResult = signal<any>(null);
   public isKardexLoading = signal<boolean>(false);
+  public isKardexExporting = signal<boolean>(false);
+  public kardexExportError = signal<string | null>(null);
 
   readonly icons = {
     Package,
@@ -256,5 +258,25 @@ export class StockMultisedeComponent implements OnInit {
 
   public imprimirReporte(): void {
     this.exportarReporte('pdf');
+  }
+
+  public exportarKardexExcel(): void {
+    this.kardexExportError.set(null);
+    this.isKardexExporting.set(true);
+    this.inventoryService.exportarKardexExcel(
+      this.kardexSedeId(),
+      this.kardexInsumoId(),
+      this.kardexFechaDesde(),
+      this.kardexFechaHasta()
+    ).subscribe({
+      next: (blob) => {
+        triggerFileDownload(blob, `Kardex_${new Date().toLocaleDateString('sv-SE')}.xlsx`);
+        this.isKardexExporting.set(false);
+      },
+      error: () => {
+        this.kardexExportError.set('Error al generar el Excel del Kárdex.');
+        this.isKardexExporting.set(false);
+      }
+    });
   }
 }

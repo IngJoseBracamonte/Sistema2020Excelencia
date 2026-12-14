@@ -1,5 +1,6 @@
 using ClosedXML.Excel;
 using SistemaSatHospitalario.Core.Application.Common.Interfaces;
+using SistemaSatHospitalario.Core.Application.DTOs.Admision;
 using SistemaSatHospitalario.Core.Domain.Common;
 using System;
 using System.Collections.Generic;
@@ -45,6 +46,75 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                 
                 SafeAdjustColumnsToContents(worksheet, Math.Max(1, data.Columns.Count));
                 
+                using (var stream = new MemoryStream())
+                {
+                    workbook.SaveAs(stream);
+                    return stream.ToArray();
+                }
+            }
+        }
+
+        public byte[] GenerateKardexReport(KardexResultDto data)
+        {
+            using (var workbook = new XLWorkbook())
+            {
+                var worksheet = workbook.Worksheets.Add("Kardex");
+                worksheet.Cell(1, 1).Value = "KÁRDEX DE MOVIMIENTOS";
+                worksheet.Range(1, 1, 1, 9).Merge();
+                worksheet.Range(1, 1, 1, 9).Style.Font.Bold = true;
+                worksheet.Range(1, 1, 1, 9).Style.Font.FontSize = 16;
+                worksheet.Range(1, 1, 1, 9).Style.Fill.BackgroundColor = XLColor.FromHtml("#0f172a");
+                worksheet.Range(1, 1, 1, 9).Style.Font.FontColor = XLColor.White;
+
+                worksheet.Cell(2, 1).Value = "Balance inicial";
+                worksheet.Cell(2, 2).Value = data.InitialBalance;
+                worksheet.Cell(2, 3).Value = "Total entradas";
+                worksheet.Cell(2, 4).Value = data.TotalEntradas;
+                worksheet.Cell(2, 5).Value = "Total salidas";
+                worksheet.Cell(2, 6).Value = data.TotalSalidas;
+                worksheet.Cell(2, 7).Value = "Balance final";
+                worksheet.Cell(2, 8).Value = data.FinalBalance;
+                worksheet.Range(2, 1, 2, 8).Style.Font.Bold = true;
+                worksheet.Range(2, 1, 2, 8).Style.Fill.BackgroundColor = XLColor.FromHtml("#dcfce7");
+                worksheet.Range(2, 2, 2, 8).Style.NumberFormat.Format = "#,##0.00;[Red]-#,##0.00";
+
+                var headers = new[]
+                {
+                    "Fecha / Hora", "Sede / Área", "Código", "Insumo / Material",
+                    "Tipo de Movimiento", "Cantidad", "Unidad", "Motivo / Detalle", "Usuario"
+                };
+                for (var column = 0; column < headers.Length; column++)
+                {
+                    worksheet.Cell(4, column + 1).Value = headers[column];
+                }
+
+                var headerRange = worksheet.Range(4, 1, 4, headers.Length);
+                headerRange.Style.Font.Bold = true;
+                headerRange.Style.Fill.BackgroundColor = XLColor.FromHtml("#1e293b");
+                headerRange.Style.Font.FontColor = XLColor.White;
+                headerRange.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+
+                var row = 5;
+                foreach (var movimiento in data.Movimientos)
+                {
+                    worksheet.Cell(row, 1).Value = movimiento.Fecha;
+                    worksheet.Cell(row, 1).Style.NumberFormat.Format = DateTimeFormat;
+                    worksheet.Cell(row, 2).Value = movimiento.SedeNombre;
+                    worksheet.Cell(row, 3).Value = movimiento.InsumoCodigo;
+                    worksheet.Cell(row, 4).Value = movimiento.InsumoNombre;
+                    worksheet.Cell(row, 5).Value = movimiento.TipoMovimiento;
+                    worksheet.Cell(row, 6).Value = movimiento.CantidadBase;
+                    worksheet.Cell(row, 6).Style.NumberFormat.Format = "#,##0.00;[Red]-#,##0.00";
+                    worksheet.Cell(row, 7).Value = movimiento.UnidadMedida;
+                    worksheet.Cell(row, 8).Value = movimiento.Motivo;
+                    worksheet.Cell(row, 9).Value = movimiento.Usuario;
+                    row++;
+                }
+
+                worksheet.SheetView.FreezeRows(4);
+                worksheet.Range(4, 1, Math.Max(4, row - 1), headers.Length).SetAutoFilter();
+                SafeAdjustColumnsToContents(worksheet, headers.Length);
+
                 using (var stream = new MemoryStream())
                 {
                     workbook.SaveAs(stream);
