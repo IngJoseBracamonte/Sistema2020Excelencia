@@ -137,14 +137,30 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 listaPagosValidados.Add((p, metodoPagoEntidad, equivalenteBase, tasaAplicada));
             }
 
-            decimal montoVueltoUSD = Math.Max(0, totalPagado - totalCuenta);
-            var numeroComprobante = await GenerarSiguienteNumeroComprobanteAsync(cancellationToken);
-            var montosRecibo = new ReciboFacturaMontos(request.TasaCambio, totalCuenta, montoVueltoUSD);
-            var recibo = new ReciboFactura(cuenta.Id, cuenta.PacienteId, caja.Id, montosRecibo, EstadoConstants.Borrador, numeroComprobante);
+            bool esCuentaClinicaEstancia = cuenta.TipoIngresoId == TipoIngresoConstants.EmergenciaId ||
+                                           cuenta.TipoIngresoId == TipoIngresoConstants.HospitalizacionId ||
+                                           cuenta.TipoIngresoId == TipoIngresoConstants.UciId ||
+                                           cuenta.AreaClinicaId.HasValue;
 
-            foreach (var item in listaPagosValidados)
+            var ultimoReciboPrevio = await _context.RecibosFactura
+                .AsNoTracking()
+                .Where(r => r.CuentaServicioId == cuenta.Id && (r.EstadoFiscalNav == null || r.EstadoFiscalNav.Nombre != EstadoConstants.Anulada))
+                .OrderByDescending(r => r.FechaEmision)
+                .Select(r => new { r.Id, r.TotalFacturadoUSD })
+                .FirstOrDefaultAsync(cancellationToken);
+
+            ReciboFactura? recibo = null;
+            if (listaPagosValidados.Count > 0 || ultimoReciboPrevio == null)
             {
-                recibo.AgregarDetallePago(item.MetodoPago.Valor, item.MetodoPago.Id, item.Pago.ReferenciaBancaria, item.Pago.MontoAbonadoMoneda, item.Equivalente, item.Tasa, _currentUserService.UserId);
+                decimal montoVueltoUSD = Math.Max(0, totalPagado - totalCuenta);
+                var numeroComprobante = await GenerarSiguienteNumeroComprobanteAsync(cancellationToken);
+                var montosRecibo = new ReciboFacturaMontos(request.TasaCambio, totalCuenta, montoVueltoUSD);
+                recibo = new ReciboFactura(cuenta.Id, cuenta.PacienteId, caja.Id, montosRecibo, EstadoConstants.Borrador, numeroComprobante);
+
+                foreach (var item in listaPagosValidados)
+                {
+                    recibo.AgregarDetallePago(item.MetodoPago.Valor, item.MetodoPago.Id, item.Pago.ReferenciaBancaria, item.Pago.MontoAbonadoMoneda, item.Equivalente, item.Tasa, _currentUserService.UserId);
+                }
             }
 
             CuentaPorCobrar? ar = null;
@@ -157,9 +173,10 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 throw new InvalidOperationException("La cuenta no existe o ya fue procesada.");
             }
 
+            Guid reciboIdActual = recibo?.Id ?? Guid.Empty;
             var totalPagadoPrevio = await _context.RecibosFactura
                 .AsNoTracking()
-                .Where(r => r.CuentaServicioId == cuenta.Id && r.Id != recibo.Id && (r.EstadoFiscalNav == null || r.EstadoFiscalNav.Nombre != EstadoConstants.Anulada))
+                .Where(r => r.CuentaServicioId == cuenta.Id && r.Id != reciboIdActual && (r.EstadoFiscalNav == null || r.EstadoFiscalNav.Nombre != EstadoConstants.Anulada))
                 .SelectMany(r => r.DetallesPago)
                 .SumAsync(dp => (decimal?)dp.EquivalenteAbonadoBase, cancellationToken) ?? 0m;
 
@@ -173,7 +190,12 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 arExistente.SincronizarMontos(totalCuenta, totalPagadoAcumulado);
                 if (!arExistente.ConvenioTasaFijaId.HasValue)
                 {
-                    var tasaFijaId = await ConvenioTasaFijaHelper.ResolverIdVigenteAsync(_context, cuenta.ConvenioId, cancellationToken);
+                    var tasaFijaId = await ConvenioTasaFijaHelper.ResolverIdVigenteAsync(
+                        _context,
+                        cuenta.ConvenioId,
+                        cancellationToken,
+                        tasaCambioDiaOverride: request.TasaCambio,
+                        autoCongelarPdvsa: false);
                     if (tasaFijaId.HasValue)
                     {
                         arExistente.AsignarConvenioTasaFija(tasaFijaId);
@@ -195,7 +217,12 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             }
             else if (totalPagadoAcumulado < (totalCuenta - 0.005m))
             {
-                var tasaFijaId = await ConvenioTasaFijaHelper.ResolverIdVigenteAsync(_context, cuenta.ConvenioId, cancellationToken);
+                var tasaFijaId = await ConvenioTasaFijaHelper.ResolverIdVigenteAsync(
+                    _context,
+                    cuenta.ConvenioId,
+                    cancellationToken,
+                    tasaCambioDiaOverride: request.TasaCambio,
+                    autoCongelarPdvsa: true);
                 ar = new CuentaPorCobrar(cuenta.Id, cuenta.PacienteId, totalCuenta, totalPagadoAcumulado, tasaFijaId);
                 ar.ActualizarMetadataDocumentos(
                     request.QuienAutorizo,
@@ -220,7 +247,20 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                          || (d.TipoServicioNav != null && EstadoConstants.EsLaboratorio(d.TipoServicioNav.Nombre)))
                 .ToList();
 
-            bool debeCerrarCuenta = !request.MantenerCuentaAbierta && (totalPagadoAcumulado >= (totalCuenta - 0.005m) || request.CerrarConSaldoPendiente);
+            bool debeCerrarCuenta;
+            if (request.MantenerCuentaAbierta)
+            {
+                debeCerrarCuenta = false;
+            }
+            else if (esCuentaClinicaEstancia)
+            {
+                debeCerrarCuenta = (request.ConfirmarEgresoDefinitivo || request.CerrarConSaldoPendiente)
+                                   && (totalPagadoAcumulado >= (totalCuenta - 0.005m) || request.CerrarConSaldoPendiente);
+            }
+            else
+            {
+                debeCerrarCuenta = totalPagadoAcumulado >= (totalCuenta - 0.005m) || request.CerrarConSaldoPendiente;
+            }
 
             if (debeCerrarCuenta)
             {
@@ -246,7 +286,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                                      request.DestinoPaciente == "Quirófano" ||
                                      request.DestinoPaciente == "UCI";
 
-            if (esTrasladoClinico)
+            if (debeCerrarCuenta && esTrasladoClinico)
             {
                 Guid parentCuentaId = cuenta.CuentaPrincipalId ?? cuenta.Id;
                 var nuevaCuenta = new CuentaServicios(
@@ -262,8 +302,32 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 nuevaCuenta.VincularCuentaPrincipal(parentCuentaId);
                 await _context.CuentasServicios.AddAsync(nuevaCuenta, cancellationToken);
             }
+            else if (debeCerrarCuenta && !esTrasladoClinico && _context.AreasClinicas != null)
+            {
+                var areaIdsALiberar = accountsToBill
+                    .SelectMany(a => new[] { a.AreaClinicaId, a.CamaRetenidaId })
+                    .Where(id => id.HasValue)
+                    .Select(id => id!.Value)
+                    .Distinct()
+                    .ToList();
 
-            _context.RecibosFactura.Add(recibo);
+                if (areaIdsALiberar.Count > 0)
+                {
+                    var areas = await _context.AreasClinicas
+                        .Where(a => areaIdsALiberar.Contains(a.Id))
+                        .ToListAsync(cancellationToken);
+
+                    foreach (var area in areas)
+                    {
+                        area.Liberar();
+                    }
+                }
+            }
+
+            if (recibo != null)
+            {
+                _context.RecibosFactura.Add(recibo);
+            }
             await _context.SaveChangesAsync(cancellationToken);
 
             if (_notificationService != null && ar != null)
@@ -308,12 +372,14 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
 
             return new CloseAccountResult
             {
-                ReciboId = recibo.Id,
+                ReciboId = recibo?.Id ?? ultimoReciboPrevio?.Id ?? Guid.Empty,
                 CuentaId = cuenta.Id,
                 CuentaPorCobrarId = ar?.Id,
-                TotalUsd = recibo.TotalFacturadoUSD,
+                TotalUsd = recibo?.TotalFacturadoUSD ?? totalCuenta,
                 SincronizacionLegacyExitosa = true,
-                Mensaje = "Cuenta cerrada y sincronizada exitosamente."
+                Mensaje = debeCerrarCuenta
+                    ? "Cuenta cerrada y sincronizada exitosamente."
+                    : "Abono registrado exitosamente. La cuenta permanece ABIERTA."
             };
         }
 
@@ -542,11 +608,11 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
 
                 if (esRx)
                 {
-                    await _ordenExternaService.EnviarOrdenRXAsync(item.CuentaServicioId, patientId, item.Descripcion, nombrePaciente, ct, requiereInforme, medicoInterpreteId);
+                    await _ordenExternaService.EnviarOrdenRXAsync(item.CuentaServicioId, patientId, item.Descripcion, nombrePaciente, ct, requiereInforme, medicoInterpreteId, item.Id);
                 }
                 else
                 {
-                    await _ordenExternaService.EnviarOrdenTomoAsync(item.CuentaServicioId, patientId, item.Descripcion, nombrePaciente, ct, requiereInforme, medicoInterpreteId);
+                    await _ordenExternaService.EnviarOrdenTomoAsync(item.CuentaServicioId, patientId, item.Descripcion, nombrePaciente, ct, requiereInforme, medicoInterpreteId, item.Id);
                 }
             }
         }

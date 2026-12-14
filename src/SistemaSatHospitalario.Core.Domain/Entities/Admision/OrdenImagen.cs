@@ -11,6 +11,7 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
     {
         public int Id { get; set; }
         public Guid CuentaId { get; set; }
+        public Guid? DetalleServicioId { get; set; }
         public Guid PacienteId { get; set; }
         public string Estudio { get; set; } = string.Empty;
         public string TipoServicio { get; set; } = string.Empty; // RX o TOMO

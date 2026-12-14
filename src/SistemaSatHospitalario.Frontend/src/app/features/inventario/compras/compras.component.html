@@ -836,6 +836,99 @@
               <div class="text-[10px] font-mono text-emerald-400/80">Bs. {{ montoPagarProveedorBs() | number:'1.2-2' }}</div>
             </div>
           </div>
+
+          <!-- Condición de Pago de la Compra: Por Pagar (Crédito / CxP) vs Pagado (De Contado) -->
+          <div class="p-3.5 bg-black/40 border border-white/10 rounded-2xl space-y-3">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              <div>
+                <span class="text-[10px] font-black uppercase tracking-wider text-slate-300 block">
+                  Condición de Pago de la Factura
+                </span>
+                <span class="text-[9px] text-slate-400">
+                  Elija si la compra queda pendiente en Cuentas por Pagar o si ya fue cancelada de contado.
+                </span>
+              </div>
+              <span class="text-[9px] font-black uppercase px-2.5 py-0.5 rounded-md border"
+                [ngClass]="condicionPagoCompra() === 'Pagado' ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : 'bg-amber-500/20 text-amber-300 border-amber-500/40'">
+                {{ condicionPagoCompra() === 'Pagado' ? 'PAGADA (DE CONTADO)' : 'POR PAGAR (CRÉDITO)' }}
+              </span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <button
+                id="btnCondicionPorPagar"
+                type="button"
+                (click)="setCondicionPagoCompra('PorPagar')"
+                [ngClass]="condicionPagoCompra() === 'PorPagar' ? 'bg-amber-500/20 border-amber-500 text-amber-300 font-black shadow-lg shadow-amber-950/20' : 'bg-black/30 border-white/10 text-slate-400 hover:text-white font-bold'"
+                class="h-11 px-3 border rounded-xl text-xs transition-all flex items-center justify-center gap-2">
+                <span>🕒 Por Pagar (Crédito / CxP)</span>
+              </button>
+              <button
+                id="btnCondicionPagado"
+                type="button"
+                (click)="setCondicionPagoCompra('Pagado')"
+                [ngClass]="condicionPagoCompra() === 'Pagado' ? 'bg-emerald-500/20 border-emerald-500 text-emerald-300 font-black shadow-lg shadow-emerald-950/20' : 'bg-black/30 border-white/10 text-slate-400 hover:text-white font-bold'"
+                class="h-11 px-3 border rounded-xl text-xs transition-all flex items-center justify-center gap-2">
+                <span>✅ Pagado (De Contado)</span>
+              </button>
+            </div>
+
+            <div *ngIf="condicionPagoCompra() === 'Pagado'" class="pt-3 border-t border-white/10 space-y-3 animate-fade-in">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label for="comprasMetodoPagoSelect" class="text-[9px] font-black uppercase tracking-wider text-emerald-300 block mb-1">
+                    Método de Pago
+                  </label>
+                  <select
+                    id="comprasMetodoPagoSelect"
+                    aria-label="Método de Pago de la Compra"
+                    [ngModel]="metodoPagoCompra()"
+                    (ngModelChange)="metodoPagoCompra.set($event)"
+                    class="w-full h-10 bg-black/60 border border-emerald-500/40 rounded-xl px-3 text-xs text-white font-bold focus:outline-none focus:border-emerald-400 cursor-pointer">
+                    <option *ngIf="metodosPago().length === 0" value="Contado" class="bg-[#0B0F19]">Contado / Efectivo</option>
+                    <option *ngFor="let m of metodosPago()" [value]="m.nombre" class="bg-[#0B0F19]">{{ m.nombre }}</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label for="comprasReferenciaPagoInput" class="text-[9px] font-black uppercase tracking-wider text-emerald-300 block mb-1">
+                    N° Referencia / Comprobante (Opcional)
+                  </label>
+                  <input
+                    id="comprasReferenciaPagoInput"
+                    aria-label="Referencia del Pago"
+                    type="text"
+                    [ngModel]="referenciaPagoCompra()"
+                    (ngModelChange)="referenciaPagoCompra.set($event)"
+                    placeholder="Opcional (auto: CONTADO-FAC)"
+                    class="w-full h-10 bg-black/60 border border-white/10 rounded-xl px-3 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label for="comprasObservacionesPagoInput" class="text-[9px] font-black uppercase tracking-wider text-slate-400 block mb-1">
+                  Observación del Pago (Opcional)
+                </label>
+                <input
+                  id="comprasObservacionesPagoInput"
+                  aria-label="Observación del Pago"
+                  type="text"
+                  [ngModel]="observacionesPagoCompra()"
+                  (ngModelChange)="observacionesPagoCompra.set($event)"
+                  placeholder="Ej: Pagado de contado al recibir mercancía"
+                  class="w-full h-9 bg-black/60 border border-white/10 rounded-xl px-3 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400"
+                />
+              </div>
+
+              <div class="p-2.5 bg-emerald-500/10 border border-emerald-500/20 rounded-xl text-[10px] text-emerald-200 font-bold">
+                Esta compra ingresará directamente en estado <strong class="text-emerald-300">PAGADO</strong> por
+                <strong class="font-mono text-white">${{ montoPagarProveedorUSD() | number:'1.2-2' }} USD</strong>
+                <span class="font-mono text-emerald-300/80"> (Bs. {{ montoPagarProveedorBs() | number:'1.2-2' }})</span>
+                y <strong>no</strong> generará saldo pendiente en Cuentas por Pagar.
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -845,7 +938,11 @@
           (click)="submitPurchase()"
           [disabled]="cart().length === 0 || isSubmitting()"
           class="w-full py-4 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-black text-xs font-black uppercase tracking-widest rounded-2xl transition-all shadow-xl shadow-emerald-500/20 active:scale-[0.99]">
-          {{ isSubmitting() ? 'Procesando Ingreso Atómico...' : 'Confirmar & Procesar Ingreso de Compras' }}
+          {{ isSubmitting()
+            ? 'Procesando Ingreso Atómico...'
+            : (condicionPagoCompra() === 'Pagado'
+                ? 'Confirmar Compra & Registrar como PAGADA ($' + (montoPagarProveedorUSD() | number:'1.2-2') + ')'
+                : 'Confirmar Compra & Enviar a Cuentas por Pagar') }}
         </button>
       </div>
     </div>

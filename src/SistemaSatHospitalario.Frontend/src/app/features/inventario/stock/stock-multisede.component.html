@@ -168,6 +168,7 @@
                         <th class="p-4">Medida</th>
                         <th class="p-4">Ubicación / Sede</th>
                         <th class="p-4 text-right">Stock Actual</th>
+                        <th class="p-4 text-right">Stock Mínimo</th>
                         <th class="p-4 text-center">Estado</th>
                     </tr>
                 </thead>
@@ -188,18 +189,21 @@
                         </td>
                         <td class="p-4 text-right font-black text-sm"
                             [ngClass]="{
-                                'text-emerald-400': item.stockActual > (item.stockMinimo || 5),
-                                'text-amber-400': item.stockActual > 0 && item.stockActual <= (item.stockMinimo || 5),
+                                'text-emerald-400': esDisponible(item),
+                                'text-amber-400': esStockBajo(item),
                                 'text-rose-400': item.stockActual <= 0
                             }">
                             {{ item.stockActual }}
                         </td>
+                        <td class="p-4 text-right font-mono font-bold text-xs text-amber-300">
+                            {{ item.stockMinimo ?? 0 }}
+                        </td>
                         <td class="p-4 text-center">
-                            <span *ngIf="item.stockActual > (item.stockMinimo || 5)" 
+                            <span *ngIf="esDisponible(item)" 
                                   class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
                                 Disponible
                             </span>
-                            <span *ngIf="item.stockActual > 0 && item.stockActual <= (item.stockMinimo || 5)" 
+                            <span *ngIf="esStockBajo(item)" 
                                   class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-amber-500/10 text-amber-400 border border-amber-500/20">
                                 Stock Bajo
                             </span>
@@ -210,7 +214,7 @@
                         </td>
                     </tr>
                     <tr *ngIf="filteredStock().length === 0 && !isLoading()">
-                        <td colspan="6" class="p-8 text-center text-slate-500 font-bold italic">
+                        <td colspan="7" class="p-8 text-center text-slate-500 font-bold italic">
                             No se encontraron existencias de inventario para la sede seleccionada.
                         </td>
                     </tr>

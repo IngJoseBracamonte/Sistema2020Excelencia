@@ -72,15 +72,15 @@ describe('ServicioInformeResolver Tests (TDD First)', () => {
     expect(resultado.interprete).toBe('MED-123');
   });
 
-  it('debe permitir repetición en carrito únicamente si es el Informe Médico Especializado', () => {
+  it('debe permitir repetición en carrito para Informe Médico, RX y Tomografía, pero no para consultas o procedimientos estándar', () => {
     const informe = { tipoServicioId: TipoServicioEnum.Informe, descripcion: 'INFORME MÉDICO ESPECIALIZADO' };
     expect(permiteRepeticionEnCarrito(informe)).toBeTrue();
 
     const rx = { tipoServicioId: TipoServicioEnum.RX, descripcion: 'RX TORAX AP' };
-    expect(permiteRepeticionEnCarrito(rx)).toBeFalse();
+    expect(permiteRepeticionEnCarrito(rx)).toBeTrue();
 
     const tomo = { tipoServicioId: TipoServicioEnum.Tomo, descripcion: 'TOMOGRAFIA AXIAL' };
-    expect(permiteRepeticionEnCarrito(tomo)).toBeFalse();
+    expect(permiteRepeticionEnCarrito(tomo)).toBeTrue();
 
     const consulta = { tipoServicioId: TipoServicioEnum.Medico, descripcion: 'CONSULTA CARDIOLOGIA' };
     expect(permiteRepeticionEnCarrito(consulta)).toBeFalse();

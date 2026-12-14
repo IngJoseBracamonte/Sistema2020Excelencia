@@ -37,6 +37,7 @@ export interface CargarServicioACuentaRequest {
   comentario?: string;
   requiereInforme?: boolean;
   medicoInterpreteId?: string;
+  detallePadreId?: string;
 }
 
 export interface ReservarTurnoRequest {
@@ -60,6 +61,9 @@ export interface SyncCarritoMasivoRequest {
   usuarioCarga: string;
   supervisorKey?: string; // V1.0 Security Matrix
   items: Array<{
+    clientItemId?: string;
+    parentClientItemId?: string;
+    detallePadreId?: string;
     servicioId: string;
     descripcion: string;
     precio: number;
@@ -136,6 +140,7 @@ export interface CloseAccountRequest {
   personalRelevo?: string;
   mantenerCuentaAbierta?: boolean;
   cerrarConSaldoPendiente?: boolean;
+  confirmarEgresoDefinitivo?: boolean;
   quienAutorizo?: string;
   doctorProcedimiento?: string;
   informacionAdicional?: string;

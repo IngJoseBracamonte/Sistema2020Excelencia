@@ -119,11 +119,19 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 .SumAsync(dp => (decimal?)dp.EquivalenteAbonadoBase, cancellationToken) ?? 0m;
 
             decimal totalPagadoAcumulado = totalPagadoPrevio + totalPagado;
+            bool esCuentaClinicaEstancia = cuenta.TipoIngresoId == TipoIngresoConstants.EmergenciaId ||
+                                           cuenta.TipoIngresoId == TipoIngresoConstants.HospitalizacionId ||
+                                           cuenta.TipoIngresoId == TipoIngresoConstants.UciId ||
+                                           cuenta.AreaClinicaId.HasValue;
 
             if (totalPagadoAcumulado >= (totalCuenta - 0.005m))
             {
-                // Pago total o excedente: Cerrar Cuenta
-                cuenta.Facturar();
+                // Pago total o excedente: solo cierra automáticamente cuentas ambulatorias;
+                // Emergencia / Hospitalización / UCI requieren cierre explícito de egreso.
+                if (!esCuentaClinicaEstancia)
+                {
+                    cuenta.Facturar();
+                }
                 var arExistente = await _context.CuentasPorCobrar
                     .FirstOrDefaultAsync(c => c.CuentaServicioId == cuenta.Id, cancellationToken);
                 if (arExistente != null)
@@ -143,7 +151,12 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 }
                 else
                 {
-                    var tasaFijaId = await ConvenioTasaFijaHelper.ResolverIdVigenteAsync(_context, cuenta.ConvenioId, cancellationToken);
+                    var tasaFijaId = await ConvenioTasaFijaHelper.ResolverIdVigenteAsync(
+                        _context,
+                        cuenta.ConvenioId,
+                        cancellationToken,
+                        tasaCambioDiaOverride: request.TasaCambioDia,
+                        autoCongelarPdvsa: true);
                     var deuda = new CuentaPorCobrar(cuenta.Id, cuenta.PacienteId, totalCuenta, totalPagadoAcumulado, tasaFijaId);
                     if (cuenta.ConvenioId == null)
                     {

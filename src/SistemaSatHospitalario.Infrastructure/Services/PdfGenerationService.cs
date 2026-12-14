@@ -28,17 +28,44 @@ namespace SistemaSatHospitalario.Infrastructure.Services
 
         private static byte[]? TryGetLogoBytes(string? logoBase64)
         {
-            if (string.IsNullOrEmpty(logoBase64)) return null;
-            try
+            if (!string.IsNullOrWhiteSpace(logoBase64))
             {
-                var parts = logoBase64.Split(',');
-                return Convert.FromBase64String(parts[^1]);
+                try
+                {
+                    var parts = logoBase64.Split(',');
+                    var decoded = Convert.FromBase64String(parts[^1].Trim());
+                    if (IsSupportedRasterImage(decoded))
+                    {
+                        return decoded;
+                    }
+                }
+                catch (Exception)
+                {
+                    // Ignored: Invalid custom logo format falls back to embedded clinic logo
+                }
             }
-            catch (Exception)
-            {
-                // Ignored: Invalid logo format should not prevent document generation
-                return null;
-            }
+
+            var defaultLogo = DefaultClinicaLogo.Bytes;
+            return defaultLogo.Length > 0 ? defaultLogo : null;
+        }
+
+        private static bool IsSupportedRasterImage(byte[]? bytes)
+        {
+            if (bytes == null || bytes.Length < 4) return false;
+
+            // JPEG (FF D8 FF)
+            if (bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF) return true;
+            // PNG (89 50 4E 47)
+            if (bytes.Length >= 8 && bytes[0] == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4E && bytes[3] == 0x47) return true;
+            // GIF (GIF8)
+            if (bytes.Length >= 6 && bytes[0] == 0x47 && bytes[1] == 0x49 && bytes[2] == 0x46 && bytes[3] == 0x38) return true;
+            // BMP (BM)
+            if (bytes[0] == 0x42 && bytes[1] == 0x4D) return true;
+            // WebP (RIFF....WEBP)
+            if (bytes.Length >= 12 && bytes[0] == 0x52 && bytes[1] == 0x49 && bytes[2] == 0x46 && bytes[3] == 0x46
+                && bytes[8] == 0x57 && bytes[9] == 0x45 && bytes[10] == 0x42 && bytes[11] == 0x50) return true;
+
+            return false;
         }
 
         private static string ObtenerRolGarante(string? nombreFiador, bool esMismoPaciente, string? relacionResponsable)
@@ -466,18 +493,18 @@ namespace SistemaSatHospitalario.Infrastructure.Services
             page.DefaultTextStyle(x => x.FontSize(10).FontFamily(Fonts.Arial).FontColor(Colors.Grey.Darken4));
         }
 
-        private static void ComponerHeaderClinica(RowDescriptor row, string? logoBase64, float logoHeight = 50)
+        private static void ComponerHeaderClinica(RowDescriptor row, string? logoBase64, float logoHeight = 55)
         {
-            row.RelativeItem().Column(col =>
+            row.RelativeItem().AlignMiddle().Column(col =>
             {
                 var imageBytes = TryGetLogoBytes(logoBase64);
                 if (imageBytes != null)
                 {
-                    col.Item().Height(logoHeight).Image(imageBytes);
+                    col.Item().AlignLeft().Height(logoHeight).Image(imageBytes).FitHeight();
                 }
             });
 
-            row.RelativeItem().AlignRight().Column(col =>
+            row.RelativeItem().AlignMiddle().AlignRight().Column(col =>
             {
                 col.Item().Text(ClinicaNombre).FontSize(10).Bold().FontColor(Colors.Blue.Darken4);
                 col.Item().Text(ClinicaRif).FontSize(8).Bold();
@@ -747,7 +774,12 @@ namespace SistemaSatHospitalario.Infrastructure.Services
 
         public byte[] GenerarConformidadServiciosPdf(CompromisoPagoDto data, string? logoBase64)
         {
-            var document = Document.Create(container =>
+            return ConstruirDocumentoConformidadServicios(data, logoBase64).GeneratePdf();
+        }
+
+        public IDocument ConstruirDocumentoConformidadServicios(CompromisoPagoDto data, string? logoBase64 = null)
+        {
+            return Document.Create(container =>
             {
                 container.Page(page =>
                 {
@@ -756,7 +788,7 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                     page.PageColor(Colors.White);
                     page.DefaultTextStyle(x => x.FontSize(11).FontFamily(Fonts.Arial).FontColor(Colors.Grey.Darken4).LineHeight(1.5f));
 
-                    page.Header().Row(row => ComponerHeaderClinica(row, logoBase64, 55));
+                    page.Header().Row(row => ComponerHeaderClinica(row, logoBase64, 72));
 
                     page.Content().PaddingVertical(25).Column(column =>
                     {
@@ -837,9 +869,7 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                         });
                     });
                 });
-            }).GeneratePdf();
-
-            return document;
+            });
         }
 
         public byte[] GenerarCorteCuentaPdf(CorteCuentaPdfDto data)
@@ -902,6 +932,12 @@ namespace SistemaSatHospitalario.Infrastructure.Services
         {
             row.RelativeItem().Column(col =>
             {
+                var imageBytes = TryGetLogoBytes(null);
+                if (imageBytes != null)
+                {
+                    col.Item().PaddingBottom(3).AlignLeft().Height(40).Image(imageBytes).FitHeight();
+                }
+
                 col.Item().Text("CORTE DE CUENTA HOSPITALARIO").FontSize(15).Bold().FontColor(Colors.Blue.Darken4);
                 col.Item().Text("ESTADO DE CUENTA PARCIAL / AUDITORÍA INTERNA").FontSize(8).SemiBold().FontColor(Colors.Grey.Darken1);
                 col.Item().Text($"N° Control: {data.NumeroCorte}").FontSize(9).SemiBold().FontColor(Colors.Blue.Darken2);
@@ -1260,7 +1296,7 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                 var imageBytes = TryGetLogoBytes(logoBase64);
                 if (imageBytes != null)
                 {
-                    col.Item().Height(40).Image(imageBytes);
+                    col.Item().PaddingBottom(3).AlignLeft().Height(42).Image(imageBytes).FitHeight();
                 }
                 var titulo = data.EsIndividual ? "LIQUIDACIÓN INDIVIDUAL DE HONORARIOS" : "CÁLCULO DE HONORARIOS";
                 var subtitulo = data.EsIndividual && !string.IsNullOrWhiteSpace(data.MedicoNombreFiltro)
@@ -1570,7 +1606,7 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                 var imageBytes = TryGetLogoBytes(logoBase64);
                 if (imageBytes != null)
                 {
-                    col.Item().Height(36).Image(imageBytes);
+                    col.Item().PaddingBottom(3).AlignLeft().Height(38).Image(imageBytes).FitHeight();
                 }
 
                 col.Item().Text("REPORTE DE INVENTARIO").FontSize(15).Bold().FontColor(Colors.Blue.Darken4);
@@ -1637,16 +1673,17 @@ namespace SistemaSatHospitalario.Infrastructure.Services
             {
                 table.ColumnsDefinition(columns =>
                 {
-                    columns.ConstantColumn(58);  // Código
-                    columns.ConstantColumn(62);  // Cód. Maestro
-                    columns.RelativeColumn(2.4f); // Insumo
-                    columns.RelativeColumn(1.4f); // División
-                    columns.RelativeColumn(1.3f); // Sede
-                    columns.ConstantColumn(44);  // Unidad
-                    columns.ConstantColumn(48);  // Stock
-                    columns.ConstantColumn(56);  // Costo USD
-                    columns.ConstantColumn(62);  // Valor USD
-                    columns.ConstantColumn(56);  // Estado
+                    columns.ConstantColumn(52);   // Código
+                    columns.ConstantColumn(56);   // Cód. Maestro
+                    columns.RelativeColumn(2.2f); // Insumo
+                    columns.RelativeColumn(1.3f); // División
+                    columns.RelativeColumn(1.2f); // Sede
+                    columns.ConstantColumn(40);   // Unidad
+                    columns.ConstantColumn(44);   // Stock
+                    columns.ConstantColumn(46);   // Stock Mín.
+                    columns.ConstantColumn(52);   // Costo USD
+                    columns.ConstantColumn(58);   // Valor USD
+                    columns.ConstantColumn(54);   // Estado
                 });
 
                 table.Header(header =>
@@ -1658,6 +1695,7 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                     header.Cell().Element(HeaderStyle).Text("SEDE");
                     header.Cell().Element(HeaderStyle).Text(t => { t.AlignCenter(); t.Span("UNIDAD"); });
                     header.Cell().Element(HeaderStyle).Text(t => { t.AlignRight(); t.Span("STOCK"); });
+                    header.Cell().Element(HeaderStyle).Text(t => { t.AlignRight(); t.Span("STOCK MÍN."); });
                     header.Cell().Element(HeaderStyle).Text(t => { t.AlignRight(); t.Span("COSTO ($)"); });
                     header.Cell().Element(HeaderStyle).Text(t => { t.AlignRight(); t.Span("VALOR ($)"); });
                     header.Cell().Element(HeaderStyle).Text(t => { t.AlignCenter(); t.Span("ESTADO"); });
@@ -1681,6 +1719,7 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                     table.Cell().Element(c => CellStyle(c, bg)).Text(item.SedeNombre).FontSize(6.6f);
                     table.Cell().Element(c => CellStyle(c, bg)).Text(t => { t.AlignCenter(); t.Span(item.UnidadMedida).FontSize(6.6f); });
                     table.Cell().Element(c => CellStyle(c, bg)).Text(t => { t.AlignRight(); t.Span($"{item.StockActual:N2}").FontSize(7f).Bold(); });
+                    table.Cell().Element(c => CellStyle(c, bg)).Text(t => { t.AlignRight(); t.Span($"{item.StockMinimo:N2}").FontSize(6.8f).FontColor(Colors.Grey.Darken2); });
                     table.Cell().Element(c => CellStyle(c, bg)).Text(t => { t.AlignRight(); t.Span($"$ {item.CostoUnitarioUSD:N2}").FontSize(6.8f); });
                     table.Cell().Element(c => CellStyle(c, bg)).Text(t => { t.AlignRight(); t.Span($"$ {item.ValorTotalUSD:N2}").FontSize(7f).SemiBold().FontColor(Colors.Green.Darken3); });
                     table.Cell().Element(c => CellStyle(c, bg)).Text(t => { t.AlignCenter(); t.Span(item.Estado).FontSize(6.5f).Bold(); });
@@ -1695,7 +1734,7 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                         .PaddingHorizontal(3);
                 }
 
-                table.Cell().ColumnSpan(8).Background(Colors.Blue.Lighten5).BorderTop(1.5f).BorderColor(Colors.Blue.Darken4).PaddingVertical(4).PaddingHorizontal(4)
+                table.Cell().ColumnSpan(9).Background(Colors.Blue.Lighten5).BorderTop(1.5f).BorderColor(Colors.Blue.Darken4).PaddingVertical(4).PaddingHorizontal(4)
                     .Text(t => { t.AlignRight(); t.Span("VALOR TOTAL INVENTARIO:").Bold().FontSize(7.8f).FontColor(Colors.Blue.Darken4); });
                 table.Cell().Background(Colors.Blue.Lighten5).BorderTop(1.5f).BorderColor(Colors.Blue.Darken4).PaddingVertical(4).PaddingHorizontal(4)
                     .Text(t => { t.AlignRight(); t.Span($"$ {data.ValorTotalUSD:N2}").Bold().FontSize(8.2f).FontColor(Colors.Green.Darken4); });

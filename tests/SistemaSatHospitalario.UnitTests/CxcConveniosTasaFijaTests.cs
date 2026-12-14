@@ -286,5 +286,101 @@ namespace SistemaSatHospitalario.UnitTests
             Assert.Equal(150m, ws.Cell(3, 10).GetValue<decimal>());
             Assert.Equal(100m, ws.Cell(3, 12).GetValue<decimal>());
         }
+
+        [Fact]
+        public async Task PdvsaNuevasCuentas_DebenCongelarTasaBcvDelDiaAutomaticamente_SinMigrarHistoricasNiOtrosSeguros()
+        {
+            // ARRANGE
+            var convPdvsa = CreateConvenio(77, "PDVSA");
+            var convMercantil = CreateConvenio(78, "MERCANTIL SEGUROS");
+
+            var tasasFijasList = new List<ConvenioTasaFija>();
+            var arsList = new List<CuentaPorCobrar>();
+
+            // Cuenta histórica previa de PDVSA en Estándar ($) (ConvenioTasaFijaId == null) que NO debe migrarse
+            var pacViejo = new PacienteAdmision("27655085", "JULIO GONZALEZ HISTORICO", "04141234567");
+            var ctaVieja = new CuentaServicios(pacViejo.Id, "Seguro", convenioId: 77);
+            ctaVieja.Facturar();
+            var arVieja = new CuentaPorCobrar(ctaVieja.Id, pacViejo.Id, 60m, 0m, convenioTasaFijaId: null);
+            arsList.Add(arVieja);
+
+            // Nueva cuenta Día 1 (BCV = 852.41 Bs/$) para PDVSA y otra para Mercantil
+            var pacDia1 = new PacienteAdmision("27655086", "PACIENTE PDVSA DIA 1", "04141112233");
+            var ctaDia1 = new CuentaServicios(pacDia1.Id, "Seguro", convenioId: 77);
+
+            var pacMercantil = new PacienteAdmision("27655087", "PACIENTE MERCANTIL", "04149998877");
+            var ctaMercantil = new CuentaServicios(pacMercantil.Id, "Seguro", convenioId: 78);
+
+            // Nueva cuenta Día 2 (BCV sube a 910.25 Bs/$) para PDVSA
+            var pacDia2 = new PacienteAdmision("27655088", "PACIENTE PDVSA DIA 2", "04143334455");
+            var ctaDia2 = new CuentaServicios(pacDia2.Id, "Seguro", convenioId: 77);
+
+            var tasasCambioList = new List<TasaCambio> { new TasaCambio(852.41m) };
+
+            var mockContext = CreateContextMock(
+                convenios: new List<SeguroConvenio> { convPdvsa, convMercantil },
+                tasasFijas: tasasFijasList,
+                ars: arsList,
+                cuentas: new List<CuentaServicios> { ctaVieja, ctaDia1, ctaMercantil, ctaDia2 },
+                pacientes: new List<PacienteAdmision> { pacViejo, pacDia1, pacMercantil, pacDia2 },
+                tasasCambio: tasasCambioList);
+
+            void RefreshTasasFijasDbSet()
+            {
+                var setMock = tasasFijasList.BuildMockDbSet();
+                setMock.Setup(d => d.Add(It.IsAny<ConvenioTasaFija>()))
+                    .Callback<ConvenioTasaFija>(entity =>
+                    {
+                        tasasFijasList.Add(entity);
+                        RefreshTasasFijasDbSet();
+                    });
+                mockContext.Setup(x => x.ConveniosTasasFijas).Returns(setMock.Object);
+            }
+            RefreshTasasFijasDbSet();
+
+            // ACT 1: Emitir cuenta PDVSA en Día 1 (BCV 852.41) y cuenta Mercantil
+            var tfIdDia1 = await SistemaSatHospitalario.Core.Application.Common.Helpers.ConvenioTasaFijaHelper
+                .ResolverIdVigenteAsync(mockContext.Object, 77, CancellationToken.None, tasaCambioDiaOverride: 852.41m);
+            var tfIdMercantil = await SistemaSatHospitalario.Core.Application.Common.Helpers.ConvenioTasaFijaHelper
+                .ResolverIdVigenteAsync(mockContext.Object, 78, CancellationToken.None, tasaCambioDiaOverride: 852.41m);
+
+            Assert.NotNull(tfIdDia1);
+            Assert.Null(tfIdMercantil); // Solo PDVSA se congela automáticamente
+
+            var arDia1 = new CuentaPorCobrar(ctaDia1.Id, pacDia1.Id, 60m, 0m, tfIdDia1);
+            var arMercantil = new CuentaPorCobrar(ctaMercantil.Id, pacMercantil.Id, 60m, 0m, tfIdMercantil);
+            arsList.Add(arDia1);
+            arsList.Add(arMercantil);
+
+            // ACT 2: Al día siguiente cambia el BCV a 910.25 Bs/$; nueva orden de PDVSA congela 910.25 sin alterar Día 1
+            var tfIdDia2 = await SistemaSatHospitalario.Core.Application.Common.Helpers.ConvenioTasaFijaHelper
+                .ResolverIdVigenteAsync(mockContext.Object, 77, CancellationToken.None, tasaCambioDiaOverride: 910.25m);
+
+            Assert.NotNull(tfIdDia2);
+            Assert.NotEqual(tfIdDia1, tfIdDia2);
+            var arDia2 = new CuentaPorCobrar(ctaDia2.Id, pacDia2.Id, 100m, 0m, tfIdDia2);
+            arsList.Add(arDia2);
+
+            mockContext.Setup(x => x.CuentasPorCobrar).Returns(arsList.BuildMockDbSet().Object);
+
+            var queryHandler = new GetPendingARQueryHandler(mockContext.Object);
+            var standardCxc = await queryHandler.Handle(new GetPendingARQuery { SoloTasaFija = false }, CancellationToken.None);
+            var fixedRateCxc = await queryHandler.Handle(new GetPendingARQuery { SoloTasaFija = true }, CancellationToken.None);
+
+            // ASSERT: En Estándar ($) quedan solo la cuenta histórica de PDVSA y Mercantil
+            Assert.Equal(2, standardCxc.Count);
+            Assert.Contains(standardCxc, x => x.Id == arVieja.Id && !x.EsTasaFija);
+            Assert.Contains(standardCxc, x => x.Id == arMercantil.Id && !x.EsTasaFija);
+
+            // ASSERT: En Tasa Fija (Bs.) aparecen las dos nuevas de PDVSA, cada una con la tasa BCV congelada de su día
+            Assert.Equal(2, fixedRateCxc.Count);
+            var resDia1 = Assert.Single(fixedRateCxc, x => x.Id == arDia1.Id);
+            Assert.Equal(852.41m, resDia1.TasaFijaBs);
+            Assert.Equal(Math.Round(60m * 852.41m, 2), resDia1.MontoTotalBs);
+
+            var resDia2 = Assert.Single(fixedRateCxc, x => x.Id == arDia2.Id);
+            Assert.Equal(910.25m, resDia2.TasaFijaBs);
+            Assert.Equal(Math.Round(100m * 910.25m, 2), resDia2.MontoTotalBs);
+        }
     }
 }

@@ -43,10 +43,11 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
         public Guid? AreaClinicaId { get; set; }
         public Guid? SedeId { get; set; }
 
-        // Datos para Imagenología (RX / Tomografía con Informe opcional u obligatorio por Seguro)
+        // Datos para Imagenología (RX / Tomografía con Informe opcional 1 a 1)
         public bool RequiereInforme { get; set; }
         public Guid? MedicoInterpreteId { get; set; }
         public bool OmitirAutoInyeccionInforme { get; set; }
+        public Guid? DetallePadreId { get; set; }
 
         // Datos para Cirugía/Procedimiento Complejo con Múltiples Médicos
         public global::System.Collections.Generic.List<MedicoRolInputDto>? MedicosRoles { get; set; }
@@ -231,8 +232,13 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                     }
                 }
 
+                bool esEstudioImagenBase = esRx && !(baseService != null && (baseService.EsServicioInforme
+                    || baseService.TipoServicioId == TipoServicioConstants.Informe
+                    || string.Equals(baseService.TipoServicio, TipoServicioConstants.InformeString, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(baseService.Codigo, "S006", StringComparison.OrdinalIgnoreCase)));
+
                 decimal doctorHonorary = 0;
-                if (baseService != null)
+                if (baseService != null && !esEstudioImagenBase)
                 {
                     if (esConsulta)
                     {
@@ -265,7 +271,11 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                     }
                 }
 
-                if (baseService != null || esLab)
+                if (esEstudioImagenBase)
+                {
+                    finalHonorario = 0m;
+                }
+                else if (baseService != null || esLab)
                 {
                     if (request.Precio == basePrice && (request.Honorario == 0 || (baseService != null && request.Honorario == baseService.HonorarioBase)))
                     {
@@ -340,6 +350,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 new DetalleServicioConfig(
                     TipoServicioId: resolvedTipoServicioId,
                     AreaClinicaId: effectiveAreaClinicaId,
+                    DetallePadreId: request.DetallePadreId,
                     UsuarioCargaId: _currentUserService.UserId,
                     LegacyMappingId: legacyId,
                     TipoServicioTexto: esInforme ? TipoServicioConstants.InformeString : tipoServicioEfectivo,
@@ -361,38 +372,75 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             var strategy = _strategyFactory.GetStrategy(tipoServicioEfectivo, baseService);
             await strategy.ExecuteAsync(request, cuenta, paciente, detalle, baseService, cancellationToken);
 
-            // Si se acaba de cargar el Informe Médico Especializado en una cuenta con un estudio RX/TOMO previo sin informe vinculado,
-            // enlazar DetallePadreId y notificar a la estación de imagenología para que la orden refleje "CON INFORME" de inmediato.
-            if (esInforme && detalle.DetallePadreId == null)
+            // Si se acaba de cargar el Informe Médico Especializado (con DetallePadreId explícito o al último estudio RX/TOMO sin informe),
+            // enlazar 1-a-1 y actualizar exactamente esa OrdenImagen en la estación de RX / Tomografía.
+            if (esInforme)
             {
-                var estudioSinInformeVinculado = cuenta.Detalles.LastOrDefault(d =>
-                    d.Id != detalle.Id
-                    && (d.TipoServicioId == TipoServicioConstants.RX || d.TipoServicioId == TipoServicioConstants.Tomo)
-                    && !cuenta.Detalles.Any(h => h.Id != detalle.Id && h.DetallePadreId == d.Id));
-
-                if (estudioSinInformeVinculado != null)
+                DetalleServicioCuenta? estudioVinculado = null;
+                if (detalle.DetallePadreId.HasValue)
                 {
-                    detalle.AsignarDetallePadre(estudioSinInformeVinculado.Id);
+                    estudioVinculado = cuenta.Detalles.FirstOrDefault(d => d.Id == detalle.DetallePadreId.Value);
+                }
+                else
+                {
+                    estudioVinculado = cuenta.Detalles.LastOrDefault(d =>
+                        d.Id != detalle.Id
+                        && (d.TipoServicioId == TipoServicioConstants.RX || d.TipoServicioId == TipoServicioConstants.Tomo)
+                        && !cuenta.Detalles.Any(h => h.Id != detalle.Id && h.DetallePadreId == d.Id));
+
+                    if (estudioVinculado != null)
+                    {
+                        detalle.AsignarDetallePadre(estudioVinculado.Id);
+                    }
+                }
+
+                if (estudioVinculado != null)
+                {
                     var medicoInterprete = detalle.MedicoResponsableId ?? request.MedicoInterpreteId ?? request.MedicoId;
                     string nombrePaciente = paciente.NombreCompleto ?? paciente.NombreCorto ?? "Paciente Desconocido";
 
-                    if (estudioSinInformeVinculado.TipoServicioId == TipoServicioConstants.RX)
+                    if (estudioVinculado.TipoServicioId == TipoServicioConstants.RX)
                     {
-                        await _externaService.EnviarOrdenRXAsync(cuenta.Id, paciente.Id, estudioSinInformeVinculado.Descripcion, nombrePaciente, cancellationToken, true, medicoInterprete);
+                        await _externaService.EnviarOrdenRXAsync(
+                            cuenta.Id,
+                            paciente.Id,
+                            estudioVinculado.Descripcion,
+                            nombrePaciente,
+                            cancellationToken,
+                            true,
+                            medicoInterprete,
+                            estudioVinculado.Id);
                     }
                     else
                     {
-                        await _externaService.EnviarOrdenTomoAsync(cuenta.Id, paciente.Id, estudioSinInformeVinculado.Descripcion, nombrePaciente, cancellationToken, true, medicoInterprete);
+                        await _externaService.EnviarOrdenTomoAsync(
+                            cuenta.Id,
+                            paciente.Id,
+                            estudioVinculado.Descripcion,
+                            nombrePaciente,
+                            cancellationToken,
+                            true,
+                            medicoInterprete,
+                            estudioVinculado.Id);
                     }
 
                     if (_context.OrdenesImagenes != null)
                     {
                         var ordenPendiente = await _context.OrdenesImagenes
-                            .Where(o => o.CuentaId == cuenta.Id && o.Estudio == estudioSinInformeVinculado.Descripcion)
+                            .Where(o => o.DetalleServicioId == estudioVinculado.Id)
                             .OrderByDescending(o => o.FechaCreacion)
                             .FirstOrDefaultAsync(cancellationToken);
+
+                        ordenPendiente ??= await _context.OrdenesImagenes
+                            .Where(o => o.CuentaId == cuenta.Id
+                                     && o.Estudio == estudioVinculado.Descripcion
+                                     && o.DetalleServicioId == null)
+                            .OrderByDescending(o => o.FechaCreacion)
+                            .FirstOrDefaultAsync(cancellationToken);
+
                         if (ordenPendiente != null)
                         {
+                            ordenPendiente.DetalleServicioId ??= estudioVinculado.Id;
                             ordenPendiente.RequiereInforme = true;
                             if (medicoInterprete.HasValue)
                             {
@@ -456,7 +504,14 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                     .FirstOrDefaultAsync(a => a.CuentaServicioId == cuenta.Id, cancellationToken);
                 if (arExistente != null)
                 {
-                    arExistente.ActualizarMontoTotalAdministrativo(totalActual);
+                    if (cuenta.EstaAbierta && arExistente.Estado == EstadoConstants.Cobrada)
+                    {
+                        arExistente.SincronizarMontos(totalActual, arExistente.MontoPagadoBase);
+                    }
+                    else
+                    {
+                        arExistente.ActualizarMontoTotalAdministrativo(totalActual);
+                    }
                 }
                 else if (totalActual > 0.005m)
                 {

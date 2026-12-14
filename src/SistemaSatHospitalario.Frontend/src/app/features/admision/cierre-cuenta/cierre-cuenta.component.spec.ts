@@ -172,7 +172,26 @@ describe('CierreCuentaComponent', () => {
     expect(mockFacturacionService.closeAccount).toHaveBeenCalledWith(jasmine.objectContaining({
       cuentaId: 'account-1',
       usuarioCajero: 'admin',
-      tasaCambio: 36.5
+      tasaCambio: 36.5,
+      mantenerCuentaAbierta: false,
+      confirmarEgresoDefinitivo: true
+    }));
+  });
+
+  it('debe registrar pago del 100% manteniendo cuenta abierta cuando se usa registrarPagoCuentaAbierta', () => {
+    component.selectAccount(mockAccounts[0]);
+    component.nuevoPagoMetodo.set('Particular - Tarjeta de Crédito/Débito');
+    component.nuevoPagoReferencia.set('REF-100-PCT');
+    component.nuevoPagoMontoMoneda.set(1000);
+    component.agregarPago();
+
+    component.registrarPagoCuentaAbierta();
+
+    expect(mockFacturacionService.closeAccount).toHaveBeenCalledWith(jasmine.objectContaining({
+      cuentaId: 'account-1',
+      mantenerCuentaAbierta: true,
+      cerrarConSaldoPendiente: false,
+      confirmarEgresoDefinitivo: false
     }));
   });
 

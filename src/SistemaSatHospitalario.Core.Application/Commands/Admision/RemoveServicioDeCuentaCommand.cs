@@ -46,51 +46,102 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 return true;
             }
 
-            await ValidarRestriccionImagenologiaAsync(request.CuentaId, detalle.Descripcion, cancellationToken);
+            await ValidarRestriccionImagenologiaAsync(request.CuentaId, detalle, cancellationToken);
             await CancelarCitaMedicaSiAplicaAsync(request, detalle, cancellationToken);
+
             var padreId = detalle.DetallePadreId;
             var eraInforme = detalle.TipoServicioId == TipoServicioConstants.Informe || padreId.HasValue;
+            var eraEstudioImagen = !eraInforme
+                && (detalle.TipoServicioId == TipoServicioConstants.RX || detalle.TipoServicioId == TipoServicioConstants.Tomo);
             var padreDescripcion = padreId.HasValue
                 ? cuenta.Detalles.FirstOrDefault(d => d.Id == padreId.Value)?.Descripcion
                 : null;
+
             RemoverDetalleYDependencias(cuenta, request.DetalleId);
+
+            bool huboCambiosOrdenImagen = false;
             if (eraInforme)
             {
-                await RevertirRequiereInformeSiAplicaAsync(cuenta, padreId, padreDescripcion, cancellationToken);
+                huboCambiosOrdenImagen = await RevertirRequiereInformeSiAplicaAsync(cuenta, padreId, padreDescripcion, cancellationToken);
             }
-            await SincronizarCuentaPorCobrarAsync(cuenta.Id, cuenta.CalcularTotal(), cancellationToken);
+            else if (eraEstudioImagen)
+            {
+                huboCambiosOrdenImagen = await AnularOrdenImagenPendienteAsync(cuenta.Id, detalle.Id, detalle.Descripcion, cancellationToken);
+            }
+
+            await SincronizarCuentaPorCobrarAsync(cuenta.Id, cuenta.CalcularTotal(), cuenta.EstaAbierta, cancellationToken);
 
             await _repository.GuardarCambiosAsync(cancellationToken);
-            if (_context != null && eraInforme)
+            if (_context != null && huboCambiosOrdenImagen)
             {
                 await _context.SaveChangesAsync(cancellationToken);
             }
             return true;
         }
 
-        private async Task RevertirRequiereInformeSiAplicaAsync(
+        private async Task<bool> AnularOrdenImagenPendienteAsync(
+            Guid cuentaId,
+            Guid detalleId,
+            string descripcionEstudio,
+            CancellationToken cancellationToken)
+        {
+            if (_context?.OrdenesImagenes == null) return false;
+
+            var orden = await _context.OrdenesImagenes
+                .FirstOrDefaultAsync(o => o.DetalleServicioId == detalleId && o.Estado == EstadoOrdenImagen.Pendiente, cancellationToken);
+
+            orden ??= await _context.OrdenesImagenes
+                .Where(o => o.CuentaId == cuentaId
+                         && o.Estudio == descripcionEstudio
+                         && o.DetalleServicioId == null
+                         && o.Estado == EstadoOrdenImagen.Pendiente)
+                .OrderByDescending(o => o.FechaCreacion)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (orden == null) return false;
+
+            orden.Estado = EstadoOrdenImagen.Anulado;
+            orden.FechaProcesado = DateTime.UtcNow;
+            orden.ProcesadoPor = "Anulado desde Facturación";
+            return true;
+        }
+
+        private async Task<bool> RevertirRequiereInformeSiAplicaAsync(
             CuentaServicios cuenta,
             Guid? padreId,
             string? padreDescripcion,
             CancellationToken cancellationToken)
         {
-            if (_context?.OrdenesImagenes == null) return;
+            if (_context?.OrdenesImagenes == null) return false;
 
-            if (!string.IsNullOrEmpty(padreDescripcion))
+            if (padreId.HasValue)
             {
                 bool sigueConInforme = cuenta.Detalles.Any(d => d.DetallePadreId == padreId);
                 if (!sigueConInforme)
                 {
                     var ordenVinculada = await _context.OrdenesImagenes
-                        .Where(o => o.CuentaId == cuenta.Id && o.Estudio == padreDescripcion && o.Estado == EstadoOrdenImagen.Pendiente)
+                        .Where(o => o.DetalleServicioId == padreId.Value && o.Estado == EstadoOrdenImagen.Pendiente)
                         .OrderByDescending(o => o.FechaCreacion)
                         .FirstOrDefaultAsync(cancellationToken);
+
+                    if (ordenVinculada == null && !string.IsNullOrEmpty(padreDescripcion))
+                    {
+                        ordenVinculada = await _context.OrdenesImagenes
+                            .Where(o => o.CuentaId == cuenta.Id
+                                     && o.Estudio == padreDescripcion
+                                     && o.DetalleServicioId == null
+                                     && o.Estado == EstadoOrdenImagen.Pendiente)
+                            .OrderByDescending(o => o.FechaCreacion)
+                            .FirstOrDefaultAsync(cancellationToken);
+                    }
+
                     if (ordenVinculada != null && string.IsNullOrEmpty(ordenVinculada.Informe))
                     {
                         ordenVinculada.RequiereInforme = false;
+                        return true;
                     }
                 }
-                return;
+                return false;
             }
 
             int informesRestantes = cuenta.Detalles.Count(d => d.TipoServicioId == TipoServicioConstants.Informe);
@@ -99,23 +150,41 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 .OrderByDescending(o => o.FechaCreacion)
                 .ToListAsync(cancellationToken);
 
+            bool modificado = false;
             while (ordenesConInforme.Count > informesRestantes && ordenesConInforme.Count > 0)
             {
                 var candidata = ordenesConInforme[0];
                 if (string.IsNullOrEmpty(candidata.Informe))
                 {
                     candidata.RequiereInforme = false;
+                    modificado = true;
                 }
                 ordenesConInforme.RemoveAt(0);
             }
+
+            return modificado;
         }
 
-        private async Task ValidarRestriccionImagenologiaAsync(Guid cuentaId, string descripcionEstudio, CancellationToken cancellationToken)
+        private async Task ValidarRestriccionImagenologiaAsync(
+            Guid cuentaId,
+            DetalleServicioCuenta detalle,
+            CancellationToken cancellationToken)
         {
-            if (_context == null) return;
+            if (_context?.OrdenesImagenes == null) return;
 
+            var targetDetalleId = detalle.DetallePadreId ?? detalle.Id;
             var orden = await _context.OrdenesImagenes
-                .FirstOrDefaultAsync(o => o.CuentaId == cuentaId && o.Estudio == descripcionEstudio, cancellationToken);
+                .FirstOrDefaultAsync(o => o.DetalleServicioId == targetDetalleId, cancellationToken);
+
+            if (orden == null && !detalle.DetallePadreId.HasValue)
+            {
+                orden = await _context.OrdenesImagenes
+                    .FirstOrDefaultAsync(
+                        o => o.CuentaId == cuentaId
+                          && o.Estudio == detalle.Descripcion
+                          && o.DetalleServicioId == null,
+                        cancellationToken);
+            }
 
             if (orden == null) return;
 
@@ -153,14 +222,23 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             cuenta.RemoverServicioPorDetalleId(detalleId);
         }
 
-        private async Task SincronizarCuentaPorCobrarAsync(Guid cuentaId, decimal nuevoTotal, CancellationToken cancellationToken)
+        private async Task SincronizarCuentaPorCobrarAsync(Guid cuentaId, decimal nuevoTotal, bool cuentaEstaAbierta, CancellationToken cancellationToken)
         {
             if (_context?.CuentasPorCobrar == null) return;
 
             var arExistente = await _context.CuentasPorCobrar
                 .FirstOrDefaultAsync(a => a.CuentaServicioId == cuentaId, cancellationToken);
 
-            arExistente?.ActualizarMontoTotalAdministrativo(nuevoTotal);
+            if (arExistente == null) return;
+
+            if (cuentaEstaAbierta && arExistente.Estado == EstadoConstants.Cobrada)
+            {
+                arExistente.SincronizarMontos(nuevoTotal, arExistente.MontoPagadoBase);
+            }
+            else
+            {
+                arExistente.ActualizarMontoTotalAdministrativo(nuevoTotal);
+            }
         }
     }
 }

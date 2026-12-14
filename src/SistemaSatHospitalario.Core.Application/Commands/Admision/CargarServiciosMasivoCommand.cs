@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using MediatR;
@@ -22,6 +21,9 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
 
     public class ServicioMasivoItemDto
     {
+        public string? ClientItemId { get; set; }
+        public string? ParentClientItemId { get; set; }
+        public Guid? DetallePadreId { get; set; }
         public string ServicioId { get; set; } = string.Empty;
         public string Descripcion { get; set; } = string.Empty;
         public decimal Precio { get; set; }
@@ -32,6 +34,8 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
         public DateTime? HoraCita { get; set; }
         public Guid? AreaClinicaId { get; set; }
         public Guid? SedeId { get; set; }
+        public bool RequiereInforme { get; set; }
+        public Guid? MedicoInterpreteId { get; set; }
         public decimal? PrecioModificado { get; set; }
         public decimal? HonorarioModificado { get; set; }
         public string? SupervisorKey { get; set; }
@@ -66,18 +70,29 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
         {
             var items = request.Items ?? throw new InvalidOperationException("Debe indicar al menos un servicio para la carga masiva.");
             _logger.LogInformation("Iniciando CargarServiciosMasivo para Paciente {PacienteId}, cuenta {CuentaId} con {Count} items.", request.PacienteId, request.CuentaId, items.Count);
-            
+
             var results = new List<CargarServicioResult>();
-            
+            var clientToDetalleId = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
+            Guid? activeCuentaId = request.CuentaId;
+
             try
             {
                 for (var itemIndex = 0; itemIndex < items.Count; itemIndex++)
                 {
                     var item = items[itemIndex];
                     _logger.LogDebug("Procesando item {ItemIndex} de carga masiva. Servicio {ServicioId}.", itemIndex + 1, item.ServicioId);
+
+                    Guid? resolvedPadreId = item.DetallePadreId;
+                    if (!resolvedPadreId.HasValue
+                        && !string.IsNullOrWhiteSpace(item.ParentClientItemId)
+                        && clientToDetalleId.TryGetValue(item.ParentClientItemId, out var mappedPadreId))
+                    {
+                        resolvedPadreId = mappedPadreId;
+                    }
+
                     var singleCommand = new CargarServicioACuentaCommand
                     {
-                        CuentaId = request.CuentaId,
+                        CuentaId = activeCuentaId,
                         PacienteId = request.PacienteId,
                         TipoIngreso = request.TipoIngreso,
                         ConvenioId = request.ConvenioId,
@@ -92,14 +107,23 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                         HoraCita = item.HoraCita,
                         AreaClinicaId = item.AreaClinicaId,
                         SedeId = item.SedeId ?? request.SedeId,
+                        RequiereInforme = item.RequiereInforme,
+                        MedicoInterpreteId = item.MedicoInterpreteId,
+                        DetallePadreId = resolvedPadreId,
+                        OmitirAutoInyeccionInforme = true,
                         PrecioModificado = item.PrecioModificado,
                         HonorarioModificado = item.HonorarioModificado,
                         SupervisorKey = item.SupervisorKey,
                         IsPrivilegedUser = false,
-                        OrigenCarga = request.OrigenCarga // Propagar origen de carga
+                        OrigenCarga = request.OrigenCarga
                     };
 
                     var res = await _singleHandler.Handle(singleCommand, cancellationToken);
+                    activeCuentaId ??= res.CuentaId;
+                    if (!string.IsNullOrWhiteSpace(item.ClientItemId))
+                    {
+                        clientToDetalleId[item.ClientItemId] = res.DetalleId;
+                    }
                     results.Add(res);
                 }
 
@@ -111,7 +135,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 _logger.LogError(ex,
                     "Error durante la carga masiva para paciente {PacienteId}, cuenta {CuentaId}, tras procesar {ProcessedCount} items.",
                     request.PacienteId,
-                    request.CuentaId,
+                    activeCuentaId,
                     results.Count);
                 throw;
             }

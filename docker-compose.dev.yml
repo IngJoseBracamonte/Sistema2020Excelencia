@@ -6,6 +6,7 @@
 services:
   api:
     image: sat-api:dev
+    user: "0:0"
     build:
       context: ./src
       dockerfile: SistemaSatHospitalario.WebAPI/Dockerfile.dev
@@ -35,6 +36,7 @@ services:
 
   frontend:
     image: sat-frontend:dev
+    user: "0:0"
     build:
       context: ./src/SistemaSatHospitalario.Frontend
       dockerfile: Dockerfile.dev

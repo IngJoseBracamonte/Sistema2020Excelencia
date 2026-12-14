@@ -98,6 +98,18 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Inventario
                 }
             }
 
+            if (_context.PagosProveedores != null)
+            {
+                var pagosActivos = await _context.PagosProveedores
+                    .Where(p => p.OrdenCompraId == orden.Id && !p.Anulado)
+                    .ToListAsync(cancellationToken);
+
+                foreach (var pago in pagosActivos)
+                {
+                    pago.Anular(userId, $"Anulación automática por anulación de factura N° {orden.NumeroFactura}: {motivoClean}");
+                }
+            }
+
             orden.Anular(userId, motivoClean);
 
             var usuarioActor = _currentUserService.UserName ?? userId?.ToString() ?? "Administrador";

@@ -115,7 +115,7 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-2 gap-3">
+        <div class="grid gap-3" [ngClass]="isEditing() ? 'grid-cols-2' : 'grid-cols-3'">
           <div>
             <label for="insumo-costo-input" class="text-[10px] font-black uppercase tracking-wider text-slate-400">Costo Base (USD)</label>
             <input 
@@ -127,6 +127,21 @@
               [ngModel]="insumoForm().costoUnitarioBaseUSD"
               (ngModelChange)="updateCosto($event)"
               class="w-full mt-1 bg-black/40 border border-white/10 rounded-xl px-3 py-2 text-xs text-emerald-400 font-bold focus:outline-none focus:border-indigo-500/50 text-center"
+            />
+          </div>
+
+          <div>
+            <label for="insumo-stock-minimo-input" class="text-[10px] font-black uppercase tracking-wider text-amber-400">Stock Mínimo</label>
+            <input 
+              id="insumo-stock-minimo-input"
+              aria-label="Stock Mínimo"
+              type="number"
+              name="stockMinimo"
+              min="0"
+              [step]="insumoForm().permiteFraccionamiento ? '0.01' : '1'"
+              [ngModel]="insumoForm().stockMinimo"
+              (ngModelChange)="updateStockMinimo($event)"
+              class="w-full mt-1 bg-black/40 border border-amber-500/30 rounded-xl px-3 py-2 text-xs text-amber-300 font-bold focus:outline-none focus:border-amber-400 text-center"
             />
           </div>
 
@@ -393,7 +408,7 @@
               </div>
 
               <div class="text-[10px] text-slate-400 font-bold mt-1">
-                Categoría: {{ item.categoria || 'Medicamento' }} | U.M: {{ item.unidadMedidaBase }} | Stock: <strong class="text-emerald-400">{{ item.stockActual }}</strong>
+                Categoría: {{ item.categoria || 'Medicamento' }} | U.M: {{ item.unidadMedidaBase }} | Stock: <strong [ngClass]="(item.stockMinimo ?? 0) > 0 && item.stockActual <= (item.stockMinimo ?? 0) ? 'text-amber-400' : 'text-emerald-400'">{{ item.stockActual }}</strong> | Stock Mín.: <strong class="text-amber-300">{{ item.stockMinimo ?? 0 }}</strong>
               </div>
             </div>
 

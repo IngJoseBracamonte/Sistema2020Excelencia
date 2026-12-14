@@ -181,15 +181,26 @@ export class BillingFacadeService {
   public removeService(index: number, isBackend: boolean) {
     if (isBackend) {
       const item = this.serviciosEnBackend()[index];
-      if (this.cuentaId() && item.detalleId) {
+      if (this.cuentaId() && item?.detalleId) {
         return this.facturacionService.quitarServicio(
-          this.cuentaId()!, 
-          item.detalleId, 
-          item.medicoId, 
+          this.cuentaId()!,
+          item.detalleId,
+          item.medicoId,
           item.hora
         ).pipe(
           tap(() => {
-            this.serviciosEnBackend.update(prev => prev.filter((_, i) => i !== index));
+            const removedDetalleId = item.detalleId;
+            const removedParentId = item.detallePadreId;
+            this.serviciosEnBackend.update(prev =>
+              prev
+                .filter((curr, i) => i !== index && (!removedDetalleId || curr.detallePadreId !== removedDetalleId))
+                .map(curr => {
+                  if (removedParentId && curr.detalleId === removedParentId) {
+                    return new CatalogItem({ ...curr, requiereInforme: false });
+                  }
+                  return curr;
+                })
+            );
           })
         );
       }
@@ -199,7 +210,18 @@ export class BillingFacadeService {
       if (item?.medicoId && item?.horaCita) {
         this.facturacionService.liberarTurno(item.medicoId, item.horaCita).subscribe();
       }
-      this.carritoLocal.update(prev => prev.filter((_, i) => i !== index));
+      const removedClientId = item?.clientItemId;
+      const removedParentClientId = item?.parentClientItemId;
+      this.carritoLocal.update(prev =>
+        prev
+          .filter((curr, i) => i !== index && (!removedClientId || curr.parentClientItemId !== removedClientId))
+          .map(curr => {
+            if (removedParentClientId && curr.clientItemId === removedParentClientId) {
+              return new CatalogItem({ ...curr, requiereInforme: false });
+            }
+            return curr;
+          })
+      );
     }
     return of(null);
   }
@@ -278,17 +300,32 @@ export class BillingFacadeService {
     const hasInformeInCart = informeItems.length > 0;
     const informeItem = informeItems[0];
 
-    // Emparejar 1 a 1 cada Informe Médico Especializado con los estudios de imagenología del carrito
-    const imagingIndices = items
-      .map((item, idx) => ({ item, idx }))
-      .filter(({ item }) => !esServicioInforme(item) && esEstudioTecnico(item.tipoServicioId, item.servicioInformeId))
-      .sort((a, b) => {
-        const aPrio = a.item.requiereInforme === true ? 0 : (a.item.requiereInforme === undefined ? 1 : 2);
-        const bPrio = b.item.requiereInforme === true ? 0 : (b.item.requiereInforme === undefined ? 1 : 2);
-        return aPrio !== bPrio ? aPrio - bPrio : b.idx - a.idx;
-      })
-      .slice(0, informeItems.length)
-      .map(({ idx }) => idx);
+    // Identificar vínculos explícitos 1-a-1 (parentClientItemId -> clientItemId)
+    const linkedParentClientIds = new Set<string>(
+      informeItems
+        .map(inf => inf.parentClientItemId)
+        .filter((pid): pid is string => !!pid)
+    );
+    const unlinkedInformeCount = informeItems.filter(inf => !inf.parentClientItemId && !inf.detallePadreId).length;
+
+    // Emparejar 1 a 1 los informes SIN vínculo explícito solo con estudios que no tengan ya vínculo explícito
+    const imagingIndices = unlinkedInformeCount > 0
+      ? items
+          .map((item, idx) => ({ item, idx }))
+          .filter(({ item }) =>
+            !esServicioInforme(item)
+            && esEstudioTecnico(item.tipoServicioId, item.servicioInformeId)
+            && !(item.clientItemId && linkedParentClientIds.has(item.clientItemId))
+            && item.requiereInforme !== false
+          )
+          .sort((a, b) => {
+            const aPrio = a.item.requiereInforme === true ? 0 : 1;
+            const bPrio = b.item.requiereInforme === true ? 0 : 1;
+            return aPrio !== bPrio ? aPrio - bPrio : b.idx - a.idx;
+          })
+          .slice(0, unlinkedInformeCount)
+          .map(({ idx }) => idx)
+      : [];
     const assignedInformeSet = new Set<number>(imagingIndices);
 
     const payload: SyncCarritoMasivoRequest = {
@@ -309,14 +346,23 @@ export class BillingFacadeService {
         const normalizedPrice = Number.isFinite(rawPrice) ? rawPrice : 0;
 
         const { isImaging, reqInforme, interprete } = resolverDetallesInformeServicio(s, informeItem?.medicoId || s.medicoId, hasInformeInCart);
-        const resolvedReqInf = isImaging ? assignedInformeSet.has(idx) : (s.requiereInforme ?? reqInforme);
-        const resolvedInterprete = s.medicoInterpreteId || (resolvedReqInf && informeItem?.medicoId ? informeItem.medicoId : interprete);
+        const explicitlyLinked = !!(s.clientItemId && linkedParentClientIds.has(s.clientItemId));
+        const resolvedReqInf = isImaging
+          ? (explicitlyLinked || assignedInformeSet.has(idx) || s.requiereInforme === true)
+          : (s.requiereInforme ?? reqInforme);
+        const linkedInforme = explicitlyLinked
+          ? informeItems.find(inf => inf.parentClientItemId === s.clientItemId)
+          : undefined;
+        const resolvedInterprete = s.medicoInterpreteId || linkedInforme?.medicoId || (resolvedReqInf && informeItem?.medicoId ? informeItem.medicoId : interprete);
 
         return {
+          clientItemId: s.clientItemId || undefined,
+          parentClientItemId: s.parentClientItemId || undefined,
+          detallePadreId: s.detallePadreId || undefined,
           servicioId: s.id,
           descripcion: s.descripcion,
           precio: normalizedPrice,
-          honorario: Number.isFinite(s.honorarioUsd || s.HonorarioUsd || 0) ? (s.honorarioUsd || s.HonorarioUsd || 0) : 0,
+          honorario: isImaging && !esServicioInforme(s) ? 0 : (Number.isFinite(s.honorarioUsd || s.HonorarioUsd || 0) ? (s.honorarioUsd || s.HonorarioUsd || 0) : 0),
           cantidad: 1,
           tipoServicio: s.tipo,
           medicoId: s.medicoId || undefined,
@@ -334,14 +380,17 @@ export class BillingFacadeService {
       tap((res: any) => {
         this.cuentaId.set(res.cuentaId);
         
-        // Mover items al estado persistido con sus respectivos DetalleId (Mapping V10.0 Pro)
+        // Mover items al estado persistido con sus respectivos DetalleId 1-a-1 (soporta múltiples RX idénticos)
         this.serviciosEnBackend.update(prev => [
           ...prev, 
-          ...items.map(s => {
-            const syncInfo = res.detalles?.find((d: any) => d.servicioId === s.id);
+          ...items.map((s, idx) => {
+            const syncInfo = (s.clientItemId ? res.detalles?.find((d: any) => d.clientItemId === s.clientItemId) : null)
+              || res.detalles?.[idx]
+              || res.detalles?.find((d: any) => d.servicioId === s.id);
             return new CatalogItem({
               ...s,
               detalleId: syncInfo?.detalleId,
+              detallePadreId: syncInfo?.detallePadreId ?? s.detallePadreId,
               precioBs: s.precioBs || s.PrecioBs,
               precioUsd: s.precioUsd || s.PrecioUsd
             });

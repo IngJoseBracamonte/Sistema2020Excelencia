@@ -36,6 +36,8 @@ import {
   ITEM_CLASSIFICATIONS,
   classifyService
 } from '../../enfermeria/enfermeria.component';
+import { TipoServicioEnum } from '../../../core/models/tipo-servicio.enum';
+import { buscarServicioInformeCatalogo, esEstudioTecnico, esServicioInforme } from '../../../core/utils/servicio-informe.resolver';
 import {
   LucideAngularModule,
   Search,
@@ -1547,11 +1549,7 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
     });
   }
 
-  // Close Account Execution / Abono Parcial
-  public procesarCierre() {
-    const acc = this.selectedAccount();
-    if (!acc) return;
-
+  private construirPagosFinales(acc: any): DetallePagoDto[] {
     const finalPayments = [...this.pagos()];
     if (this.nuevoPagoMetodo() === 'Seguro Médico (Convenio)') {
       const cob = this.coberturaSeguro();
@@ -1564,14 +1562,82 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
         });
       }
     }
+    return finalPayments;
+  }
+
+  private abrirReciboSiExiste(res: any): void {
+    const reciboId = res?.reciboId || res?.id;
+    if (reciboId) {
+      const downloadUrl = `${environment.apiUrl}/api/ReciboFactura/${reciboId}/Download`;
+      window.open(downloadUrl, '_blank');
+    }
+  }
+
+  // Registrar Pago o Abono en Caja manteniendo SIEMPRE la cuenta abierta y cama ocupada
+  public registrarPagoCuentaAbierta() {
+    const acc = this.selectedAccount();
+    if (!acc) return;
+
+    const finalPayments = this.construirPagosFinales(acc);
+    if (finalPayments.length === 0) {
+      this.errorMessage.set('Debe ingresar al menos un pago o abono para registrar en caja.');
+      return;
+    }
 
     const saldoPendiente = this.totalAPagarPaciente();
-    const hayPagos = finalPayments.length > 0;
-    const forceCloseWithAR = this.cerrarConSaldoPendiente();
-    const mantenerAbierta = saldoPendiente > 0.005 && !forceCloseWithAR;
+    this.isLoading.set(true);
+    this.errorMessage.set(null);
 
-    if (!hayPagos && mantenerAbierta) {
-      this.errorMessage.set('Debe ingresar al menos un pago / abono para registrar la transacción en caja.');
+    const currentUser = this.authService.currentUser();
+    const request: CloseAccountRequest = {
+      cuentaId: acc.cuentaId,
+      usuarioCajero: currentUser?.username || 'admin',
+      usuarioId: currentUser?.id || '',
+      tasaCambio: this.tasaCambioDia(),
+      destinoPaciente: this.destinoPaciente(),
+      personalRelevo: this.personalRelevo(),
+      pagos: finalPayments,
+      mantenerCuentaAbierta: true,
+      cerrarConSaldoPendiente: false,
+      confirmarEgresoDefinitivo: false
+    };
+
+    this.facturacionService.closeAccount(request).subscribe({
+      next: (res: any) => {
+        if (saldoPendiente <= 0.005) {
+          this.actionMessage.set(`¡Pago del 100% registrado en Caja! La cuenta de ${acc.pacienteNombre} y su cama permanecen ABIERTAS hasta que se confirme el Egreso Definitivo.`);
+        } else {
+          this.actionMessage.set(`¡Abono registrado con éxito en Caja! La cuenta de ${acc.pacienteNombre} permanece ABIERTA con un saldo pendiente de $ ${saldoPendiente.toFixed(2)} USD.`);
+        }
+
+        this.pagos.set([]);
+        this.isLoading.set(false);
+        this.abrirReciboSiExiste(res);
+
+        setTimeout(() => {
+          this.actionMessage.set(null);
+          this.loadOpenAccounts();
+        }, 3000);
+      },
+      error: (err) => {
+        console.error('[CIERRE-CUENTA] Error al registrar pago/abono:', err);
+        this.errorMessage.set(err.error?.Error || err.error?.error || 'Error al registrar el pago en caja.');
+        this.isLoading.set(false);
+      }
+    });
+  }
+
+  // Cierre Definitivo de Cuenta y Alta / Liberación de Cama (botón explícito independiente de abonos)
+  public procesarCierre() {
+    const acc = this.selectedAccount();
+    if (!acc) return;
+
+    const finalPayments = this.construirPagosFinales(acc);
+    const saldoPendiente = this.totalAPagarPaciente();
+    const forceCloseWithAR = this.cerrarConSaldoPendiente();
+
+    if (saldoPendiente > 0.005 && !forceCloseWithAR) {
+      this.errorMessage.set(`La cuenta aún tiene saldo pendiente ($ ${saldoPendiente.toFixed(2)} USD). Registre el pago completo o autorice el cierre definitivo con saldo en CxC.`);
       return;
     }
 
@@ -1587,41 +1653,29 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
       destinoPaciente: this.destinoPaciente(),
       personalRelevo: this.personalRelevo(),
       pagos: finalPayments,
-      mantenerCuentaAbierta: mantenerAbierta,
-      cerrarConSaldoPendiente: forceCloseWithAR
+      mantenerCuentaAbierta: false,
+      cerrarConSaldoPendiente: forceCloseWithAR,
+      confirmarEgresoDefinitivo: true
     };
 
     this.facturacionService.closeAccount(request).subscribe({
       next: (res: any) => {
-        if (mantenerAbierta) {
-          this.actionMessage.set(`¡Abono registrado con éxito en Caja! La cuenta de ${acc.pacienteNombre} permanece ABIERTA con un saldo pendiente de $ ${saldoPendiente.toFixed(2)} USD (CxC).`);
-        } else {
-          const dest = this.type() === 'Emergencia' ? ` con destino a ${this.destinoPaciente().toUpperCase()}` : '';
-          this.actionMessage.set(`¡Cuenta de ${acc.pacienteNombre} cerrada y facturada con éxito${dest}!`);
-        }
+        const dest = this.type() === 'Emergencia' ? ` con destino a ${this.destinoPaciente().toUpperCase()}` : '';
+        this.actionMessage.set(`¡Cuenta de ${acc.pacienteNombre} cerrada y facturada con éxito${dest}!`);
 
         this.pagos.set([]);
+        this.cerrarConSaldoPendiente.set(false);
         this.isLoading.set(false);
-
-        // Descarga/Impresión del recibo generado
-        const reciboId = res.reciboId || res.id;
-        if (reciboId) {
-          const downloadUrl = `${environment.apiUrl}/api/ReciboFactura/${reciboId}/Download`;
-          window.open(downloadUrl, '_blank');
-        }
+        this.abrirReciboSiExiste(res);
 
         setTimeout(() => {
           this.actionMessage.set(null);
-          if (!mantenerAbierta) {
-            this.deselectAccount();
-          } else {
-            this.loadOpenAccounts();
-          }
+          this.deselectAccount();
         }, 3000);
       },
       error: (err) => {
-        console.error('[CIERRE-CUENTA] Error al procesar cierre/abono:', err);
-        this.errorMessage.set(err.error?.Error || err.error?.error || 'Error al procesar la operación de cobro/abono.');
+        console.error('[CIERRE-CUENTA] Error al procesar cierre/egreso:', err);
+        this.errorMessage.set(err.error?.Error || err.error?.error || 'Error al procesar la operación de cierre y egreso.');
         this.isLoading.set(false);
       }
     });
@@ -2008,9 +2062,12 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
     this.filteredServices.set([]);
     this.fastChargeQuantity.set(1);
     this.selectedMedicoId.set(null);
-    this.customPrecio.set(service.precioUsd ?? 0);
-    this.customHonorario.set(service.honorarioBase ?? 0);
+
     const classification = classifyService(service);
+    const esEstudioImagen = !esServicioInforme(service) && (esEstudioTecnico(service.tipoServicioId, service['servicioInformeId']) || classification === ITEM_CLASSIFICATIONS.RX);
+
+    this.customPrecio.set(service.precioUsd ?? 0);
+    this.customHonorario.set(esEstudioImagen ? 0 : (service.honorarioBase ?? 0));
     this.activeStepperMode.set(this.mapClassificationToMode(classification));
 
     // Auto-asegurar área clínica seleccionada para evitar bloqueos
@@ -2018,11 +2075,22 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
       this.autoSelectAreaClinicaForAccount(this.selectedAccount());
     }
 
-    const sugIds = service.sugerenciasIds || service.SugerenciasIds || [];
+    const sugIds = [...(service.sugerenciasIds || service.SugerenciasIds || [])];
     const suggestions = this.servicesCatalog().filter(item => sugIds.includes(String(item.id)));
+
+    if (esEstudioImagen) {
+      const informeSvc = buscarServicioInformeCatalogo(service as any, this.servicesCatalog() as any) as ServicioCatalogo | undefined;
+      if (informeSvc && !suggestions.some(s => String(s.id) === String(informeSvc.id))) {
+        suggestions.push(informeSvc);
+      }
+    }
+
     this.activeSuggestions.set(suggestions);
+    // Regla contable: el Informe Médico viene DESMARCADO por defecto para que el operador elija explícitamente por cada estudio
     const initialSelection: Record<string, boolean> = {};
-    suggestions.forEach(s => initialSelection[s.id] = true);
+    suggestions.forEach(s => {
+      initialSelection[String(s.id)] = esServicioInforme(s) ? false : true;
+    });
     this.selectedSuggestions.set(initialSelection);
     this.currentStep.set(2);
   }
@@ -2145,8 +2213,22 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
       return;
     }
 
+    const esEstudioImagen = !esServicioInforme(service) && (esEstudioTecnico(service.tipoServicioId, service['servicioInformeId']) || classification === ITEM_CLASSIFICATIONS.RX);
+    const activeSugs = this.activeSuggestions();
+    const selSugs = this.selectedSuggestions();
+    const informeMarcado = esEstudioImagen && activeSugs.some(sug => selSugs[String(sug.id)] && esServicioInforme(sug));
+
     const basePrice = this.customPrecio() !== null ? Number(this.customPrecio()) : (service.precioUsd ?? 0);
-    const honoraryPrice = this.customHonorario() !== null ? Number(this.customHonorario()) : (service.honorarioBase ?? 0);
+    const honoraryPrice = esEstudioImagen ? 0 : (this.customHonorario() !== null ? Number(this.customHonorario()) : (service.honorarioBase ?? 0));
+
+    let tipoServicioRaw: string | undefined;
+    if (esServicioInforme(service)) {
+      tipoServicioRaw = 'INFORME';
+    } else if (service.tipoServicioId === TipoServicioEnum.Tomo || (service.tipo || '').toUpperCase() === 'TOMO') {
+      tipoServicioRaw = 'TOMO';
+    } else if (service.tipoServicioId === TipoServicioEnum.RX || (service.tipo || '').toUpperCase() === 'RX') {
+      tipoServicioRaw = 'RX';
+    }
 
     const mainItem: CartItem = {
       id: getUuid(),
@@ -2156,25 +2238,26 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
       precioBase: basePrice,
       honorario: honoraryPrice,
       cantidad: effectiveQty,
-      medicoId: this.selectedMedicoId(),
-      medicoNombre: this.getMedicoNombre(this.selectedMedicoId()),
+      medicoId: esEstudioImagen ? null : this.selectedMedicoId(),
+      medicoNombre: esEstudioImagen ? null : this.getMedicoNombre(this.selectedMedicoId()),
       areaClinicaId: this.selectedAreaClinicaId(),
       areaClinicaNombre: this.getAreaClinicaNombre(this.selectedAreaClinicaId()),
-      unidadMedida: service.unidadMedida || 'UD'
+      unidadMedida: service.unidadMedida || 'UD',
+      requiereInforme: esEstudioImagen ? informeMarcado : undefined,
+      tipoServicioRaw
     };
 
     const newItems: CartItem[] = [mainItem];
 
     // Sugerencias dinámicas seleccionadas
-    const activeSugs = this.activeSuggestions();
-    const selSugs = this.selectedSuggestions();
     for (const sug of activeSugs) {
-      if (selSugs[sug.id]) {
+      if (selSugs[String(sug.id)]) {
         const sugClass = classifyService(sug);
+        const sugEsInforme = esServicioInforme(sug);
         newItems.push({
           id: getUuid(),
           servicioId: String(sug.id),
-          descripcion: sug.descripcion,
+          descripcion: sugEsInforme ? `${sug.descripcion} - ${mainItem.descripcion}` : sug.descripcion,
           classification: sugClass,
           precioBase: sug.precioUsd ?? 0,
           honorario: sug.honorarioBase ?? 0,
@@ -2183,7 +2266,10 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
           medicoNombre: null,
           areaClinicaId: this.selectedAreaClinicaId(),
           areaClinicaNombre: this.getAreaClinicaNombre(this.selectedAreaClinicaId()),
-          unidadMedida: sug.unidadMedida || 'UD'
+          unidadMedida: sug.unidadMedida || 'UD',
+          parentCartItemId: sugEsInforme && esEstudioImagen ? mainItem.id : undefined,
+          requiereInforme: sugEsInforme ? true : undefined,
+          tipoServicioRaw: sugEsInforme ? 'INFORME' : undefined
         });
       }
     }
@@ -2194,7 +2280,13 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
   }
 
   public removeCartItem(itemId: string): void {
-    this.cartItems.update(prev => prev.filter(i => i.id !== itemId));
+    const removed = this.cartItems().find(i => i.id === itemId);
+    const parentId = removed?.parentCartItemId;
+    this.cartItems.update(prev =>
+      prev
+        .filter(i => i.id !== itemId && i.parentCartItemId !== itemId)
+        .map(i => (parentId && i.id === parentId ? { ...i, requiereInforme: false } : i))
+    );
     this.reapplySearchFilter();
   }
 
@@ -2232,16 +2324,19 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
       convenioId: active.convenioId,
       origenCarga: active.subAreaClinica || this.type(),
       items: items.map(item => ({
+        clientItemId: item.id,
+        parentClientItemId: item.parentCartItemId || null,
         servicioId: item.servicioId,
         descripcion: item.descripcion,
         precio: item.precioBase + item.honorario,
         honorario: item.honorario,
         cantidad: item.cantidad,
-        tipoServicio: item.classification === ITEM_CLASSIFICATIONS.CONSULTA ? 'Medico' : item.classification,
+        tipoServicio: item.tipoServicioRaw || (item.classification === ITEM_CLASSIFICATIONS.CONSULTA ? 'Medico' : item.classification),
         medicoId: item.medicoId || null,
         horaCita: item.medicoId ? new Date().toISOString() : null,
         areaClinicaId: item.areaClinicaId || null,
-        usuarioCarga: this.authService.currentUser()?.username || 'admin'
+        usuarioCarga: this.authService.currentUser()?.username || 'admin',
+        requiereInforme: item.requiereInforme === true
       }))
     };
 

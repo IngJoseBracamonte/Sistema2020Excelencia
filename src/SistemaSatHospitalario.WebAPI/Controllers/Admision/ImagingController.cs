@@ -55,6 +55,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
                        Id = o.Id,
                        OrderId = o.Id,
                        CuentaId = o.CuentaId,
+                       DetalleServicioId = o.DetalleServicioId,
                        PacienteId = o.PacienteId,
                        PacienteNombre = p != null ? p.NombreCorto : "N/A",
                        PacienteCedula = p != null ? p.CedulaPasaporte : "N/A",
@@ -179,72 +180,89 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
             if (selectedMedicoId.HasValue) order.MedicoInterpreteId = selectedMedicoId.Value;
 
             // ═══ Cerrar ciclo de Honorarios: Marcar DetalleServicioCuenta como Realizado ═══
-            // Buscar el detalle de facturación vinculado por CuentaId + Estudio (descripción).
+            // Priorizar vínculo 1-a-1 exacto por DetalleServicioId (con fallback legacy por CuentaId + Estudio).
             if (order.CuentaId != Guid.Empty)
             {
-                var detalle = await _context.DetallesServicioCuenta
+                DetalleServicioCuenta? detalle = null;
+                if (order.DetalleServicioId.HasValue && order.DetalleServicioId.Value != Guid.Empty)
+                {
+                    detalle = await _context.DetallesServicioCuenta
+                        .FirstOrDefaultAsync(d => d.Id == order.DetalleServicioId.Value && !d.Realizado);
+                }
+
+                detalle ??= await _context.DetallesServicioCuenta
                     .FirstOrDefaultAsync(d => d.CuentaServicioId == order.CuentaId
                                            && d.Descripcion == order.Estudio
                                            && !d.Realizado);
 
                 if (detalle != null)
                 {
-                    // 1. Marcar como realizado (el asistente aceptó el estudio)
+                    // 1. Marcar el estudio técnico como realizado (el honorario del estudio base es siempre $0)
                     if (_currentUserService.UserId.HasValue)
                     {
                         detalle.MarcarRealizado(_currentUserService.UserId.Value);
                     }
 
-                    // Si la orden requiere informe, ubicar también el detalle del Informe Médico vinculado donde reside el honorario
-                    DetalleServicioCuenta? informeDetalle = null;
+                    // 2. Solo si la orden fue facturada CON INFORME, ubicar su detalle hijo Informe (1-a-1 por DetallePadreId)
+                    // y asignar el médico imagenólogo únicamente al detalle del Informe donde vive el honorario contable.
                     if (order.RequiereInforme)
                     {
-                        informeDetalle = await _context.DetallesServicioCuenta
+                        var informeDetalle = await _context.DetallesServicioCuenta
                             .FirstOrDefaultAsync(d => d.CuentaServicioId == order.CuentaId
                                                    && !d.Realizado
-                                                   && (d.DetallePadreId == detalle.Id
-                                                       || (d.DetallePadreId == null && d.TipoServicioId == TipoServicioConstants.Informe)));
+                                                   && d.DetallePadreId == detalle.Id);
+
+                        if (informeDetalle == null && !order.DetalleServicioId.HasValue)
+                        {
+                            informeDetalle = await _context.DetallesServicioCuenta
+                                .FirstOrDefaultAsync(d => d.CuentaServicioId == order.CuentaId
+                                                       && !d.Realizado
+                                                       && d.DetallePadreId == null
+                                                       && d.TipoServicioId == TipoServicioConstants.Informe);
+                        }
 
                         if (informeDetalle != null && _currentUserService.UserId.HasValue)
                         {
                             informeDetalle.MarcarRealizado(_currentUserService.UserId.Value);
                         }
-                    }
 
-                    var targetHonorarioDetalle = (informeDetalle != null && detalle.Honorario == 0) ? informeDetalle : detalle;
-                    var categoria = await _mapperService.MapToCategoryAsync(order.TipoServicio);
+                        var targetHonorarioDetalle = (informeDetalle != null && detalle.Honorario == 0)
+                            ? informeDetalle
+                            : (detalle.Honorario > 0 ? detalle : informeDetalle);
 
-                    // 2. Asignar médico responsable si se especifica
-                    if (selectedMedicoId.HasValue)
-                    {
-                        decimal? honorarioConfigurado = null;
-                        // Asignamos el médico con el honorario configurado (o null si se maneja por defecto)
-                        targetHonorarioDetalle.AsignarMedicoResponsable(selectedMedicoId.Value, honorarioConfigurado);
-
-                        var medicoNombre = (await _context.Medicos.FindAsync(selectedMedicoId.Value))?.Nombre;
-                        _context.LogsAsignacionHonorario.Add(new LogAsignacionHonorario(
-                            targetHonorarioDetalle.Id, targetHonorarioDetalle.Descripcion, HonorarioConstants.AccionAsignacionManual,
-                            new MedicoCambioAuditInfo(null, null, selectedMedicoId.Value, medicoNombre),
-                            _currentUserService.UserId, "Asignado manualmente al procesar orden de imagen"));
-                    }
-                    // 3. Fallback: Si no tiene médico asignado y tiene honorario, auto-asignar desde HonorarioConfig
-                    else if (targetHonorarioDetalle.MedicoResponsableId == null && targetHonorarioDetalle.Honorario > 0 && categoria != HonorarioConstants.CategoriaOtros)
-                    {
-                        var config = await _context.HonorariosConfig
-                            .FirstOrDefaultAsync(h => h.CategoriaServicio == categoria);
-                        if (config?.MedicoDefaultId != null)
+                        if (targetHonorarioDetalle != null)
                         {
-                            targetHonorarioDetalle.AsignarMedicoResponsable(config.MedicoDefaultId.Value);
+                            var categoria = await _mapperService.MapToCategoryAsync(order.TipoServicio);
 
-                            var medicoNombre = (await _context.Medicos.FindAsync(config.MedicoDefaultId.Value))?.Nombre;
-                            _context.LogsAsignacionHonorario.Add(new LogAsignacionHonorario(
-                                targetHonorarioDetalle.Id, targetHonorarioDetalle.Descripcion, HonorarioConstants.AccionAsignacionDefault,
-                                new MedicoCambioAuditInfo(null, null, config.MedicoDefaultId.Value, medicoNombre),
-                                _currentUserService.UserId, "Auto-asignado al procesar orden de imagen"));
+                            if (selectedMedicoId.HasValue)
+                            {
+                                targetHonorarioDetalle.AsignarMedicoResponsable(selectedMedicoId.Value, null);
+
+                                var medicoNombre = (await _context.Medicos.FindAsync(selectedMedicoId.Value))?.Nombre;
+                                _context.LogsAsignacionHonorario.Add(new LogAsignacionHonorario(
+                                    targetHonorarioDetalle.Id, targetHonorarioDetalle.Descripcion, HonorarioConstants.AccionAsignacionManual,
+                                    new MedicoCambioAuditInfo(null, null, selectedMedicoId.Value, medicoNombre),
+                                    _currentUserService.UserId, "Asignado manualmente al procesar orden de imagen"));
+                            }
+                            else if (targetHonorarioDetalle.MedicoResponsableId == null && targetHonorarioDetalle.Honorario > 0 && categoria != HonorarioConstants.CategoriaOtros)
+                            {
+                                var config = await _context.HonorariosConfig
+                                    .FirstOrDefaultAsync(h => h.CategoriaServicio == categoria);
+                                if (config?.MedicoDefaultId != null)
+                                {
+                                    targetHonorarioDetalle.AsignarMedicoResponsable(config.MedicoDefaultId.Value);
+
+                                    var medicoNombre = (await _context.Medicos.FindAsync(config.MedicoDefaultId.Value))?.Nombre;
+                                    _context.LogsAsignacionHonorario.Add(new LogAsignacionHonorario(
+                                        targetHonorarioDetalle.Id, targetHonorarioDetalle.Descripcion, HonorarioConstants.AccionAsignacionDefault,
+                                        new MedicoCambioAuditInfo(null, null, config.MedicoDefaultId.Value, medicoNombre),
+                                        _currentUserService.UserId, "Auto-asignado al procesar orden de imagen"));
+                                }
+                            }
                         }
                     }
-                } // Cierre correcto de if (detalle != null)
-            } // Cierre correcto de if (order.CuentaId != Guid.Empty)
+                }
+            }
 
             await _context.SaveChangesAsync(default);
 
@@ -579,6 +597,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
             order.ValidadorPor = usuario;
             order.FechaValidacion = DateTime.UtcNow;
             order.CuentaId = cuenta.Id; // Vincular la orden a la cuenta procesada
+            order.DetalleServicioId = detalle.Id;
 
             await _context.SaveChangesAsync(default);
 
@@ -596,6 +615,14 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
 
             var order = await _context.OrdenesImagenes.FindAsync(id);
             if (order == null) return NotFound(new { Message = MsgOrdenNoEncontrada });
+
+            if (!order.RequiereInforme && string.IsNullOrWhiteSpace(order.Informe))
+            {
+                return BadRequest(new
+                {
+                    Message = "Este estudio fue facturado SIN INFORME. Debe cargarse el servicio de Informe Médico en Facturación o en la cuenta del paciente antes de redactar el informe."
+                });
+            }
 
             order.Informe = request.Informe;
 
@@ -655,6 +682,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
         public int Id { get; set; }
         public int OrderId { get; set; }
         public Guid CuentaId { get; set; }
+        public Guid? DetalleServicioId { get; set; }
         public Guid PacienteId { get; set; }
         public string PacienteNombre { get; set; } = string.Empty;
         public string PacienteCedula { get; set; } = string.Empty;
