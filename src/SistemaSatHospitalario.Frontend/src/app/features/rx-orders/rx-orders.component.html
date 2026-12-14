@@ -364,7 +364,7 @@
                                                          class="w-4 h-4"></lucide-icon>
                                             INFORME MÉDICO DEL ESTUDIO
                                         </h5>
-                                        <div class="space-y-3">
+                                        <div *ngIf="order.requiereInforme || order.informe; else sinInformeBloqueado" class="space-y-3">
                                             <textarea aria-label="Escriba aquí el informe detallado del estudio de imagen" [(ngModel)]="order.tempInforme" 
                                                       placeholder="Escriba aquí el informe detallado del estudio de imagen..."
                                                       rows="4"
@@ -378,6 +378,14 @@
                                                 </button>
                                             </div>
                                         </div>
+                                        <ng-template #sinInformeBloqueado>
+                                            <div class="p-4 rounded-2xl bg-slate-900/60 border border-white/10 flex items-center gap-3 text-slate-400">
+                                                <lucide-icon [name]="icons.Info" class="w-4 h-4 shrink-0 text-slate-500"></lucide-icon>
+                                                <p class="text-[10px] font-bold uppercase tracking-wider">
+                                                    Estudio facturado <span class="text-white">SIN INFORME</span>. Para redactar un informe médico debe agregarse el servicio de Informe Médico en Facturación o en la cuenta del paciente.
+                                                </p>
+                                            </div>
+                                        </ng-template>
                                     </div>
                                 </div>
                             </td>

@@ -36,6 +36,9 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
 
     public class ServicioCarritoDto
     {
+        public string? ClientItemId { get; set; }
+        public string? ParentClientItemId { get; set; }
+        public Guid? DetallePadreId { get; set; }
         public string ServicioId { get; set; } = string.Empty; // V11.9: Soporte String para IDs Legacy (Lab)
         public string Descripcion { get; set; } = string.Empty;
         public decimal Precio { get; set; }
@@ -52,7 +55,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
     }
 
     public record SyncCarritoResult(Guid CuentaId, List<DetalleSyncDto> Detalles);
-    public record DetalleSyncDto(Guid ServicioId, Guid DetalleId);
+    public record DetalleSyncDto(Guid ServicioId, Guid DetalleId, string? ClientItemId = null, Guid? DetallePadreId = null);
 
     public class SyncCarritoCommandHandler : IRequestHandler<SyncCarritoCommand, SyncCarritoResult>
     {
@@ -284,6 +287,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 _logger.LogDebug("[SYNC] Cuenta de Ingreso establecida: {CuentaId}. Procesando {Count} items.", cuenta.Id, request.Items.Count);
 
                 var detallesRes = new List<DetalleSyncDto>();
+                var clientToDetalleId = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
 
                 foreach (var item in request.Items)
                 {
@@ -374,8 +378,19 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                         }
                     }
 
+                    bool esInformeItem = (baseService != null && (baseService.EsServicioInforme
+                                            || baseService.TipoServicioId == TipoServicioConstants.Informe
+                                            || string.Equals(baseService.TipoServicio, TipoServicioConstants.InformeString, StringComparison.OrdinalIgnoreCase)
+                                            || string.Equals(baseService.Codigo, "S006", StringComparison.OrdinalIgnoreCase)))
+                                         || string.Equals(item.TipoServicio, TipoServicioConstants.InformeString, StringComparison.OrdinalIgnoreCase);
+
+                    bool esEstudioImagenBase = !esInformeItem && (
+                        string.Equals(item.TipoServicio, EstadoConstants.RX, StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(item.TipoServicio, EstadoConstants.TOMO, StringComparison.OrdinalIgnoreCase)
+                        || (baseService != null && (baseService.TipoServicioId == TipoServicioConstants.RX || baseService.TipoServicioId == TipoServicioConstants.Tomo)));
+
                     decimal doctorHonorary = 0;
-                    if (baseService != null)
+                    if (baseService != null && !esEstudioImagenBase)
                     {
                         if (esConsulta)
                         {
@@ -408,8 +423,8 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                     }
 
                     decimal finalPrecio = item.Precio;
-                    decimal finalHonorario = item.Honorario;
-                    if (baseService != null || esLab)
+                    decimal finalHonorario = esEstudioImagenBase ? 0m : item.Honorario;
+                    if (!esEstudioImagenBase && (baseService != null || esLab))
                     {
                         if (item.Precio == basePrice && (item.Honorario == 0 || (baseService != null && item.Honorario == baseService.HonorarioBase)))
                         {
@@ -430,12 +445,6 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                         }
                     }
 
-                    bool esInformeItem = (baseService != null && (baseService.EsServicioInforme
-                                            || baseService.TipoServicioId == TipoServicioConstants.Informe
-                                            || string.Equals(baseService.TipoServicio, TipoServicioConstants.InformeString, StringComparison.OrdinalIgnoreCase)
-                                            || string.Equals(baseService.Codigo, "S006", StringComparison.OrdinalIgnoreCase)))
-                                         || string.Equals(item.TipoServicio, TipoServicioConstants.InformeString, StringComparison.OrdinalIgnoreCase);
-
                     bool loteIncluyeInformeExplicito = request.Items.Any(x =>
                         string.Equals(x.TipoServicio, TipoServicioConstants.InformeString, StringComparison.OrdinalIgnoreCase)
                         || (x.Descripcion != null && x.Descripcion.Contains("INFORME", StringComparison.OrdinalIgnoreCase)
@@ -449,17 +458,31 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                         ? TipoServicioConstants.InformeString
                         : item.TipoServicio;
 
+                    Guid? resolvedPadreId = item.DetallePadreId;
+                    if (!resolvedPadreId.HasValue
+                        && !string.IsNullOrWhiteSpace(item.ParentClientItemId)
+                        && clientToDetalleId.TryGetValue(item.ParentClientItemId, out var mappedPadreId))
+                    {
+                        resolvedPadreId = mappedPadreId;
+                    }
+
                     var detalle = cuenta.AgregarServicio(
                         serviceGuid, 
                         item.Descripcion, 
-                        new ServicioItemPrecios(finalPrecio, finalHonorario, item.Cantidad), 
+                        new ServicioItemPrecios(finalPrecio, finalHonorario, esEstudioImagenBase ? 1 : item.Cantidad), 
                         new DetalleServicioConfig(
                             TipoServicioId: resolvedTipoServicioId,
+                            DetallePadreId: resolvedPadreId,
                             UsuarioCargaId: _currentUserService.UserId,
                             LegacyMappingId: legacyId,
                             TipoServicioTexto: resolvedTipoServicioTexto,
                             MostrarEnCompromiso: baseService?.MostrarEnCompromiso ?? false
                         ));
+
+                    if (!string.IsNullOrWhiteSpace(item.ClientItemId))
+                    {
+                        clientToDetalleId[item.ClientItemId] = detalle.Id;
+                    }
 
                     if (_context.DetallesServicioCuenta != null)
                     {
@@ -491,24 +514,39 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                         await strategy.ExecuteAsync(itemRequest, cuenta, paciente, detalle, baseService, ct);
                     }
 
-                    if (esInformeItem && detalle.DetallePadreId == null)
+                    if (esInformeItem)
                     {
-                        var estudioSinInformeVinculado = cuenta.Detalles.LastOrDefault(d =>
-                            d.Id != detalle.Id
-                            && (d.TipoServicioId == TipoServicioConstants.RX || d.TipoServicioId == TipoServicioConstants.Tomo)
-                            && !cuenta.Detalles.Any(h => h.Id != detalle.Id && h.DetallePadreId == d.Id));
+                        DetalleServicioCuenta? estudioVinculado = detalle.DetallePadreId.HasValue
+                            ? cuenta.Detalles.FirstOrDefault(d => d.Id == detalle.DetallePadreId.Value)
+                            : cuenta.Detalles.LastOrDefault(d =>
+                                d.Id != detalle.Id
+                                && (d.TipoServicioId == TipoServicioConstants.RX || d.TipoServicioId == TipoServicioConstants.Tomo)
+                                && !cuenta.Detalles.Any(h => h.Id != detalle.Id && h.DetallePadreId == d.Id));
 
-                        if (estudioSinInformeVinculado != null)
+                        if (estudioVinculado != null)
                         {
-                            detalle.AsignarDetallePadre(estudioSinInformeVinculado.Id);
+                            if (!detalle.DetallePadreId.HasValue)
+                            {
+                                detalle.AsignarDetallePadre(estudioVinculado.Id);
+                            }
+
                             if (_context.OrdenesImagenes != null)
                             {
                                 var ordenPendiente = await _context.OrdenesImagenes
-                                    .Where(o => o.CuentaId == cuenta.Id && o.Estudio == estudioSinInformeVinculado.Descripcion)
+                                    .Where(o => o.DetalleServicioId == estudioVinculado.Id)
                                     .OrderByDescending(o => o.FechaCreacion)
                                     .FirstOrDefaultAsync(ct);
+
+                                ordenPendiente ??= await _context.OrdenesImagenes
+                                    .Where(o => o.CuentaId == cuenta.Id
+                                             && o.Estudio == estudioVinculado.Descripcion
+                                             && o.DetalleServicioId == null)
+                                    .OrderByDescending(o => o.FechaCreacion)
+                                    .FirstOrDefaultAsync(ct);
+
                                 if (ordenPendiente != null)
                                 {
+                                    ordenPendiente.DetalleServicioId ??= estudioVinculado.Id;
                                     ordenPendiente.RequiereInforme = true;
                                     if (item.MedicoId.HasValue || item.MedicoInterpreteId.HasValue)
                                     {
@@ -592,7 +630,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                         }
                     }
 
-                    detallesRes.Add(new DetalleSyncDto(serviceGuid, detalle.Id));
+                    detallesRes.Add(new DetalleSyncDto(serviceGuid, detalle.Id, item.ClientItemId, detalle.DetallePadreId));
                 }
 
                 // Sincronizar CuentaPorCobrar activa si existe
@@ -602,7 +640,15 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                         .FirstOrDefaultAsync(c => c.CuentaServicioId == cuenta.Id && c.Estado != EstadoConstants.Anulada, ct);
                     if (arExistente != null)
                     {
-                        arExistente.ActualizarMontoTotalAdministrativo(cuenta.CalcularTotal());
+                        var totalActual = cuenta.CalcularTotal();
+                        if (cuenta.EstaAbierta && arExistente.Estado == EstadoConstants.Cobrada)
+                        {
+                            arExistente.SincronizarMontos(totalActual, arExistente.MontoPagadoBase);
+                        }
+                        else
+                        {
+                            arExistente.ActualizarMontoTotalAdministrativo(totalActual);
+                        }
                     }
                 }
 

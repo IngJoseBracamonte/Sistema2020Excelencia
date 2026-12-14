@@ -1745,19 +1745,52 @@
 
                     <!-- Cierre Accion Card -->
                     <div
-                        class="glass-panel p-6 rounded-[2rem] border border-white/5 flex flex-col justify-between items-stretch">
-                        <div class="space-y-4">
-                            <h3 class="text-sm font-black text-white uppercase tracking-wider">Finalizar Episodio /
-                                Abonar</h3>
-                            <p class="text-[10px] text-slate-500 font-bold leading-relaxed">
-                                Al abonar o procesar el cierre, el pago se ingresa automáticamente en la caja del
-                                usuario activo. Si la cuenta mantiene saldo pendiente y no se marca el cierre
-                                definitivo, la cuenta permanecerá Abierta en Cuentas por Cobrar (CxC).
+                        class="glass-panel p-6 rounded-[2rem] border border-white/5 flex flex-col justify-between items-stretch space-y-5">
+                        <!-- Bloque 1: Registrar Pago / Abono en Caja (Mantener Cuenta Abierta) -->
+                        <div *ngIf="selectedAccount()?.estado !== 'Facturada'" class="space-y-3">
+                            <h3 class="text-sm font-black text-white uppercase tracking-wider">1. Abonar / Registrar
+                                Pago en Caja</h3>
+                            <p class="text-[10px] text-slate-400 font-bold leading-relaxed">
+                                Todo cobro o abono registrado en caja (incluso del 100%) mantiene la cuenta <span
+                                    class="text-emerald-400">ABIERTA</span> y la cama <span
+                                    class="text-emerald-400">OCUPADA</span> mientras el paciente continúe ingresado.
                             </p>
+
+                            <button id="btn-registrar-pago-abierta" (click)="registrarPagoCuentaAbierta()"
+                                [disabled]="isLoading() || (pagos().length === 0 && nuevoPagoMetodo() !== 'Seguro Médico (Convenio)')"
+                                class="w-full py-4 bg-emerald-600 hover:bg-emerald-500 text-white rounded-[1.5rem] font-black uppercase text-xs tracking-widest shadow-xl shadow-emerald-600/20 active:scale-95 transition-all disabled:opacity-50 min-h-[52px]">
+                                {{ isLoading() ? 'Procesando...' : '💳 Registrar Pago / Abono en Caja (Mantener Cuenta Abierta)' }}
+                            </button>
+                        </div>
+
+                        <!-- Bloque 2: Cerrar Cuenta / Egreso Definitivo (Explícito y separado) -->
+                        <div *ngIf="selectedAccount()?.estado !== 'Facturada'"
+                            class="pt-4 border-t border-white/10 space-y-3">
+                            <h4 class="text-xs font-black text-rose-400 uppercase tracking-wider">2. Egreso Definitivo
+                                y Liberación de Cama</h4>
+                            <p class="text-[10px] text-slate-500 font-bold leading-relaxed">
+                                Presione este botón únicamente cuando el paciente egresa de la clínica y se deba cerrar
+                                la cuenta administrativa y liberar la cama.
+                            </p>
+
+                            <div *ngIf="esFlujoClinico()" class="flex flex-col space-y-1">
+                                <label for="destino-paciente-cierre-select"
+                                    class="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Destino del
+                                    Paciente</label>
+                                <select id="destino-paciente-cierre-select" aria-label="Destino del Paciente"
+                                    [ngModel]="destinoPaciente()" (ngModelChange)="destinoPaciente.set($event)"
+                                    class="bg-black/40 border border-white/10 rounded-xl px-3 py-2 text-xs text-white uppercase focus:outline-none focus:border-rose-500">
+                                    <option value="Alta Médica">Alta Médica</option>
+                                    @for (sede of sedesClinicasActivas(); track sede.id) {
+                                    <option [value]="sede.nombre">{{ sede.nombre }}</option>
+                                    }
+                                    <option value="Traslado a Otra Institución">Traslado a Otra Institución</option>
+                                </select>
+                            </div>
 
                             <!-- Checkbox opcional para forzar cierre definitivo con saldo pendiente (CxC) -->
                             <label *ngIf="totalAPagarPaciente() > 0.005"
-                                class="flex items-center space-x-2 cursor-pointer mt-2 bg-white/5 p-3 rounded-xl border border-white/10 hover:border-amber-500/30 transition-all">
+                                class="flex items-center space-x-2 cursor-pointer bg-white/5 p-3 rounded-xl border border-white/10 hover:border-amber-500/30 transition-all">
                                 <input aria-label="CerrarConSaldoPendiente()" type="checkbox"
                                     [ngModel]="cerrarConSaldoPendiente()"
                                     (ngModelChange)="cerrarConSaldoPendiente.set($event)"
@@ -1767,20 +1800,13 @@
                                     (CxC)
                                 </span>
                             </label>
-                        </div>
 
-                        <!-- Si la cuenta está abierta, mostrar botón dinámico de abono o cierre -->
-                        <button *ngIf="selectedAccount()?.estado !== 'Facturada'" (click)="procesarCierre()"
-                            [disabled]="isLoading()"
-                            class="w-full py-5 text-white rounded-[1.5rem] font-black uppercase text-xs tracking-widest shadow-xl active:scale-95 transition-all disabled:opacity-50 min-h-[58px] mt-4"
-                            [ngClass]="totalAPagarPaciente() > 0.005 && !cerrarConSaldoPendiente() ? 'bg-emerald-600 hover:bg-emerald-500 shadow-emerald-600/20' : 'bg-primary hover:bg-rose-600 shadow-primary/20'">
-                            {{ isLoading() ? 'Procesando...' : (
-                            totalAPagarPaciente() > 0.005 && !cerrarConSaldoPendiente() ?
-                            '💳 REGISTRAR ABONO Y MANTENER CUENTA ABIERTA' :
-                            (esFlujoClinico() ? 'Procesar Cierre y Egreso' :
-                            'Procesar Cobro y Cerrar 100%')
-                            ) }}
-                        </button>
+                            <button id="btn-cerrar-cuenta-egreso" (click)="procesarCierre()"
+                                [disabled]="isLoading() || (totalAPagarPaciente() > 0.005 && !cerrarConSaldoPendiente())"
+                                class="w-full py-4 bg-primary hover:bg-rose-600 text-white rounded-[1.5rem] font-black uppercase text-xs tracking-widest shadow-xl shadow-primary/20 active:scale-95 transition-all disabled:opacity-50 min-h-[54px]">
+                                {{ isLoading() ? 'Procesando...' : '🚪 Cerrar Cuenta / Egreso Definitivo' }}
+                            </button>
+                        </div>
 
                         <!-- Si la cuenta ya está facturada (checked-out), mostrar banners/reversión -->
                         <div *ngIf="selectedAccount()?.estado === 'Facturada'" class="mt-4 space-y-3">

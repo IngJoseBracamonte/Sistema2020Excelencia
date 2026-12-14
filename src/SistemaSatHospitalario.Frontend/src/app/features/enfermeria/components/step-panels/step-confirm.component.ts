@@ -65,11 +65,11 @@ import { LucideAngularModule, Sparkles, CheckCircle } from 'lucide-angular';
                 <span class="text-[9px] text-slate-500 uppercase tracking-wider">{{ sug.codigo }}</span>
               </div>
             </div>
-            <span class="text-xs font-mono font-bold text-indigo-400">\${{ sug.precioUsd | number:'1.2-2' }}</span>
+            <span class="text-xs font-mono font-bold text-indigo-400">\${{ ((sug.precioUsd ?? 0) + (sug.honorarioBase ?? 0)) | number:'1.2-2' }}</span>
           </div>
         </div>
         <p class="text-[9px] text-indigo-400/80 leading-normal">
-          * Estos servicios se configuran en el Maestro de Servicios y se agregarán de forma automática al confirmar el estudio principal si se mantienen seleccionados.
+          * Marque la casilla de Informe Médico únicamente si ESTE estudio específico requiere interpretación/informe médico (queda vinculado 1 a 1).
         </p>
       </div>
     </div>

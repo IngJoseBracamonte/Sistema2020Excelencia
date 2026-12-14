@@ -8,6 +8,7 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using SistemaSatHospitalario.Core.Application.Common.Interfaces;
 using SistemaSatHospitalario.Core.Application.DTOs.Inventario;
+using SistemaSatHospitalario.Core.Domain.Constants;
 
 namespace SistemaSatHospitalario.Core.Application.Queries.Inventario
 {
@@ -76,6 +77,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Inventario
                     i.Nombre,
                     Unidad = i.UnidadMedidaNav != null ? i.UnidadMedidaNav.Nombre : "UND",
                     i.CostoUnitarioBaseUSD,
+                    i.StockMinimo,
                     Categoria = i.CategoriaInsumo != null ? i.CategoriaInsumo.Nombre : "Sin División",
                     Stocks = i.StocksPorSede.Select(s => new
                     {
@@ -107,21 +109,23 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Inventario
             foreach (var row in insumosBase)
             {
                 decimal stockActual;
-                decimal stockMinimo = 5m;
+                decimal stockMinimo = 0m;
 
                 if (request.SedeId.HasValue)
                 {
                     var stockSede = row.Stocks.FirstOrDefault(s => s.SedeId == request.SedeId.Value);
                     stockActual = stockSede?.StockActual ?? 0m;
-                    stockMinimo = stockSede?.StockMinimo ?? 5m;
+                    stockMinimo = request.SedeId.Value == SeedConstants.SedeId_Principal
+                        ? (stockSede?.StockMinimo ?? row.StockMinimo)
+                        : (stockSede?.StockMinimo ?? 0m);
                 }
                 else
                 {
                     stockActual = row.Stocks.Sum(s => s.StockActual);
-                    if (row.Stocks.Count > 0)
-                    {
-                        stockMinimo = row.Stocks.Min(s => s.StockMinimo) ?? 5m;
-                    }
+                    var stockPrincipal = row.Stocks.FirstOrDefault(s => s.SedeId == SeedConstants.SedeId_Principal);
+                    stockMinimo = row.StockMinimo > 0m
+                        ? row.StockMinimo
+                        : (stockPrincipal?.StockMinimo ?? 0m);
                 }
 
                 if (request.SoloConExistencia && stockActual <= 0m)
@@ -152,7 +156,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Inventario
                 {
                     estado = "AGOTADO";
                 }
-                else if (stockActual <= stockMinimo)
+                else if (stockMinimo > 0m && stockActual <= stockMinimo)
                 {
                     estado = "STOCK BAJO";
                 }
@@ -182,6 +186,15 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Inventario
 
             if (string.Equals(request.Formato, "pdf", StringComparison.OrdinalIgnoreCase))
             {
+                string? logoBase64 = null;
+                if (_context.ConfiguracionGeneral != null)
+                {
+                    logoBase64 = await _context.ConfiguracionGeneral
+                        .AsNoTracking()
+                        .Select(c => c.LogoBase64)
+                        .FirstOrDefaultAsync(cancellationToken);
+                }
+
                 var pdfDto = new ReporteInventarioPdfDto
                 {
                     FechaEmision = DateTime.UtcNow,
@@ -197,7 +210,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Inventario
                     Items = items
                 };
 
-                return _pdfService.GenerarReporteInventarioPdf(pdfDto);
+                return _pdfService.GenerarReporteInventarioPdf(pdfDto, logoBase64);
             }
 
             var dt = new DataTable();

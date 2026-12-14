@@ -22,6 +22,7 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
         public int UnidadMedidaId { get; private set; }
         public virtual UnidadMedidaCatalogo UnidadMedidaNav { get; private set; } = null!;
         public decimal CostoUnitarioBaseUSD { get; private set; }
+        public decimal StockMinimo { get; private set; }
         public bool PermiteFraccionamiento { get; private set; }
 
         public Guid? CategoriaInsumoId { get; private set; }
@@ -49,7 +50,8 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
             UnidadMedidaEnum unidadMedidaBase, 
             decimal costoUnitarioBaseUSD, 
             bool permiteFraccionamiento = true,
-            Guid? targetSedeId = null)
+            Guid? targetSedeId = null,
+            decimal stockMinimo = 0m)
         {
             Id = Guid.NewGuid();
             Codigo = codigo ?? throw new ArgumentNullException(nameof(codigo));
@@ -57,6 +59,7 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
             UnidadMedidaId = UnidadMedidaConstants.FromEnum(unidadMedidaBase);
             CostoUnitarioBaseUSD = costoUnitarioBaseUSD;
             PermiteFraccionamiento = unidadMedidaBase != UnidadMedidaEnum.UNIDAD && permiteFraccionamiento;
+            StockMinimo = NormalizarStockMinimo(stockMinimo, PermiteFraccionamiento);
             OcultoEnTraslados = false;
             IsDeleted = false;
             FechaInactivacion = null;
@@ -66,7 +69,20 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
                 ? targetSedeId.Value 
                 : SeedConstants.SedeId_Principal;
 
-            StocksPorSede.Add(new StockSede(Id, sedeDestino, stockInicialValido));
+            StocksPorSede.Add(new StockSede(Id, sedeDestino, stockInicialValido, StockMinimo));
+        }
+
+        private static decimal NormalizarStockMinimo(decimal stockMinimo, bool permiteFraccionamiento)
+        {
+            if (stockMinimo < 0m) return 0m;
+            return permiteFraccionamiento
+                ? Math.Round(stockMinimo, 4, MidpointRounding.AwayFromZero)
+                : Math.Round(stockMinimo, 0, MidpointRounding.AwayFromZero);
+        }
+
+        public void ActualizarStockMinimo(decimal stockMinimo)
+        {
+            StockMinimo = NormalizarStockMinimo(stockMinimo, PermiteFraccionamiento);
         }
 
         public void ActualizarDetalles(string nombre, decimal costoUSD)

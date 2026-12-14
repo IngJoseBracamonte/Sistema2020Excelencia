@@ -368,10 +368,58 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
                             EXECUTE stmt_cxc;
                             DEALLOCATE PREPARE stmt_cxc;
                         ");
+
+                        await _context.Database.ExecuteSqlRawAsync(@"
+                            SET @ord_img_table = (SELECT TABLE_NAME FROM information_schema.TABLES
+                                WHERE TABLE_SCHEMA = DATABASE()
+                                AND LOWER(TABLE_NAME) = 'ordenesimagenes'
+                                LIMIT 1);
+                            SET @col_det_img_exists = (SELECT COUNT(*) FROM information_schema.COLUMNS
+                                WHERE TABLE_SCHEMA = DATABASE()
+                                AND LOWER(TABLE_NAME) = 'ordenesimagenes'
+                                AND LOWER(COLUMN_NAME) = 'detalleservicioid');
+                            SET @sql_ord_img = IF(@ord_img_table IS NOT NULL AND @col_det_img_exists = 0,
+                                CONCAT('ALTER TABLE `', @ord_img_table, '` ADD COLUMN `DetalleServicioId` char(36) CHARACTER SET ascii COLLATE ascii_general_ci NULL DEFAULT NULL, ADD INDEX `IX_OrdenesImagenes_DetalleServicioId` (`DetalleServicioId`);'),
+                                'SELECT 1;');
+                            PREPARE stmt_ord_img FROM @sql_ord_img;
+                            EXECUTE stmt_ord_img;
+                            DEALLOCATE PREPARE stmt_ord_img;
+                        ");
                     }
                     catch (Exception exTasaFija)
                     {
                         _logger.LogWarning(exTasaFija, "Aviso al verificar/crear esquema de ConveniosTasasFijas.");
+                    }
+
+                    // Verificación defensiva de la columna StockMinimo en Insumos y sincronización inicial desde Sede Principal
+                    try
+                    {
+                        await _context.Database.ExecuteSqlRawAsync(@"
+                            SET @col_stock_min_exists = (SELECT COUNT(*) FROM information_schema.COLUMNS
+                                WHERE TABLE_SCHEMA = DATABASE()
+                                AND LOWER(TABLE_NAME) = 'insumos'
+                                AND LOWER(COLUMN_NAME) = 'stockminimo');
+                            SET @sql_stock_min = IF(@col_stock_min_exists = 0,
+                                'ALTER TABLE Insumos ADD COLUMN StockMinimo decimal(18,4) NOT NULL DEFAULT 0.0000;',
+                                'SELECT 1;');
+                            PREPARE stmt_sm FROM @sql_stock_min;
+                            EXECUTE stmt_sm;
+                            DEALLOCATE PREPARE stmt_sm;
+                        ");
+
+                        await _context.Database.ExecuteSqlRawAsync(@"
+                            UPDATE Insumos i
+                            INNER JOIN StocksSede ss ON ss.InsumoId = i.Id
+                                AND ss.SedeId = '10000000-0000-0000-0000-000000000001'
+                            SET i.StockMinimo = ss.StockMinimo
+                            WHERE i.StockMinimo = 0
+                              AND ss.StockMinimo IS NOT NULL
+                              AND ss.StockMinimo > 0;
+                        ");
+                    }
+                    catch (Exception exStockMin)
+                    {
+                        _logger.LogWarning(exStockMin, "Aviso al verificar/agregar columna StockMinimo en Insumos.");
                     }
 
                     _logger.LogInformation("✅ Remediadas exhaustivamente todas las columnas legacy en base de datos SatHospitalario (NULL default permitido para 3FN).");
@@ -468,11 +516,31 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
 
         private async Task SeedConfiguracionAsync()
         {
-            if (!await _context.ConfiguracionGeneral.AnyAsync())
+            var existing = await _context.ConfiguracionGeneral.FirstOrDefaultAsync();
+            if (existing == null)
             {
                 _context.ConfiguracionGeneral.Add(
-                    new ConfiguracionGeneral("SAT HOSPITALARIO - EXCELENCIA", "J-12345678-9", 16.00m, "1234", false, false)
+                    new ConfiguracionGeneral(
+                        "SAT HOSPITALARIO - EXCELENCIA",
+                        "J-41168255-1",
+                        16.00m,
+                        "1234",
+                        false,
+                        false,
+                        SistemaSatHospitalario.Infrastructure.Services.DefaultClinicaLogo.DataUri)
                 );
+                await _context.SaveChangesAsync();
+            }
+            else if (string.IsNullOrWhiteSpace(existing.LogoBase64))
+            {
+                existing.Actualizar(
+                    existing.NombreEmpresa,
+                    existing.Rif,
+                    existing.Iva,
+                    existing.ClaveSupervisor,
+                    existing.FacturarLaboratorio,
+                    existing.MostrarDetalleFacturacion,
+                    SistemaSatHospitalario.Infrastructure.Services.DefaultClinicaLogo.DataUri);
                 await _context.SaveChangesAsync();
             }
         }

@@ -148,7 +148,8 @@ namespace SistemaSatHospitalario.UnitTests
                 It.IsAny<string>(),
                 It.IsAny<CancellationToken>(),
                 true,
-                radiologoId), Times.Once);
+                radiologoId,
+                rxDetalle.Id), Times.Once);
         }
 
         [Fact]
@@ -220,7 +221,7 @@ namespace SistemaSatHospitalario.UnitTests
                 Pagos = new List<DetallePagoDto>()
             }, CancellationToken.None);
 
-            // Assert: RX TORAX PA -> requiereInforme = true; RX RODILLA AP -> requiereInforme = false
+            // Assert: RX TORAX PA -> requiereInforme = true; RX RODILLA AP -> requiereInforme = false (con DetalleServicioId 1-a-1)
             mockOrdenExterna.Verify(o => o.EnviarOrdenRXAsync(
                 cuenta.Id,
                 pacienteId,
@@ -228,7 +229,8 @@ namespace SistemaSatHospitalario.UnitTests
                 It.IsAny<string>(),
                 It.IsAny<CancellationToken>(),
                 true,
-                doctorId), Times.Once);
+                doctorId,
+                rxConInforme.Id), Times.Once);
 
             mockOrdenExterna.Verify(o => o.EnviarOrdenRXAsync(
                 cuenta.Id,
@@ -237,7 +239,8 @@ namespace SistemaSatHospitalario.UnitTests
                 It.IsAny<string>(),
                 It.IsAny<CancellationToken>(),
                 false,
-                null), Times.Once);
+                null,
+                rxSinInforme.Id), Times.Once);
         }
 
         [Fact]
@@ -290,6 +293,156 @@ namespace SistemaSatHospitalario.UnitTests
 
             Assert.Equal("Pendiente", statusProp?.GetValue(capturedPayload));
             Assert.Equal(true, reqInfProp?.GetValue(capturedPayload));
+        }
+
+        [Fact]
+        public async Task ImagingLoadingStrategy_SeguroRxSinInforme_NoAutoInyectaInformeNiInflaMonto()
+        {
+            // Arrange: Caso reportado por Julio González — RX Tórax ($60) por Seguro (PDVSA) SIN informe
+            var pacienteId = Guid.NewGuid();
+            var rxServiceId = Guid.NewGuid();
+            var informeServiceId = Guid.NewGuid();
+
+            var paciente = new PacienteAdmision("27655085", "JULIO GONZALEZ", "04141234567");
+            typeof(PacienteAdmision).GetProperty("Id")!.SetValue(paciente, pacienteId);
+
+            var cuenta = new CuentaServicios(pacienteId, EstadoConstants.Seguro, convenioId: 77);
+
+            var rxServicio = new ServicioClinico("RX-TORAX", "RX TORAX PA", 60m, "RX")
+            {
+                TipoServicioId = TipoServicioConstants.RX,
+                ServicioInformeId = informeServiceId
+            };
+            typeof(ServicioClinico).GetProperty("Id")!.SetValue(rxServicio, rxServiceId);
+
+            var informeServicio = new ServicioClinico("S006", "INFORME MEDICO ESPECIALIZADO", 15m, "INFORME")
+            {
+                TipoServicioId = TipoServicioConstants.Informe,
+                EsServicioInforme = true,
+                HonorarioBase = 10m
+            };
+            typeof(ServicioClinico).GetProperty("Id")!.SetValue(informeServicio, informeServiceId);
+
+            var rxDetalle = cuenta.AgregarServicio(
+                rxServiceId,
+                "RX TORAX PA",
+                new ServicioItemPrecios(60m, 0m, 1m),
+                new DetalleServicioConfig(TipoServicioId: TipoServicioConstants.RX, TipoServicioTexto: "RX"));
+
+            var mockContext = new Mock<IApplicationDbContext>();
+            mockContext.Setup(c => c.ServiciosClinicos).Returns(new List<ServicioClinico> { rxServicio, informeServicio }.BuildMockDbSet().Object);
+            mockContext.Setup(c => c.OrdenesImagenes).Returns(new List<OrdenImagen>().BuildMockDbSet().Object);
+            mockContext.Setup(c => c.DetallesServicioCuenta).Returns(new List<DetalleServicioCuenta> { rxDetalle }.BuildMockDbSet().Object);
+            mockContext.Setup(c => c.SaveChangesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(1);
+
+            var mockExterna = new Mock<IOrdenExternaService>();
+            var mockMediator = new Mock<MediatR.IMediator>();
+            var mockCurrentUser = new Mock<ICurrentUserService>();
+            mockCurrentUser.Setup(u => u.UserId).Returns(Guid.NewGuid());
+
+            var strategy = new ImagingLoadingStrategy(mockExterna.Object, mockContext.Object, mockMediator.Object, mockCurrentUser.Object);
+
+            // Act
+            await strategy.ExecuteAsync(new CargarServicioACuentaCommand
+            {
+                PacienteId = pacienteId,
+                TipoIngreso = EstadoConstants.Seguro,
+                ConvenioId = 77,
+                ServicioId = rxServiceId.ToString(),
+                Descripcion = "RX TORAX PA",
+                Precio = 60m,
+                Honorario = 0m,
+                Cantidad = 1m,
+                TipoServicio = "RX",
+                RequiereInforme = false
+            }, cuenta, paciente, rxDetalle, rxServicio, CancellationToken.None);
+
+            // Assert: No debe haber inyectado ningún ítem de Informe ($15); total debe seguir siendo exactamente $60.00
+            Assert.Single(cuenta.Detalles);
+            Assert.Equal(60m, cuenta.CalcularTotal());
+            Assert.Equal(0m, rxDetalle.Honorario);
+            Assert.Null(rxDetalle.MedicoResponsableId);
+
+            mockExterna.Verify(e => e.EnviarOrdenRXAsync(
+                cuenta.Id,
+                pacienteId,
+                "RX TORAX PA",
+                It.IsAny<string>(),
+                It.IsAny<CancellationToken>(),
+                false,
+                null,
+                rxDetalle.Id), Times.Once);
+        }
+
+        [Fact]
+        public async Task OrdenExternaService_SeisRxIgualesConUnSoloInforme_CreaSeisOrdenesIndependientesYSoloUnaConInforme()
+        {
+            // Arrange: 6 estudios RX con la MISMA descripción (ej. distintas zonas) donde solo la #3 lleva Informe
+            var cuentaId = Guid.NewGuid();
+            var pacienteId = Guid.NewGuid();
+            var radiologoId = Guid.NewGuid();
+
+            var ordenesList = new List<OrdenImagen>();
+            var mockContext = new Mock<IApplicationDbContext>();
+
+            void RefreshOrdenesDbSet()
+            {
+                var setMock = ordenesList.BuildMockDbSet();
+                setMock.Setup(d => d.Add(It.IsAny<OrdenImagen>()))
+                    .Callback<OrdenImagen>(entity =>
+                    {
+                        entity.Id = ordenesList.Count + 1;
+                        ordenesList.Add(entity);
+                        RefreshOrdenesDbSet();
+                    });
+                mockContext.Setup(c => c.OrdenesImagenes).Returns(setMock.Object);
+            }
+            RefreshOrdenesDbSet();
+
+            var paciente = new PacienteAdmision("27655085", "JULIO GONZALEZ", "04141234567");
+            typeof(PacienteAdmision).GetProperty("Id")!.SetValue(paciente, pacienteId);
+            mockContext.Setup(c => c.PacientesAdmision).Returns(new List<PacienteAdmision> { paciente }.BuildMockDbSet().Object);
+            mockContext.Setup(c => c.SaveChangesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(1);
+
+            var mockClientProxy = new Mock<IClientProxy>();
+            mockClientProxy
+                .Setup(p => p.SendCoreAsync("ReceiveTicketUpdate", It.IsAny<object[]>(), It.IsAny<CancellationToken>()))
+                .Returns(Task.CompletedTask);
+            var mockClients = new Mock<IHubClients>();
+            mockClients.Setup(c => c.All).Returns(mockClientProxy.Object);
+            var mockHub = new Mock<IHubContext<DashboardHub>>();
+            mockHub.Setup(h => h.Clients).Returns(mockClients.Object);
+
+            var service = new OrdenExternaService(
+                new Mock<ILogger<OrdenExternaService>>().Object,
+                mockHub.Object,
+                mockContext.Object);
+
+            var detalleIds = Enumerable.Range(0, 6).Select(_ => Guid.NewGuid()).ToList();
+
+            // Act: Enviar las 6 órdenes RX (solo índice 2 requiere informe)
+            for (int i = 0; i < 6; i++)
+            {
+                bool llevaInforme = i == 2;
+                await service.EnviarOrdenRXAsync(
+                    cuentaId,
+                    pacienteId,
+                    "RX EXTREMIDAD SIMPLE",
+                    "JULIO GONZALEZ",
+                    CancellationToken.None,
+                    requiereInforme: llevaInforme,
+                    medicoInterpreteId: llevaInforme ? radiologoId : null,
+                    detalleServicioId: detalleIds[i]);
+            }
+
+            // Assert: Exactamente 6 órdenes independientes, 1 CON INFORME (la #3) y 5 SIN INFORME
+            Assert.Equal(6, ordenesList.Count);
+            Assert.Equal(1, ordenesList.Count(o => o.RequiereInforme));
+            Assert.Equal(5, ordenesList.Count(o => !o.RequiereInforme));
+
+            var ordenConInforme = Assert.Single(ordenesList, o => o.RequiereInforme);
+            Assert.Equal(detalleIds[2], ordenConInforme.DetalleServicioId);
+            Assert.Equal(radiologoId, ordenConInforme.MedicoInterpreteId);
         }
     }
 }

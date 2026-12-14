@@ -53,6 +53,9 @@ export abstract class BasePricedItem {
   horaCita?: string;
   comentario?: string;
   detalleId?: string;
+  detallePadreId?: string;
+  clientItemId?: string;
+  parentClientItemId?: string;
   hora?: string;
   especialidadId?: string;
 
@@ -133,6 +136,9 @@ export abstract class BasePricedItem {
     this.horaCita = data.horaCita ?? data.HoraCita;
     this.comentario = data.comentario ?? data.Comentario;
     this.detalleId = data.detalleId ?? data.DetalleId;
+    this.detallePadreId = data.detallePadreId ?? data.DetallePadreId;
+    this.clientItemId = data.clientItemId ?? data.ClientItemId;
+    this.parentClientItemId = data.parentClientItemId ?? data.ParentClientItemId;
     this.hora = data.hora ?? data.Hora;
     this.especialidadId = data.especialidadId ?? data.EspecialidadId;
     this.requiereInforme = data.requiereInforme ?? data.RequiereInforme;

@@ -182,6 +182,9 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
                     i.Codigo,
                     i.Nombre,
                     StockActual = i.StocksPorSede.Where(s => s.SedeId == targetSedeId).Select(s => (decimal?)s.StockActual).FirstOrDefault() ?? 0,
+                    StockMinimo = targetSedeId == SeedConstants.SedeId_Principal
+                        ? (i.StockMinimo > 0m ? i.StockMinimo : (i.StocksPorSede.Where(s => s.SedeId == targetSedeId).Select(s => s.StockMinimo).FirstOrDefault() ?? 0m))
+                        : (i.StocksPorSede.Where(s => s.SedeId == targetSedeId).Select(s => s.StockMinimo).FirstOrDefault() ?? 0m),
                     UnidadMedidaBase = i.UnidadMedidaNav != null ? i.UnidadMedidaNav.Nombre : "UND",
                     i.CostoUnitarioBaseUSD,
                     i.PermiteFraccionamiento,
@@ -210,6 +213,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
                     i.Codigo,
                     i.Nombre,
                     i.StockActual,
+                    i.StockMinimo,
                     i.UnidadMedidaBase,
                     i.CostoUnitarioBaseUSD,
                     i.PermiteFraccionamiento,
@@ -246,12 +250,20 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
                 .Select(s => (decimal?)s.StockActual)
                 .FirstOrDefault() ?? insumo.StocksPorSede.Select(s => (decimal?)s.StockActual).Sum() ?? 0;
 
+            var stockMinimoPrincipal = insumo.StockMinimo > 0m
+                ? insumo.StockMinimo
+                : (insumo.StocksPorSede
+                    .Where(s => s.SedeId == SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.SedeId_Principal)
+                    .Select(s => s.StockMinimo)
+                    .FirstOrDefault() ?? 0m);
+
             return Ok(new
             {
                 insumo.Id,
                 insumo.Codigo,
                 insumo.Nombre,
                 StockActual = stockPrincipal,
+                StockMinimo = stockMinimoPrincipal,
                 UnidadMedidaBase = insumo.UnidadMedidaNav.Nombre.ToString(),
                 insumo.CostoUnitarioBaseUSD,
                 insumo.PermiteFraccionamiento,
@@ -274,6 +286,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
         {
             await ReconciliarDespachosPendientesDeEntradaAsync(sedeId, ct);
 
+            var esSedePrincipal = sedeId == SeedConstants.SedeId_Principal;
             var stocksBase = await _context.StocksSedes
                 .Where(s => s.SedeId == sedeId && !s.Insumo.IsDeleted)
                 .Select(s => new
@@ -283,7 +296,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
                     InsumoNombre = s.Insumo.Nombre,
                     UnidadMedidaBase = s.Insumo.UnidadMedidaNav.Nombre.ToString(),
                     s.StockActual,
-                    s.StockMinimo,
+                    StockMinimo = esSedePrincipal ? (s.StockMinimo ?? s.Insumo.StockMinimo) : (s.StockMinimo ?? 0m),
                     s.StockMaximo,
                     s.Insumo.CategoriaInsumoId,
                     Categoria = s.Insumo.CategoriaInsumo != null ? s.Insumo.CategoriaInsumo.Nombre : string.Empty
@@ -319,6 +332,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
         {
             await ReconciliarDespachosPendientesDeEntradaAsync(sedeId, ct);
 
+            var esSedePrincipal = sedeId == SeedConstants.SedeId_Principal;
             var stocksBase = await _context.StocksSedes
                 .Where(s => s.SedeId == sedeId && !s.Insumo.IsDeleted)
                 .Select(s => new
@@ -328,7 +342,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
                     Nombre = s.Insumo.Nombre,
                     UnidadMedidaBase = s.Insumo.UnidadMedidaNav.Nombre.ToString(),
                     StockActual = s.StockActual,
-                    StockMinimo = s.StockMinimo,
+                    StockMinimo = esSedePrincipal ? (s.StockMinimo ?? s.Insumo.StockMinimo) : (s.StockMinimo ?? 0m),
                     StockMaximo = s.StockMaximo,
                     s.Insumo.CategoriaInsumoId,
                     Categoria = s.Insumo.CategoriaInsumo != null ? s.Insumo.CategoriaInsumo.Nombre : string.Empty
@@ -471,7 +485,9 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
                     Nombre = i.Nombre,
                     UnidadMedidaBase = i.UnidadMedidaNav.Nombre.ToString(),
                     StockActual = i.StocksPorSede.Any() ? i.StocksPorSede.Sum(s => s.StockActual) : i.StockActual,
-                    StockMinimo = 5,
+                    StockMinimo = i.StockMinimo > 0m
+                        ? i.StockMinimo
+                        : (i.StocksPorSede.Where(s => s.SedeId == SeedConstants.SedeId_Principal).Select(s => s.StockMinimo).FirstOrDefault() ?? 0m),
                     SedeNombre = "Consolidado Global",
                     i.CategoriaInsumoId,
                     Categoria = i.CategoriaInsumo != null ? i.CategoriaInsumo.Nombre : string.Empty
@@ -551,8 +567,13 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
                 }
             }
 
+            if (dto.StockMinimo < 0m)
+            {
+                return BadRequest(new { Message = "El stock mínimo no puede ser negativo." });
+            }
+
             dto.PermiteFraccionamiento = dto.UnidadMedidaBase != UnidadMedidaEnum.UNIDAD && dto.PermiteFraccionamiento;
-            var insumo = new Insumo(dto.Codigo, dto.Nombre, dto.StockInicial, dto.UnidadMedidaBase, dto.CostoUnitarioBaseUSD, dto.PermiteFraccionamiento);
+            var insumo = new Insumo(dto.Codigo, dto.Nombre, dto.StockInicial, dto.UnidadMedidaBase, dto.CostoUnitarioBaseUSD, dto.PermiteFraccionamiento, stockMinimo: dto.StockMinimo);
 
             // 3FN: asignar categoría normalizada por FK (tiene prioridad sobre el texto legacy)
             var categoriaInsumo = await ResolverCategoriaInsumoAsync(dto.CategoriaInsumoId, dto.Categoria, ct);
@@ -669,6 +690,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
                 insumo.Codigo,
                 insumo.Nombre,
                 StockActual = insumo.StockActual,
+                insumo.StockMinimo,
                 UnidadMedidaBase = unidadMedidaNombre,
                 insumo.CostoUnitarioBaseUSD,
                 insumo.PermiteFraccionamiento,
@@ -684,8 +706,15 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
         [HttpPut("insumos/{id}")]
         public async Task<IActionResult> UpdateInsumo(Guid id, [FromBody] UpdateInsumoDto dto, CancellationToken ct)
         {
+            if (dto.StockMinimo.HasValue && dto.StockMinimo.Value < 0m)
+            {
+                return BadRequest(new { Message = "El stock mínimo no puede ser negativo." });
+            }
+
             var insumo = await _context.Insumos
                 .Include(i => i.UnidadMedidaNav)
+                .Include(i => i.StocksPorSede)
+                .Include(i => i.CategoriaInsumo)
                 .FirstOrDefaultAsync(i => i.Id == id, ct);
             if (insumo == null) return NotFound();
 
@@ -697,6 +726,24 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
                 dto.CostoUnitarioBaseUSD,
                 dto.PermiteFraccionamiento
             );
+
+            if (dto.StockMinimo.HasValue)
+            {
+                insumo.ActualizarStockMinimo(dto.StockMinimo.Value);
+
+                var stockPrincipal = insumo.StocksPorSede
+                    .FirstOrDefault(s => s.SedeId == SeedConstants.SedeId_Principal);
+
+                if (stockPrincipal != null)
+                {
+                    stockPrincipal.UpdateLimites(insumo.StockMinimo, stockPrincipal.StockMaximo);
+                }
+                else if (_context.StocksSedes != null)
+                {
+                    var nuevoStockPrincipal = new StockSede(insumo.Id, SeedConstants.SedeId_Principal, 0m, insumo.StockMinimo);
+                    _context.StocksSedes.Add(nuevoStockPrincipal);
+                }
+            }
 
             // 3FN: asignar categoría normalizada por FK (tiene prioridad sobre el texto legacy)
             var categoriaInsumo = await ResolverCategoriaInsumoAsync(dto.CategoriaInsumoId, dto.Categoria, ct);
@@ -712,13 +759,60 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
                 insumo.Codigo,
                 insumo.Nombre,
                 StockActual = insumo.StockActual,
-                UnidadMedidaBase = insumo.UnidadMedidaNav.Nombre,
+                insumo.StockMinimo,
+                UnidadMedidaBase = insumo.UnidadMedidaNav?.Nombre ?? UnidadMedidaConstants.ToCodigo(insumo.UnidadMedidaId),
                 insumo.CostoUnitarioBaseUSD,
                 insumo.PermiteFraccionamiento,
                 Categoria = insumo.CategoriaInsumo?.Nombre,
                 insumo.CategoriaInsumoId,
                 insumo.IsDeleted,
                 insumo.OcultoEnTraslados
+            });
+        }
+
+        [HttpPut("stock-sede/limites")]
+        public async Task<IActionResult> UpdateStockSedeLimites([FromBody] UpdateStockSedeLimitesDto dto, CancellationToken ct)
+        {
+            if (dto.InsumoId == Guid.Empty || dto.SedeId == Guid.Empty)
+            {
+                return BadRequest(new { Message = "InsumoId y SedeId son obligatorios." });
+            }
+
+            if ((dto.StockMinimo.HasValue && dto.StockMinimo.Value < 0m) || (dto.StockMaximo.HasValue && dto.StockMaximo.Value < 0m))
+            {
+                return BadRequest(new { Message = "Los límites de stock no pueden ser negativos." });
+            }
+
+            var insumo = await _context.Insumos.FirstOrDefaultAsync(i => i.Id == dto.InsumoId, ct);
+            if (insumo == null) return NotFound(new { Message = "Insumo no encontrado." });
+
+            var stockSede = await _context.StocksSedes
+                .FirstOrDefaultAsync(s => s.InsumoId == dto.InsumoId && s.SedeId == dto.SedeId, ct);
+
+            if (stockSede == null)
+            {
+                stockSede = new StockSede(dto.InsumoId, dto.SedeId, 0m, dto.StockMinimo, dto.StockMaximo);
+                _context.StocksSedes.Add(stockSede);
+            }
+            else
+            {
+                stockSede.UpdateLimites(dto.StockMinimo, dto.StockMaximo);
+            }
+
+            if (dto.SedeId == SeedConstants.SedeId_Principal && dto.StockMinimo.HasValue)
+            {
+                insumo.ActualizarStockMinimo(dto.StockMinimo.Value);
+            }
+
+            await _context.SaveChangesAsync(ct);
+
+            return Ok(new
+            {
+                stockSede.InsumoId,
+                stockSede.SedeId,
+                stockSede.StockActual,
+                stockSede.StockMinimo,
+                stockSede.StockMaximo
             });
         }
 
@@ -1247,6 +1341,48 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
             );
             _context.OrdenesCompraInventario.Add(ordenCompra);
 
+            if (dto.PagadoDeContado && ordenCompra.MontoTotalUSD > 0m)
+            {
+                var metodoPago = !string.IsNullOrWhiteSpace(dto.MetodoPago)
+                    ? dto.MetodoPago.Trim()
+                    : "Contado";
+                var referenciaPago = !string.IsNullOrWhiteSpace(dto.ReferenciaPago)
+                    ? dto.ReferenciaPago.Trim()
+                    : $"CONTADO-{numFact}";
+                var obsPago = !string.IsNullOrWhiteSpace(dto.ObservacionesPago)
+                    ? dto.ObservacionesPago.Trim()
+                    : "Pago de contado registrado al ingresar la compra";
+                var usuarioPagoId = _currentUserService.UserId?.ToString()
+                    ?? _currentUserService.UserName
+                    ?? "admin";
+
+                var pagoContado = ordenCompra.RegistrarAbono(
+                    ordenCompra.MontoTotalUSD,
+                    tasa,
+                    metodoPago,
+                    referenciaPago,
+                    usuarioPagoId,
+                    obsPago);
+
+                if (_context.PagosProveedores != null)
+                {
+                    bool yaRastreado = false;
+                    try
+                    {
+                        yaRastreado = _context.Entry(pagoContado).State != EntityState.Detached;
+                    }
+                    catch
+                    {
+                        yaRastreado = false;
+                    }
+
+                    if (!yaRastreado)
+                    {
+                        _context.PagosProveedores.Add(pagoContado);
+                    }
+                }
+            }
+
             foreach (var mov in movimientosCreados)
             {
                 mov.VincularOrdenCompra(ordenCompra.Id);
@@ -1266,7 +1402,13 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
                 await _context.SaveChangesAsync(ct);
             }
 
-            return Ok(new { Success = true });
+            return Ok(new
+            {
+                Success = true,
+                OrdenCompraId = ordenCompra.Id,
+                EstadoOrden = ordenCompra.Estado,
+                PagadoDeContado = dto.PagadoDeContado
+            });
         }
 
         private static bool _montoDescuentoColumnEnsured = false;
@@ -1569,6 +1711,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
         public string Codigo { get; set; } = string.Empty;
         public string Nombre { get; set; } = string.Empty;
         public decimal StockInicial { get; set; }
+        public decimal StockMinimo { get; set; } = 0m;
         public UnidadMedidaEnum UnidadMedidaBase { get; set; }
         public decimal CostoUnitarioBaseUSD { get; set; }
         public bool PermiteFraccionamiento { get; set; } = true;
@@ -1582,10 +1725,19 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
         public string Nombre { get; set; } = string.Empty;
         public UnidadMedidaEnum UnidadMedidaBase { get; set; }
         public decimal CostoUnitarioBaseUSD { get; set; }
+        public decimal? StockMinimo { get; set; }
         public bool PermiteFraccionamiento { get; set; } = true;
         public string Categoria { get; set; } = TipoServicioConstants.CategoriaMedicamento;
         /// <summary>3FN: FK al catálogo CategoriasInsumo. Si se envía, tiene prioridad sobre el texto Categoria.</summary>
         public Guid? CategoriaInsumoId { get; set; }
+    }
+
+    public class UpdateStockSedeLimitesDto
+    {
+        public Guid InsumoId { get; set; }
+        public Guid SedeId { get; set; }
+        public decimal? StockMinimo { get; set; }
+        public decimal? StockMaximo { get; set; }
     }
 
     public class CreateCategoriaInsumoDto
@@ -1634,6 +1786,10 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
         public decimal? TotalFacturaUSD { get; set; }
         public decimal? MontoDescuentoUSD { get; set; }
         public decimal? PorcentajeDescuento { get; set; }
+        public bool PagadoDeContado { get; set; } = false;
+        public string? MetodoPago { get; set; }
+        public string? ReferenciaPago { get; set; }
+        public string? ObservacionesPago { get; set; }
         public List<PurchaseItemDto> Items { get; set; } = new();
     }
 

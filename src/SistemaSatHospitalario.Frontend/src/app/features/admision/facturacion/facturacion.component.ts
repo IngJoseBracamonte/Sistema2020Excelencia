@@ -26,7 +26,7 @@ import { PrintService } from '../../../core/services/print.service';
 import { ConveniosService } from '../../../core/services/convenios.service';
 import { SettingsService } from '../../../core/services/settings.service';
 import { generateSecureUuid } from '../../../core/utils/secure-id';
-import { resolverDetallesInformeServicio, esEstudioTecnico, permiteRepeticionEnCarrito, hayInformeEnCuenta, contarInformesEnCuenta, hayInformeSinAsignarEnCuenta, esServicioInforme } from '../../../core/utils/servicio-informe.resolver';
+import { resolverDetallesInformeServicio, esEstudioTecnico, permiteRepeticionEnCarrito, hayInformeEnCuenta, contarInformesEnCuenta, hayInformeSinAsignarEnCuenta, esServicioInforme, buscarServicioInformeCatalogo } from '../../../core/utils/servicio-informe.resolver';
 import { TipoServicioEnum } from '../../../core/models/tipo-servicio.enum';
 import { TIPO_INGRESO, esTipoIngresoAcumulativo } from '../../../core/constants/tipo-ingreso.constants';
 import { ACCIONES_CIERRE, AccionCierreType } from '../../../core/constants/billing-action.constants';
@@ -188,6 +188,12 @@ export class FacturacionComponent {
   public showSuggestionModal = signal<boolean>(false);
   public activeSuggestions = signal<CatalogItem[]>([]);
   public selectedSuggestions = signal<Record<string, boolean>>({});
+
+  // --- Modal Explícito por Estudio de Imagenología (RX / Tomografía 1 a 1) ---
+  public showImagingInformeModal = signal<boolean>(false);
+  public pendingImagingService = signal<CatalogItem | null>(null);
+  public pendingImagingInformeService = signal<CatalogItem | null>(null);
+  public pendingImagingZona = signal<string>('');
 
   constructor() {
     // 1. Sincronización Real-time de Tasa via SignalR
@@ -1043,11 +1049,12 @@ export class FacturacionComponent {
       finalDescripcion = `${finalDescripcion} (${esp})`;
     }
 
-    const selectedDoctor = (esConsulta || (s.honorarioBase ?? 0) > 0) ? this.medicosFiltrados().find(m => (m.id || (m as any).Id) === this.selectedMedicoId()) : null;
+    const esEstudioImagen = !esConsulta && !esServicioInforme(s) && esEstudioTecnico(s.tipoServicioId, s.servicioInformeId);
+    const selectedDoctor = (esConsulta || (!esEstudioImagen && (s.honorarioBase ?? 0) > 0)) ? this.medicosFiltrados().find(m => (m.id || (m as any).Id) === this.selectedMedicoId()) : null;
     const doctorHonorary = selectedDoctor ? (selectedDoctor.honorarioBase ?? (selectedDoctor as any).HonorarioBase ?? 0) : 0;
-    const defaultHonorary = s.honorarioUsd ?? s.honorarioBase ?? 0;
+    const defaultHonorary = esEstudioImagen ? 0 : (s.honorarioUsd ?? s.honorarioBase ?? 0);
     const precioBase = s.precioUsd ?? 0;
-    const finalHonorary = (esConsulta || selectedDoctor) ? doctorHonorary : defaultHonorary;
+    const finalHonorary = esEstudioImagen ? 0 : ((esConsulta || selectedDoctor) ? doctorHonorary : defaultHonorary);
     const finalPrecio = precioBase + finalHonorary;
 
     return { finalDescripcion, finalHonorary, finalPrecio, doctorHonorary };
@@ -1062,7 +1069,8 @@ export class FacturacionComponent {
     esConsulta: boolean, 
     reqInforme: boolean | undefined, 
     interprete: string | undefined, 
-    skipSuggestions: boolean
+    skipSuggestions: boolean,
+    linkInfo?: { clientItemId?: string; parentClientItemId?: string; detallePadreId?: string }
   ): void {
     const esAcumulativo = esTipoIngresoAcumulativo(this.tipoIngreso());
     const sePuedeRepetir = esAcumulativo || permiteRepeticionEnCarrito(s);
@@ -1071,16 +1079,20 @@ export class FacturacionComponent {
       this.serviciosEnBackend().some(x => x.id === s.id)
     );
     if (!yaEnCarrito) {
+      const esEstudioImagen = !esConsulta && !esServicioInforme(s) && esEstudioTecnico(s.tipoServicioId, s.servicioInformeId);
       this.carritoLocal.update(prev => [...prev, new CatalogItem({
         ...s,
+        clientItemId: linkInfo?.clientItemId || generateSecureUuid(),
+        parentClientItemId: linkInfo?.parentClientItemId,
+        detallePadreId: linkInfo?.detallePadreId,
         precioUsd: finalPrecio,
         precio: finalPrecio,
         precioBs: finalPrecio * this.tasaCambioDia(),
         honorarioUsd: finalHonorary,
-        honorarioBase: esConsulta ? doctorHonorary : s.honorarioBase,
+        honorarioBase: esConsulta ? doctorHonorary : (esEstudioImagen ? 0 : s.honorarioBase),
         descripcion: finalDescripcion,
-        medicoId: (esConsulta || (s.honorarioBase ?? 0) > 0) ? this.selectedMedicoId() : undefined,
-        medicoNombre: (esConsulta || (s.honorarioBase ?? 0) > 0) ? this.nombreMedicoSeleccionado() : undefined,
+        medicoId: (esConsulta || (!esEstudioImagen && (s.honorarioBase ?? 0) > 0)) ? this.selectedMedicoId() : undefined,
+        medicoNombre: (esConsulta || (!esEstudioImagen && (s.honorarioBase ?? 0) > 0)) ? this.nombreMedicoSeleccionado() : undefined,
         horaCita: undefined,
         comentario: this.comentarioCita(),
         requiereInforme: reqInforme,
@@ -1097,12 +1109,22 @@ export class FacturacionComponent {
     }
   }
 
-  async cargarServicioAsync(servId: string, skipSuggestions = false): Promise<void> {
+  async cargarServicioAsync(
+    servId: string,
+    skipSuggestions = false,
+    options?: {
+      descripcionOverride?: string;
+      requiereInformeOverride?: boolean;
+      clientItemId?: string;
+      parentClientItemId?: string;
+      detallePadreId?: string;
+    }
+  ): Promise<string | undefined> {
     console.log("DEBUG-CARGAR: cargarServicioAsync called with ID:", servId, "skipSuggestions:", skipSuggestions);
     const s = this.billingFacade.servicesCatalog().find((x: CatalogItem) => x.id === servId);
     if (!s) {
       console.log("DEBUG-CARGAR: Service not found in servicesCatalog. ID:", servId);
-      return;
+      return undefined;
     }
     console.log("DEBUG-CARGAR: Found service in catalog:", s.codigo, s.descripcion);
 
@@ -1111,30 +1133,60 @@ export class FacturacionComponent {
       this.validateConsultaRequirements(s);
     }
 
-    const { finalDescripcion, finalHonorary, finalPrecio, doctorHonorary } = this.calculateServicePricing(s, esConsulta);
+    // Interceptar todo estudio de RX o Tomografía ANTES de persistir para preguntar explícitamente por estudio si lleva Informe Médico
+    const esEstudioImagen = !esConsulta && !esServicioInforme(s) && esEstudioTecnico(s.tipoServicioId, s.servicioInformeId);
+    if (!skipSuggestions && esEstudioImagen) {
+      const informeSvc = buscarServicioInformeCatalogo(s, this.billingFacade.servicesCatalog()) || null;
+      this.pendingImagingService.set(s);
+      this.pendingImagingInformeService.set(informeSvc);
+      this.pendingImagingZona.set('');
+      this.showImagingInformeModal.set(true);
+      return undefined;
+    }
+
+    const { finalDescripcion: baseDesc, finalHonorary, finalPrecio, doctorHonorary } = this.calculateServicePricing(s, esConsulta);
+    const finalDescripcion = options?.descripcionOverride?.trim() || baseDesc;
     const hasInformeSinAsignar = hayInformeSinAsignarEnCuenta(this.serviciosCargados());
-    const { reqInforme, interprete } = resolverDetallesInformeServicio(s, this.selectedMedicoId(), hasInformeSinAsignar);
+    const { reqInforme: resolvedReqInf, interprete } = resolverDetallesInformeServicio(s, this.selectedMedicoId(), hasInformeSinAsignar);
+    const reqInforme = options?.requiereInformeOverride !== undefined ? options.requiereInformeOverride : resolvedReqInf;
+    const clientItemId = options?.clientItemId || generateSecureUuid();
 
     const pId = this.pacienteId();
     if (pId === null) {
-      this.addServiceToLocalCart(s, finalDescripcion, finalPrecio, finalHonorary, doctorHonorary, esConsulta, reqInforme, interprete, skipSuggestions);
-      if (esServicioInforme(s)) {
+      this.addServiceToLocalCart(
+        s,
+        finalDescripcion,
+        finalPrecio,
+        finalHonorary,
+        doctorHonorary,
+        esConsulta,
+        reqInforme,
+        interprete,
+        skipSuggestions,
+        {
+          clientItemId,
+          parentClientItemId: options?.parentClientItemId,
+          detallePadreId: options?.detallePadreId
+        }
+      );
+      if (esServicioInforme(s) && !options?.parentClientItemId && !options?.detallePadreId) {
         this.sincronizarEstudiosConInformesEnCuenta();
       }
-      return;
+      return undefined;
     }
 
     const esAcumulativo = esTipoIngresoAcumulativo(this.tipoIngreso());
     const sePuedeRepetir = esAcumulativo || permiteRepeticionEnCarrito(s);
     if (!sePuedeRepetir && this.serviciosEnBackend().some(x => x.id === s.id)) {
       this.errorMessage.set("Este servicio ya está cargado en la cuenta.");
-      return;
+      return undefined;
     }
 
     // Si hay paciente, cargar directamente al backend (el servidor registra la hora de llegada)
     this.isLoading.set(true);
 
     const payload: CargarServicioACuentaRequest = {
+      cuentaId: this.cuentaId() || undefined,
       pacienteId: pId,
       tipoIngreso: this.tipoIngreso(),
       convenioId: this.convenioId() || undefined,
@@ -1145,11 +1197,12 @@ export class FacturacionComponent {
       cantidad: 1,
       tipoServicio: s.tipo,
       usuarioCarga: this.user()?.username || '',
-      medicoId: (esConsulta || (s.honorarioBase ?? 0) > 0) ? this.selectedMedicoId() || undefined : undefined,
+      medicoId: (esConsulta || (!esEstudioImagen && (s.honorarioBase ?? 0) > 0)) ? this.selectedMedicoId() || undefined : undefined,
       horaCita: undefined,
       comentario: this.comentarioCita() || undefined,
       requiereInforme: reqInforme,
-      medicoInterpreteId: interprete
+      medicoInterpreteId: interprete,
+      detallePadreId: options?.detallePadreId
     };
 
     const idempotencyKey = generateSecureUuid();
@@ -1159,36 +1212,83 @@ export class FacturacionComponent {
       this.cuentaId.set(res.cuentaId);
       this.serviciosEnBackend.update((prev: any[]) => [...prev, new CatalogItem({
         ...s,
+        clientItemId,
+        parentClientItemId: options?.parentClientItemId,
         detalleId: res.detalleId, // Guárdalo para eliminación precisa (V4.8)
-        medicoId: (esConsulta || (s.honorarioBase ?? 0) > 0) ? this.selectedMedicoId() : undefined, // Guardar ID para limpieza de cita
+        detallePadreId: options?.detallePadreId,
+        descripcion: finalDescripcion,
+        medicoId: (esConsulta || (!esEstudioImagen && (s.honorarioBase ?? 0) > 0)) ? this.selectedMedicoId() : undefined, // Guardar ID para limpieza de cita
         hora: undefined,
-        medicoNombre: (esConsulta || (s.honorarioBase ?? 0) > 0) ? this.nombreMedicoSeleccionado() : undefined,
+        medicoNombre: (esConsulta || (!esEstudioImagen && (s.honorarioBase ?? 0) > 0)) ? this.nombreMedicoSeleccionado() : undefined,
         precio: payload.precio,
         precioBs: payload.precio * this.tasaCambioDia(),
         precioUsd: payload.precio,
         honorarioUsd: payload.honorario,
-        honorarioBase: esConsulta ? doctorHonorary : s.honorarioBase,
+        honorarioBase: esConsulta ? doctorHonorary : (esEstudioImagen ? 0 : s.honorarioBase),
         requiereInforme: reqInforme,
         medicoInterpreteId: interprete
       })]);
-      if (esServicioInforme(s)) {
+      if (esServicioInforme(s) && !options?.detallePadreId) {
         this.sincronizarEstudiosConInformesEnCuenta();
       }
       this.resetCitaSelection();
       this.actionMessage.set("Servicio cargado exitosamente.");
 
-      // AUTO-SUGERENCIA: Resaltar servicios relacionados (ej: Informes de Tomografía/RX)
-      if (!skipSuggestions) {
+      // AUTO-SUGERENCIA: Resaltar servicios relacionados (para no-imagenología)
+      if (!skipSuggestions && !esEstudioImagen) {
         this.triggerSuggestion(s);
       }
       
       this.errorMessage.set(null);
+      return res.detalleId;
     } catch (err: any) {
       this.errorMessage.set(err.error?.error || "Error al cargar servicio.");
       throw err;
     } finally {
       this.isLoading.set(false);
     }
+  }
+
+  public async confirmarCargaImagenologia(incluirInforme: boolean): Promise<void> {
+    const study = this.pendingImagingService();
+    const informeSvc = this.pendingImagingInformeService();
+    const zona = this.pendingImagingZona().trim();
+
+    this.showImagingInformeModal.set(false);
+    this.pendingImagingService.set(null);
+    this.pendingImagingInformeService.set(null);
+    this.pendingImagingZona.set('');
+
+    if (!study) return;
+
+    const descripcionEstudio = zona
+      ? `${study.descripcion} (${zona.toUpperCase()})`
+      : study.descripcion;
+
+    const studyClientId = generateSecureUuid();
+    const studyDetalleId = await this.cargarServicioAsync(study.id, true, {
+      descripcionOverride: descripcionEstudio,
+      requiereInformeOverride: incluirInforme && !!informeSvc,
+      clientItemId: studyClientId
+    });
+
+    if (incluirInforme && informeSvc) {
+      const descripcionInforme = `${informeSvc.descripcion} - ${descripcionEstudio}`;
+      await this.cargarServicioAsync(informeSvc.id, true, {
+        descripcionOverride: descripcionInforme,
+        requiereInformeOverride: true,
+        clientItemId: generateSecureUuid(),
+        parentClientItemId: studyClientId,
+        detallePadreId: studyDetalleId
+      });
+    }
+  }
+
+  public cancelarCargaImagenologia(): void {
+    this.showImagingInformeModal.set(false);
+    this.pendingImagingService.set(null);
+    this.pendingImagingInformeService.set(null);
+    this.pendingImagingZona.set('');
   }
 
   private triggerSuggestion(s: CatalogItem) {

@@ -258,7 +258,12 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 }
 
                 CuentaPorCobrar? arNueva = null;
-                var convenioTasaFijaId = await ConvenioTasaFijaHelper.ResolverIdVigenteAsync(_context, cuenta.ConvenioId, cancellationToken);
+                bool debeResolverTasaFija = arExistente == null
+                    || (!string.IsNullOrEmpty(request.NuevoTipoIngreso) && arExistente.Estado != EstadoConstants.Cobrada);
+                Guid? convenioTasaFijaId = debeResolverTasaFija
+                    ? await ConvenioTasaFijaHelper.ResolverIdVigenteAsync(_context, cuenta.ConvenioId, cancellationToken)
+                    : arExistente?.ConvenioTasaFijaId;
+
                 if (totalPagado < nuevoTotal)
                 {
                     if (arExistente == null)
@@ -273,7 +278,14 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                     }
                     else
                     {
-                        arExistente.ActualizarMontoTotalAdministrativo(nuevoTotal);
+                        if (cuenta.EstaAbierta && arExistente.Estado == EstadoConstants.Cobrada)
+                        {
+                            arExistente.SincronizarMontos(nuevoTotal, arExistente.MontoPagadoBase);
+                        }
+                        else
+                        {
+                            arExistente.ActualizarMontoTotalAdministrativo(nuevoTotal);
+                        }
                         if (!string.IsNullOrEmpty(request.NuevoTipoIngreso) && arExistente.Estado != EstadoConstants.Cobrada)
                         {
                             arExistente.AsignarConvenioTasaFija(convenioTasaFijaId);
@@ -282,7 +294,14 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 }
                 else if (arExistente != null)
                 {
-                    arExistente.ActualizarMontoTotalAdministrativo(nuevoTotal);
+                    if (cuenta.EstaAbierta && arExistente.Estado == EstadoConstants.Cobrada)
+                    {
+                        arExistente.SincronizarMontos(nuevoTotal, arExistente.MontoPagadoBase);
+                    }
+                    else
+                    {
+                        arExistente.ActualizarMontoTotalAdministrativo(nuevoTotal);
+                    }
                     if (!string.IsNullOrEmpty(request.NuevoTipoIngreso) && arExistente.Estado != EstadoConstants.Cobrada)
                     {
                         arExistente.AsignarConvenioTasaFija(convenioTasaFijaId);

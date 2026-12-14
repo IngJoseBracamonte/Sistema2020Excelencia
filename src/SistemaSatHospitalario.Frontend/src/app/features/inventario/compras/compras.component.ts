@@ -123,6 +123,12 @@ export class ComprasComponent implements OnInit {
   public cart = signal<CartItem[]>([]);
   public isSubmitting = signal<boolean>(false);
 
+  // Condición de Pago al Registrar la Compra (Por Pagar / Crédito vs Pagado / De Contado)
+  public condicionPagoCompra = signal<'PorPagar' | 'Pagado'>('PorPagar');
+  public metodoPagoCompra = signal<string>('');
+  public referenciaPagoCompra = signal<string>('');
+  public observacionesPagoCompra = signal<string>('');
+
   // Órdenes de Compra y Cuentas por Pagar (Compartido)
   public activeOrdenTab = signal<'ordenes' | 'historial'>('ordenes');
   public ordenes = signal<OrdenCompraInventario[]>([]);
@@ -498,6 +504,9 @@ export class ComprasComponent implements OnInit {
         })).filter(m => m.activo);
 
         this.metodosPago.set(mapped);
+        if (!this.metodoPagoCompra() && mapped.length > 0) {
+          this.metodoPagoCompra.set(mapped[0].nombre);
+        }
       },
       error: () => {
         const defaultMethods: CatalogoMetodoPagoDto[] = [
@@ -510,6 +519,9 @@ export class ComprasComponent implements OnInit {
           { id: '7', nombre: 'PUNTO DE VENTA (Bs.)', monedaId: MONEDA_BS_ID, activo: true }
         ];
         this.metodosPago.set(defaultMethods);
+        if (!this.metodoPagoCompra() && defaultMethods.length > 0) {
+          this.metodoPagoCompra.set(defaultMethods[0].nombre);
+        }
       }
     });
   }
@@ -960,6 +972,13 @@ export class ComprasComponent implements OnInit {
     this.descuentoMontoInput.set(0);
   }
 
+  public setCondicionPagoCompra(condicion: 'PorPagar' | 'Pagado'): void {
+    this.condicionPagoCompra.set(condicion);
+    if (condicion === 'Pagado' && !this.metodoPagoCompra() && this.metodosPago().length > 0) {
+      this.metodoPagoCompra.set(this.metodosPago()[0].nombre);
+    }
+  }
+
   submitPurchase() {
     if (this.cart().length === 0) {
       this.showError('El carrito de recepción de compras está vacío.');
@@ -978,6 +997,8 @@ export class ComprasComponent implements OnInit {
                            this.proveedorNombreInput().trim() || 
                            'Proveedor General';
 
+    const esPagadoDeContado = this.condicionPagoCompra() === 'Pagado';
+
     const dto: RecordPurchase = {
       proveedorId: this.selectedProveedor()?.id,
       proveedorNombre: provNombreFinal,
@@ -990,6 +1011,10 @@ export class ComprasComponent implements OnInit {
       totalFacturaUSD: this.totalFacturaUSD(),
       montoDescuentoUSD: this.montoDescuentoUSD(),
       porcentajeDescuento: this.descuentoPorcentajeCalculado(),
+      pagadoDeContado: esPagadoDeContado,
+      metodoPago: esPagadoDeContado ? (this.metodoPagoCompra().trim() || 'Contado') : undefined,
+      referenciaPago: esPagadoDeContado ? (this.referenciaPagoCompra().trim() || undefined) : undefined,
+      observacionesPago: esPagadoDeContado ? (this.observacionesPagoCompra().trim() || undefined) : undefined,
       items: this.cart().map(i => ({
         insumoId: i.insumoId,
         cantidad: i.cantidad,
@@ -1004,7 +1029,11 @@ export class ComprasComponent implements OnInit {
 
     this.inventoryService.recordPurchase(dto).subscribe({
       next: () => {
-        this.showSuccess('Ingreso de compras e inserción en Cuentas por Pagar procesados exitosamente con tasa vinculada.');
+        this.showSuccess(
+          esPagadoDeContado
+            ? 'Ingreso de compra procesado y registrado como PAGADO (De Contado) exitosamente.'
+            : 'Ingreso de compras e inserción en Cuentas por Pagar procesados exitosamente con tasa vinculada.'
+        );
         this.cart.set([]);
         this.clearSelectedProveedor();
         this.numeroFacturaInput.set('');
@@ -1013,6 +1042,9 @@ export class ComprasComponent implements OnInit {
         this.descuentoMontoInput.set(0);
         this.descuentoModo.set('porcentaje');
         this.purchaseDescuentoRenglon.set(0);
+        this.condicionPagoCompra.set('PorPagar');
+        this.referenciaPagoCompra.set('');
+        this.observacionesPagoCompra.set('');
         this.isSubmitting.set(false);
         this.loadInsumos();
         this.cargarOrdenes();

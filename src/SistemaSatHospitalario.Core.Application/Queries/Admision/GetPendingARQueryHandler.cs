@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using SistemaSatHospitalario.Core.Application.Common.Helpers;
 using SistemaSatHospitalario.Core.Application.Common.Interfaces;
 using SistemaSatHospitalario.Core.Application.DTOs.Admision;
 using SistemaSatHospitalario.Core.Domain.Constants;
@@ -86,7 +87,9 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 {
                     c.Id,
                     c.PacienteId,
-                    c.ConvenioId
+                    c.ConvenioId,
+                    c.EstadoId,
+                    c.FechaCarga
                 })
                 .ToListAsync(cancellationToken);
 
@@ -141,19 +144,19 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 }
             }
 
-            Dictionary<int, Guid> tasaFijaPorConvenio = new();
+            Dictionary<int, (Guid Id, DateTime Inicio)> tasaFijaPorConvenio = new();
             if (_context.ConveniosTasasFijas != null)
             {
                 var vigencias = await _context.ConveniosTasasFijas
                     .AsNoTracking()
                     .Where(t => t.Vigente)
                     .OrderByDescending(t => t.FechaInicioVigencia)
-                    .Select(t => new { t.Id, t.ConvenioId })
+                    .Select(t => new { t.Id, t.ConvenioId, t.FechaInicioVigencia })
                     .ToListAsync(cancellationToken);
 
                 tasaFijaPorConvenio = vigencias
                     .GroupBy(v => v.ConvenioId)
-                    .ToDictionary(g => g.Key, g => g.First().Id);
+                    .ToDictionary(g => g.Key, g => (g.First().Id, g.First().FechaInicioVigencia));
             }
 
             bool huboInserciones = false;
@@ -165,9 +168,23 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 }
 
                 var pagadoPrevio = pagadoPorCuenta.GetValueOrDefault(cta.Id, 0m);
-                Guid? convenioTasaFijaId = cta.ConvenioId.HasValue && tasaFijaPorConvenio.TryGetValue(cta.ConvenioId.Value, out var tfId)
-                    ? tfId
-                    : null;
+                Guid? convenioTasaFijaId = null;
+                if (cta.ConvenioId.HasValue)
+                {
+                    if (cta.EstadoId == EstadoCuentaConstants.AbiertaId)
+                    {
+                        convenioTasaFijaId = await ConvenioTasaFijaHelper.ResolverIdVigenteAsync(
+                            _context,
+                            cta.ConvenioId,
+                            cancellationToken,
+                            autoCongelarPdvsa: true);
+                    }
+                    else if (tasaFijaPorConvenio.TryGetValue(cta.ConvenioId.Value, out var tfInfo)
+                             && cta.FechaCarga >= tfInfo.Inicio)
+                    {
+                        convenioTasaFijaId = tfInfo.Id;
+                    }
+                }
                 var nuevaAr = new CuentaPorCobrar(cta.Id, cta.PacienteId, totalServicios, pagadoPrevio, convenioTasaFijaId);
 
                 _context.CuentasPorCobrar.Add(nuevaAr);

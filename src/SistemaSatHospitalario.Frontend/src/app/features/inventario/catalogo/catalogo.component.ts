@@ -75,6 +75,7 @@ export class CatalogoComponent implements OnInit {
     permiteFraccionamiento: boolean;
     categoriaInsumoId: string;
     stockInicial: number;
+    stockMinimo: number;
   }>({
     codigo: '',
     nombre: '',
@@ -82,7 +83,8 @@ export class CatalogoComponent implements OnInit {
     costoUnitarioBaseUSD: 0,
     permiteFraccionamiento: false,
     categoriaInsumoId: '',
-    stockInicial: 0
+    stockInicial: 0,
+    stockMinimo: 0
   });
 
   // Gestión Inline de Principios Activos del Insumo actual
@@ -211,7 +213,8 @@ export class CatalogoComponent implements OnInit {
       costoUnitarioBaseUSD: 0,
       permiteFraccionamiento: !isUnidad,
       categoriaInsumoId: defaultCatId,
-      stockInicial: 0
+      stockInicial: 0,
+      stockMinimo: 0
     });
   }
 
@@ -252,6 +255,11 @@ export class CatalogoComponent implements OnInit {
     this.insumoForm.update(p => ({ ...p, stockInicial: val }));
   }
 
+  updateStockMinimo(val: number) {
+    const num = Number(val);
+    this.insumoForm.update(p => ({ ...p, stockMinimo: Number.isFinite(num) && num >= 0 ? num : 0 }));
+  }
+
   openEditForm(insumo: Insumo) {
     this.isEditing.set(true);
     this.editingInsumoId.set(insumo.id);
@@ -267,7 +275,8 @@ export class CatalogoComponent implements OnInit {
       costoUnitarioBaseUSD: insumo.costoUnitarioBaseUSD,
       permiteFraccionamiento: isUnidad ? false : (insumo.permiteFraccionamiento ?? true),
       categoriaInsumoId: resolvedCatId,
-      stockInicial: 0
+      stockInicial: 0,
+      stockMinimo: insumo.stockMinimo ?? 0
     });
   }
 
@@ -275,6 +284,11 @@ export class CatalogoComponent implements OnInit {
     const form = this.insumoForm();
     if (!form.codigo || !form.nombre) {
       this.showError('Código y Nombre son campos obligatorios.');
+      return;
+    }
+
+    if ((form.stockMinimo ?? 0) < 0) {
+      this.showError('El stock mínimo no puede ser negativo.');
       return;
     }
 
@@ -288,6 +302,7 @@ export class CatalogoComponent implements OnInit {
         nombre: form.nombre,
         unidadMedidaBase: form.unidadMedidaBase,
         costoUnitarioBaseUSD: form.costoUnitarioBaseUSD,
+        stockMinimo: form.stockMinimo ?? 0,
         permiteFraccionamiento: form.permiteFraccionamiento,
         categoriaInsumoId: form.categoriaInsumoId
       };
@@ -309,6 +324,7 @@ export class CatalogoComponent implements OnInit {
         codigo: form.codigo,
         nombre: form.nombre,
         stockInicial: form.stockInicial,
+        stockMinimo: form.stockMinimo ?? 0,
         unidadMedidaBase: form.unidadMedidaBase,
         costoUnitarioBaseUSD: form.costoUnitarioBaseUSD,
         permiteFraccionamiento: form.permiteFraccionamiento,
@@ -345,6 +361,7 @@ export class CatalogoComponent implements OnInit {
           nombre: form.nombre,
           unidadMedidaBase: form.unidadMedidaBase,
           costoUnitarioBaseUSD: form.costoUnitarioBaseUSD,
+          stockMinimo: form.stockMinimo ?? 0,
           permiteFraccionamiento: form.permiteFraccionamiento,
           categoriaInsumoId: form.categoriaInsumoId
         };

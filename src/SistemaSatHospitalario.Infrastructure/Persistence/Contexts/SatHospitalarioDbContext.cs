@@ -1380,6 +1380,9 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Contexts
                 entity.ToTable("OrdenesImagenes");
                 entity.HasKey(o => o.Id);
 
+                entity.Property(o => o.DetalleServicioId).HasColumnType("char(36)").IsRequired(false);
+                entity.HasIndex(o => o.DetalleServicioId);
+
                 entity.Property(o => o.Estudio).IsRequired().HasMaxLength(250);
                 entity.Property(o => o.TipoServicio).IsRequired().HasMaxLength(50);
                 entity.Property(o => o.ProcesadoPor).HasMaxLength(100);
@@ -1708,6 +1711,7 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Contexts
                 entity.Property(i => i.Indicaciones).HasMaxLength(1000);
 
                 entity.Property(i => i.CostoUnitarioBaseUSD).HasPrecision(18, 4).IsRequired();
+                entity.Property(i => i.StockMinimo).HasPrecision(18, 4).IsRequired().HasDefaultValue(0.0000m);
 
                 entity.Property(i => i.PermiteFraccionamiento).IsRequired().HasDefaultValue(true);
                 entity.Property(i => i.IsDeleted).IsRequired().HasDefaultValue(false);

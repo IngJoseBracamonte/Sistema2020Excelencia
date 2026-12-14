@@ -23,6 +23,8 @@ import { PatientService, PatientRecord } from '../../core/services/patient.servi
 import { FacturacionService, ResponsableIngreso } from '../../core/services/facturacion.service';
 import { generateSecureUuid } from '../../core/utils/secure-id';
 import { TIPO_INGRESO, TipoIngresoType, matchTipoIngreso, normalizeTipoIngreso } from '../../core/constants/tipo-ingreso.constants';
+import { TipoServicioEnum } from '../../core/models/tipo-servicio.enum';
+import { buscarServicioInformeCatalogo, esEstudioTecnico, esServicioInforme } from '../../core/utils/servicio-informe.resolver';
 import {
   LucideAngularModule,
   Search, RefreshCcw, Check, CheckCircle, X, ChevronRight, ChevronDown,
@@ -98,6 +100,9 @@ export interface CartItem {
   sedeId?: string | null;
   sedeNombre?: string | null;
   unidadMedida: string;
+  parentCartItemId?: string;
+  requiereInforme?: boolean;
+  tipoServicioRaw?: string;
 }
 
 export interface Convenio {
@@ -1147,18 +1152,31 @@ export class EnfermeriaComponent implements OnInit {
     this.fastChargeQuantity.set(1);
     this.selectedMedicoId.set(null);
 
-    this.customPrecio.set(service.precioUsd ?? 0);
-    this.customHonorario.set(service.honorarioBase ?? 0);
-
     const classification = classifyService(service);
+    const esEstudioImagen = !esServicioInforme(service) && (esEstudioTecnico(service.tipoServicioId, service['servicioInformeId']) || classification === ITEM_CLASSIFICATIONS.RX);
+
+    this.customPrecio.set(service.precioUsd ?? 0);
+    this.customHonorario.set(esEstudioImagen ? 0 : (service.honorarioBase ?? 0));
+
     this.activeStepperMode.set(this.mapClassificationToMode(classification));
 
-    const sugIds = service.sugerenciasIds || service.SugerenciasIds || [];
+    const sugIds = [...(service.sugerenciasIds || service.SugerenciasIds || [])];
     const suggestions = this.servicesCatalog().filter(item => sugIds.includes(String(item.id)));
+
+    if (esEstudioImagen) {
+      const informeSvc = buscarServicioInformeCatalogo(service as any, this.servicesCatalog() as any) as ServicioCatalogo | undefined;
+      if (informeSvc && !suggestions.some(s => String(s.id) === String(informeSvc.id))) {
+        suggestions.push(informeSvc);
+      }
+    }
+
     this.activeSuggestions.set(suggestions);
 
+    // Regla contable: el Informe Médico viene DESMARCADO por defecto para que el operador elija explícitamente por cada estudio
     const initialSelection: Record<string, boolean> = {};
-    suggestions.forEach(s => initialSelection[s.id] = true);
+    suggestions.forEach(s => {
+      initialSelection[String(s.id)] = esServicioInforme(s) ? false : true;
+    });
     this.selectedSuggestions.set(initialSelection);
 
     this.currentStep.set(2);
@@ -1212,8 +1230,22 @@ export class EnfermeriaComponent implements OnInit {
       return;
     }
 
+    const esEstudioImagen = !esServicioInforme(service) && (esEstudioTecnico(service.tipoServicioId, service['servicioInformeId']) || classification === ITEM_CLASSIFICATIONS.RX);
+    const activeSugs = this.activeSuggestions();
+    const selSugs = this.selectedSuggestions();
+    const informeMarcado = esEstudioImagen && activeSugs.some(sug => selSugs[String(sug.id)] && esServicioInforme(sug));
+
     const basePrice = this.customPrecio() !== null ? Number(this.customPrecio()) : (service.precioUsd ?? 0);
-    const honoraryPrice = this.customHonorario() !== null ? Number(this.customHonorario()) : (service.honorarioBase ?? 0);
+    const honoraryPrice = esEstudioImagen ? 0 : (this.customHonorario() !== null ? Number(this.customHonorario()) : (service.honorarioBase ?? 0));
+
+    let tipoServicioRaw: string | undefined;
+    if (esServicioInforme(service)) {
+      tipoServicioRaw = 'INFORME';
+    } else if (service.tipoServicioId === TipoServicioEnum.Tomo || (service.tipo || '').toUpperCase() === 'TOMO') {
+      tipoServicioRaw = 'TOMO';
+    } else if (service.tipoServicioId === TipoServicioEnum.RX || (service.tipo || '').toUpperCase() === 'RX') {
+      tipoServicioRaw = 'RX';
+    }
 
     const mainItem: CartItem = {
       id: getUuid(),
@@ -1223,28 +1255,29 @@ export class EnfermeriaComponent implements OnInit {
       precioBase: basePrice,
       honorario: honoraryPrice,
       cantidad: effectiveQty,
-      medicoId: this.selectedMedicoId(),
-      medicoNombre: this.getMedicoNombre(this.selectedMedicoId()),
+      medicoId: esEstudioImagen ? null : this.selectedMedicoId(),
+      medicoNombre: esEstudioImagen ? null : this.getMedicoNombre(this.selectedMedicoId()),
       areaClinicaId: this.selectedSedeId(),
       areaClinicaNombre: this.getSedeNombre(this.selectedSedeId()),
       sedeId: this.selectedSedeId(),
       sedeNombre: this.getSedeNombre(this.selectedSedeId()),
-      unidadMedida: service.unidadMedida || 'UD'
+      unidadMedida: service.unidadMedida || 'UD',
+      requiereInforme: esEstudioImagen ? informeMarcado : undefined,
+      tipoServicioRaw
     };
 
     const newItems: CartItem[] = [mainItem];
 
-    const activeSugs = this.activeSuggestions();
-    const selSugs = this.selectedSuggestions();
     for (const sug of activeSugs) {
-      if (selSugs[sug.id]) {
+      if (selSugs[String(sug.id)]) {
         const sugClass = classifyService(sug);
+        const sugEsInforme = esServicioInforme(sug);
         const sugDefaultHonorary = sug.honorarioBase ?? 0;
         const sugPureBasePrice = sug.precioUsd ?? 0;
         newItems.push({
           id: getUuid(),
           servicioId: String(sug.id),
-          descripcion: sug.descripcion,
+          descripcion: sugEsInforme ? `${sug.descripcion} - ${mainItem.descripcion}` : sug.descripcion,
           classification: sugClass,
           precioBase: sugPureBasePrice,
           honorario: sugDefaultHonorary,
@@ -1255,7 +1288,10 @@ export class EnfermeriaComponent implements OnInit {
           areaClinicaNombre: this.getSedeNombre(this.selectedSedeId()),
           sedeId: this.selectedSedeId(),
           sedeNombre: this.getSedeNombre(this.selectedSedeId()),
-          unidadMedida: sug.unidadMedida || 'UD'
+          unidadMedida: sug.unidadMedida || 'UD',
+          parentCartItemId: sugEsInforme && esEstudioImagen ? mainItem.id : undefined,
+          requiereInforme: sugEsInforme ? true : undefined,
+          tipoServicioRaw: sugEsInforme ? 'INFORME' : undefined
         });
       }
     }
@@ -1265,7 +1301,13 @@ export class EnfermeriaComponent implements OnInit {
   }
 
   public removeCartItem(itemId: string): void {
-    this.cartItems.update(prev => prev.filter(i => i.id !== itemId));
+    const removed = this.cartItems().find(i => i.id === itemId);
+    const parentId = removed?.parentCartItemId;
+    this.cartItems.update(prev =>
+      prev
+        .filter(i => i.id !== itemId && i.parentCartItemId !== itemId)
+        .map(i => (parentId && i.id === parentId ? { ...i, requiereInforme: false } : i))
+    );
     this.reapplySearchFilter();
   }
 
@@ -1313,16 +1355,19 @@ export class EnfermeriaComponent implements OnInit {
       origenCarga: active.subAreaClinica || active.tipoIngreso,
       sedeId: targetSedeId || null,
       items: items.map(item => ({
+        clientItemId: item.id,
+        parentClientItemId: item.parentCartItemId || null,
         servicioId: item.servicioId,
         descripcion: item.descripcion,
         precio: item.precioBase + item.honorario,
         honorario: item.honorario,
         cantidad: item.cantidad,
-        tipoServicio: item.classification === ITEM_CLASSIFICATIONS.CONSULTA ? 'Medico' : item.classification,
+        tipoServicio: item.tipoServicioRaw || (item.classification === ITEM_CLASSIFICATIONS.CONSULTA ? 'Medico' : item.classification),
         medicoId: item.medicoId || null,
         horaCita: item.medicoId ? new Date().toISOString() : null,
         areaClinicaId: item.areaClinicaId || null,
-        sedeId: item.sedeId || targetSedeId || null
+        sedeId: item.sedeId || targetSedeId || null,
+        requiereInforme: item.requiereInforme === true
       }))
     };
 

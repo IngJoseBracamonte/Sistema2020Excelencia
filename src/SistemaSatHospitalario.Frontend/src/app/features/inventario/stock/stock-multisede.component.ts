@@ -112,8 +112,15 @@ export class StockMultisedeComponent implements OnInit {
   });
 
   public totalInsumos = computed(() => this.filteredStock().length);
-  public insumosDisponibles = computed(() => this.filteredStock().filter(i => i.stockActual > (i.stockMinimo || 5)).length);
-  public insumosStockBajo = computed(() => this.filteredStock().filter(i => i.stockActual > 0 && i.stockActual <= (i.stockMinimo || 5)).length);
+  public esStockBajo(item: StockSedeItem): boolean {
+    const minimo = item.stockMinimo ?? 0;
+    return item.stockActual > 0 && minimo > 0 && item.stockActual <= minimo;
+  }
+  public esDisponible(item: StockSedeItem): boolean {
+    return item.stockActual > 0 && !this.esStockBajo(item);
+  }
+  public insumosDisponibles = computed(() => this.filteredStock().filter(i => this.esDisponible(i)).length);
+  public insumosStockBajo = computed(() => this.filteredStock().filter(i => this.esStockBajo(i)).length);
   public insumosAgotados = computed(() => this.filteredStock().filter(i => i.stockActual <= 0).length);
 
   ngOnInit(): void {
@@ -165,7 +172,7 @@ export class StockMultisedeComponent implements OnInit {
             nombre: i.nombre,
             unidadMedidaBase: i.unidadMedidaBase,
             stockActual: i.stockActual,
-            stockMinimo: i.stockMinimo || 5,
+            stockMinimo: i.stockMinimo ?? 0,
             sedeNombre: 'Consolidado Global',
             categoria: i.categoria,
             categoriaInsumoId: i.categoriaInsumoId,

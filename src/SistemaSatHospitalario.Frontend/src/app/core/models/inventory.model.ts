@@ -25,6 +25,7 @@ export interface Insumo {
   codigo: string;
   nombre: string;
   stockActual: number;
+  stockMinimo?: number;
   unidadMedidaBase: string;
   costoUnitarioBaseUSD: number;
   permiteFraccionamiento?: boolean;
@@ -103,6 +104,7 @@ export interface CreateInsumo {
   codigo: string;
   nombre: string;
   stockInicial: number;
+  stockMinimo?: number;
   unidadMedidaBase: string;
   costoUnitarioBaseUSD: number;
   permiteFraccionamiento?: boolean;
@@ -117,6 +119,7 @@ export interface UpdateInsumo {
   nombre: string;
   unidadMedidaBase?: string;
   costoUnitarioBaseUSD: number;
+  stockMinimo?: number;
   permiteFraccionamiento?: boolean;
   categoria?: string;
   categoriaInsumoId?: string;
@@ -191,6 +194,10 @@ export interface RecordPurchase {
   totalFacturaUSD?: number;
   montoDescuentoUSD?: number;
   porcentajeDescuento?: number;
+  pagadoDeContado?: boolean;
+  metodoPago?: string;
+  referenciaPago?: string;
+  observacionesPago?: string;
   items: PurchaseItem[];
 }
 
