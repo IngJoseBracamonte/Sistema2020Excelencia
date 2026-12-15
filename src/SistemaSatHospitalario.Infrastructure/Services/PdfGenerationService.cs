@@ -1308,9 +1308,9 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                 col.Item().PaddingTop(2).Text(t =>
                 {
                     t.Span("Período: ").SemiBold().FontSize(8f);
-                    t.Span($"{data.PeriodoDesde:dd/MM/yyyy}").Bold().FontSize(8f);
+                    t.Span($"{data.PeriodoDesde:dd/MM/yyyy HH:mm}").Bold().FontSize(8f);
                     t.Span("  al  ").SemiBold().FontSize(8f);
-                    t.Span($"{data.PeriodoHasta:dd/MM/yyyy}").Bold().FontSize(8f);
+                    t.Span($"{data.PeriodoHasta:dd/MM/yyyy HH:mm}").Bold().FontSize(8f);
                 });
             });
 

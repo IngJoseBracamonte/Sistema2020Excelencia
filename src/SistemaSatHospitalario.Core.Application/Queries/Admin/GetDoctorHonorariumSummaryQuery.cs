@@ -16,6 +16,8 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admin
     {
         public DateTime StartDate { get; set; }
         public DateTime EndDate { get; set; }
+        public TimeSpan? StartTime { get; set; }
+        public TimeSpan? EndTime { get; set; }
         public Guid? MedicoId { get; set; }
     }
 
@@ -30,8 +32,11 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admin
 
         public async Task<List<DoctorHonorariumSummaryDto>> Handle(GetDoctorHonorariumSummaryQuery request, CancellationToken cancellationToken)
         {
-            var start = request.StartDate.Date;
-            var end = request.EndDate.Date.AddDays(1).AddTicks(-1);
+            var start = request.StartDate.Date + (request.StartTime ?? TimeSpan.Zero);
+            var end = request.EndDate.Date
+                + (request.EndTime ?? new TimeSpan(23, 59, 0))
+                + TimeSpan.FromMinutes(1)
+                - TimeSpan.FromTicks(1);
 
             // ═══ Paso 1: Citas Médicas Atendidas (Emparejamiento 1-a-1 sin explosión cartesiana) ═══
             var citasQuery = from cita in _context.CitasMedicas.AsNoTracking()

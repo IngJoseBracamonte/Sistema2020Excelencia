@@ -100,7 +100,9 @@ describe('AdminHonorariumsComponent', () => {
     expect(mockMedicoService.descargarReporteHonorariosPdf).toHaveBeenCalledWith(
       component.startDate(),
       component.endDate(),
-      null
+      null,
+      component.startTime(),
+      component.endTime()
     );
     expect(openBlobSpy).toHaveBeenCalled();
     expect(component.isGeneratingPdf()).toBeFalse();
@@ -118,7 +120,9 @@ describe('AdminHonorariumsComponent', () => {
     expect(mockMedicoService.getHonorariumSummary).toHaveBeenCalledWith(
       component.startDate(),
       component.endDate(),
-      docId
+      docId,
+      component.startTime(),
+      component.endTime()
     );
 
     const mockEvent = new MouseEvent('click');
@@ -129,7 +133,9 @@ describe('AdminHonorariumsComponent', () => {
     expect(mockMedicoService.descargarReporteHonorariosPdf).toHaveBeenCalledWith(
       component.startDate(),
       component.endDate(),
-      docId
+      docId,
+      component.startTime(),
+      component.endTime()
     );
     expect(openBlobSpy).toHaveBeenCalled();
 
@@ -137,7 +143,9 @@ describe('AdminHonorariumsComponent', () => {
     expect(mockMedicoService.descargarReporteHonorariosExcel).toHaveBeenCalledWith(
       component.startDate(),
       component.endDate(),
-      docId
+      docId,
+      component.startTime(),
+      component.endTime()
     );
     expect(downloadSpy).toHaveBeenCalled();
   });

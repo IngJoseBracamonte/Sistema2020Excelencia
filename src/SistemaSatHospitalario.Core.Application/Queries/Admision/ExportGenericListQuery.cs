@@ -30,6 +30,8 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
         public ReportType Type { get; set; }
         public DateTime? StartDate { get; set; }
         public DateTime? EndDate { get; set; }
+        public TimeSpan? StartTime { get; set; }
+        public TimeSpan? EndTime { get; set; }
         public Guid? MedicoId { get; set; }
         public string? FilterType { get; set; }
         public bool IsAuditMode { get; set; }
@@ -607,6 +609,8 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
             {
                 StartDate = start,
                 EndDate = end,
+                StartTime = req.StartTime,
+                EndTime = req.EndTime,
                 MedicoId = req.MedicoId
             }, ct);
 

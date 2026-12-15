@@ -63,6 +63,21 @@ import { openBlobInNewTab, triggerFileDownload } from '../../../core/utils/file-
               </div>
             </div>
             <div class="w-px h-6 bg-white/10"></div>
+            <div class="flex items-center gap-2">
+              <div class="flex flex-col">
+                <span class="text-[7px] font-black text-blue-500 uppercase tracking-widest mb-0.5">Hora Desde</span>
+                <input type="time" [ngModel]="startTime()" (ngModelChange)="startTime.set($event); calcular()"
+                       aria-label="Hora de inicio para cálculo de honorarios"
+                       class="bg-transparent border-none p-0 text-[10px] font-black text-white focus:outline-none">
+              </div>
+              <div class="flex flex-col">
+                <span class="text-[7px] font-black text-blue-500 uppercase tracking-widest mb-0.5">Hora Hasta</span>
+                <input type="time" [ngModel]="endTime()" (ngModelChange)="endTime.set($event); calcular()"
+                       aria-label="Hora de fin para cálculo de honorarios"
+                       class="bg-transparent border-none p-0 text-[10px] font-black text-white focus:outline-none">
+              </div>
+            </div>
+            <div class="w-px h-6 bg-white/10"></div>
             <div class="flex flex-col min-w-[190px]">
               <span class="text-[7px] font-black text-blue-500 uppercase tracking-widest mb-0.5">Médico</span>
               <select [ngModel]="selectedMedicoId()" (ngModelChange)="selectedMedicoId.set($event); calcular()"
@@ -287,6 +302,8 @@ export class AdminHonorariumsComponent implements OnInit {
 
   public startDate = signal<string>(new Date().toLocaleDateString('sv-SE'));
   public endDate = signal<string>(new Date().toLocaleDateString('sv-SE'));
+  public startTime = signal<string>('00:00');
+  public endTime = signal<string>('23:59');
   public selectedMedicoId = signal<string>('');
   public medicos = signal<Medico[]>([]);
   public data = signal<DoctorHonorariumSummaryDto[]>([]);
@@ -330,7 +347,13 @@ export class AdminHonorariumsComponent implements OnInit {
     this.errorMessage.set(null);
     const medicoFiltro = this.selectedMedicoId() || null;
 
-    this.medicoService.getHonorariumSummary(this.startDate(), this.endDate(), medicoFiltro).subscribe({
+    this.medicoService.getHonorariumSummary(
+      this.startDate(),
+      this.endDate(),
+      medicoFiltro,
+      this.startTime(),
+      this.endTime()
+    ).subscribe({
       next: (res) => {
         this.data.set(res);
         if (medicoFiltro && res.length === 1) {
@@ -360,7 +383,13 @@ export class AdminHonorariumsComponent implements OnInit {
   private ejecutarDescargaPdf(medicoId: string | null) {
     this.isGeneratingPdf.set(true);
     this.errorMessage.set(null);
-    this.medicoService.descargarReporteHonorariosPdf(this.startDate(), this.endDate(), medicoId).subscribe({
+    this.medicoService.descargarReporteHonorariosPdf(
+      this.startDate(),
+      this.endDate(),
+      medicoId,
+      this.startTime(),
+      this.endTime()
+    ).subscribe({
       next: (blob) => {
         openBlobInNewTab(blob);
         this.isGeneratingPdf.set(false);
@@ -379,7 +408,13 @@ export class AdminHonorariumsComponent implements OnInit {
     this.errorMessage.set(null);
     const medicoFiltro = this.selectedMedicoId() || null;
 
-    this.medicoService.descargarReporteHonorariosExcel(this.startDate(), this.endDate(), medicoFiltro).subscribe({
+    this.medicoService.descargarReporteHonorariosExcel(
+      this.startDate(),
+      this.endDate(),
+      medicoFiltro,
+      this.startTime(),
+      this.endTime()
+    ).subscribe({
       next: (blob) => {
         const suffix = medicoFiltro ? 'Individual' : 'Total';
         triggerFileDownload(blob, `Reporte_Honorarios_${suffix}_${this.startDate()}_${this.endDate()}.xlsx`);

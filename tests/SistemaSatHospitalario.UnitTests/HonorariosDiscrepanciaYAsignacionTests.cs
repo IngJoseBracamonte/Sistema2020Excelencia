@@ -125,6 +125,56 @@ namespace SistemaSatHospitalario.UnitTests
         }
 
         [Fact]
+        public async Task GetDoctorHonorariumSummary_Should_FilterByHoraPautada()
+        {
+            var especialidad = new Especialidad("Medicina General");
+            var medico = new Medico("DR. HORA", especialidad.Id, honorarioBase: 30m);
+            typeof(Medico).GetProperty(nameof(Medico.Especialidad))?.SetValue(medico, especialidad);
+            var paciente = new PacienteAdmision("12345678", "PACIENTE HORA", "04140000000");
+            var cuenta = new CuentaServicios(paciente.Id, "Particular");
+            var cita = new CitaMedica(
+                medico.Id,
+                paciente.Id,
+                cuenta.Id,
+                new DateTime(2026, 11, 20, 10, 30, 0, DateTimeKind.Unspecified));
+            cita.MarcarComoAtendida();
+
+            var detalle = cuenta.AgregarServicio(
+                Guid.NewGuid(),
+                "CONSULTA MATUTINA",
+                new ServicioItemPrecios(30m, 30m, 1m),
+                new DetalleServicioConfig(TipoServicioId: TipoServicioConstants.Medico));
+            detalle.AsignarMedicoResponsable(medico.Id, 30m);
+
+            var mockContext = BuildHonorariumMockContext(
+                new[] { cita },
+                new[] { cuenta },
+                new[] { paciente },
+                new[] { medico },
+                new[] { detalle });
+
+            var handler = new GetDoctorHonorariumSummaryQueryHandler(mockContext.Object);
+            var dentroDeHorario = await handler.Handle(new GetDoctorHonorariumSummaryQuery
+            {
+                StartDate = new DateTime(2026, 11, 20),
+                EndDate = new DateTime(2026, 11, 20),
+                StartTime = new TimeSpan(10, 0, 0),
+                EndTime = new TimeSpan(11, 0, 0)
+            }, CancellationToken.None);
+
+            var fueraDeHorario = await handler.Handle(new GetDoctorHonorariumSummaryQuery
+            {
+                StartDate = new DateTime(2026, 11, 20),
+                EndDate = new DateTime(2026, 11, 20),
+                StartTime = new TimeSpan(12, 0, 0),
+                EndTime = new TimeSpan(13, 0, 0)
+            }, CancellationToken.None);
+
+            Assert.Single(dentroDeHorario);
+            Assert.Empty(fueraDeHorario);
+        }
+
+        [Fact]
         public async Task MarkAppointmentAtendidaCommand_Should_AssignMedicoResolveHonorario_AndMarkDetailRealizado()
         {
             // ARRANGE
