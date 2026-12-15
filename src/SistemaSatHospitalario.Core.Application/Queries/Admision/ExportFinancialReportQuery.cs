@@ -212,7 +212,8 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                         MontoAbonadoMoneda = dp.MontoAbonadoMoneda,
                         GrupoMoneda = dp.MetodoPagoNav != null ? dp.MetodoPagoNav.GrupoMoneda : 1,
                         FechaPago = dp.FechaPago,
-                        ReciboFechaEmision = dp.ReciboFactura.FechaEmision
+                        ReciboFechaEmision = dp.ReciboFactura.FechaEmision,
+                        CodigoLote = dp.LiquidacionLote != null ? dp.LiquidacionLote.CodigoLote : null
                     })
                     .ToListAsync(cancellationToken)
                 : new List<PagoFinancialRow>();
@@ -234,7 +235,9 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     .Select(p => new FinancialReportPaymentDto
                     {
                         Metodo = p.Metodo,
-                        Referencia = p.Referencia ?? string.Empty,
+                        Referencia = string.IsNullOrWhiteSpace(p.CodigoLote)
+                            ? (p.Referencia ?? string.Empty)
+                            : $"{(string.IsNullOrWhiteSpace(p.Referencia) ? "S/R" : p.Referencia)} [LOTE {p.CodigoLote}]",
                         MontoBase = p.MontoBase,
                         MontoBs = tasaFija.HasValue
                             ? (p.GrupoMoneda == 2 && p.MontoAbonadoMoneda > 0 ? p.MontoAbonadoMoneda : Math.Round(p.MontoBase * tasaFija.Value, 2))
@@ -373,6 +376,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
             public int GrupoMoneda { get; init; }
             public DateTime FechaPago { get; init; }
             public DateTime ReciboFechaEmision { get; init; }
+            public string? CodigoLote { get; init; }
         }
     }
 }

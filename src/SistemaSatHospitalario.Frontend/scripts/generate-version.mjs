@@ -9,6 +9,31 @@ const frontendRoot = resolve(__dirname, '..');
 const packageJsonPath = resolve(frontendRoot, 'package.json');
 const buildInfoPath = resolve(frontendRoot, 'src/environments/build-info.ts');
 
+const TRUSTED_GIT_PATHS =
+  process.platform === 'win32'
+    ? [
+        'C:\\Program Files\\Git\\cmd\\git.exe',
+        'C:\\Program Files\\Git\\bin\\git.exe',
+        'C:\\Program Files (x86)\\Git\\cmd\\git.exe'
+      ]
+    : ['/usr/bin/git', '/usr/local/bin/git', '/opt/homebrew/bin/git'];
+
+function resolveGitExecutable() {
+  return TRUSTED_GIT_PATHS.find((candidate) => existsSync(candidate)) || null;
+}
+
+function runGit(args) {
+  const gitBinary = resolveGitExecutable();
+  if (!gitBinary) {
+    return null;
+  }
+  return execFileSync(gitBinary, args, {
+    cwd: frontendRoot,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'ignore']
+  });
+}
+
 function readPackageVersion() {
   const pkg = JSON.parse(readFileSync(packageJsonPath, 'utf8'));
   return String(pkg.version || '4.0.0').trim();
@@ -19,7 +44,7 @@ function normalizePr(pr) {
   if (!cleaned) {
     return '';
   }
-  const match = cleaned.match(/#?(\d+)/);
+  const match = /#?(\d+)/.exec(cleaned);
   return match ? `#${match[1]}` : cleaned;
 }
 
@@ -36,8 +61,8 @@ function readExistingBuildInfo() {
     return { lastPr: '', lastPrTitle: '' };
   }
   const content = readFileSync(buildInfoPath, 'utf8');
-  const prMatch = content.match(/lastPr:\s*(['"])(.*?)\1/);
-  const titleMatch = content.match(/lastPrTitle:\s*(['"])(.*?)\1/);
+  const prMatch = /lastPr:\s*(['"])(.*?)\1/.exec(content);
+  const titleMatch = /lastPrTitle:\s*(['"])(.*?)\1/.exec(content);
   return {
     lastPr: prMatch ? prMatch[2] : '',
     lastPrTitle: titleMatch ? titleMatch[2] : ''
@@ -46,11 +71,10 @@ function readExistingBuildInfo() {
 
 function detectLatestPrFromGit() {
   try {
-    const raw = execFileSync(
-      'git',
-      ['log', '-n', '50', '--format=%s%x1f%b%x1e'],
-      { cwd: frontendRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }
-    );
+    const raw = runGit(['log', '-n', '50', '--format=%s%x1f%b%x1e']);
+    if (!raw) {
+      return null;
+    }
 
     const commits = raw.split('\x1e');
     for (const entry of commits) {
@@ -58,9 +82,10 @@ function detectLatestPrFromGit() {
       if (!trimmed) continue;
 
       const [subject = '', body = ''] = trimmed.split('\x1f');
+      const trimmedSubject = subject.trim();
 
       // Caso 1: Merge commit estándar de GitHub ("Merge pull request #115 from ...")
-      const mergeMatch = subject.match(/^Merge pull request #(\d+)\b/i);
+      const mergeMatch = /^Merge pull request #(\d+)\b/i.exec(trimmedSubject);
       if (mergeMatch) {
         const firstBodyLine = body
           .split(/\r?\n/)
@@ -73,11 +98,12 @@ function detectLatestPrFromGit() {
       }
 
       // Caso 2: Squash merge de GitHub ("feat(...): descripción (#115)")
-      const squashMatch = subject.match(/^(.*?)\s*\(#(\d+)\)\s*$/);
+      const squashMatch = /\(#(\d+)\)$/.exec(trimmedSubject);
       if (squashMatch) {
+        const titlePart = trimmedSubject.slice(0, squashMatch.index).trim();
         return {
-          lastPr: `#${squashMatch[2]}`,
-          lastPrTitle: sanitizeSingleLine(squashMatch[1])
+          lastPr: `#${squashMatch[1]}`,
+          lastPrTitle: sanitizeSingleLine(titlePart)
         };
       }
     }
@@ -121,11 +147,7 @@ function detectGitShortSha() {
     return envSha.slice(0, 12);
   }
   try {
-    return execFileSync('git', ['rev-parse', '--short=12', 'HEAD'], {
-      cwd: frontendRoot,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore']
-    }).trim();
+    return (runGit(['rev-parse', '--short=12', 'HEAD']) || '').trim();
   } catch {
     return '';
   }

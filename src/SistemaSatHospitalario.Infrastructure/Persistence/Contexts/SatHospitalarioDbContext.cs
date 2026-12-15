@@ -46,6 +46,8 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Contexts
         public DbSet<ServicioSugerencia> ServiciosSugerencias { get; set; }
         public DbSet<PrecioServicioConvenio> PreciosServicioConvenio { get; set; }
         public DbSet<CuentaPorCobrar> CuentasPorCobrar { get; set; }
+        public DbSet<LiquidacionLoteCxC> LiquidacionesLoteCxC { get; set; }
+        public DbSet<LiquidacionLoteInstrumento> LiquidacionesLoteInstrumentos { get; set; }
         public DbSet<ConvenioTasaFija> ConveniosTasasFijas { get; set; }
         public DbSet<ReservaTemporal> ReservasTemporales { get; set; }
         public DbSet<BloqueoHorario> BloqueosHorarios { get; set; }
@@ -370,12 +372,64 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Contexts
                     .OnDelete(DeleteBehavior.Restrict);
 
                 entity.Property(d => d.UsuarioCargaId).HasColumnType("char(36)");
+                entity.Property(d => d.LiquidacionLoteId).HasColumnType("char(36)").IsRequired(false);
+
+                entity.HasOne(d => d.LiquidacionLote)
+                    .WithMany(l => l.DetallesPago)
+                    .HasForeignKey(d => d.LiquidacionLoteId)
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                entity.HasIndex(d => d.LiquidacionLoteId);
 
                 entity.Property(d => d.Anulado).IsRequired().HasDefaultValue(false);
                 entity.Property(d => d.FechaAnulacion).IsRequired(false);
                 entity.Property(d => d.UsuarioAnulacionId).HasColumnType("char(36)").IsRequired(false);
                 entity.Property(d => d.MotivoAnulacion).HasMaxLength(500).IsRequired(false);
+            });
 
+            builder.Entity<LiquidacionLoteCxC>(entity =>
+            {
+                entity.ToTable("LiquidacionesLoteCxC");
+                entity.HasKey(l => l.Id);
+
+                entity.Property(l => l.CodigoLote).IsRequired().HasMaxLength(40);
+                entity.HasIndex(l => l.CodigoLote).IsUnique();
+                entity.Property(l => l.TipoAgrupacion).IsRequired().HasMaxLength(30);
+                entity.Property(l => l.NombrePagador).IsRequired().HasMaxLength(200);
+                entity.Property(l => l.IdentificacionPagador).HasMaxLength(50);
+                entity.Property(l => l.MontoTotalAplicadoUSD).HasPrecision(18, 2);
+                entity.Property(l => l.MontoTotalAplicadoBs).HasPrecision(18, 2);
+                entity.Property(l => l.ReferenciaPrincipal).HasMaxLength(150);
+                entity.Property(l => l.Observaciones).HasMaxLength(500);
+                entity.Property(l => l.UsuarioId).HasColumnType("char(36)").IsRequired(false);
+                entity.Property(l => l.Anulado).IsRequired().HasDefaultValue(false);
+                entity.Property(l => l.FechaAnulacion).IsRequired(false);
+                entity.Property(l => l.UsuarioAnulacionId).HasColumnType("char(36)").IsRequired(false);
+                entity.Property(l => l.MotivoAnulacion).HasMaxLength(500).IsRequired(false);
+
+                entity.HasMany(l => l.Instrumentos)
+                    .WithOne(i => i.LiquidacionLote)
+                    .HasForeignKey(i => i.LiquidacionLoteId)
+                    .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            builder.Entity<LiquidacionLoteInstrumento>(entity =>
+            {
+                entity.ToTable("LiquidacionesLoteInstrumentos");
+                entity.HasKey(i => i.Id);
+
+                entity.Property(i => i.LiquidacionLoteId).HasColumnType("char(36)");
+                entity.Property(i => i.MetodoPagoId).HasColumnType("char(36)").IsRequired(false);
+                entity.Property(i => i.MetodoPagoNombre).IsRequired().HasMaxLength(120);
+                entity.Property(i => i.ReferenciaBancaria).HasMaxLength(150);
+                entity.Property(i => i.MontoOriginal).HasPrecision(18, 2);
+                entity.Property(i => i.EquivalenteUSD).HasPrecision(18, 2);
+                entity.Property(i => i.TasaCambioAplicada).HasPrecision(18, 4);
+                entity.HasIndex(i => i.LiquidacionLoteId);
+            });
+
+            builder.Entity<DetallePago>(entity =>
+            {
                 entity.HasQueryFilter(d => !d.Anulado);
 
                 entity.HasIndex(d => d.ReciboFacturaId);

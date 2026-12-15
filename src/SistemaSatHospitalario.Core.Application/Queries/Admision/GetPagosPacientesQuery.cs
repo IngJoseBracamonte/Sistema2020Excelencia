@@ -35,6 +35,8 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
         public Guid? UsuarioAnulacionId { get; set; }
         public string? UsuarioAnulacionNombre { get; set; }
         public string? MotivoAnulacion { get; set; }
+        public Guid? LiquidacionLoteId { get; set; }
+        public string? CodigoLote { get; set; }
         public bool EsPosibleDuplicado { get; set; }
     }
 
@@ -107,7 +109,9 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     d.Anulado,
                     d.FechaAnulacion,
                     d.UsuarioAnulacionId,
-                    d.MotivoAnulacion
+                    d.MotivoAnulacion,
+                    d.LiquidacionLoteId,
+                    CodigoLote = d.LiquidacionLote != null ? d.LiquidacionLote.CodigoLote : null
                 })
                 .ToListAsync(cancellationToken);
 
@@ -184,7 +188,9 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                         MontoRedondeado = Math.Round(r.EquivalenteAbonadoBase, 2),
                         DiaVet = VenezuelaTimeHelper.ToVenezuelaTime(r.FechaPago).Date
                     })
-                    .Where(g => g.Count() > 1);
+                    .Where(g => g.Count() > 1
+                        && (g.Any(x => !x.LiquidacionLoteId.HasValue)
+                            || g.Select(x => x.LiquidacionLoteId).Distinct().Count() > 1));
 
                 foreach (var grp in byReference)
                 {
@@ -230,6 +236,8 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     UsuarioAnulacionId = r.UsuarioAnulacionId,
                     UsuarioAnulacionNombre = usuarioAnulacionNombre,
                     MotivoAnulacion = r.MotivoAnulacion,
+                    LiquidacionLoteId = r.LiquidacionLoteId,
+                    CodigoLote = r.CodigoLote,
                     EsPosibleDuplicado = duplicateIds.Contains(r.Id)
                 };
             });
@@ -244,6 +252,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     (m.NumeroComprobante != null && m.NumeroComprobante.ToLowerInvariant().Contains(term)) ||
                     (m.ReferenciaBancaria != null && m.ReferenciaBancaria.ToLowerInvariant().Contains(term)) ||
                     m.MetodoPagoNombre.ToLowerInvariant().Contains(term) ||
+                    (m.CodigoLote != null && m.CodigoLote.ToLowerInvariant().Contains(term)) ||
                     (m.MotivoAnulacion != null && m.MotivoAnulacion.ToLowerInvariant().Contains(term)));
             }
 

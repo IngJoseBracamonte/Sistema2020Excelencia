@@ -10,6 +10,8 @@ namespace SistemaSatHospitalario.Core.Application.DTOs.Admision
         public string Referencia { get; set; } = string.Empty;
         public decimal MontoBase { get; set; }
         public decimal MontoCambiario { get; set; }
+        public Guid? LiquidacionLoteId { get; set; }
+        public string? CodigoLote { get; set; }
     }
 
     public class PendingARDto
