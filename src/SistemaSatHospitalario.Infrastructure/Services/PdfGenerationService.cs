@@ -1742,5 +1742,270 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                     .Text(t => { t.AlignCenter(); t.Span($"{data.TotalItems} ítems").FontSize(7f).SemiBold(); });
             });
         }
+
+        public byte[] GenerarLiquidacionLotePdf(LiquidacionLotePdfDto data, string? logoBase64 = null)
+        {
+            return ConstruirDocumentoLiquidacionLote(data, logoBase64 ?? data.LogoBase64).GeneratePdf();
+        }
+
+        public IDocument ConstruirDocumentoLiquidacionLote(LiquidacionLotePdfDto data, string? logoBase64 = null)
+        {
+            var veCulture = new CultureInfo("es-VE");
+            var fechaLocal = VenezuelaTimeHelper.ToVenezuelaTime(data.FechaLiquidacion);
+
+            return Document.Create(container =>
+            {
+                container.Page(page =>
+                {
+                    page.Size(PageSizes.Letter);
+                    page.Margin(1.4f, Unit.Centimetre);
+                    page.PageColor(Colors.White);
+                    page.DefaultTextStyle(x => x.FontSize(8.5f).FontFamily(Fonts.Verdana));
+
+                    page.Header().Column(header =>
+                    {
+                        header.Item().Row(row =>
+                        {
+                            var logoBytes = TryGetLogoBytes(logoBase64);
+                            if (logoBytes != null)
+                            {
+                                row.ConstantItem(64).AlignMiddle().PaddingRight(8).Image(logoBytes).FitArea();
+                            }
+
+                            row.RelativeItem().Column(col =>
+                            {
+                                col.Item().Text(ClinicaNombre).Bold().FontSize(10.5f).FontColor(Colors.Blue.Darken4);
+                                col.Item().Text(ClinicaRif).SemiBold().FontSize(8f).FontColor(Colors.Grey.Darken2);
+                                col.Item().Text(ClinicaDireccion).FontSize(7f).FontColor(Colors.Grey.Darken1);
+                            });
+
+                            row.ConstantItem(175).Border(1).BorderColor(Colors.Blue.Darken4).Background(Colors.Blue.Lighten5).Padding(6).Column(box =>
+                            {
+                                box.Item().AlignCenter().Text("RELACIÓN DE PAGO AGRUPADO").Bold().FontSize(7.5f).FontColor(Colors.Blue.Darken4);
+                                box.Item().AlignCenter().PaddingTop(2).Text(data.CodigoLote).Bold().FontSize(10.5f).FontColor(Colors.Blue.Darken3);
+                                box.Item().AlignCenter().PaddingTop(2).Text($"Fecha: {fechaLocal:dd/MM/yyyy HH:mm}").FontSize(7f).FontColor(Colors.Grey.Darken2);
+                                if (data.Anulado)
+                                {
+                                    box.Item().AlignCenter().PaddingTop(2).Text("ANULADO").Bold().FontSize(8f).FontColor(Colors.Red.Darken2);
+                                }
+                            });
+                        });
+
+                        header.Item().PaddingTop(6).LineHorizontal(1.2f).LineColor(Colors.Blue.Darken4);
+                    });
+
+                    page.Content().PaddingVertical(8).Column(col =>
+                    {
+                        col.Spacing(8);
+
+                        // Bloque de datos del pagador y cartera
+                        col.Item().Border(0.5f).BorderColor(Colors.Grey.Lighten1).Background(Colors.Grey.Lighten4).Padding(7).Row(r =>
+                        {
+                            r.RelativeItem().Column(c =>
+                            {
+                                c.Item().Text(t =>
+                                {
+                                    t.Span("PAGADOR / TITULAR: ").Bold().FontSize(7.8f).FontColor(Colors.Blue.Darken4);
+                                    t.Span(data.NombrePagador).FontSize(8.2f);
+                                });
+                                if (!string.IsNullOrWhiteSpace(data.IdentificacionPagador))
+                                {
+                                    c.Item().PaddingTop(2).Text(t =>
+                                    {
+                                        t.Span("C.I. / RIF: ").Bold().FontSize(7.8f).FontColor(Colors.Blue.Darken4);
+                                        t.Span(data.IdentificacionPagador).FontSize(8f);
+                                    });
+                                }
+                                if (!string.IsNullOrWhiteSpace(data.Observaciones))
+                                {
+                                    c.Item().PaddingTop(2).Text(t =>
+                                    {
+                                        t.Span("OBSERVACIONES: ").Bold().FontSize(7.5f).FontColor(Colors.Grey.Darken2);
+                                        t.Span(data.Observaciones).FontSize(7.5f);
+                                    });
+                                }
+                            });
+
+                            r.ConstantItem(180).Column(c =>
+                            {
+                                c.Item().Text(t =>
+                                {
+                                    t.Span("CARTERA: ").Bold().FontSize(7.5f).FontColor(Colors.Blue.Darken4);
+                                    t.Span(data.EsTasaFija ? "CxC Tasa Fija (Bs.)" : "CxC Estándar").FontSize(7.8f);
+                                });
+                                c.Item().PaddingTop(2).Text(t =>
+                                {
+                                    t.Span("AGRUPACIÓN: ").Bold().FontSize(7.5f).FontColor(Colors.Blue.Darken4);
+                                    t.Span(data.TipoAgrupacion).FontSize(7.8f);
+                                });
+                                c.Item().PaddingTop(2).Text(t =>
+                                {
+                                    t.Span("CUENTAS RELACIONADAS: ").Bold().FontSize(7.5f).FontColor(Colors.Blue.Darken4);
+                                    t.Span($"{data.CantidadCuentas}").Bold().FontSize(8f);
+                                });
+                            });
+                        });
+
+                        // 1. Tabla de Cuentas / Recibos Relacionados (Estricto Bs. - Regla 21)
+                        col.Item().Text("1. RELACIÓN DE CUENTAS Y RECIBOS LIQUIDADOS").Bold().FontSize(8.5f).FontColor(Colors.Blue.Darken4);
+                        col.Item().Table(table =>
+                        {
+                            table.ColumnsDefinition(cols =>
+                            {
+                                cols.ConstantColumn(58);  // Fecha
+                                cols.ConstantColumn(72);  // Recibo
+                                cols.RelativeColumn(1.4f); // Paciente / Concepto
+                                cols.ConstantColumn(68);  // Convenio
+                                cols.ConstantColumn(80);  // Aplicado Bs
+                                cols.ConstantColumn(72);  // Saldo Rest. Bs
+                                cols.ConstantColumn(55);  // Estado
+                            });
+
+                            table.Header(h =>
+                            {
+                                h.Cell().Element(HeaderCell).Text("FECHA");
+                                h.Cell().Element(HeaderCell).Text("RECIBO");
+                                h.Cell().Element(HeaderCell).Text("PACIENTE / CONCEPTO");
+                                h.Cell().Element(HeaderCell).Text("CONVENIO");
+                                h.Cell().Element(HeaderCell).Text(t => { t.AlignRight(); t.Span("APLICADO (Bs.)"); });
+                                h.Cell().Element(HeaderCell).Text(t => { t.AlignRight(); t.Span("SALDO (Bs.)"); });
+                                h.Cell().Element(HeaderCell).Text(t => { t.AlignCenter(); t.Span("ESTADO"); });
+
+                                static IContainer HeaderCell(IContainer c) => c
+                                    .Background(Colors.Blue.Darken4)
+                                    .PaddingVertical(4)
+                                    .PaddingHorizontal(3)
+                                    .DefaultTextStyle(x => x.SemiBold().FontSize(7f).FontColor(Colors.White));
+                            });
+
+                            int idx = 0;
+                            foreach (var item in data.Cuentas)
+                            {
+                                var bg = idx % 2 == 1 ? Colors.Grey.Lighten4 : Colors.White;
+                                var fEmision = VenezuelaTimeHelper.ToVenezuelaTime(item.FechaEmision);
+
+                                table.Cell().Element(c => BodyCell(c, bg)).Text($"{fEmision:dd/MM/yyyy}").FontSize(7f);
+                                table.Cell().Element(c => BodyCell(c, bg)).Text(item.NumeroRecibo).FontSize(7f).SemiBold();
+                                table.Cell().Element(c => BodyCell(c, bg)).Column(cc =>
+                                {
+                                    cc.Item().Text($"{item.PacienteNombre} ({item.PacienteCedula})").FontSize(7f).SemiBold();
+                                    cc.Item().Text(item.ConceptoResumen).FontSize(6.5f).FontColor(Colors.Grey.Darken2);
+                                });
+                                table.Cell().Element(c => BodyCell(c, bg)).Text(item.SeguroNombre).FontSize(6.8f);
+                                table.Cell().Element(c => BodyCell(c, bg)).Text(t =>
+                                {
+                                    t.AlignRight();
+                                    t.Span($"Bs. {item.MontoAplicadoBs.ToString("N2", veCulture)}").FontSize(7.2f).Bold().FontColor(Colors.Green.Darken3);
+                                });
+                                table.Cell().Element(c => BodyCell(c, bg)).Text(t =>
+                                {
+                                    t.AlignRight();
+                                    t.Span($"Bs. {item.SaldoRestanteBs.ToString("N2", veCulture)}").FontSize(7f);
+                                });
+                                table.Cell().Element(c => BodyCell(c, bg)).Text(t =>
+                                {
+                                    t.AlignCenter();
+                                    t.Span(item.EstadoFinal.ToUpperInvariant()).FontSize(6.6f).Bold();
+                                });
+
+                                idx++;
+
+                                static IContainer BodyCell(IContainer c, string background) => c
+                                    .Background(background)
+                                    .BorderBottom(0.5f)
+                                    .BorderColor(Colors.Grey.Lighten2)
+                                    .PaddingVertical(3)
+                                    .PaddingHorizontal(3);
+                            }
+
+                            table.Cell().ColumnSpan(4).Background(Colors.Blue.Lighten5).BorderTop(1.2f).BorderColor(Colors.Blue.Darken4).Padding(4)
+                                .Text(t => { t.AlignRight(); t.Span("TOTAL APLICADO EN LOTE:").Bold().FontSize(8f).FontColor(Colors.Blue.Darken4); });
+                            table.Cell().Background(Colors.Blue.Lighten5).BorderTop(1.2f).BorderColor(Colors.Blue.Darken4).Padding(4)
+                                .Text(t => { t.AlignRight(); t.Span($"Bs. {data.MontoTotalAplicadoBs.ToString("N2", veCulture)}").Bold().FontSize(8.5f).FontColor(Colors.Blue.Darken4); });
+                            table.Cell().ColumnSpan(2).Background(Colors.Blue.Lighten5).BorderTop(1.2f).BorderColor(Colors.Blue.Darken4).Padding(4)
+                                .Text(t => { t.AlignCenter(); t.Span($"{data.Cuentas.Count} cuenta(s)").FontSize(7f).SemiBold(); });
+                        });
+
+                        // 2. Tabla de Instrumentos de Pago Recibidos (Estricto Bs. - Regla 21)
+                        col.Item().PaddingTop(4).Text("2. INSTRUMENTOS DE PAGO RECIBIDOS").Bold().FontSize(8.5f).FontColor(Colors.Blue.Darken4);
+                        col.Item().Table(table =>
+                        {
+                            table.ColumnsDefinition(cols =>
+                            {
+                                cols.RelativeColumn(1.5f); // Método
+                                cols.RelativeColumn(1.2f); // Referencia
+                                cols.ConstantColumn(85);   // Tasa Ref
+                                cols.ConstantColumn(105);  // Monto Bs
+                            });
+
+                            table.Header(h =>
+                            {
+                                h.Cell().Element(HCell).Text("MÉTODO DE PAGO");
+                                h.Cell().Element(HCell).Text("REFERENCIA BANCARIA");
+                                h.Cell().Element(HCell).Text(t => { t.AlignRight(); t.Span("TASA REF. (Bs.)"); });
+                                h.Cell().Element(HCell).Text(t => { t.AlignRight(); t.Span("MONTO RECIBIDO (Bs.)"); });
+
+                                static IContainer HCell(IContainer c) => c
+                                    .Background(Colors.Grey.Darken3)
+                                    .PaddingVertical(3.5f)
+                                    .PaddingHorizontal(4)
+                                    .DefaultTextStyle(x => x.SemiBold().FontSize(7f).FontColor(Colors.White));
+                            });
+
+                            foreach (var inst in data.Instrumentos)
+                            {
+                                table.Cell().Element(ICell).Text(inst.MetodoPagoNombre).FontSize(7.5f).SemiBold();
+                                table.Cell().Element(ICell).Text(inst.ReferenciaBancaria).FontSize(7.5f);
+                                table.Cell().Element(ICell).Text(t => { t.AlignRight(); t.Span(inst.TasaCambioAplicada.ToString("N4", veCulture)).FontSize(7.2f); });
+                                table.Cell().Element(ICell).Text(t => { t.AlignRight(); t.Span($"Bs. {inst.MontoBs.ToString("N2", veCulture)}").FontSize(7.8f).Bold(); });
+
+                                static IContainer ICell(IContainer c) => c
+                                    .BorderBottom(0.5f)
+                                    .BorderColor(Colors.Grey.Lighten2)
+                                    .PaddingVertical(3)
+                                    .PaddingHorizontal(4);
+                            }
+                        });
+
+                        // Bloque de firmas
+                        col.Item().PaddingTop(24).Row(row =>
+                        {
+                            row.RelativeItem().Column(c =>
+                            {
+                                c.Item().LineHorizontal(0.5f).LineColor(Colors.Grey.Darken1);
+                                c.Item().PaddingTop(4).Text(t => { t.AlignCenter(); t.Span("RECIBIDO POR / ADMINISTRACIÓN").FontSize(7.5f).Bold(); });
+                                if (!string.IsNullOrWhiteSpace(data.UsuarioOperador))
+                                {
+                                    c.Item().Text(t => { t.AlignCenter(); t.Span(data.UsuarioOperador).FontSize(7f).FontColor(Colors.Grey.Darken1); });
+                                }
+                                c.Item().Text(t => { t.AlignCenter(); t.Span(ClinicaNombre).FontSize(6.5f).FontColor(Colors.Grey.Medium); });
+                            });
+
+                            row.ConstantItem(40);
+
+                            row.RelativeItem().Column(c =>
+                            {
+                                c.Item().LineHorizontal(0.5f).LineColor(Colors.Grey.Darken1);
+                                c.Item().PaddingTop(4).Text(t => { t.AlignCenter(); t.Span("CONFORME CLIENTE / PAGADOR").FontSize(7.5f).Bold(); });
+                                c.Item().Text(t => { t.AlignCenter(); t.Span(data.NombrePagador).FontSize(7.2f); });
+                                if (!string.IsNullOrWhiteSpace(data.IdentificacionPagador))
+                                {
+                                    c.Item().Text(t => { t.AlignCenter(); t.Span($"C.I. / RIF: {data.IdentificacionPagador}").FontSize(6.8f).FontColor(Colors.Grey.Darken1); });
+                                }
+                            });
+                        });
+                    });
+
+                    page.Footer().AlignCenter().Text(x =>
+                    {
+                        x.DefaultTextStyle(s => s.FontSize(7f).FontColor(Colors.Grey.Darken1));
+                        x.Span($"Relación de Liquidación {data.CodigoLote} — Documento Administrativo — Página ");
+                        x.CurrentPageNumber();
+                        x.Span(" de ");
+                        x.TotalPages();
+                    });
+                });
+            });
+        }
     }
 }

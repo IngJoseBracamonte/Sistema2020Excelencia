@@ -422,6 +422,68 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
                         _logger.LogWarning(exStockMin, "Aviso al verificar/agregar columna StockMinimo en Insumos.");
                     }
 
+                    // Verificación defensiva de tablas de Liquidación Agrupada de CxC y FK en DetallesPago
+                    try
+                    {
+                        await _context.Database.ExecuteSqlRawAsync(@"
+                            CREATE TABLE IF NOT EXISTS `LiquidacionesLoteCxC` (
+                                `Id` char(36) NOT NULL,
+                                `CodigoLote` varchar(40) NOT NULL,
+                                `FechaLiquidacion` datetime(6) NOT NULL,
+                                `TipoAgrupacion` varchar(30) NOT NULL DEFAULT 'PACIENTE',
+                                `NombrePagador` varchar(200) NOT NULL,
+                                `IdentificacionPagador` varchar(50) NOT NULL DEFAULT '',
+                                `ConvenioId` int NULL,
+                                `EsTasaFija` tinyint(1) NOT NULL DEFAULT 0,
+                                `MontoTotalAplicadoUSD` decimal(18,2) NOT NULL DEFAULT 0.00,
+                                `MontoTotalAplicadoBs` decimal(18,2) NOT NULL DEFAULT 0.00,
+                                `CantidadCuentas` int NOT NULL DEFAULT 0,
+                                `ReferenciaPrincipal` varchar(150) NULL,
+                                `Observaciones` varchar(500) NULL,
+                                `UsuarioId` char(36) NULL,
+                                `Anulado` tinyint(1) NOT NULL DEFAULT 0,
+                                `FechaAnulacion` datetime(6) NULL,
+                                `UsuarioAnulacionId` char(36) NULL,
+                                `MotivoAnulacion` varchar(500) NULL,
+                                PRIMARY KEY (`Id`),
+                                UNIQUE KEY `IX_LiquidacionesLoteCxC_CodigoLote` (`CodigoLote`)
+                            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+                        ");
+
+                        await _context.Database.ExecuteSqlRawAsync(@"
+                            CREATE TABLE IF NOT EXISTS `LiquidacionesLoteInstrumentos` (
+                                `Id` char(36) NOT NULL,
+                                `LiquidacionLoteId` char(36) NOT NULL,
+                                `MetodoPagoId` char(36) NULL,
+                                `MetodoPagoNombre` varchar(120) NOT NULL,
+                                `GrupoMoneda` int NOT NULL DEFAULT 1,
+                                `ReferenciaBancaria` varchar(150) NOT NULL DEFAULT 'S/R',
+                                `MontoOriginal` decimal(18,2) NOT NULL DEFAULT 0.00,
+                                `EquivalenteUSD` decimal(18,2) NOT NULL DEFAULT 0.00,
+                                `TasaCambioAplicada` decimal(18,4) NOT NULL DEFAULT 1.0000,
+                                PRIMARY KEY (`Id`),
+                                KEY `IX_LiquidacionesLoteInstrumentos_LiquidacionLoteId` (`LiquidacionLoteId`)
+                            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+                        ");
+
+                        await _context.Database.ExecuteSqlRawAsync(@"
+                            SET @col_lote_exists = (SELECT COUNT(*) FROM information_schema.COLUMNS
+                                WHERE TABLE_SCHEMA = DATABASE()
+                                AND LOWER(TABLE_NAME) = 'detallespago'
+                                AND LOWER(COLUMN_NAME) = 'liquidacionloteid');
+                            SET @sql_lote = IF(@col_lote_exists = 0,
+                                'ALTER TABLE DetallesPago ADD COLUMN LiquidacionLoteId CHAR(36) NULL DEFAULT NULL, ADD INDEX IX_DetallesPago_LiquidacionLoteId (LiquidacionLoteId);',
+                                'SELECT 1;');
+                            PREPARE stmt_lote FROM @sql_lote;
+                            EXECUTE stmt_lote;
+                            DEALLOCATE PREPARE stmt_lote;
+                        ");
+                    }
+                    catch (Exception exLoteCxc)
+                    {
+                        _logger.LogWarning(exLoteCxc, "Aviso al verificar/crear esquema de LiquidacionesLoteCxC.");
+                    }
+
                     _logger.LogInformation("✅ Remediadas exhaustivamente todas las columnas legacy en base de datos SatHospitalario (NULL default permitido para 3FN).");
                 }
             }

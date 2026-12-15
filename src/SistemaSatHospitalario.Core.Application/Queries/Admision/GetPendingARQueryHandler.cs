@@ -383,7 +383,9 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     ReferenciaBancaria = dp.ReferenciaBancaria,
                     EquivalenteAbonadoBase = dp.EquivalenteAbonadoBase,
                     MontoAbonadoMoneda = dp.MontoAbonadoMoneda,
-                    FechaPago = dp.FechaPago
+                    FechaPago = dp.FechaPago,
+                    LiquidacionLoteId = dp.LiquidacionLoteId,
+                    CodigoLote = dp.LiquidacionLote != null ? dp.LiquidacionLote.CodigoLote : null
                 })
                 .ToListAsync(cancellationToken);
         }
@@ -470,7 +472,9 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                                          Metodo = dp.MetodoNombre,
                                          Referencia = dp.ReferenciaBancaria ?? string.Empty,
                                          MontoBase = dp.EquivalenteAbonadoBase,
-                                         MontoCambiario = dp.MontoAbonadoMoneda
+                                         MontoCambiario = dp.MontoAbonadoMoneda,
+                                         LiquidacionLoteId = dp.LiquidacionLoteId,
+                                         CodigoLote = dp.CodigoLote
                                      }).ToList();
 
                 decimal totalPagadoRecibos = pagosDeCuenta.Sum(p => p.MontoBase);
@@ -644,5 +648,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
         public decimal EquivalenteAbonadoBase { get; init; }
         public decimal MontoAbonadoMoneda { get; init; }
         public DateTime FechaPago { get; init; }
+        public Guid? LiquidacionLoteId { get; init; }
+        public string? CodigoLote { get; init; }
     }
 }

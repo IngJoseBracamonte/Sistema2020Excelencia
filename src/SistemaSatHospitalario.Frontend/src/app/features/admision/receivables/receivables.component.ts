@@ -22,7 +22,7 @@ import {
   ShieldCheck,
   FileSpreadsheet
 } from 'lucide-angular';
-import { ReceivablesService, PendingAR, SettleARRequest, PaymentItemDto, ConceptoFacturadoDto } from '../../../core/services/receivables.service';
+import { ReceivablesService, PendingAR, SettleARRequest, SettleBatchARRequest, PaymentItemDto, ConceptoFacturadoDto } from '../../../core/services/receivables.service';
 import { FacturacionService } from '../../../core/services/facturacion.service';
 import { SettingsService } from '../../../core/services/settings.service';
 import { CatalogService } from '../../../core/services/catalog.service';
@@ -1018,6 +1018,390 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
         this.errorMessage.set(extractErrorMessage(err, 'Error al generar conformidad de servicios'));
         this.isGenerating.set(false);
       }
+    });
+  }
+
+  // --- Liquidación Agrupada (Pago Múltiple / Lote CxC) ---
+  public readonly selectedBatchIds = signal<Set<string>>(new Set<string>());
+  public readonly showBatchModal = signal<boolean>(false);
+  public readonly isSettlingBatch = signal<boolean>(false);
+  public readonly batchErrorMessage = signal<string | null>(null);
+  public readonly batchAllocations = signal<{ ar: PendingAR; montoAplicadoUSD: number }[]>([]);
+  public readonly batchPayments = signal<PaymentItemDto[]>([]);
+  public readonly batchPmSelected = signal<string>('Punto');
+  public readonly batchAmSelected = signal<number>(0);
+  public readonly batchRfSelected = signal<string>('');
+  public readonly batchNombrePagador = signal<string>('');
+  public readonly batchIdentificacionPagador = signal<string>('');
+  public readonly batchTipoAgrupacion = signal<'PACIENTE' | 'CONVENIO' | 'RESPONSABLE'>('PACIENTE');
+  public readonly batchObservaciones = signal<string>('');
+  public readonly batchConfirmMultiCliente = signal<boolean>(false);
+
+  public readonly pendingSelectableReceivables = computed<PendingAR[]>(() =>
+    this.filteredReceivables().filter(ar => (ar.estado === 'Pendiente' || ar.estado === 'Parcial') && ar.saldoPendiente > 0.005)
+  );
+
+  public readonly selectedBatchAccounts = computed<PendingAR[]>(() => {
+    const ids = this.selectedBatchIds();
+    if (ids.size === 0) return [];
+    return this.pendingSelectableReceivables().filter(ar => ids.has(ar.id));
+  });
+
+  public readonly allPendingSelected = computed<boolean>(() => {
+    const selectable = this.pendingSelectableReceivables();
+    if (selectable.length === 0) return false;
+    const ids = this.selectedBatchIds();
+    return selectable.every(ar => ids.has(ar.id));
+  });
+
+  public readonly selectedBatchSummary = computed(() => {
+    const list = this.selectedBatchAccounts();
+    const totalUSD = Math.round(list.reduce((acc, ar) => acc + Number(ar.saldoPendiente || 0), 0) * 100) / 100;
+    const totalBs = Math.round(
+      list.reduce((acc, ar) => {
+        const tasa = ar.esTasaFija && (ar.tasaFijaBs ?? 0) > 0 ? ar.tasaFijaBs! : this.tasaCambio();
+        const bs = ar.esTasaFija && ar.saldoPendienteBs != null
+          ? Number(ar.saldoPendienteBs)
+          : Math.round(Number(ar.saldoPendiente || 0) * tasa * 100) / 100;
+        return acc + bs;
+      }, 0) * 100
+    ) / 100;
+    const cedulas = new Set(list.map(ar => (ar.pacienteCedula || '').trim().toUpperCase()).filter(Boolean));
+    const convenios = new Set(list.map(ar => (ar.seguroNombre || 'Particular').trim().toUpperCase()));
+    let etiquetaPagador = `${cedulas.size} clientes seleccionados`;
+    if (cedulas.size === 1 && list.length > 0) {
+      etiquetaPagador = list[0].pacienteNombre;
+    } else if (convenios.size === 1 && list.length > 0 && this.esCuentaSeguro(list[0])) {
+      etiquetaPagador = list[0].seguroNombre;
+    }
+    return {
+      count: list.length,
+      totalUSD,
+      totalBs,
+      distintosClientes: cedulas.size,
+      conveniosCount: convenios.size,
+      etiquetaPagador
+    };
+  });
+
+  public readonly batchCurrentCurrency = computed(() => {
+    const methodValue = this.batchPmSelected();
+    const method = this.catalogMethods().find(m => m.value === methodValue);
+    return method?.isUSD ? 'USD' : 'Bs.';
+  });
+
+  public readonly batchTotalAsignadoUSD = computed(() =>
+    Math.round(this.batchAllocations().reduce((acc, item) => acc + (Number(item.montoAplicadoUSD) || 0), 0) * 100) / 100
+  );
+
+  public readonly batchTotalAsignadoBs = computed(() =>
+    Math.round(
+      this.batchAllocations().reduce((acc, item) => {
+        const tasa = item.ar.esTasaFija && (item.ar.tasaFijaBs ?? 0) > 0 ? item.ar.tasaFijaBs! : this.tasaCambio();
+        return acc + Math.round((Number(item.montoAplicadoUSD) || 0) * tasa * 100) / 100;
+      }, 0) * 100
+    ) / 100
+  );
+
+  public readonly batchTasaEfectiva = computed<number>(() => {
+    if (this.modoTasaFija()) {
+      const usd = this.batchTotalAsignadoUSD();
+      const bs = this.batchTotalAsignadoBs();
+      if (usd > 0 && bs > 0) return Math.round((bs / usd) * 10000) / 10000;
+      const first = this.batchAllocations()[0]?.ar;
+      if (first?.tasaFijaBs && first.tasaFijaBs > 0) return first.tasaFijaBs;
+    }
+    return this.tasaCambio();
+  });
+
+  public readonly batchTotalPagadoUSD = computed(() =>
+    Math.round(this.batchPayments().reduce((acc, p) => acc + Number(p.amount || 0), 0) * 100) / 100
+  );
+
+  public readonly batchTotalPagadoBs = computed(() => {
+    const tasaFallback = this.batchTasaEfectiva();
+    return Math.round(
+      this.batchPayments().reduce((acc, p) => {
+        if (this.isPaymentBs(p.method)) {
+          return acc + Number(p.amountMoneda || 0);
+        }
+        const t = p.tasaAplicada > 1 ? p.tasaAplicada : tasaFallback;
+        return acc + Math.round(Number(p.amount || 0) * t * 100) / 100;
+      }, 0) * 100
+    ) / 100;
+  });
+
+  public readonly batchDiferenciaUSD = computed(() =>
+    Math.round((this.batchTotalAsignadoUSD() - this.batchTotalPagadoUSD()) * 100) / 100
+  );
+
+  public readonly batchDiferenciaBs = computed(() =>
+    Math.round((this.batchTotalAsignadoBs() - this.batchTotalPagadoBs()) * 100) / 100
+  );
+
+  public readonly batchRequiereConfirmacionMultiCliente = computed<boolean>(() => {
+    const allocs = this.batchAllocations();
+    const cedulas = new Set(allocs.map(a => (a.ar.pacienteCedula || '').trim().toUpperCase()).filter(Boolean));
+    if (cedulas.size <= 1) return false;
+    const todosMismoConvenio = allocs.every(a => this.esCuentaSeguro(a.ar) && a.ar.convenioId && a.ar.convenioId === allocs[0].ar.convenioId);
+    return !todosMismoConvenio;
+  });
+
+  public readonly batchCuadrado = computed<boolean>(() => {
+    if (this.batchAllocations().length === 0 || this.batchPayments().length === 0) return false;
+    if (this.batchTotalAsignadoUSD() <= 0) return false;
+    if (this.batchAllocations().some(a => a.montoAplicadoUSD <= 0 || a.montoAplicadoUSD > a.ar.saldoPendiente + 0.01)) {
+      return false;
+    }
+    if (this.modoTasaFija()) {
+      return Math.abs(this.batchDiferenciaBs()) <= 0.15;
+    }
+    return Math.abs(this.batchDiferenciaUSD()) <= 0.02;
+  });
+
+  isBatchSelected(arId: string): boolean {
+    return this.selectedBatchIds().has(arId);
+  }
+
+  toggleBatchSelection(ar: PendingAR, event?: Event): void {
+    event?.stopPropagation();
+    if ((ar.estado !== 'Pendiente' && ar.estado !== 'Parcial') || ar.saldoPendiente <= 0.005) return;
+    const next = new Set(this.selectedBatchIds());
+    if (next.has(ar.id)) next.delete(ar.id);
+    else next.add(ar.id);
+    this.selectedBatchIds.set(next);
+  }
+
+  toggleSelectAllPending(): void {
+    const selectable = this.pendingSelectableReceivables();
+    if (this.allPendingSelected()) {
+      this.selectedBatchIds.set(new Set<string>());
+    } else {
+      this.selectedBatchIds.set(new Set<string>(selectable.map(ar => ar.id)));
+    }
+  }
+
+  contarPendientesMismoGrupo(ar: PendingAR): number {
+    const selectable = this.pendingSelectableReceivables();
+    if (this.esCuentaSeguro(ar) && ar.convenioId) {
+      return selectable.filter(x => x.convenioId === ar.convenioId).length;
+    }
+    const cedula = (ar.pacienteCedula || '').trim().toUpperCase();
+    if (!cedula) return 1;
+    return selectable.filter(x => (x.pacienteCedula || '').trim().toUpperCase() === cedula).length;
+  }
+
+  seleccionarGrupoDe(ar: PendingAR, event?: Event): void {
+    event?.stopPropagation();
+    const selectable = this.pendingSelectableReceivables();
+    let grupo: PendingAR[];
+    if (this.esCuentaSeguro(ar) && ar.convenioId) {
+      grupo = selectable.filter(x => x.convenioId === ar.convenioId);
+    } else {
+      const cedula = (ar.pacienteCedula || '').trim().toUpperCase();
+      grupo = selectable.filter(x => (x.pacienteCedula || '').trim().toUpperCase() === cedula);
+    }
+    this.selectedBatchIds.set(new Set<string>(grupo.map(x => x.id)));
+  }
+
+  clearBatchSelection(): void {
+    this.selectedBatchIds.set(new Set<string>());
+  }
+
+  abrirModalLote(): void {
+    const selected = this.selectedBatchAccounts();
+    if (selected.length === 0) return;
+
+    const ordenadas = [...selected].sort(
+      (a, b) => new Date(a.fechaEmision).getTime() - new Date(b.fechaEmision).getTime()
+    );
+
+    this.batchAllocations.set(
+      ordenadas.map(ar => ({
+        ar,
+        montoAplicadoUSD: Math.round(Number(ar.saldoPendiente) * 100) / 100
+      }))
+    );
+
+    const cedulas = new Set(ordenadas.map(a => (a.pacienteCedula || '').trim().toUpperCase()).filter(Boolean));
+    const todosMismoConvenio = ordenadas.every(a => this.esCuentaSeguro(a) && a.convenioId && a.convenioId === ordenadas[0].convenioId);
+
+    if (todosMismoConvenio) {
+      this.batchTipoAgrupacion.set('CONVENIO');
+      this.batchNombrePagador.set(ordenadas[0].seguroNombre || 'Convenio');
+      this.batchIdentificacionPagador.set('');
+    } else if (cedulas.size === 1) {
+      this.batchTipoAgrupacion.set('PACIENTE');
+      this.batchNombrePagador.set(ordenadas[0].pacienteNombre || '');
+      this.batchIdentificacionPagador.set(ordenadas[0].pacienteCedula || '');
+    } else {
+      this.batchTipoAgrupacion.set('RESPONSABLE');
+      this.batchNombrePagador.set(ordenadas[0].responsableNombre || ordenadas[0].pacienteNombre || '');
+      this.batchIdentificacionPagador.set(ordenadas[0].responsableCedula || ordenadas[0].pacienteCedula || '');
+    }
+
+    this.batchPayments.set([]);
+    this.batchObservaciones.set('');
+    this.batchErrorMessage.set(null);
+    this.batchConfirmMultiCliente.set(false);
+    this.batchPmSelected.set(this.pmSelected() || this.catalogMethods()[0]?.value || 'Punto');
+    this.showBatchModal.set(true);
+    this.resetBatchNewPayment();
+  }
+
+  cerrarModalLote(): void {
+    this.showBatchModal.set(false);
+    this.batchErrorMessage.set(null);
+  }
+
+  actualizarMontoAsignadoLote(index: number, nuevoMonto: number): void {
+    this.batchAllocations.update(list =>
+      list.map((item, i) => {
+        if (i !== index) return item;
+        const clamped = Math.max(0, Math.min(Number(nuevoMonto) || 0, Number(item.ar.saldoPendiente)));
+        return { ...item, montoAplicadoUSD: Math.round(clamped * 100) / 100 };
+      })
+    );
+    this.resetBatchNewPayment();
+  }
+
+  distribuirFifoDesdePagos(): void {
+    const pagadoUSD = this.batchTotalPagadoUSD();
+    if (pagadoUSD <= 0) {
+      this.batchErrorMessage.set('Registre primero el monto del pago recibido para distribuirlo por FIFO (más antigua primero).');
+      return;
+    }
+    this.batchErrorMessage.set(null);
+    let restante = pagadoUSD;
+    this.batchAllocations.update(list =>
+      list.map(item => {
+        if (restante <= 0.005) {
+          return { ...item, montoAplicadoUSD: 0 };
+        }
+        const aplicar = Math.min(restante, Number(item.ar.saldoPendiente));
+        restante = Math.round((restante - aplicar) * 100) / 100;
+        return { ...item, montoAplicadoUSD: Math.round(aplicar * 100) / 100 };
+      })
+    );
+  }
+
+  onBatchMethodChange(newMethod: string): void {
+    this.batchPmSelected.set(newMethod);
+    this.resetBatchNewPayment();
+  }
+
+  resetBatchNewPayment(): void {
+    const isUSD = this.batchCurrentCurrency() === 'USD';
+    if (this.modoTasaFija()) {
+      const diffBs = Math.max(0, this.batchDiferenciaBs());
+      const diffUsd = Math.max(0, this.batchDiferenciaUSD());
+      this.batchAmSelected.set(isUSD ? diffUsd : diffBs);
+    } else {
+      const diffUsd = Math.max(0, this.batchDiferenciaUSD());
+      const tasa = this.batchTasaEfectiva();
+      this.batchAmSelected.set(isUSD ? diffUsd : Math.round(diffUsd * tasa * 100) / 100);
+    }
+    this.batchRfSelected.set('');
+  }
+
+  addBatchPayment(): void {
+    this.batchErrorMessage.set(null);
+    const amountOriginal = Number(this.batchAmSelected()) || 0;
+    if (amountOriginal <= 0) return;
+
+    const tasa = this.batchTasaEfectiva();
+    const isUSD = this.batchCurrentCurrency() === 'USD';
+    if (!isUSD && tasa <= 0) {
+      this.batchErrorMessage.set('No hay una tasa de cambio válida para convertir Bolívares.');
+      return;
+    }
+
+    const amountUSD = isUSD ? amountOriginal : Math.round((amountOriginal / tasa) * 100) / 100;
+    this.batchPayments.update(p => [
+      ...p,
+      {
+        method: this.batchPmSelected(),
+        amount: amountUSD,
+        amountMoneda: Math.round(amountOriginal * 100) / 100,
+        tasaAplicada: tasa,
+        reference: this.batchRfSelected().trim()
+      }
+    ]);
+    this.resetBatchNewPayment();
+  }
+
+  removeBatchPayment(index: number): void {
+    this.batchPayments.update(p => p.filter((_, i) => i !== index));
+    this.resetBatchNewPayment();
+  }
+
+  liquidarLote(): void {
+    if (this.isSettlingBatch()) return;
+    this.batchErrorMessage.set(null);
+
+    const cuentasActivas = this.batchAllocations().filter(a => a.montoAplicadoUSD > 0.005);
+    if (cuentasActivas.length === 0) {
+      this.batchErrorMessage.set('Debe asignar un monto mayor a cero en al menos una cuenta.');
+      return;
+    }
+    if (this.batchPayments().length === 0) {
+      this.batchErrorMessage.set('Debe agregar al menos un instrumento de pago.');
+      return;
+    }
+    if (this.batchRequiereConfirmacionMultiCliente() && !this.batchConfirmMultiCliente()) {
+      this.batchErrorMessage.set('Confirme la casilla de autorización para liquidar cuentas de distintos pacientes bajo un mismo responsable.');
+      return;
+    }
+    if (!this.batchCuadrado()) {
+      const msgDiff = this.modoTasaFija()
+        ? `El pago en Bolívares no cuadra con el total asignado (diferencia: Bs. ${this.batchDiferenciaBs().toFixed(2)}).`
+        : `El pago no cuadra con el total asignado (diferencia: $ ${this.batchDiferenciaUSD().toFixed(2)}). Puede usar "Distribuir FIFO" si es un abono parcial.`;
+      this.batchErrorMessage.set(msgDiff);
+      return;
+    }
+
+    this.isSettlingBatch.set(true);
+    const idempotencyKey = generateSecureUuid();
+    const request: SettleBatchARRequest = {
+      cuentas: cuentasActivas.map(a => ({
+        arId: a.ar.id,
+        montoAplicadoUSD: Math.round(a.montoAplicadoUSD * 100) / 100
+      })),
+      payments: this.batchPayments(),
+      nombrePagador: this.batchNombrePagador().trim() || undefined,
+      identificacionPagador: this.batchIdentificacionPagador().trim() || undefined,
+      tipoAgrupacion: this.batchTipoAgrupacion(),
+      observaciones: this.batchObservaciones().trim(),
+      idempotencyKey
+    };
+
+    this.arService.settleBatch(request, idempotencyKey).subscribe({
+      next: (res) => {
+        this.isSettlingBatch.set(false);
+        this.showBatchModal.set(false);
+        this.clearBatchSelection();
+        this.refresh();
+        this.actionMessage.set(
+          `¡LOTE ${res.codigoLote} LIQUIDADO! Se aplicó pago único a ${res.cantidadCuentas} cuenta(s) por Bs. ${res.montoTotalAplicadoBs.toFixed(2)} (Ref. $${res.montoTotalAplicadoUSD.toFixed(2)}).`
+        );
+        setTimeout(() => this.actionMessage.set(null), 10000);
+        if (res.liquidacionLoteId) {
+          this.descargarPdfLote(res.liquidacionLoteId);
+        }
+      },
+      error: (err: any) => {
+        this.isSettlingBatch.set(false);
+        this.batchErrorMessage.set(extractErrorMessage(err, 'Error al procesar la liquidación agrupada.'));
+      }
+    });
+  }
+
+  descargarPdfLote(loteId?: string | null, event?: Event): void {
+    event?.stopPropagation();
+    if (!loteId) return;
+    this.arService.downloadBatchPdf(loteId).subscribe({
+      next: (blob) => openBlobInNewTab(blob),
+      error: (err) => this.handleBlobExportError(err, 'Error al generar la Relación de Pago Agrupado.')
     });
   }
 

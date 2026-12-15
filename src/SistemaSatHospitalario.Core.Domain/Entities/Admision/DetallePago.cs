@@ -13,6 +13,7 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
         public decimal TasaCambioAplicada { get; protected set; }
         public DateTime FechaPago { get; protected set; }
         public Guid? UsuarioCargaId { get; protected set; }
+        public Guid? LiquidacionLoteId { get; protected set; }
 
         // Auditoría de Anulación Reversible (3FN Pura)
         public bool Anulado { get; protected set; }
@@ -21,6 +22,7 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
         public string? MotivoAnulacion { get; protected set; }
 
         public ReciboFactura ReciboFactura { get; protected set; }
+        public virtual LiquidacionLoteCxC? LiquidacionLote { get; protected set; }
 
         [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(MetodoPagoId))]
         public virtual CatalogoMetodoPago? MetodoPagoNav { get; protected set; }
@@ -40,6 +42,14 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
             UsuarioCargaId = usuarioCargaId;
             FechaPago = DateTime.UtcNow;
             Anulado = false;
+        }
+
+        public void VincularLiquidacionLote(Guid liquidacionLoteId)
+        {
+            if (liquidacionLoteId != Guid.Empty)
+            {
+                LiquidacionLoteId = liquidacionLoteId;
+            }
         }
 
         public void Anular(Guid? usuarioId, string motivo)

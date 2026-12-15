@@ -68,5 +68,14 @@ namespace SistemaSatHospitalario.Core.Application.Common.Interfaces
         /// <param name="logoBase64">Logo opcional en Base64.</param>
         /// <returns>Bytes del archivo PDF generado.</returns>
         byte[] GenerarReporteInventarioPdf(ReporteInventarioPdfDto data, string? logoBase64 = null);
+
+        /// <summary>
+        /// Genera la Relación de Liquidación Agrupada (Pago Múltiple CxC) en formato PDF.
+        /// Conforme a la Regla 21, todos los montos visibles se proyectan estrictamente en Bolívares (Bs.).
+        /// </summary>
+        /// <param name="data">Datos consolidados del lote de liquidación CxC.</param>
+        /// <param name="logoBase64">Logo opcional en Base64.</param>
+        /// <returns>Bytes del archivo PDF generado.</returns>
+        byte[] GenerarLiquidacionLotePdf(LiquidacionLotePdfDto data, string? logoBase64 = null);
     }
 }

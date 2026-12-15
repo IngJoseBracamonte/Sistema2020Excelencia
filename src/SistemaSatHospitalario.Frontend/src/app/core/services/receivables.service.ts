@@ -18,6 +18,8 @@ export interface PaymentHistoryDto {
   referencia: string;
   montoBase: number;
   montoCambiario: number;
+  liquidacionLoteId?: string | null;
+  codigoLote?: string | null;
 }
 
 export interface GarantiaItemDto {
@@ -85,6 +87,30 @@ export interface PaymentItemDto {
   reference: string;
 }
 
+export interface BatchARAllocationItem {
+  arId: string;
+  montoAplicadoUSD: number;
+}
+
+export interface SettleBatchARRequest {
+  cuentas: BatchARAllocationItem[];
+  payments: PaymentItemDto[];
+  nombrePagador?: string;
+  identificacionPagador?: string;
+  tipoAgrupacion?: 'PACIENTE' | 'CONVENIO' | 'RESPONSABLE';
+  observaciones: string;
+  idempotencyKey?: string;
+}
+
+export interface SettleBatchARResult {
+  liquidacionLoteId: string;
+  codigoLote: string;
+  cantidadCuentas: number;
+  montoTotalAplicadoUSD: number;
+  montoTotalAplicadoBs: number;
+  esTasaFija: boolean;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -129,6 +155,25 @@ export class ReceivablesService {
       ? request
       : { ...request, idempotencyKey: key };
     return this.http.post(`${this.baseUrl}/Settle`, payload, { headers });
+  }
+
+  settleBatch(request: SettleBatchARRequest, idempotencyKey?: string): Observable<SettleBatchARResult> {
+    const key = idempotencyKey?.trim() || request.idempotencyKey?.trim() || generateSecureUuid();
+    const headers = new HttpHeaders()
+      .set('X-Idempotency-Key', key)
+      .set('Idempotency-Key', key);
+    const payload: SettleBatchARRequest = request.idempotencyKey?.trim()
+      ? request
+      : { ...request, idempotencyKey: key };
+    return this.http.post<SettleBatchARResult>(`${this.baseUrl}/SettleBatch`, payload, { headers });
+  }
+
+  downloadBatchPdf(loteId: string): Observable<Blob> {
+    return this.http.get(`${this.baseUrl}/Batch/${loteId}/Pdf`, { responseType: 'blob' });
+  }
+
+  anularBatch(loteId: string, motivo: string): Observable<any> {
+    return this.http.post(`${this.baseUrl}/Batch/${loteId}/Anular`, { motivo });
   }
 
   audit(arId: string): Observable<any> {
