@@ -69,22 +69,49 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
 
         [HttpGet("reporte/calculo-honorarios")]
         [Authorize(Roles = "Admin,Administrador")]
-        public async Task<ActionResult<List<DoctorHonorariumSummaryDto>>> GetHonorariumSummary([FromQuery] DateTime startDate, [FromQuery] DateTime endDate, [FromQuery] Guid? medicoId = null)
+        public async Task<ActionResult<List<DoctorHonorariumSummaryDto>>> GetHonorariumSummary(
+            [FromQuery] DateTime startDate,
+            [FromQuery] DateTime endDate,
+            [FromQuery] Guid? medicoId = null,
+            [FromQuery] TimeSpan? startTime = null,
+            [FromQuery] TimeSpan? endTime = null)
         {
-            var query = new GetDoctorHonorariumSummaryQuery { StartDate = startDate, EndDate = endDate, MedicoId = medicoId };
+            var query = new GetDoctorHonorariumSummaryQuery
+            {
+                StartDate = startDate,
+                EndDate = endDate,
+                MedicoId = medicoId,
+                StartTime = startTime,
+                EndTime = endTime
+            };
             return Ok(await _mediator.Send(query));
         }
 
         [HttpGet("reporte/calculo-honorarios/pdf")]
         [Authorize(Roles = "Admin,Administrador")]
-        public async Task<IActionResult> DescargarReporteHonorariosPdf([FromQuery] DateTime startDate, [FromQuery] DateTime endDate, [FromQuery] Guid? medicoId = null)
+        public async Task<IActionResult> DescargarReporteHonorariosPdf(
+            [FromQuery] DateTime startDate,
+            [FromQuery] DateTime endDate,
+            [FromQuery] Guid? medicoId = null,
+            [FromQuery] TimeSpan? startTime = null,
+            [FromQuery] TimeSpan? endTime = null)
         {
-            var medicos = await _mediator.Send(new GetDoctorHonorariumSummaryQuery { StartDate = startDate, EndDate = endDate, MedicoId = medicoId });
+            var medicos = await _mediator.Send(new GetDoctorHonorariumSummaryQuery
+            {
+                StartDate = startDate,
+                EndDate = endDate,
+                MedicoId = medicoId,
+                StartTime = startTime,
+                EndTime = endTime
+            });
 
             var dto = new ReporteHonorariosMedicosPdfDto
             {
-                PeriodoDesde = startDate,
-                PeriodoHasta = endDate,
+                PeriodoDesde = startDate.Date + (startTime ?? TimeSpan.Zero),
+                PeriodoHasta = endDate.Date
+                    + (endTime ?? new TimeSpan(23, 59, 0))
+                    + TimeSpan.FromMinutes(1)
+                    - TimeSpan.FromTicks(1),
                 FechaEmision = VenezuelaTimeHelper.Now(),
                 GeneradoPor = User?.Identity?.Name ?? "Administración",
                 EsIndividual = medicoId.HasValue,

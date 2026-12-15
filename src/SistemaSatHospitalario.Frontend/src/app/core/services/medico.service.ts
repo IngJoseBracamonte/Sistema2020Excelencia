@@ -78,36 +78,60 @@ export class MedicoService {
     return this.http.get<DoctorHonorariaDto[]>(`${this.apiUrl}/reporte/honorarios`);
   }
 
-  getHonorariumSummary(startDate: string, endDate: string, medicoId?: string | null): Observable<DoctorHonorariumSummaryDto[]> {
+  getHonorariumSummary(
+    startDate: string,
+    endDate: string,
+    medicoId?: string | null,
+    startTime?: string | null,
+    endTime?: string | null
+  ): Observable<DoctorHonorariumSummaryDto[]> {
     let params = new HttpParams()
       .set('startDate', startDate)
       .set('endDate', endDate);
     if (medicoId) {
       params = params.set('medicoId', medicoId);
     }
+    if (startTime) params = params.set('startTime', startTime);
+    if (endTime) params = params.set('endTime', endTime);
     return this.http.get<DoctorHonorariumSummaryDto[]>(`${this.apiUrl}/reporte/calculo-honorarios`, { params });
   }
 
-  descargarReporteHonorariosPdf(startDate: string, endDate: string, medicoId?: string | null): Observable<Blob> {
+  descargarReporteHonorariosPdf(
+    startDate: string,
+    endDate: string,
+    medicoId?: string | null,
+    startTime?: string | null,
+    endTime?: string | null
+  ): Observable<Blob> {
     let params = new HttpParams()
       .set('startDate', startDate)
       .set('endDate', endDate);
     if (medicoId) {
       params = params.set('medicoId', medicoId);
     }
+    if (startTime) params = params.set('startTime', startTime);
+    if (endTime) params = params.set('endTime', endTime);
     return this.http.get(`${this.apiUrl}/reporte/calculo-honorarios/pdf`, {
       params,
       responseType: 'blob'
     });
   }
 
-  descargarReporteHonorariosExcel(startDate: string, endDate: string, medicoId?: string | null): Observable<Blob> {
+  descargarReporteHonorariosExcel(
+    startDate: string,
+    endDate: string,
+    medicoId?: string | null,
+    startTime?: string | null,
+    endTime?: string | null
+  ): Observable<Blob> {
     let params = new HttpParams()
       .set('startDate', startDate)
       .set('endDate', endDate);
     if (medicoId) {
       params = params.set('medicoId', medicoId);
     }
+    if (startTime) params = params.set('startTime', startTime);
+    if (endTime) params = params.set('endTime', endTime);
     return this.http.get(`${this.reportsUrl}/honorariums`, {
       params,
       responseType: 'blob'

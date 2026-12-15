@@ -109,9 +109,24 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.System
         }
 
         [HttpGet("honorariums")]
-        public async Task<IActionResult> ExportHonorariums([FromQuery] DateTime? startDate, [FromQuery] DateTime? endDate, [FromQuery] Guid? medicoId = null, [FromQuery] bool auditMode = false)
+        public async Task<IActionResult> ExportHonorariums(
+            [FromQuery] DateTime? startDate,
+            [FromQuery] DateTime? endDate,
+            [FromQuery] Guid? medicoId = null,
+            [FromQuery] TimeSpan? startTime = null,
+            [FromQuery] TimeSpan? endTime = null,
+            [FromQuery] bool auditMode = false)
         {
-            return await ExportGeneric(ReportType.Honorariums, startDate, endDate, auditMode, "Reporte_Honorarios", medicoId);
+            return await ExportGeneric(
+                ReportType.Honorariums,
+                startDate,
+                endDate,
+                auditMode,
+                "Reporte_Honorarios",
+                medicoId,
+                null,
+                startTime,
+                endTime);
         }
 
         [HttpGet("patients")]
@@ -120,7 +135,16 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.System
             return await ExportGeneric(ReportType.Patients, null, null, auditMode, "Reporte_Pacientes");
         }
 
-        private async Task<IActionResult> ExportGeneric(ReportType type, DateTime? start, DateTime? end, bool auditMode, string baseName, Guid? medicoId = null, string? filterType = null)
+        private async Task<IActionResult> ExportGeneric(
+            ReportType type,
+            DateTime? start,
+            DateTime? end,
+            bool auditMode,
+            string baseName,
+            Guid? medicoId = null,
+            string? filterType = null,
+            TimeSpan? startTime = null,
+            TimeSpan? endTime = null)
         {
             bool canSeeAudit = User.IsInRole(AuthorizationConstants.Admin) || User.IsInRole(AuthorizationConstants.Administrador);
             var query = new ExportGenericListQuery 
@@ -128,6 +152,8 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.System
                 Type = type, 
                 StartDate = start, 
                 EndDate = end, 
+                StartTime = startTime,
+                EndTime = endTime,
                 MedicoId = medicoId,
                 FilterType = filterType,
                 IsAuditMode = auditMode && canSeeAudit 
