@@ -162,6 +162,56 @@ namespace SistemaSatHospitalario.UnitTests
         }
 
         [Fact]
+        public async Task ExportInventoryReport_SoloDiferentesDeCero_ExcluyeCerosYMantienePositivosYNegativos()
+        {
+            // Arrange: 1 positivo (+5), 1 cero (0), 1 negativo (-2)
+            var insumoPositivo = new Insumo("INS-POS", "JERINGA 5ML", 5m, UnidadMedidaEnum.UNIDAD, 1m, false);
+            var insumoCero = new Insumo("INS-ZERO", "GUANTES AGOTADOS", 0m, UnidadMedidaEnum.UNIDAD, 2m, false);
+            var insumoNegativo = new Insumo("INS-NEG", "ALCOHOL DESCUADRADO", 0m, UnidadMedidaEnum.UNIDAD, 3m, false);
+            typeof(StockSede).GetProperty(nameof(StockSede.StockActual))?.SetValue(insumoNegativo.StocksPorSede.First(), -2m);
+
+            var mockContext = new Mock<IApplicationDbContext>();
+            mockContext.Setup(c => c.Insumos).Returns(new List<Insumo> { insumoPositivo, insumoCero, insumoNegativo }.BuildMockDbSet().Object);
+            mockContext.Setup(c => c.ServiciosInsumoRecetas).Returns(new List<ServicioInsumoReceta>().BuildMockDbSet().Object);
+            mockContext.Setup(c => c.ConfiguracionGeneral).Returns(new List<ConfiguracionGeneral>().BuildMockDbSet().Object);
+
+            DataTable? capturedTable = null;
+            var mockExcel = new Mock<IExcelService>();
+            mockExcel.Setup(e => e.GenerateExcel(It.IsAny<DataTable>(), It.IsAny<string>()))
+                .Callback<DataTable, string>((dt, _) => capturedTable = dt)
+                .Returns(new byte[] { 1, 2, 3 });
+
+            var pdfService = new PdfGenerationService();
+            var handler = new ExportInventoryReportQueryHandler(mockContext.Object, mockExcel.Object, pdfService);
+
+            // Act 1: SoloDiferentesDeCero = true -> incluye +5 y -2, excluye 0
+            await handler.Handle(new ExportInventoryReportQuery { Formato = "excel", SoloDiferentesDeCero = true }, CancellationToken.None);
+
+            Assert.NotNull(capturedTable);
+            var codigosFiltrados = capturedTable!.Rows.Cast<DataRow>()
+                .Select(r => (string)r["CODIGO"])
+                .Where(c => !string.IsNullOrEmpty(c))
+                .ToList();
+            Assert.Equal(2, codigosFiltrados.Count);
+            Assert.Contains("INS-POS", codigosFiltrados);
+            Assert.Contains("INS-NEG", codigosFiltrados);
+            Assert.DoesNotContain("INS-ZERO", codigosFiltrados);
+
+            // Act 2: PDF con SoloDiferentesDeCero = true
+            var pdfBytes = await handler.Handle(new ExportInventoryReportQuery { Formato = "pdf", SoloDiferentesDeCero = true }, CancellationToken.None);
+            Assert.NotNull(pdfBytes);
+            Assert.Equal("%PDF-", Encoding.ASCII.GetString(pdfBytes, 0, 5));
+
+            // Act 3: Todos (SoloDiferentesDeCero = false) -> incluye los 3
+            await handler.Handle(new ExportInventoryReportQuery { Formato = "excel", SoloDiferentesDeCero = false }, CancellationToken.None);
+            var codigosTodos = capturedTable!.Rows.Cast<DataRow>()
+                .Select(r => (string)r["CODIGO"])
+                .Where(c => !string.IsNullOrEmpty(c))
+                .ToList();
+            Assert.Equal(3, codigosTodos.Count);
+        }
+
+        [Fact]
         public async Task RecordPurchase_PagadoDeContado_RegistraOrdenPagadaYPagoProveedorSinSaldoPendiente()
         {
             // Arrange

@@ -1691,6 +1691,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
             [FromQuery] Guid? sedeId = null,
             [FromQuery] Guid? categoriaInsumoId = null,
             [FromQuery] bool soloConExistencia = false,
+            [FromQuery] bool soloDiferentesDeCero = false,
             [FromQuery] string? search = null,
             [FromQuery] string formato = "excel",
             CancellationToken ct = default)
@@ -1700,6 +1701,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admin
                 SedeId = sedeId,
                 CategoriaInsumoId = categoriaInsumoId,
                 SoloConExistencia = soloConExistencia,
+                SoloDiferentesDeCero = soloDiferentesDeCero,
                 Search = search,
                 Formato = formato
             }, ct);

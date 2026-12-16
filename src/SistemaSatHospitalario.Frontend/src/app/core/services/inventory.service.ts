@@ -31,12 +31,13 @@ export class InventoryService {
 
   exportarReporteInventario(
     formato: 'excel' | 'pdf',
-    filtros?: { sedeId?: string; categoriaInsumoId?: string; soloConExistencia?: boolean; search?: string }
+    filtros?: { sedeId?: string; categoriaInsumoId?: string; soloConExistencia?: boolean; soloDiferentesDeCero?: boolean; search?: string }
   ): Observable<Blob> {
     let params = new HttpParams().set('formato', formato);
     if (filtros?.sedeId && filtros.sedeId !== 'TODAS') params = params.set('sedeId', filtros.sedeId);
     if (filtros?.categoriaInsumoId && filtros.categoriaInsumoId !== 'TODAS') params = params.set('categoriaInsumoId', filtros.categoriaInsumoId);
     if (filtros?.soloConExistencia) params = params.set('soloConExistencia', 'true');
+    if (filtros?.soloDiferentesDeCero) params = params.set('soloDiferentesDeCero', 'true');
     if (filtros?.search?.trim()) params = params.set('search', filtros.search.trim());
     return this.http.get(`${this.apiUrl}/reporte/exportar`, { params, responseType: 'blob' });
   }
