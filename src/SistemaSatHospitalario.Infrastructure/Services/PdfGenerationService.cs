@@ -1612,7 +1612,19 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                 col.Item().Text("REPORTE DE INVENTARIO").FontSize(15).Bold().FontColor(Colors.Blue.Darken4);
                 col.Item().Text($"SEDE: {data.SedeFiltro.ToUpperInvariant()}  •  DIVISIÓN: {data.CategoriaFiltro.ToUpperInvariant()}")
                     .FontSize(8f).SemiBold().FontColor(Colors.Grey.Darken2);
-                var filtroExistencia = data.SoloConExistencia ? "Solo insumos con existencia (> 0)" : "Todos los insumos registrados";
+                string filtroExistencia;
+                if (data.SoloDiferentesDeCero)
+                {
+                    filtroExistencia = "Solo insumos con stock diferente de 0 (≠ 0)";
+                }
+                else if (data.SoloConExistencia)
+                {
+                    filtroExistencia = "Solo insumos con existencia (> 0)";
+                }
+                else
+                {
+                    filtroExistencia = "Todos los insumos registrados";
+                }
                 var filtroBusqueda = !string.IsNullOrWhiteSpace(data.Busqueda) ? $"  •  Búsqueda: \"{data.Busqueda}\"" : string.Empty;
                 col.Item().PaddingTop(2).Text($"{filtroExistencia}{filtroBusqueda}").FontSize(7.2f).FontColor(Colors.Grey.Darken1);
             });

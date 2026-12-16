@@ -9,6 +9,7 @@ namespace SistemaSatHospitalario.Core.Application.DTOs.Inventario
         public string SedeFiltro { get; set; } = "Consolidado Global";
         public string CategoriaFiltro { get; set; } = "Todas las Divisiones";
         public bool SoloConExistencia { get; set; }
+        public bool SoloDiferentesDeCero { get; set; }
         public string? Busqueda { get; set; }
         public int TotalItems { get; set; }
         public int ItemsDisponibles { get; set; }

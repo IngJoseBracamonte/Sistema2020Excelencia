@@ -17,6 +17,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Inventario
         public Guid? SedeId { get; set; }
         public Guid? CategoriaInsumoId { get; set; }
         public bool SoloConExistencia { get; set; }
+        public bool SoloDiferentesDeCero { get; set; }
         public string? Search { get; set; }
         public string Formato { get; set; } = "excel";
     }
@@ -128,6 +129,11 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Inventario
                         : (stockPrincipal?.StockMinimo ?? 0m);
                 }
 
+                if (request.SoloDiferentesDeCero && stockActual == 0m)
+                {
+                    continue;
+                }
+
                 if (request.SoloConExistencia && stockActual <= 0m)
                 {
                     continue;
@@ -201,6 +207,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Inventario
                     SedeFiltro = sedeNombre,
                     CategoriaFiltro = categoriaFiltroNombre,
                     SoloConExistencia = request.SoloConExistencia,
+                    SoloDiferentesDeCero = request.SoloDiferentesDeCero,
                     Busqueda = request.Search,
                     TotalItems = items.Count,
                     ItemsDisponibles = items.Count(i => i.Estado == "DISPONIBLE"),

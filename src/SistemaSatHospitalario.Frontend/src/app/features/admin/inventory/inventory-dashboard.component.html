@@ -139,13 +139,13 @@
             </button>
 
             <div class="flex items-center gap-2 ml-auto">
-                <button type="button" (click)="exportarReporte('excel')" [disabled]="isExporting()"
-                    class="px-3.5 py-2.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-400 text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 disabled:opacity-50">
+                <button type="button" (click)="abrirOpcionesExportacion('excel')" [disabled]="isExporting()"
+                    class="px-3.5 py-2.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-400 text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 disabled:opacity-50 cursor-pointer">
                     <lucide-icon [name]="isExporting() ? icons.RefreshCcw : icons.FileSpreadsheet" [class.animate-spin]="isExporting()" class="w-4 h-4"></lucide-icon>
                     <span>Excel</span>
                 </button>
-                <button type="button" (click)="exportarReporte('pdf')" [disabled]="isExporting()"
-                    class="px-3.5 py-2.5 rounded-xl bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/30 text-indigo-400 text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 disabled:opacity-50">
+                <button type="button" (click)="abrirOpcionesExportacion('pdf')" [disabled]="isExporting()"
+                    class="px-3.5 py-2.5 rounded-xl bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/30 text-indigo-400 text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 disabled:opacity-50 cursor-pointer">
                     <lucide-icon [name]="icons.Printer" class="w-4 h-4"></lucide-icon>
                     <span>PDF</span>
                 </button>
@@ -491,5 +491,59 @@
                 </button>
             </div>
         </form>
+    </div>
+</div>
+
+<!-- Modal de Opciones al Imprimir / Exportar Inventario -->
+<div *ngIf="showPrintOptionsModal()" class="fixed inset-0 z-[120] flex items-center justify-center p-4">
+    <button type="button" aria-label="Cerrar opciones de impresión"
+        class="absolute inset-0 w-full h-full border-0 p-0 bg-black/75 backdrop-blur-md cursor-default"
+        (click)="cerrarOpcionesExportacion()"></button>
+
+    <div class="relative w-full max-w-md bg-[#0f172a] border border-white/10 rounded-3xl p-6 shadow-2xl space-y-5 animate-scale-in">
+        <div class="flex items-center justify-between border-b border-white/10 pb-3">
+            <div class="flex items-center gap-3">
+                <div class="h-10 w-10 rounded-xl bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center text-indigo-400">
+                    <lucide-icon [name]="pendingExportFormat() === 'pdf' ? icons.Printer : icons.FileSpreadsheet" class="w-5 h-5"></lucide-icon>
+                </div>
+                <div>
+                    <h3 class="text-sm font-black text-white uppercase tracking-wider">
+                        {{ pendingExportFormat() === 'pdf' ? 'Opciones de Impresión (PDF)' : 'Opciones de Exportación (Excel)' }}
+                    </h3>
+                    <p class="text-[10px] text-slate-400">Seleccione qué insumos desea incluir en el reporte</p>
+                </div>
+            </div>
+            <button type="button" (click)="cerrarOpcionesExportacion()" aria-label="Cerrar"
+                class="p-1.5 rounded-lg bg-white/5 hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 transition-colors cursor-pointer">
+                <lucide-icon [name]="icons.X" class="w-4 h-4"></lucide-icon>
+            </button>
+        </div>
+
+        <div class="space-y-3">
+            <button type="button" (click)="confirmarExportacion(true)"
+                class="w-full p-4 rounded-2xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-left transition-all flex items-center justify-between group cursor-pointer">
+                <div>
+                    <p class="text-xs font-black text-emerald-400 uppercase tracking-wider">Solo Diferentes de 0 (≠ 0)</p>
+                    <p class="text-[11px] text-slate-300 mt-0.5">Omite los insumos con stock en 0. Mantiene existencias positivas y saldos negativos.</p>
+                </div>
+                <lucide-icon [name]="icons.CheckCircle" class="w-5 h-5 text-emerald-400 shrink-0 ml-3 group-hover:scale-110 transition-transform"></lucide-icon>
+            </button>
+
+            <button type="button" (click)="confirmarExportacion(false)"
+                class="w-full p-4 rounded-2xl bg-white/[0.03] hover:bg-white/[0.08] border border-white/10 text-left transition-all flex items-center justify-between group cursor-pointer">
+                <div>
+                    <p class="text-xs font-black text-white uppercase tracking-wider">Todos los Insumos</p>
+                    <p class="text-[11px] text-slate-400 mt-0.5">Incluye todo el inventario filtrado, incluyendo los agotados con stock en 0.</p>
+                </div>
+                <lucide-icon [name]="icons.Package" class="w-5 h-5 text-indigo-400 shrink-0 ml-3 group-hover:scale-110 transition-transform"></lucide-icon>
+            </button>
+        </div>
+
+        <div class="flex justify-end pt-2 border-t border-white/5">
+            <button type="button" (click)="cerrarOpcionesExportacion()"
+                class="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 text-[10px] font-black uppercase tracking-widest transition-all cursor-pointer">
+                Cancelar
+            </button>
+        </div>
     </div>
 </div>

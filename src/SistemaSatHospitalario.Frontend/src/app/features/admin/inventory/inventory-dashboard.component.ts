@@ -22,6 +22,7 @@ import {
   History, 
   X, 
   Check, 
+  CheckCircle,
   AlertCircle, 
   TrendingUp,
   DollarSign,
@@ -53,6 +54,8 @@ export class InventoryDashboardComponent implements OnInit {
   public isSubmitting = signal<boolean>(false);
   public isExporting = signal<boolean>(false);
   public exportError = signal<string | null>(null);
+  public readonly showPrintOptionsModal = signal<boolean>(false);
+  public readonly pendingExportFormat = signal<'excel' | 'pdf'>('pdf');
   public soloConExistencia = signal<boolean>(false);
   public selectedCategoriaId = signal<string>('TODAS');
 
@@ -99,6 +102,7 @@ export class InventoryDashboardComponent implements OnInit {
     History,
     X,
     Check,
+    CheckCircle,
     AlertCircle,
     TrendingUp,
     DollarSign,
@@ -171,13 +175,30 @@ export class InventoryDashboardComponent implements OnInit {
     });
   }
 
-  exportarReporte(formato: 'excel' | 'pdf') {
+  abrirOpcionesExportacion(formato: 'excel' | 'pdf') {
+    this.pendingExportFormat.set(formato);
+    this.showPrintOptionsModal.set(true);
+  }
+
+  cerrarOpcionesExportacion() {
+    this.showPrintOptionsModal.set(false);
+  }
+
+  confirmarExportacion(soloDiferentesDeCero: boolean) {
+    const formato = this.pendingExportFormat();
+    this.showPrintOptionsModal.set(false);
+    this.exportarReporte(formato, soloDiferentesDeCero);
+  }
+
+  exportarReporte(formato: 'excel' | 'pdf', soloDiferentesDeCero?: boolean) {
     this.exportError.set(null);
     this.isExporting.set(true);
+    const usarFiltroExplicito = soloDiferentesDeCero !== undefined;
     this.inventoryService.exportarReporteInventario(formato, {
       sedeId: this.selectedSede()?.id,
       categoriaInsumoId: this.selectedCategoriaId(),
-      soloConExistencia: this.soloConExistencia(),
+      soloConExistencia: usarFiltroExplicito ? false : this.soloConExistencia(),
+      soloDiferentesDeCero: soloDiferentesDeCero === true,
       search: this.searchQuery()
     }).subscribe({
       next: (blob) => {

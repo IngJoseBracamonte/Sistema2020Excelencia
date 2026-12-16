@@ -59,6 +59,8 @@ export class StockMultisedeComponent implements OnInit {
   public isLoading = signal<boolean>(false);
   public isExporting = signal<boolean>(false);
   public exportError = signal<string | null>(null);
+  public readonly showPrintOptionsModal = signal<boolean>(false);
+  public readonly pendingExportFormat = signal<'excel' | 'pdf'>('pdf');
   public searchTerm = signal<string>('');
 
   // Signals para Kárdex con Rango de Fechas
@@ -232,13 +234,30 @@ export class StockMultisedeComponent implements OnInit {
     }
   }
 
-  public exportarReporte(formato: 'excel' | 'pdf'): void {
+  public abrirOpcionesExportacion(formato: 'excel' | 'pdf'): void {
+    this.pendingExportFormat.set(formato);
+    this.showPrintOptionsModal.set(true);
+  }
+
+  public cerrarOpcionesExportacion(): void {
+    this.showPrintOptionsModal.set(false);
+  }
+
+  public confirmarExportacion(soloDiferentesDeCero: boolean): void {
+    const formato = this.pendingExportFormat();
+    this.showPrintOptionsModal.set(false);
+    this.exportarReporte(formato, soloDiferentesDeCero);
+  }
+
+  public exportarReporte(formato: 'excel' | 'pdf', soloDiferentesDeCero?: boolean): void {
     this.exportError.set(null);
     this.isExporting.set(true);
+    const usarFiltroExplicito = soloDiferentesDeCero !== undefined;
     this.inventoryService.exportarReporteInventario(formato, {
       sedeId: this.selectedSedeId(),
       categoriaInsumoId: this.selectedCategoriaId(),
-      soloConExistencia: this.soloConExistencia(),
+      soloConExistencia: usarFiltroExplicito ? false : this.soloConExistencia(),
+      soloDiferentesDeCero: soloDiferentesDeCero === true,
       search: this.searchTerm()
     }).subscribe({
       next: (blob) => {
@@ -257,7 +276,7 @@ export class StockMultisedeComponent implements OnInit {
   }
 
   public imprimirReporte(): void {
-    this.exportarReporte('pdf');
+    this.abrirOpcionesExportacion('pdf');
   }
 
   public exportarKardexExcel(): void {
