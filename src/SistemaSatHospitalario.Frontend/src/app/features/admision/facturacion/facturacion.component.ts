@@ -569,6 +569,22 @@ export class FacturacionComponent {
     return this.formatDateLocalYYYYMMDD(this.getFechaVencimiento());
   }
 
+  public getDiasLiquidarEfectivos(): number {
+    if (this.isInsuranceFlow() || this.tipoIngreso() === 'Seguro' || !!this.convenioId()) {
+      return 180;
+    }
+    return this.docMetadata().diasLiquidar;
+  }
+
+  public getFechaVencimientoEfectivaValue(): string {
+    if (this.isInsuranceFlow() || this.tipoIngreso() === 'Seguro' || !!this.convenioId()) {
+      const d = this.getTodayLocalDate();
+      d.setDate(d.getDate() + 180);
+      return this.formatDateLocalYYYYMMDD(d);
+    }
+    return this.getFechaVencimientoValue();
+  }
+
   private getTodayLocalDate(): Date {
     const now = new Date();
     return new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -1641,8 +1657,8 @@ export class FacturacionComponent {
       quienAutorizo: this.docMetadata().quienAutorizo,
       doctorProcedimiento: this.docMetadata().doctorProcedimiento,
       informacionAdicional: this.docMetadata().informacionAdicional,
-      diasLiquidar: this.docMetadata().diasLiquidar,
-      fechaVencimiento: this.getFechaVencimientoValue(),
+      diasLiquidar: this.getDiasLiquidarEfectivos(),
+      fechaVencimiento: this.getFechaVencimientoEfectivaValue(),
       cuotas: this.docMetadata().cuotas
     }).subscribe({
       next: (res: any) => {
@@ -1743,8 +1759,8 @@ export class FacturacionComponent {
       quienAutorizo: this.docMetadata().quienAutorizo,
       doctorProcedimiento: this.docMetadata().doctorProcedimiento,
       informacionAdicional: this.docMetadata().informacionAdicional,
-      diasLiquidar: this.docMetadata().diasLiquidar,
-      fechaVencimiento: this.getFechaVencimientoValue(),
+      diasLiquidar: this.getDiasLiquidarEfectivos(),
+      fechaVencimiento: this.getFechaVencimientoEfectivaValue(),
       cuotas: this.docMetadata().cuotas
     }).subscribe({
       next: (res: any) => {
@@ -2072,8 +2088,8 @@ export class FacturacionComponent {
       },
       conceptosTexto: this.serviciosCargados().map(s => s.descripcion || s.Descripcion).join(', '),
       montoTotal: this.totalCargadoUSD(),
-      diasLiquidar: meta.diasLiquidar,
-      fechaVencimiento: this.getFechaVencimientoValue(),
+      diasLiquidar: this.getDiasLiquidarEfectivos(),
+      fechaVencimiento: this.getFechaVencimientoEfectivaValue(),
       cuotas: meta.cuotas,
       quienAutorizo: meta.quienAutorizo,
       doctorProcedimiento: meta.doctorProcedimiento,
@@ -2163,8 +2179,8 @@ export class FacturacionComponent {
         quienAutorizo: meta.quienAutorizo || null,
         doctorProcedimiento: meta.doctorProcedimiento || null,
         informacionAdicional: meta.informacionAdicional || null,
-        diasLiquidar: meta.diasLiquidar > 0 ? meta.diasLiquidar : null,
-        fechaVencimiento: this.getFechaVencimientoValue(),
+        diasLiquidar: this.getDiasLiquidarEfectivos() > 0 ? this.getDiasLiquidarEfectivos() : null,
+        fechaVencimiento: this.getFechaVencimientoEfectivaValue(),
         cuotas: meta.cuotas > 0 ? meta.cuotas : null,
         garantiasItems: validItems
       }).subscribe({
