@@ -204,7 +204,7 @@
                             <span class="text-[8px] font-black text-slate-500 uppercase tracking-widest block">Ingreso</span>
                             <span class="text-[9px] font-mono text-white font-bold block mt-0.5">{{ cama.fechaIngreso | date:'dd-MM-yyyy' }}</span>
                         </div>
-                        <div class="text-right">
+                        <div *ngIf="auth.canViewMonetaryValues()" class="text-right">
                             <span class="text-[8px] font-black text-slate-500 uppercase tracking-widest block">Balance Acum.</span>
                             <span class="text-[11px] font-mono text-white font-bold block mt-0.5">$ {{ cama.totalFacturado | number:'1.2-2' }}</span>
                         </div>
@@ -218,7 +218,7 @@
                         <lucide-icon [name]="icons.ClipboardList" class="w-3.5 h-3.5"></lucide-icon>
                         Clínica
                     </button>
-                    <button *ngIf="cama.estado === 'Ocupada' || cama.estado === 'RetencionQuirurgica'" (click)="abrirModalAbono(cama)"
+                    <button *ngIf="auth.canViewMonetaryValues() && (cama.estado === 'Ocupada' || cama.estado === 'RetencionQuirurgica')" (click)="abrirModalAbono(cama)"
                         class="py-2.5 px-3 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 rounded-xl text-[9px] font-black uppercase tracking-wider border border-emerald-500/20 flex items-center justify-center gap-1 transition-all">
                         <lucide-icon [name]="icons.CreditCard" class="w-3.5 h-3.5"></lucide-icon>
                         Abono

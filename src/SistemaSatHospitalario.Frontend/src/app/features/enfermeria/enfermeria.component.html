@@ -741,10 +741,16 @@
                         </p>
                     </div>
 
-                    <div class="flex items-center gap-3 justify-between sm:justify-end text-left sm:text-right border-t border-white/5 sm:border-0 pt-2 sm:pt-0 shrink-0">
+                    <div *ngIf="canViewMonetaryValues()" class="flex items-center gap-3 justify-between sm:justify-end text-left sm:text-right border-t border-white/5 sm:border-0 pt-2 sm:pt-0 shrink-0">
                         <div>
                             <p class="text-[8px] sm:text-[9px] font-black text-slate-500 uppercase tracking-widest">Total Cargos Cuenta</p>
                             <p class="text-sm sm:text-base font-black font-mono text-emerald-400">$ {{ (selectedAccount()?.total || 0) | number:'1.2-2' }}</p>
+                        </div>
+                    </div>
+                    <div *ngIf="!canViewMonetaryValues()" class="flex items-center gap-3 justify-between sm:justify-end text-left sm:text-right border-t border-white/5 sm:border-0 pt-2 sm:pt-0 shrink-0">
+                        <div>
+                            <p class="text-[8px] sm:text-[9px] font-black text-slate-500 uppercase tracking-widest">Cargos Registrados</p>
+                            <p class="text-sm sm:text-base font-black font-mono text-indigo-300">{{ selectedAccount()?.detalles?.length || 0 }} ítems</p>
                         </div>
                     </div>
                 </div>
@@ -1120,6 +1126,7 @@
                             [filteredServices]="filteredServices()" 
                             [soloConStock]="soloConStock()"
                             [sedeNombre]="getSedeNombre(selectedSedeId())"
+                            [showMonetary]="canViewMonetaryValues()"
                             (toggleSoloConStock)="onToggleSoloConStock($event)"
                             (searchChange)="onFastChargeSearchChange($event)"
                             (itemSelected)="selectCatalogService($event)">
@@ -1132,6 +1139,7 @@
                             [customPrecio]="customPrecio()" [customHonorario]="customHonorario()"
                             [precioFinalCalculado]="precioFinalCalculado()"
                             [isDoctorRequired]="activeStepperMode() === 'consulta'"
+                            [showMonetary]="canViewMonetaryValues()"
                             [totalLabel]="activeStepperMode() === 'consulta' ? 'Total Estimado de Consulta' : 'Total Estimado de Servicio'"
                             (medicoSelected)="onMedicoSelected($event)"
                             (areaSelected)="onSedeSelected($event)" (precioChange)="customPrecio.set($event)"
@@ -1142,6 +1150,7 @@
                             [medicos]="medicosFiltrados()" [allMedicos]="medicos()" [selectedMedicoId]="selectedMedicoId()"
                             [customPrecio]="customPrecio()" [precioFinalCalculado]="precioFinalCalculado()"
                             [hasHonorario]="(selectedService()?.honorarioBase ?? 0) > 0"
+                            [showMonetary]="canViewMonetaryValues()"
                             (areaSelected)="onSedeSelected($event)" (medicoSelected)="onMedicoSelected($event)"
                             (precioChange)="customPrecio.set($event)"></app-step-lab-rx-price>
 
@@ -1155,6 +1164,7 @@
                             [precioFinalCalculado]="precioFinalCalculado()"
                             [esInventariable]="selectedService()?.esInventariable ?? false"
                             [stockDisponible]="selectedServiceStockDisponible()"
+                            [showMonetary]="canViewMonetaryValues()"
                             (quantityChange)="fastChargeQuantity.set($event)" 
                             (areaSelected)="onSedeSelected($event)">
                         </app-step-quantity>
@@ -1170,6 +1180,7 @@
                             [areaClinicaNombre]="selectedSedeId() ? getSedeNombre(selectedSedeId()) : null"
                             [precioFinalCalculado]="precioFinalCalculado()" [activeSuggestions]="activeSuggestions()"
                             [selectedSuggestions]="selectedSuggestions()" [classification]="itemClassification()"
+                            [showMonetary]="canViewMonetaryValues()"
                             (toggleSuggestion)="toggleSuggestionSelection($event)">
                         </app-step-confirm>
                         <!-- BOTONES DE NAVEGACIÓN DEL STEPPER -->
@@ -1209,6 +1220,7 @@
                     <div class="xl:col-span-1">
                         <app-nursing-cart [items]="cartItems()" [cartTotalUSD]="cartTotalUSD()"
                             [isSaving]="isSavingFastCharge()" [patientName]="selectedAccount()?.pacienteNombre ?? null"
+                            [showMonetary]="canViewMonetaryValues()"
                             (removeItem)="removeCartItem($event)" (editItem)="editCartItem($event)"
                             (registerAll)="submitAllCartItems()"></app-nursing-cart>
                     </div>
@@ -1248,9 +1260,9 @@
                                         class="text-[9px] font-black uppercase tracking-widest text-slate-400 bg-white/[0.02] border-b border-white/5">
                                         <th class="p-3.5 whitespace-nowrap min-w-[200px]">Descripción del Cargo / Insumo</th>
                                         <th class="p-3.5 whitespace-nowrap min-w-[90px]">Tipo</th>
-                                        <th class="p-3.5 text-center whitespace-nowrap min-w-[70px]">Cantidad</th>
-                                        <th class="p-3.5 text-right whitespace-nowrap min-w-[110px]">Precio Unit. ($)</th>
-                                        <th class="p-3.5 text-right whitespace-nowrap min-w-[110px]">Subtotal ($)</th>
+                                        <th class="p-3.5 text-center whitespace-nowrap min-w-[70px]">Cantidad (Und)</th>
+                                        <th *ngIf="canViewMonetaryValues()" class="p-3.5 text-right whitespace-nowrap min-w-[110px]">Precio Unit. ($)</th>
+                                        <th *ngIf="canViewMonetaryValues()" class="p-3.5 text-right whitespace-nowrap min-w-[110px]">Subtotal ($)</th>
                                         <th class="p-3.5 text-center whitespace-nowrap min-w-[120px]">Fecha Carga</th>
                                     </tr>
                                 </thead>
@@ -1268,17 +1280,17 @@
                                             </span>
                                         </td>
                                         <td class="p-3.5 text-center font-mono font-bold text-slate-300">{{ det.cantidad
-                                            }}</td>
-                                        <td class="p-3.5 text-right font-mono text-slate-400">$ {{ det.precio |
+                                            }} UND</td>
+                                        <td *ngIf="canViewMonetaryValues()" class="p-3.5 text-right font-mono text-slate-400">$ {{ det.precio |
                                             number:'1.2-2' }}</td>
-                                        <td class="p-3.5 text-right font-mono font-bold text-emerald-400">$ {{
+                                        <td *ngIf="canViewMonetaryValues()" class="p-3.5 text-right font-mono font-bold text-emerald-400">$ {{
                                             (det.precio * det.cantidad) | number:'1.2-2' }}</td>
                                         <td class="p-3.5 text-center font-mono text-[10px] text-slate-500">{{
                                             det.fechaCarga | date:'dd/MM/yyyy HH:mm' }}</td>
                                     </tr>
                                     <tr
                                         *ngIf="!selectedAccount()?.detalles || selectedAccount()?.detalles?.length === 0">
-                                        <td colspan="6"
+                                        <td [attr.colspan]="canViewMonetaryValues() ? 6 : 4"
                                             class="p-8 text-center text-slate-500 text-xs font-bold uppercase tracking-wider">
                                             No se han registrado cargos o insumos en esta cuenta aún.
                                         </td>

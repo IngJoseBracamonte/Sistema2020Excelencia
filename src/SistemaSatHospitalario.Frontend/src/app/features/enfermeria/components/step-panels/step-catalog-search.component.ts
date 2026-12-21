@@ -85,12 +85,14 @@ import { LucideAngularModule, Search, Filter, CheckCircle, Package } from 'lucid
                 <span class="text-[10px] text-slate-500 font-mono mt-0.5 block">{{ service.codigo }}</span>
               </div>
 
-              <div class="text-right shrink-0">
-                <span class="text-xs font-mono font-bold text-indigo-400 block">\${{ service.precioUsd | number:'1.2-2' }}</span>
-                @if ((service.honorarioBase ?? 0) > 0) {
-                  <span class="text-[9px] text-emerald-400">+\${{ service.honorarioBase }} Hon</span>
-                }
-              </div>
+              @if (showMonetary) {
+                <div class="text-right shrink-0">
+                  <span class="text-xs font-mono font-bold text-indigo-400 block">\${{ service.precioUsd | number:'1.2-2' }}</span>
+                  @if ((service.honorarioBase ?? 0) > 0) {
+                    <span class="text-[9px] text-emerald-400">+\${{ service.honorarioBase }} Hon</span>
+                  }
+                </div>
+              }
             </div>
           }
         </div>
@@ -103,6 +105,7 @@ export class StepCatalogSearchComponent {
   @Input() filteredServices: ServicioCatalogo[] = [];
   @Input() soloConStock = true;
   @Input() sedeNombre = '';
+  @Input() showMonetary = true;
   @Output() searchChange = new EventEmitter<string>();
   @Output() itemSelected = new EventEmitter<ServicioCatalogo>();
   @Output() toggleSoloConStock = new EventEmitter<boolean>();

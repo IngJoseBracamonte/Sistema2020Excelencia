@@ -101,23 +101,25 @@ import { AreaClinica } from '../../../../core/services/multi-sede.service';
         </div>
       </div>
 
-      <div>
-        <label for="inputPrecioBaseUSDLab" class="text-[9px] uppercase font-black tracking-widest text-slate-500 block mb-0.5">Precio Base USD</label>
-        <input 
-          type="number"
-          id="inputPrecioBaseUSDLab"
-          aria-label="Precio Base USD"
-          [ngModel]="customPrecio"
-          (ngModelChange)="precioChange.emit($event)"
-          class="w-full bg-slate-950/60 border border-slate-700 rounded-lg py-2 px-3 text-xs text-white focus:outline-none focus:border-indigo-500 font-mono"
-          placeholder="0.00"
-        />
-      </div>
+      @if (showMonetary) {
+        <div>
+          <label for="inputPrecioBaseUSDLab" class="text-[9px] uppercase font-black tracking-widest text-slate-500 block mb-0.5">Precio Base USD</label>
+          <input 
+            type="number"
+            id="inputPrecioBaseUSDLab"
+            aria-label="Precio Base USD"
+            [ngModel]="customPrecio"
+            (ngModelChange)="precioChange.emit($event)"
+            class="w-full bg-slate-950/60 border border-slate-700 rounded-lg py-2 px-3 text-xs text-white focus:outline-none focus:border-indigo-500 font-mono"
+            placeholder="0.00"
+          />
+        </div>
 
-      <div class="p-3 bg-white/5 rounded-lg border border-white/5 flex items-center justify-between">
-        <span class="text-xs font-bold text-slate-400">Total Estimado de Estudio:</span>
-        <span class="text-base font-mono font-bold text-emerald-400">\${{ precioFinalCalculado | number:'1.2-2' }}</span>
-      </div>
+        <div class="p-3 bg-white/5 rounded-lg border border-white/5 flex items-center justify-between">
+          <span class="text-xs font-bold text-slate-400">Total Estimado de Estudio:</span>
+          <span class="text-base font-mono font-bold text-emerald-400">\${{ precioFinalCalculado | number:'1.2-2' }}</span>
+        </div>
+      }
     </div>
   `
 })
@@ -130,6 +132,7 @@ export class StepLabRxPriceComponent {
   @Input() customPrecio: number | null = null;
   @Input() precioFinalCalculado = 0;
   @Input() hasHonorario = false;
+  @Input() showMonetary = true;
 
   @Output() areaSelected = new EventEmitter<string | null>();
   @Output() medicoSelected = new EventEmitter<string | null>();

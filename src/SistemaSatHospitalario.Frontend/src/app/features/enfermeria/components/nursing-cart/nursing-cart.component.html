@@ -59,14 +59,22 @@
       <!-- Item Meta -->
       <div class="mt-2 pt-2 border-t border-white/5 flex items-center justify-between text-[10px]">
         <div class="text-slate-400">
-          <ng-container *ngIf="item.classification !== 'RX' && item.classification !== 'Consulta' && item.classification !== 'Laboratorio'">
-            <span class="font-bold text-slate-300">{{ item.cantidad }}</span> {{ item.unidadMedida }} × 
+          <ng-container *ngIf="showMonetary; else soloUnidadesMeta">
+            <ng-container *ngIf="item.classification !== 'RX' && item.classification !== 'Consulta' && item.classification !== 'Laboratorio'">
+              <span class="font-bold text-slate-300">{{ item.cantidad }}</span> {{ item.unidadMedida }} × 
+            </ng-container>
+            <span class="font-mono">${{ item.precioBase }}</span>
+            <span *ngIf="item.honorario > 0" class="text-emerald-400 font-mono"> + ${{ item.honorario }} Hon</span>
           </ng-container>
-          <span class="font-mono">${{ item.precioBase }}</span>
-          <span *ngIf="item.honorario > 0" class="text-emerald-400 font-mono"> + ${{ item.honorario }} Hon</span>
+          <ng-template #soloUnidadesMeta>
+            <span class="font-bold text-slate-300">{{ item.cantidad }}</span> {{ item.unidadMedida || 'UND' }}
+          </ng-template>
         </div>
-        <div class="font-mono font-bold text-slate-200">
+        <div *ngIf="showMonetary" class="font-mono font-bold text-slate-200">
           ${{ (item.precioBase + item.honorario) * item.cantidad | number:'1.2-2' }}
+        </div>
+        <div *ngIf="!showMonetary" class="font-mono font-bold text-indigo-300 uppercase">
+          {{ item.cantidad | number:'1.0-2' }} {{ item.unidadMedida || 'UND' }}
         </div>
       </div>
 
@@ -81,10 +89,16 @@
 
   <!-- Cart Footer -->
   <div class="pt-4 border-t border-white/10 mt-4 space-y-3">
-    <div class="flex items-center justify-between">
+    <div class="flex items-center justify-between" *ngIf="showMonetary">
       <span class="text-xs uppercase font-black tracking-widest text-slate-400">Total Estimado</span>
       <span class="text-xl font-mono font-black text-emerald-400 shadow-sm">
         ${{ cartTotalUSD | number:'1.2-2' }}
+      </span>
+    </div>
+    <div class="flex items-center justify-between" *ngIf="!showMonetary">
+      <span class="text-xs uppercase font-black tracking-widest text-slate-400">Total Unidades</span>
+      <span class="text-xl font-mono font-black text-indigo-300 shadow-sm">
+        {{ totalUnidades | number:'1.0-2' }} UND
       </span>
     </div>
 
