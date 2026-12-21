@@ -39,7 +39,7 @@
             </button>
 
             <!-- Botón Crear Cama (Pestaña Camas) -->
-            <button *ngIf="activeTab() === TABS.CAMAS && isAdmin()" (click)="showCreateForm.set(true)" class="h-11 px-5 bg-rose-600 hover:bg-rose-500 text-white rounded-xl flex items-center gap-2 transition-all active:scale-95 shadow-lg shadow-rose-600/20">
+            <button *ngIf="activeTab() === TABS.CAMAS && isAdmin()" (click)="abrirModalCrearCama()" class="h-11 px-5 bg-rose-600 hover:bg-rose-500 text-white rounded-xl flex items-center gap-2 transition-all active:scale-95 shadow-lg shadow-rose-600/20">
                 <lucide-icon [name]="icons.Plus" class="w-4 h-4"></lucide-icon>
                 <span class="text-[9px] font-black uppercase tracking-wider">Crear Cama</span>
             </button>
@@ -159,14 +159,22 @@
 
                 <!-- Camas Top Details -->
                 <div>
-                    <div class="flex items-center justify-between mb-4">
+                    <div class="flex items-center justify-between mb-4 gap-2">
                         <span class="px-3 py-1 bg-white/5 border border-white/10 rounded-xl text-[9px] font-black text-slate-400 font-mono tracking-wider">
                             {{ cama.codigo }}
                         </span>
-                        <span [class]="cama.estado === 'Disponible' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' : cama.estado === 'RetencionQuirurgica' ? 'bg-amber-500/10 text-amber-500 border-amber-500/20' : 'bg-rose-500/10 text-rose-500 border-rose-500/20'"
-                              class="px-2.5 py-0.5 border rounded-lg text-[8px] font-black uppercase tracking-widest">
-                            {{ (cama.estado === 'RetencionQuirurgica' ? 'En Quirófano' : cama.estado) | uppercase }}
-                        </span>
+                        <div class="flex items-center gap-1.5">
+                            <span [class]="cama.estado === 'Disponible' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' : cama.estado === 'RetencionQuirurgica' ? 'bg-amber-500/10 text-amber-500 border-amber-500/20' : 'bg-rose-500/10 text-rose-500 border-rose-500/20'"
+                                  class="px-2.5 py-0.5 border rounded-lg text-[8px] font-black uppercase tracking-widest">
+                                {{ (cama.estado === 'RetencionQuirurgica' ? 'En Quirófano' : cama.estado) | uppercase }}
+                            </span>
+                            <button *ngIf="isAdmin()" type="button" (click)="abrirModalEditarCama(cama)"
+                                title="Editar / actualizar cama"
+                                aria-label="Editar cama"
+                                class="p-1.5 rounded-lg bg-white/5 hover:bg-white/15 text-slate-300 hover:text-white border border-white/10 transition-all">
+                                <lucide-icon [name]="icons.Edit3" class="w-3.5 h-3.5"></lucide-icon>
+                            </button>
+                        </div>
                     </div>
 
                     <h3 class="text-sm font-black text-white uppercase tracking-tight">{{ cama.nombre }}</h3>
@@ -298,11 +306,18 @@
 
                 <div class="pt-4 border-t border-white/5 mt-4 flex items-center justify-between">
                     <span class="text-[9px] font-bold text-slate-500 uppercase tracking-widest">Pabellón Activo</span>
-                    <button *ngIf="isAdmin()" (click)="eliminarQuirofano(q.id, q.nombre)"
-                        class="text-[9px] font-black text-rose-400 hover:text-rose-300 uppercase tracking-wider flex items-center gap-1 transition-colors px-2 py-1 rounded-lg hover:bg-rose-500/10">
-                        <lucide-icon [name]="icons.Trash2" class="w-3 h-3"></lucide-icon>
-                        Eliminar
-                    </button>
+                    <div *ngIf="isAdmin()" class="flex items-center gap-1">
+                        <button type="button" (click)="abrirModalEditarQuirofano(q)"
+                            class="text-[9px] font-black text-sky-400 hover:text-sky-300 uppercase tracking-wider flex items-center gap-1 transition-colors px-2 py-1 rounded-lg hover:bg-sky-500/10">
+                            <lucide-icon [name]="icons.Edit3" class="w-3 h-3"></lucide-icon>
+                            Editar
+                        </button>
+                        <button type="button" (click)="eliminarQuirofano(q.id, q.nombre)"
+                            class="text-[9px] font-black text-rose-400 hover:text-rose-300 uppercase tracking-wider flex items-center gap-1 transition-colors px-2 py-1 rounded-lg hover:bg-rose-500/10">
+                            <lucide-icon [name]="icons.Trash2" class="w-3 h-3"></lucide-icon>
+                            Eliminar
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -325,7 +340,7 @@
                         <lucide-icon [name]="icons.DoorOpen" class="w-5 h-5"></lucide-icon>
                     </div>
                     <div>
-                        <h3 class="text-sm font-black text-white uppercase tracking-wider">Anexar Quirófano</h3>
+                        <h3 class="text-sm font-black text-white uppercase tracking-wider">{{ editingQuirofanoId() ? 'Editar Quirófano' : 'Anexar Quirófano' }}</h3>
                         <p class="text-[8px] text-slate-400 uppercase tracking-widest mt-0.5">Asignación directa a la sede de Cirugía</p>
                     </div>
                 </div>
@@ -365,7 +380,7 @@
                 </button>
                 <button (click)="anexarQuirofano()" [disabled]="isSavingQuirofano()"
                     class="px-6 py-2.5 bg-sky-600 hover:bg-sky-500 text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all shadow-lg active:scale-95 disabled:opacity-50">
-                    {{ isSavingQuirofano() ? 'Guardando...' : 'Anexar Quirófano' }}
+                    {{ isSavingQuirofano() ? 'Guardando...' : (editingQuirofanoId() ? 'Actualizar Quirófano' : 'Anexar Quirófano') }}
                 </button>
             </div>
 
@@ -374,7 +389,7 @@
 
     <!-- MODAL DE ALTA RÁPIDA DE CAMAS -->
     <div *ngIf="showCreateForm() && isAdmin()" class="fixed inset-0 z-[100] flex items-start justify-center p-4 pt-4 md:pt-8 overflow-y-auto">
-        <div (keydown.enter)="showCreateForm.set(false)" tabindex="0" role="button" aria-label="Acción interactiva" class="absolute inset-0 bg-slate-950/90 backdrop-blur-md animate-fade-in-slow" (click)="showCreateForm.set(false)"></div>
+        <div (keydown.enter)="cerrarModalCama()" tabindex="0" role="button" aria-label="Acción interactiva" class="absolute inset-0 bg-slate-950/90 backdrop-blur-md animate-fade-in-slow" (click)="cerrarModalCama()"></div>
         <div class="relative bg-surface-card rounded-[2rem] shadow-2xl w-full max-w-md overflow-hidden border border-white/5 animate-scale-in">
             
             <!-- Encabezado Modal -->
@@ -384,10 +399,10 @@
                         <lucide-icon [name]="icons.Bed" class="w-5 h-5"></lucide-icon>
                     </div>
                     <div>
-                        <h3 class="text-sm font-black text-white uppercase tracking-wider">Registrar Nueva Cama</h3>
+                        <h3 class="text-sm font-black text-white uppercase tracking-wider">{{ editingCamaId() ? 'Editar / Actualizar Cama' : 'Registrar Nueva Cama' }}</h3>
                     </div>
                 </div>
-                <button (click)="showCreateForm.set(false)" class="p-2 text-slate-500 hover:text-white transition-colors">
+                <button (click)="cerrarModalCama()" class="p-2 text-slate-500 hover:text-white transition-colors">
                     <lucide-icon [name]="icons.X" class="w-5 h-5"></lucide-icon>
                 </button>
             </div>
@@ -422,13 +437,13 @@
 
             <!-- Footer -->
             <div class="p-6 border-t border-white/5 flex items-center justify-end space-x-3">
-                <button (click)="showCreateForm.set(false)" 
+                <button (click)="cerrarModalCama()" 
                     class="px-5 py-2.5 rounded-xl text-xs font-black text-slate-400 hover:text-white uppercase tracking-wider transition-all">
                     Cancelar
                 </button>
                 <button (click)="crearNuevaCama()" [disabled]="isSaving()"
                     class="px-6 py-2.5 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all shadow-lg active:scale-95 disabled:opacity-50">
-                    {{ isSaving() ? 'Guardando...' : 'Guardar Cama' }}
+                    {{ isSaving() ? 'Guardando...' : (editingCamaId() ? 'Actualizar Cama' : 'Guardar Cama') }}
                 </button>
             </div>
 
