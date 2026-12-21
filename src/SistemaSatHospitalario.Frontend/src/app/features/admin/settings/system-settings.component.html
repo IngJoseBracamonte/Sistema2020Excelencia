@@ -1,9 +1,3 @@
-<style>
-.scrollbar-none::-webkit-scrollbar {
-    display: none;
-}
-</style>
-
 <div class="p-4 space-y-6 animate-fade-in relative z-10">
     <!-- Header Area -->
     <div class="flex flex-col md:flex-row md:items-center justify-between bg-white/[0.02] border border-white/5 p-6 rounded-[2.5rem] shadow-2xl relative overflow-hidden">
@@ -23,7 +17,20 @@
     <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between p-2 sm:p-3 bg-black/40 border border-white/5 rounded-[2rem] sm:rounded-[3rem] backdrop-blur-2xl shadow-3xl mx-auto max-w-5xl relative gap-3">
         <div class="absolute inset-0 bg-gradient-to-r from-indigo-500/5 via-emerald-500/5 to-rose-500/5 rounded-[2rem] sm:rounded-[3rem] pointer-events-none"></div>
         
-        <div class="flex items-center gap-2 overflow-x-auto py-1 w-full lg:w-auto relative z-10 scrollbar-none" style="scrollbar-width: none; -ms-overflow-style: none;">
+        <div class="flex items-center gap-1.5 w-full lg:flex-1 min-w-0 relative z-10">
+            <button type="button"
+                (click)="scrollTabs('left')"
+                [disabled]="!canScrollTabsLeft()"
+                aria-label="Desplazar pestañas hacia la izquierda"
+                data-testid="tabs-scroll-left"
+                class="h-9 w-9 shrink-0 rounded-full bg-white/5 hover:bg-white/15 border border-white/10 text-slate-300 hover:text-white flex items-center justify-center transition-all disabled:opacity-25 disabled:cursor-not-allowed">
+                <lucide-icon [name]="icons.ChevronLeft" class="w-4 h-4"></lucide-icon>
+            </button>
+
+            <div #tabsScroller
+                (scroll)="updateTabsScrollState()"
+                (wheel)="onTabsWheel($event)"
+                class="flex items-center gap-2 overflow-x-auto py-1.5 flex-1 min-w-0 custom-scrollbar">
             <button (click)="activeTab = 'general'; onTabChange()" 
                 [ngClass]="activeTab === 'general' ? 'bg-indigo-500 text-white shadow-xl shadow-indigo-500/40 scale-105' : 'text-slate-500 hover:text-white hover:bg-white/5'"
                 class="px-4 lg:px-5 py-2.5 lg:py-3 rounded-[1rem] lg:rounded-[1.5rem] text-[9px] lg:text-[10px] font-black uppercase tracking-wider transition-all flex items-center gap-2 flex-shrink-0">
@@ -65,6 +72,16 @@
                 [ngClass]="activeTab === 'anulaciones' ? 'bg-emerald-600 text-white shadow-xl shadow-emerald-600/40 scale-105' : 'text-slate-500 hover:text-white hover:bg-white/5'"
                 class="px-4 lg:px-5 py-2.5 lg:py-3 rounded-[1rem] lg:rounded-[1.5rem] text-[9px] lg:text-[10px] font-black uppercase tracking-wider transition-all flex items-center gap-2 flex-shrink-0">
                 <lucide-icon [name]="icons.RefreshCw" class="w-4 h-4"></lucide-icon> Anulaciones
+            </button>
+            </div>
+
+            <button type="button"
+                (click)="scrollTabs('right')"
+                [disabled]="!canScrollTabsRight()"
+                aria-label="Desplazar pestañas hacia la derecha"
+                data-testid="tabs-scroll-right"
+                class="h-9 w-9 shrink-0 rounded-full bg-white/5 hover:bg-white/15 border border-white/10 text-slate-300 hover:text-white flex items-center justify-center transition-all disabled:opacity-25 disabled:cursor-not-allowed">
+                <lucide-icon [name]="icons.ChevronRight" class="w-4 h-4"></lucide-icon>
             </button>
         </div>
 
@@ -391,8 +408,8 @@
 
                 <!-- Results Table -->
                 <div *ngIf="patientsList().length > 0" class="bg-white/[0.02] border border-white/10 rounded-[3rem] overflow-hidden shadow-2xl backdrop-blur-md">
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-left border-collapse">
+                    <div class="overflow-x-auto custom-scrollbar">
+                        <table class="w-full min-w-[780px] text-left border-collapse">
                             <thead>
                                 <tr class="bg-white/5 border-b border-white/10">
                                     <th class="px-6 py-5 text-[9px] font-black text-amber-400 uppercase tracking-[0.3em]">Cédula</th>

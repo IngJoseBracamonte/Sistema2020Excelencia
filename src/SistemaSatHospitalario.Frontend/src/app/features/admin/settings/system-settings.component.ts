@@ -1,4 +1,4 @@
-import { Component, inject, signal, computed, OnInit } from '@angular/core';
+import { Component, inject, signal, computed, OnInit, AfterViewInit, HostListener, ViewChild, ElementRef } from '@angular/core';
 
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -19,6 +19,7 @@ import {
   Stethoscope,
   Lock,
   User,
+  ChevronLeft,
   ChevronRight,
   Info,
   Check,
@@ -52,7 +53,10 @@ import { GestionAnulacionPagosComponent } from './components/gestion-anulacion-p
   imports: [CommonModule, FormsModule, LucideAngularModule, CxcTasaFijaConfigPanelComponent, GestionAnulacionPagosComponent],
   templateUrl: './system-settings.component.html'
 })
-export class SystemSettingsComponent implements OnInit {
+export class SystemSettingsComponent implements OnInit, AfterViewInit {
+  @ViewChild('tabsScroller') tabsScroller?: ElementRef<HTMLDivElement>;
+  public readonly canScrollTabsLeft = signal<boolean>(false);
+  public readonly canScrollTabsRight = signal<boolean>(false);
   private readonly settingsService = inject(SettingsService);
   private readonly conveniosService = inject(ConveniosService);
   public readonly permissionService = inject(PermissionService);
@@ -61,6 +65,39 @@ export class SystemSettingsComponent implements OnInit {
   private readonly patientService = inject(PatientService);
 
   public activeTab: 'general' | 'convenios' | 'cuentasPorCobrar' | 'usuarios' | 'metodosPago' | 'pacientes' | 'anulaciones' = 'general';
+
+  ngAfterViewInit(): void {
+    setTimeout(() => this.updateTabsScrollState(), 0);
+  }
+
+  @HostListener('window:resize')
+  onWindowResize(): void {
+    this.updateTabsScrollState();
+  }
+
+  public updateTabsScrollState(): void {
+    const el = this.tabsScroller?.nativeElement;
+    if (!el) return;
+    this.canScrollTabsLeft.set(el.scrollLeft > 2);
+    this.canScrollTabsRight.set(el.scrollLeft + el.clientWidth < el.scrollWidth - 2);
+  }
+
+  public scrollTabs(direction: 'left' | 'right'): void {
+    const el = this.tabsScroller?.nativeElement;
+    if (!el) return;
+    const delta = direction === 'left' ? -260 : 260;
+    el.scrollBy({ left: delta, behavior: 'smooth' });
+  }
+
+  public onTabsWheel(event: WheelEvent): void {
+    const el = this.tabsScroller?.nativeElement;
+    if (!el || el.scrollWidth <= el.clientWidth) return;
+    if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) {
+      event.preventDefault();
+      el.scrollLeft += event.deltaY;
+      this.updateTabsScrollState();
+    }
+  }
   public isLoading = signal<boolean>(false);
 
   // --- METODOS DE PAGO TAB ---
@@ -128,7 +165,7 @@ export class SystemSettingsComponent implements OnInit {
 
   public readonly icons = {
     Settings, Save, RefreshCw, Database, Users, User, Shield, Plus, Trash2, Edit,
-    Clock, Calendar: LucideCalendar, Stethoscope, Lock, ChevronRight, Info, Check, X, AlertCircle, Search,
+    Clock, Calendar: LucideCalendar, Stethoscope, Lock, ChevronLeft, ChevronRight, Info, Check, X, AlertCircle, Search,
     Package: Package,
     ArrowLeft: ArrowLeft,
     Mail: Mail,
