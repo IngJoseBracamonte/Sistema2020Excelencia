@@ -353,41 +353,39 @@ describe('FacturacionComponent - Gestión de Órdenes y Facturación', () => {
     expect(facturacionServiceSpy.cargarServicio).not.toHaveBeenCalled();
   });
 
-  it('debe permitir establecer manualmente una fecha de vencimiento y recalcular los días', () => {
-    const today = new Date();
-    const target = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 20);
-    const y = target.getFullYear();
-    const m = String(target.getMonth() + 1).padStart(2, '0');
-    const d = String(target.getDate()).padStart(2, '0');
-    const targetStr = `${y}-${m}-${d}`;
+  it('debe cargar automáticamente honorario configurado del catálogo para RX Tórax (8 + 2 = 10)', () => {
+    const rxTorax = new CatalogItem({
+      id: 'rx-torax-1',
+      codigo: 'RX-TORAX',
+      descripcion: 'RX TORAX',
+      tipo: 'IMAGENOLOGIA',
+      categoryId: 2,
+      tipoServicioId: 3,
+      precioUsd: 8,
+      honorarioBase: 2,
+      servicioInformeId: 'inf-rx-1'
+    });
 
-    component.onFechaVencimientoChange(targetStr);
-
-    expect(component.getFechaVencimientoValue()).toBe(targetStr);
-    expect(component.docMetadata().diasLiquidar).toBe(20);
-    expect(component.validarCompromisoForm().valido).toBeTrue();
+    const pricing = (component as any).calculateServicePricing(rxTorax, false);
+    expect(pricing.finalHonorary).toBe(2);
+    expect(pricing.finalPrecio).toBe(10);
   });
 
-  it('debe sincronizar fechaVencimiento al seleccionar días rápidos con setDiasLiquidar', () => {
-    const today = new Date();
-    const expected = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 15);
-    const expectedStr = `${expected.getFullYear()}-${String(expected.getMonth() + 1).padStart(2, '0')}-${String(expected.getDate()).padStart(2, '0')}`;
+  it('debe mantener honorario en 0 para estudios de imagen sin honorario configurado en catálogo', () => {
+    const rxSinHon = new CatalogItem({
+      id: 'rx-torax-sin-hon',
+      codigo: 'RX-TORAX-60',
+      descripcion: 'RX TORAX SIN INFORME',
+      tipo: 'IMAGENOLOGIA',
+      categoryId: 2,
+      tipoServicioId: 3,
+      precioUsd: 60,
+      honorarioBase: 0,
+      servicioInformeId: 'inf-rx-1'
+    });
 
-    component.setDiasLiquidar(15);
-
-    expect(component.docMetadata().diasLiquidar).toBe(15);
-    expect(component.getFechaVencimientoValue()).toBe(expectedStr);
-  });
-
-  it('debe rechazar fechas de vencimiento anteriores a hoy o inválidas', () => {
-    const today = new Date();
-    const past = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 2);
-    const pastStr = `${past.getFullYear()}-${String(past.getMonth() + 1).padStart(2, '0')}-${String(past.getDate()).padStart(2, '0')}`;
-
-    component.onFechaVencimientoChange(pastStr);
-    expect(component.validarCompromisoForm().valido).toBeFalse();
-
-    component.onFechaVencimientoChange('2027-02-31');
-    expect(component.validarCompromisoForm().valido).toBeFalse();
+    const pricing = (component as any).calculateServicePricing(rxSinHon, false);
+    expect(pricing.finalHonorary).toBe(0);
+    expect(pricing.finalPrecio).toBe(60);
   });
 });

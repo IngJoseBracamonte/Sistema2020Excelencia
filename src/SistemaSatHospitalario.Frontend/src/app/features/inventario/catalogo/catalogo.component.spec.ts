@@ -106,7 +106,8 @@ describe('CatalogoComponent', () => {
       costoUnitarioBaseUSD: 1.5,
       permiteFraccionamiento: true,
       categoriaInsumoId: 'cat-1',
-      stockInicial: 10
+      stockInicial: 10,
+      stockMinimo: 0
     });
 
     component.saveInsumo();
