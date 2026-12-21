@@ -399,6 +399,7 @@ export class FacturacionComponent {
     doctorProcedimiento: '',
     informacionAdicional: '',
     diasLiquidar: 1,
+    fechaVencimiento: '',
     cuotas: 1,
     montoGarantia: 0,
     descripcionGarantia: '',
@@ -436,12 +437,89 @@ export class FacturacionComponent {
   public modalErrorMessage = signal<string | null>(null);
 
   public setDiasLiquidar(dias: number) {
-    this.docMetadata.update(m => ({ ...m, diasLiquidar: dias }));
+    const safeDias = Number.isFinite(dias) && dias >= 1 ? Math.floor(dias) : 1;
+    const base = this.getTodayLocalDate();
+    base.setDate(base.getDate() + safeDias);
+    this.docMetadata.update(m => ({
+      ...m,
+      diasLiquidar: safeDias,
+      fechaVencimiento: this.formatDateLocalYYYYMMDD(base)
+    }));
+  }
+
+  public onDiasLiquidarChange(value: number | string) {
+    const parsed = Number(value);
+    if (!Number.isFinite(parsed) || parsed < 1) {
+      this.docMetadata.update(m => ({ ...m, diasLiquidar: 0, fechaVencimiento: '' }));
+      return;
+    }
+    this.setDiasLiquidar(parsed);
+  }
+
+  public onFechaVencimientoChange(dateStr: string) {
+    const trimmed = (dateStr || '').trim();
+    if (!trimmed) {
+      this.docMetadata.update(m => ({ ...m, fechaVencimiento: '' }));
+      return;
+    }
+    const parsed = this.parseLocalDate(trimmed);
+    if (!parsed) {
+      this.docMetadata.update(m => ({ ...m, fechaVencimiento: trimmed }));
+      return;
+    }
+    const today = this.getTodayLocalDate();
+    const diffMs = parsed.getTime() - today.getTime();
+    const diffDays = Math.round(diffMs / (24 * 60 * 60 * 1000));
+    this.docMetadata.update(m => ({
+      ...m,
+      fechaVencimiento: trimmed,
+      diasLiquidar: diffDays >= 1 ? diffDays : 1
+    }));
   }
 
   public getFechaVencimiento(): Date {
-    const dias = this.docMetadata().diasLiquidar || 1;
-    return new Date(Date.now() + (dias * 24 * 60 * 60 * 1000));
+    const meta = this.docMetadata();
+    const parsed = meta.fechaVencimiento ? this.parseLocalDate(meta.fechaVencimiento) : null;
+    if (parsed) {
+      return parsed;
+    }
+    const dias = meta.diasLiquidar || 1;
+    const d = this.getTodayLocalDate();
+    d.setDate(d.getDate() + dias);
+    return d;
+  }
+
+  public getFechaVencimientoValue(): string {
+    const meta = this.docMetadata();
+    if (meta.fechaVencimiento && this.parseLocalDate(meta.fechaVencimiento)) {
+      return meta.fechaVencimiento;
+    }
+    return this.formatDateLocalYYYYMMDD(this.getFechaVencimiento());
+  }
+
+  private getTodayLocalDate(): Date {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  }
+
+  private formatDateLocalYYYYMMDD(date: Date): string {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
+  private parseLocalDate(dateStr: string): Date | null {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec((dateStr || '').trim());
+    if (!match) return null;
+    const y = Number(match[1]);
+    const m = Number(match[2]);
+    const d = Number(match[3]);
+    const dt = new Date(y, m - 1, d);
+    if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) {
+      return null;
+    }
+    return dt;
   }
 
   public abrirModalCompromiso(): void {
@@ -481,6 +559,16 @@ export class FacturacionComponent {
 
   public validarCompromisoForm(): { valido: boolean; mensaje?: string } {
     const meta = this.docMetadata();
+    if (meta.fechaVencimiento && !this.parseLocalDate(meta.fechaVencimiento)) {
+      return { valido: false, mensaje: 'La fecha de vencimiento indicada no es válida.' };
+    }
+    if (meta.fechaVencimiento) {
+      const parsed = this.parseLocalDate(meta.fechaVencimiento)!;
+      const today = this.getTodayLocalDate();
+      if (parsed.getTime() < today.getTime()) {
+        return { valido: false, mensaje: 'La fecha de vencimiento no puede ser anterior a la fecha actual.' };
+      }
+    }
     if (!meta.diasLiquidar || meta.diasLiquidar < 1) {
       return { valido: false, mensaje: 'Debe indicar al menos 1 día como plazo para liquidar el compromiso.' };
     }
@@ -1476,6 +1564,7 @@ export class FacturacionComponent {
       doctorProcedimiento: this.docMetadata().doctorProcedimiento,
       informacionAdicional: this.docMetadata().informacionAdicional,
       diasLiquidar: this.docMetadata().diasLiquidar,
+      fechaVencimiento: this.getFechaVencimientoValue(),
       cuotas: this.docMetadata().cuotas
     }).subscribe({
       next: (res: any) => {
@@ -1577,6 +1666,7 @@ export class FacturacionComponent {
       doctorProcedimiento: this.docMetadata().doctorProcedimiento,
       informacionAdicional: this.docMetadata().informacionAdicional,
       diasLiquidar: this.docMetadata().diasLiquidar,
+      fechaVencimiento: this.getFechaVencimientoValue(),
       cuotas: this.docMetadata().cuotas
     }).subscribe({
       next: (res: any) => {
@@ -1703,6 +1793,7 @@ export class FacturacionComponent {
       doctorProcedimiento: '',
       informacionAdicional: '',
       diasLiquidar: 1,
+      fechaVencimiento: '',
       cuotas: 1,
       montoGarantia: 0,
       descripcionGarantia: '',
@@ -1837,6 +1928,7 @@ export class FacturacionComponent {
       conceptosTexto: conceptosStr,
       montoTotal: this.totalCargadoUSD() > 0 ? this.totalCargadoUSD() : (res?.montoTotal || 0),
       diasLiquidar: dias,
+      fechaVencimiento: this.getFechaVencimientoValue(),
       cuotas: cuotas,
       quienAutorizo: meta.quienAutorizo,
       doctorProcedimiento: meta.doctorProcedimiento,
@@ -1895,6 +1987,7 @@ export class FacturacionComponent {
       conceptosTexto: this.serviciosCargados().map(s => s.descripcion || s.Descripcion).join(', '),
       montoTotal: this.totalCargadoUSD(),
       diasLiquidar: meta.diasLiquidar,
+      fechaVencimiento: this.getFechaVencimientoValue(),
       cuotas: meta.cuotas,
       quienAutorizo: meta.quienAutorizo,
       doctorProcedimiento: meta.doctorProcedimiento,
@@ -1951,6 +2044,7 @@ export class FacturacionComponent {
         conceptosTexto: this.serviciosCargados().map(s => s.descripcion || s.Descripcion).join(', '),
         montoTotal: this.totalCargadoUSD(),
         diasLiquidar: meta.diasLiquidar,
+        fechaVencimiento: this.getFechaVencimientoValue(),
         cuotas: meta.cuotas,
         quienAutorizo: meta.quienAutorizo,
         doctorProcedimiento: meta.doctorProcedimiento,
@@ -1984,6 +2078,7 @@ export class FacturacionComponent {
         doctorProcedimiento: meta.doctorProcedimiento || null,
         informacionAdicional: meta.informacionAdicional || null,
         diasLiquidar: meta.diasLiquidar > 0 ? meta.diasLiquidar : null,
+        fechaVencimiento: this.getFechaVencimientoValue(),
         cuotas: meta.cuotas > 0 ? meta.cuotas : null,
         garantiasItems: validItems
       }).subscribe({
