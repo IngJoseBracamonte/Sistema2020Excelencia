@@ -61,8 +61,8 @@
             class="flex flex-col md:flex-row items-stretch bg-white/[0.02] border border-white/5 rounded-2xl sm:rounded-[2rem] p-2 gap-2 relative overflow-hidden group">
             <!-- Buscador Minimalista -->
             <div class="relative flex-[1.5] min-w-[250px]">
-                <input aria-label="Buscar por Nombre o Cédula" type="text" [ngModel]="searchTerm()" (ngModelChange)="searchTerm.set($event)"
-                    (keyup.enter)="refresh()" placeholder="Buscar por Nombre o Cédula..."
+                <input aria-label="Buscar por Nombre, Cédula o Trabajador" type="text" [ngModel]="searchTerm()" (ngModelChange)="searchTerm.set($event)"
+                    (keyup.enter)="refresh()" placeholder="Buscar por Nombre, Cédula o Trabajador..."
                     class="w-full pl-20 pr-4 py-3 bg-transparent border-none focus:ring-0 font-bold text-sm tracking-tight text-white placeholder:text-slate-600 uppercase">
                 <lucide-icon [name]="icons.Search"
                     class="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 group-focus-within:text-rose-500 transition-colors"></lucide-icon>
@@ -378,6 +378,10 @@
                                                 Agrupar ({{ contarPendientesMismoGrupo(ar) }})
                                             </button>
                                         </div>
+                                        <p *ngIf="ar.responsableCedula && ar.responsableCedula !== ar.pacienteCedula"
+                                            class="mt-1 inline-flex w-fit items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-500/10 border border-indigo-500/20 text-[8px] font-black text-indigo-300 uppercase tracking-wider">
+                                            Trab.: {{ ar.responsableNombre || 'Titular' }} · {{ ar.responsableCedula }} ({{ ar.responsableParentesco || 'Familiar' }})
+                                        </p>
                                     </div>
                                     <a [routerLink]="['/expedientes']" [queryParams]="{search: ar.pacienteCedula}"
                                         class="p-1.5 rounded-lg bg-rose-500/5 text-rose-500 opacity-0 group-hover/link:opacity-100 group-hover/link:bg-rose-500/10 transition-all cursor-pointer"

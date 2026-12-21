@@ -243,9 +243,14 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                                 ResponsableDireccion = resp != null ? resp.DireccionHabitacion : null
                             };
 
-            if (!string.IsNullOrEmpty(request.SearchTerm))
+            if (!string.IsNullOrWhiteSpace(request.SearchTerm))
             {
-                baseQuery = baseQuery.Where(ar => ar.PacienteNombre.Contains(request.SearchTerm) || ar.PacienteCedula.Contains(request.SearchTerm));
+                var term = request.SearchTerm.Trim();
+                baseQuery = baseQuery.Where(ar =>
+                    ar.PacienteNombre.Contains(term) ||
+                    ar.PacienteCedula.Contains(term) ||
+                    (ar.ResponsableCedula != null && ar.ResponsableCedula.Contains(term)) ||
+                    (ar.ResponsableNombre != null && ar.ResponsableNombre.Contains(term)));
             }
 
             if (request.StartDate.HasValue)

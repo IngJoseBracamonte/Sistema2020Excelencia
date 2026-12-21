@@ -51,35 +51,71 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                         g => !string.IsNullOrWhiteSpace(g.First().FullName) ? g.First().FullName : g.First().Username)
                 : new Dictionary<Guid, string>();
 
-            var query = from ar in _context.CuentasPorCobrar.AsNoTracking()
-                        join pac in _context.PacientesAdmision.AsNoTracking() on ar.PacienteId equals pac.Id
-                        join cta in _context.CuentasServicios.AsNoTracking() on ar.CuentaServicioId equals cta.Id
-                        join conv in _context.SegurosConvenios.AsNoTracking() on cta.ConvenioId equals (int?)conv.Id into convJoin
-                        from conv in convJoin.DefaultIfEmpty()
-                        where cta.EstadoId != EstadoCuentaConstants.AnuladaId
-                        select new RawFinancialARRow
-                        {
-                            ArId = ar.Id,
-                            FechaCreacion = ar.FechaCreacion,
-                            MontoTotalBase = ar.MontoTotalBase,
-                            MontoPagadoBase = ar.MontoPagadoBase,
-                            Estado = ar.Estado,
-                            IsAudited = ar.IsAudited || cta.ConvenioId == null,
-                            UsuarioAuditoriaId = ar.UsuarioAuditoriaId,
-                            FechaAuditoria = ar.FechaAuditoria,
-                            CompromisoGenerado = ar.CompromisoGenerado,
-                            GarantiaGenerada = ar.GarantiaGenerada,
-                            DiasLiquidar = ar.DiasLiquidar,
-                            FechaCompromiso = ar.FechaCompromiso,
-                            FechaVencimiento = ar.FechaVencimiento,
-                            InformacionAdicional = ar.InformacionAdicional,
-                            ConvenioId = cta.ConvenioId,
-                            ConvenioTasaFijaId = ar.ConvenioTasaFijaId,
-                            ConvenioNombre = conv != null ? conv.Nombre : EstadoConstants.Particular,
-                            PacienteNombre = pac.NombreCorto,
-                            PacienteCedula = pac.CedulaPasaporte,
-                            CuentaId = ar.CuentaServicioId
-                        };
+            var query = _context.ResponsablesIngreso != null
+                ? from ar in _context.CuentasPorCobrar.AsNoTracking()
+                  join pac in _context.PacientesAdmision.AsNoTracking() on ar.PacienteId equals pac.Id
+                  join cta in _context.CuentasServicios.AsNoTracking() on ar.CuentaServicioId equals cta.Id
+                  join conv in _context.SegurosConvenios.AsNoTracking() on cta.ConvenioId equals (int?)conv.Id into convJoin
+                  from conv in convJoin.DefaultIfEmpty()
+                  join resp in _context.ResponsablesIngreso.AsNoTracking() on cta.Id equals resp.CuentaServicioId into respJoin
+                  from resp in respJoin.DefaultIfEmpty()
+                  where cta.EstadoId != EstadoCuentaConstants.AnuladaId
+                  select new RawFinancialARRow
+                  {
+                      ArId = ar.Id,
+                      FechaCreacion = ar.FechaCreacion,
+                      MontoTotalBase = ar.MontoTotalBase,
+                      MontoPagadoBase = ar.MontoPagadoBase,
+                      Estado = ar.Estado,
+                      IsAudited = ar.IsAudited || cta.ConvenioId == null,
+                      UsuarioAuditoriaId = ar.UsuarioAuditoriaId,
+                      FechaAuditoria = ar.FechaAuditoria,
+                      CompromisoGenerado = ar.CompromisoGenerado,
+                      GarantiaGenerada = ar.GarantiaGenerada,
+                      DiasLiquidar = ar.DiasLiquidar,
+                      FechaCompromiso = ar.FechaCompromiso,
+                      FechaVencimiento = ar.FechaVencimiento,
+                      InformacionAdicional = ar.InformacionAdicional,
+                      ConvenioId = cta.ConvenioId,
+                      ConvenioTasaFijaId = ar.ConvenioTasaFijaId,
+                      ConvenioNombre = conv != null ? conv.Nombre : EstadoConstants.Particular,
+                      PacienteNombre = pac.NombreCorto,
+                      PacienteCedula = pac.CedulaPasaporte,
+                      ResponsableNombre = resp != null ? resp.NombresApellidos : null,
+                      ResponsableCedula = resp != null ? resp.CedulaPasaporte : null,
+                      CuentaId = ar.CuentaServicioId
+                  }
+                : from ar in _context.CuentasPorCobrar.AsNoTracking()
+                  join pac in _context.PacientesAdmision.AsNoTracking() on ar.PacienteId equals pac.Id
+                  join cta in _context.CuentasServicios.AsNoTracking() on ar.CuentaServicioId equals cta.Id
+                  join conv in _context.SegurosConvenios.AsNoTracking() on cta.ConvenioId equals (int?)conv.Id into convJoin
+                  from conv in convJoin.DefaultIfEmpty()
+                  where cta.EstadoId != EstadoCuentaConstants.AnuladaId
+                  select new RawFinancialARRow
+                  {
+                      ArId = ar.Id,
+                      FechaCreacion = ar.FechaCreacion,
+                      MontoTotalBase = ar.MontoTotalBase,
+                      MontoPagadoBase = ar.MontoPagadoBase,
+                      Estado = ar.Estado,
+                      IsAudited = ar.IsAudited || cta.ConvenioId == null,
+                      UsuarioAuditoriaId = ar.UsuarioAuditoriaId,
+                      FechaAuditoria = ar.FechaAuditoria,
+                      CompromisoGenerado = ar.CompromisoGenerado,
+                      GarantiaGenerada = ar.GarantiaGenerada,
+                      DiasLiquidar = ar.DiasLiquidar,
+                      FechaCompromiso = ar.FechaCompromiso,
+                      FechaVencimiento = ar.FechaVencimiento,
+                      InformacionAdicional = ar.InformacionAdicional,
+                      ConvenioId = cta.ConvenioId,
+                      ConvenioTasaFijaId = ar.ConvenioTasaFijaId,
+                      ConvenioNombre = conv != null ? conv.Nombre : EstadoConstants.Particular,
+                      PacienteNombre = pac.NombreCorto,
+                      PacienteCedula = pac.CedulaPasaporte,
+                      ResponsableNombre = null,
+                      ResponsableCedula = null,
+                      CuentaId = ar.CuentaServicioId
+                  };
 
             if (request.StartDate.HasValue)
             {
@@ -96,7 +132,11 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
             if (!string.IsNullOrWhiteSpace(request.SearchTerm))
             {
                 var term = request.SearchTerm.Trim();
-                query = query.Where(x => x.PacienteNombre.Contains(term) || x.PacienteCedula.Contains(term));
+                query = query.Where(x =>
+                    x.PacienteNombre.Contains(term) ||
+                    x.PacienteCedula.Contains(term) ||
+                    (x.ResponsableCedula != null && x.ResponsableCedula.Contains(term)) ||
+                    (x.ResponsableNombre != null && x.ResponsableNombre.Contains(term)));
             }
 
             if (string.Equals(request.TipoCartera, "PARTICULAR", StringComparison.OrdinalIgnoreCase))
@@ -358,6 +398,8 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
             public string ConvenioNombre { get; init; } = string.Empty;
             public string PacienteNombre { get; init; } = string.Empty;
             public string PacienteCedula { get; init; } = string.Empty;
+            public string? ResponsableNombre { get; init; }
+            public string? ResponsableCedula { get; init; }
             public Guid CuentaId { get; init; }
         }
 
