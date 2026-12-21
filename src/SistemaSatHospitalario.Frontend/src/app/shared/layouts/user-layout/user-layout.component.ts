@@ -4,7 +4,8 @@ import { RouterOutlet } from '@angular/router';
 import { SidebarComponent } from '../../components/sidebar/sidebar.component';
 import { NotificationCenterComponent } from '../../components/notification-center/notification-center.component';
 import { LayoutService } from '../../../core/services/layout.service';
-import { LucideAngularModule, Menu, X } from 'lucide-angular';
+import { AuthService } from '../../../core/services/auth.service';
+import { LucideAngularModule, Menu, X, LogOut } from 'lucide-angular';
 
 @Component({
     selector: 'app-user-layout',
@@ -53,6 +54,16 @@ import { LucideAngularModule, Menu, X } from 'lucide-angular';
                     [attr.aria-label]="layoutService.sidebarOpen() ? 'Cerrar Menú' : 'Abrir Menú'"
                     title="Alternar Menú Lateral">
               <lucide-icon [name]="icons.Menu" class="w-5 h-5"></lucide-icon>
+            </button>
+
+            <!-- Botón Cerrar Sesión siempre accesible arriba a la izquierda (Tablet, Móvil y Desktop) -->
+            <button type="button"
+                    (click)="authService.logout()"
+                    class="px-3 py-2 sm:py-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 hover:text-rose-300 border border-rose-500/25 transition-all active:scale-95 flex items-center gap-2 cursor-pointer shadow-sm"
+                    aria-label="Cerrar Sesión"
+                    title="Cerrar Sesión">
+              <lucide-icon [name]="icons.LogOut" class="w-4 h-4 shrink-0"></lucide-icon>
+              <span class="text-[10px] font-black uppercase tracking-wider">Cerrar Sesión</span>
             </button>
 
             <!-- Logotipo / Título rápido para pantallas móviles -->
@@ -107,8 +118,10 @@ import { LucideAngularModule, Menu, X } from 'lucide-angular';
 })
 export class UserLayoutComponent {
   readonly layoutService = inject(LayoutService);
+  readonly authService = inject(AuthService);
   icons = {
     Menu,
-    X
+    X,
+    LogOut
   };
 }
