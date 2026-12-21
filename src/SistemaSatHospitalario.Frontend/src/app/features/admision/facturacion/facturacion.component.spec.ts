@@ -352,4 +352,40 @@ describe('FacturacionComponent - Gestión de Órdenes y Facturación', () => {
     expect(component.errorMessage()).toBe('Este servicio ya está cargado en la cuenta.');
     expect(facturacionServiceSpy.cargarServicio).not.toHaveBeenCalled();
   });
+
+  it('debe cargar automáticamente honorario configurado del catálogo para RX Tórax (8 + 2 = 10)', () => {
+    const rxTorax = new CatalogItem({
+      id: 'rx-torax-1',
+      codigo: 'RX-TORAX',
+      descripcion: 'RX TORAX',
+      tipo: 'IMAGENOLOGIA',
+      categoryId: 2,
+      tipoServicioId: 3,
+      precioUsd: 8,
+      honorarioBase: 2,
+      servicioInformeId: 'inf-rx-1'
+    });
+
+    const pricing = (component as any).calculateServicePricing(rxTorax, false);
+    expect(pricing.finalHonorary).toBe(2);
+    expect(pricing.finalPrecio).toBe(10);
+  });
+
+  it('debe mantener honorario en 0 para estudios de imagen sin honorario configurado en catálogo', () => {
+    const rxSinHon = new CatalogItem({
+      id: 'rx-torax-sin-hon',
+      codigo: 'RX-TORAX-60',
+      descripcion: 'RX TORAX SIN INFORME',
+      tipo: 'IMAGENOLOGIA',
+      categoryId: 2,
+      tipoServicioId: 3,
+      precioUsd: 60,
+      honorarioBase: 0,
+      servicioInformeId: 'inf-rx-1'
+    });
+
+    const pricing = (component as any).calculateServicePricing(rxSinHon, false);
+    expect(pricing.finalHonorary).toBe(0);
+    expect(pricing.finalPrecio).toBe(60);
+  });
 });

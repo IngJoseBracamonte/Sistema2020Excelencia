@@ -271,12 +271,13 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                     }
                 }
 
-                if (esEstudioImagenBase)
+                if (baseService != null || esLab)
                 {
-                    finalHonorario = 0m;
-                }
-                else if (baseService != null || esLab)
-                {
+                    if (esEstudioImagenBase && doctorHonorary <= 0 && baseService != null)
+                    {
+                        doctorHonorary = baseService.HonorarioBase;
+                    }
+
                     if (request.Precio == basePrice && (request.Honorario == 0 || (baseService != null && request.Honorario == baseService.HonorarioBase)))
                     {
                         finalPrecio = basePrice + doctorHonorary;

@@ -1050,11 +1050,13 @@ export class FacturacionComponent {
     }
 
     const esEstudioImagen = !esConsulta && !esServicioInforme(s) && esEstudioTecnico(s.tipoServicioId, s.servicioInformeId);
-    const selectedDoctor = (esConsulta || (!esEstudioImagen && (s.honorarioBase ?? 0) > 0)) ? this.medicosFiltrados().find(m => (m.id || (m as any).Id) === this.selectedMedicoId()) : null;
+    const catalogHonorary = Number(s.honorarioUsd ?? s.honorarioBase ?? 0);
+    const selectedDoctor = (esConsulta || (!esEstudioImagen && catalogHonorary > 0)) ? this.medicosFiltrados().find(m => (m.id || (m as any).Id) === this.selectedMedicoId()) : null;
     const doctorHonorary = selectedDoctor ? (selectedDoctor.honorarioBase ?? (selectedDoctor as any).HonorarioBase ?? 0) : 0;
-    const defaultHonorary = esEstudioImagen ? 0 : (s.honorarioUsd ?? s.honorarioBase ?? 0);
     const precioBase = s.precioUsd ?? 0;
-    const finalHonorary = esEstudioImagen ? 0 : ((esConsulta || selectedDoctor) ? doctorHonorary : defaultHonorary);
+    const finalHonorary = esConsulta
+      ? doctorHonorary
+      : (selectedDoctor && doctorHonorary > 0 ? doctorHonorary : catalogHonorary);
     const finalPrecio = precioBase + finalHonorary;
 
     return { finalDescripcion, finalHonorary, finalPrecio, doctorHonorary };
@@ -1089,7 +1091,7 @@ export class FacturacionComponent {
         precio: finalPrecio,
         precioBs: finalPrecio * this.tasaCambioDia(),
         honorarioUsd: finalHonorary,
-        honorarioBase: esConsulta ? doctorHonorary : (esEstudioImagen ? 0 : s.honorarioBase),
+        honorarioBase: esConsulta ? doctorHonorary : (s.honorarioBase ?? finalHonorary),
         descripcion: finalDescripcion,
         medicoId: (esConsulta || (!esEstudioImagen && (s.honorarioBase ?? 0) > 0)) ? this.selectedMedicoId() : undefined,
         medicoNombre: (esConsulta || (!esEstudioImagen && (s.honorarioBase ?? 0) > 0)) ? this.nombreMedicoSeleccionado() : undefined,
@@ -1224,7 +1226,7 @@ export class FacturacionComponent {
         precioBs: payload.precio * this.tasaCambioDia(),
         precioUsd: payload.precio,
         honorarioUsd: payload.honorario,
-        honorarioBase: esConsulta ? doctorHonorary : (esEstudioImagen ? 0 : s.honorarioBase),
+        honorarioBase: esConsulta ? doctorHonorary : (s.honorarioBase ?? payload.honorario),
         requiereInforme: reqInforme,
         medicoInterpreteId: interprete
       })]);
