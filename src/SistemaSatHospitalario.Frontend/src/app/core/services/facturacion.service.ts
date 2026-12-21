@@ -60,6 +60,7 @@ export interface SyncCarritoMasivoRequest {
   convenioId?: number;
   usuarioCarga: string;
   supervisorKey?: string; // V1.0 Security Matrix
+  responsable?: ResponsableIngreso;
   items: Array<{
     clientItemId?: string;
     parentClientItemId?: string;

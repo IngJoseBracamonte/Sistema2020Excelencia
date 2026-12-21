@@ -1,5 +1,5 @@
 import { Injectable, inject, signal, computed } from '@angular/core';
-import { FacturacionService, DetallePagoDto, SyncCarritoMasivoRequest } from './facturacion.service';
+import { FacturacionService, DetallePagoDto, SyncCarritoMasivoRequest, ResponsableIngreso } from './facturacion.service';
 import { CatalogItem } from '../models/priced-item.model';
 import { CurrencyIds } from '../models/currency.model';
 import { SpecialtyService } from './specialty.service';
@@ -290,7 +290,14 @@ export class BillingFacadeService {
    /**
    * Sincroniza el carrito local con el backend mediante una única transacción atómica (V11.1 Guid)
    */
-  public syncCartWithBackend(pacienteId: string, tipoIngreso: string, usuarioCarga?: string, convenioId?: number | null, idPacienteLegacy?: number): Observable<any> {
+  public syncCartWithBackend(
+    pacienteId: string,
+    tipoIngreso: string,
+    usuarioCarga?: string,
+    convenioId?: number | null,
+    idPacienteLegacy?: number,
+    responsable?: ResponsableIngreso | null
+  ): Observable<any> {
     const items: any[] = [...this.carritoLocal()];
     if (items.length === 0) return of(null);
 
@@ -336,6 +343,7 @@ export class BillingFacadeService {
       usuarioCarga: user,
       convenioId: convenioId || undefined,
       supervisorKey: this.currentSupervisorKey() || undefined,
+      responsable: responsable || undefined,
       items: items.map((s, idx) => {
         // Motor de Normalización USD-First (V11.2)
         // Si el item viene del legado y solo tiene precio en Bs, se divide por la tasa

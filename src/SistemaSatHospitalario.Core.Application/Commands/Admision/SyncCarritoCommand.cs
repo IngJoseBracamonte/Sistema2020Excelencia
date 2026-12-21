@@ -17,6 +17,7 @@ using SistemaSatHospitalario.Core.Domain.Common;
 using SistemaSatHospitalario.Core.Domain.Constants;
 
 using SistemaSatHospitalario.Core.Application.Common.Services;
+using SistemaSatHospitalario.Core.Application.DTOs.Admision;
 
 namespace SistemaSatHospitalario.Core.Application.Commands.Admision
 {
@@ -32,6 +33,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
         public bool IsPrivilegedUser { get; set; } // V1.0 Security Matrix
         public List<ServicioCarritoDto> Items { get; set; } = new();
         public string? IdempotencyKey { get; set; }
+        public ResponsableIngresoDto? Responsable { get; set; }
     }
 
     public class ServicioCarritoDto
@@ -189,6 +191,49 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 else
                 {
                     _logger.LogInformation("[SYNC] Reutilizando cuenta abierta {CuentaId} para el paciente {PacienteId}", cuenta.Id, paciente.Id);
+                }
+
+                // 2a-bis. Registrar o actualizar Trabajador / Responsable Financiero si viene informado (Flujo Seguro / Carga Familiar)
+                if (request.Responsable != null && !string.IsNullOrWhiteSpace(request.Responsable.NombresApellidos))
+                {
+                    var respDto = request.Responsable;
+                    var respCedula = !string.IsNullOrWhiteSpace(respDto.CedulaPasaporte) ? respDto.CedulaPasaporte.Trim().ToUpperInvariant() : "S/C";
+                    var respParentesco = !string.IsNullOrWhiteSpace(respDto.Parentesco) ? respDto.Parentesco.Trim() : "Titular";
+                    var respTelefono = !string.IsNullOrWhiteSpace(respDto.TelefonoPrincipal) ? respDto.TelefonoPrincipal.Trim() : "No especificado";
+
+                    var responsableExistente = cuenta.ResponsableIngreso
+                        ?? (_context.ResponsablesIngreso != null
+                            ? await _context.ResponsablesIngreso.FirstOrDefaultAsync(r => r.CuentaServicioId == cuenta.Id, ct)
+                            : null);
+
+                    if (responsableExistente == null)
+                    {
+                        var nuevoResp = cuenta.RegistrarResponsableIngreso(
+                            respDto.NombresApellidos,
+                            respCedula,
+                            respParentesco,
+                            respTelefono,
+                            respDto.TelefonoSecundario,
+                            respDto.DireccionHabitacion,
+                            respDto.EsGaranteFinanciero,
+                            respDto.EsContactoEmergencia);
+                        if (_context.ResponsablesIngreso != null)
+                        {
+                            _context.ResponsablesIngreso.Add(nuevoResp);
+                        }
+                    }
+                    else
+                    {
+                        responsableExistente.ActualizarDatos(
+                            respDto.NombresApellidos,
+                            respCedula,
+                            respParentesco,
+                            respTelefono,
+                            respDto.TelefonoSecundario,
+                            respDto.DireccionHabitacion,
+                            respDto.EsGaranteFinanciero,
+                            respDto.EsContactoEmergencia);
+                    }
                 }
 
                 // 2b. Validación de Seguridad de Precios en Lote (Fase 1 - Matrix)

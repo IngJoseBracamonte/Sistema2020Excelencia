@@ -238,6 +238,92 @@
             <!-- PASO 3: PACIENTE & PAGO -->
             <div *ngIf="(maxSteps() === 3 && currentStep() === 3) || (maxSteps() === 2 && currentStep() === 2)"
                 class="animate-slide-in space-y-4">
+                <!-- Datos del Trabajador / Titular (Seguro / Carga Familiar) -->
+                <div *ngIf="tipoIngreso() === 'Seguro' || !!convenioId()"
+                    class="glass-panel rounded-[2rem] border border-indigo-500/20 bg-indigo-500/[0.04] p-6 space-y-4 shadow-xl">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div class="flex items-center space-x-3">
+                            <span class="h-2.5 w-2.5 rounded-full bg-indigo-400"></span>
+                            <div>
+                                <h4 class="text-[10px] font-black text-indigo-300 uppercase tracking-[0.2em]">
+                                    Trabajador / Titular del Seguro (CxC)
+                                </h4>
+                                <p class="text-[9px] text-slate-400 font-bold mt-0.5">
+                                    Registre primero al trabajador. Si el paciente es su familiar, identifique luego al beneficiario abajo.
+                                </p>
+                            </div>
+                        </div>
+                        <button type="button" (click)="toggleTrabajadorEsPaciente()" [disabled]="!!cuentaId()"
+                            [class]="trabajadorEsPaciente() ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300' : 'bg-indigo-500/20 border-indigo-500/40 text-indigo-200'"
+                            class="px-4 py-2 rounded-xl border text-[9px] font-black uppercase tracking-widest transition-all disabled:opacity-50">
+                            {{ trabajadorEsPaciente() ? 'Titular = Paciente' : 'Carga Familiar (Paciente ≠ Trabajador)' }}
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+                        <div class="space-y-1">
+                            <label for="trabajadorCedulaInput" class="block text-[8px] font-black text-slate-400 uppercase tracking-widest px-1">
+                                Cédula del Trabajador <span class="text-rose-400">*</span>
+                            </label>
+                            <input id="trabajadorCedulaInput" type="text"
+                                [ngModel]="trabajadorData().cedula"
+                                (ngModelChange)="updateTrabajadorField('cedula', $event)"
+                                [disabled]="!!cuentaId()"
+                                placeholder="Ej: V-12345678"
+                                class="w-full px-4 py-3 bg-surface-card border border-glass-border rounded-xl text-xs font-mono font-black text-main uppercase outline-none focus:border-indigo-400">
+                        </div>
+                        <div class="space-y-1 md:col-span-2">
+                            <label for="trabajadorNombreInput" class="block text-[8px] font-black text-slate-400 uppercase tracking-widest px-1">
+                                Nombre y Apellidos del Trabajador <span class="text-rose-400">*</span>
+                            </label>
+                            <input id="trabajadorNombreInput" type="text"
+                                [ngModel]="trabajadorData().nombre"
+                                (ngModelChange)="updateTrabajadorField('nombre', $event)"
+                                [disabled]="!!cuentaId()"
+                                placeholder="Nombre completo del trabajador titular"
+                                class="w-full px-4 py-3 bg-surface-card border border-glass-border rounded-xl text-xs font-black text-main uppercase outline-none focus:border-indigo-400">
+                        </div>
+                        <div class="space-y-1">
+                            <label for="trabajadorParentescoInput" class="block text-[8px] font-black text-slate-400 uppercase tracking-widest px-1">
+                                Parentesco del Paciente
+                            </label>
+                            <select id="trabajadorParentescoInput"
+                                [ngModel]="trabajadorData().parentesco"
+                                (ngModelChange)="updateTrabajadorField('parentesco', $event)"
+                                [disabled]="!!cuentaId() || trabajadorEsPaciente()"
+                                class="w-full px-4 py-3 bg-surface-card border border-glass-border rounded-xl text-xs font-black text-main uppercase outline-none focus:border-indigo-400">
+                                <option value="Titular">Titular (Mismo)</option>
+                                <option value="Hijo(a)">Hijo(a)</option>
+                                <option value="Cónyuge">Cónyuge</option>
+                                <option value="Padre / Madre">Padre / Madre</option>
+                                <option value="Familiar">Otro Familiar</option>
+                            </select>
+                        </div>
+                        <div class="space-y-1 md:col-span-2">
+                            <label for="trabajadorTelefonoInput" class="block text-[8px] font-black text-slate-400 uppercase tracking-widest px-1">
+                                Teléfono del Trabajador
+                            </label>
+                            <input id="trabajadorTelefonoInput" type="text"
+                                [ngModel]="trabajadorData().telefono"
+                                (ngModelChange)="updateTrabajadorField('telefono', $event)"
+                                [disabled]="!!cuentaId()"
+                                placeholder="Ej: 0414-1234567"
+                                class="w-full px-4 py-3 bg-surface-card border border-glass-border rounded-xl text-xs font-mono font-black text-main outline-none focus:border-indigo-400">
+                        </div>
+                        <div class="space-y-1 md:col-span-2">
+                            <label for="trabajadorDireccionInput" class="block text-[8px] font-black text-slate-400 uppercase tracking-widest px-1">
+                                Dirección (Opcional)
+                            </label>
+                            <input id="trabajadorDireccionInput" type="text"
+                                [ngModel]="trabajadorData().direccion"
+                                (ngModelChange)="updateTrabajadorField('direccion', $event)"
+                                [disabled]="!!cuentaId()"
+                                placeholder="Dirección del trabajador"
+                                class="w-full px-4 py-3 bg-surface-card border border-glass-border rounded-xl text-xs font-black text-main uppercase outline-none focus:border-indigo-400">
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Beneficiario Selection -->
                 <!-- Beneficiario Selection (SOLID SRP Component V7.0) -->
                 <app-patient-selector [hasItems]="carritoLocal().length > 0" [selectedPatient]="selectedPatientData()"

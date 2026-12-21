@@ -394,6 +394,78 @@ export class FacturacionComponent {
   public isGeneratingPdf = signal(false);
 
   // Metadatos para Documentos Detallados (V12.1)
+  public trabajadorEsPaciente = signal<boolean>(true);
+  public trabajadorData = signal<{
+    cedula: string;
+    nombre: string;
+    parentesco: string;
+    telefono: string;
+    direccion: string;
+  }>({
+    cedula: '',
+    nombre: '',
+    parentesco: 'Titular',
+    telefono: '',
+    direccion: ''
+  });
+
+  public toggleTrabajadorEsPaciente(): void {
+    const next = !this.trabajadorEsPaciente();
+    this.trabajadorEsPaciente.set(next);
+    if (next) {
+      const p: any = this.selectedPatientData();
+      if (p) {
+        this.sincronizarTrabajadorDesdePaciente(p);
+      } else {
+        this.trabajadorData.update(t => ({ ...t, parentesco: 'Titular' }));
+      }
+    } else {
+      this.trabajadorData.update(t => ({
+        ...t,
+        parentesco: t.parentesco === 'Titular' ? 'Hijo(a)' : t.parentesco
+      }));
+    }
+  }
+
+  public updateTrabajadorField(field: 'cedula' | 'nombre' | 'parentesco' | 'telefono' | 'direccion', value: string): void {
+    this.trabajadorData.update(t => ({ ...t, [field]: value ?? '' }));
+  }
+
+  private sincronizarTrabajadorDesdePaciente(p: any): void {
+    const nombreCompleto = `${p.nombre || p.Nombre || ''} ${p.apellidos || p.Apellidos || ''}`.trim();
+    const cedula = (p.cedula || p.Cedula || p.cedulaPasaporte || '').toString().trim();
+    const tel = (p.celular || p.telefono || p.telefonoContact || '').toString().trim();
+    const dir = (p.direccion || '').toString().trim();
+    this.trabajadorData.set({
+      cedula,
+      nombre: nombreCompleto,
+      parentesco: 'Titular',
+      telefono: tel,
+      direccion: dir
+    });
+  }
+
+  public buildResponsableTrabajador(): import('../../../core/services/facturacion.service').ResponsableIngreso | null {
+    if (this.tipoIngreso() !== 'Seguro' && !this.convenioId()) {
+      return null;
+    }
+    const t = this.trabajadorData();
+    const cedula = (t.cedula || '').trim().toUpperCase();
+    const nombre = (t.nombre || '').trim();
+    if (!cedula || !nombre) {
+      return null;
+    }
+    return {
+      nombresApellidos: nombre,
+      cedulaPasaporte: cedula,
+      parentesco: (t.parentesco || 'Titular').trim(),
+      telefonoPrincipal: (t.telefono || '').trim() || 'No especificado',
+      direccionHabitacion: (t.direccion || '').trim() || undefined,
+      esGaranteFinanciero: true,
+      esContactoEmergencia: true
+    };
+  }
+
   public docMetadata = signal({
     quienAutorizo: '',
     doctorProcedimiento: '',
@@ -848,6 +920,9 @@ export class FacturacionComponent {
     }
     this.showResultadosBusqueda.set(false);
     this.busquedaTermino.set(p.cedula || p.Cedula);
+    if ((this.tipoIngreso() === 'Seguro' || !!this.convenioId()) && this.trabajadorEsPaciente()) {
+      this.sincronizarTrabajadorDesdePaciente(p);
+    }
     this.actionMessage.set(`Paciente seleccionado: ${p.nombre || p.Nombre || ''} ${p.apellidos || p.Apellidos || ''}`.trim());
   }
 
@@ -865,7 +940,8 @@ export class FacturacionComponent {
         this.tipoIngreso(),
         this.user()?.username || '',
         this.convenioId(),
-        this.selectedPatientData()?.idPacienteLegacy ?? (this.selectedPatientData() as any)?.IdPacienteLegacy
+        this.selectedPatientData()?.idPacienteLegacy ?? (this.selectedPatientData() as any)?.IdPacienteLegacy,
+        this.buildResponsableTrabajador()
       ));
       this.isLoading.set(false);
       return true;
@@ -1789,6 +1865,14 @@ export class FacturacionComponent {
     this.selectedPatientData.set(null);
     this.currentStep.set(1);
     this.billingSuccess.set(false); // V12.1
+    this.trabajadorEsPaciente.set(true);
+    this.trabajadorData.set({
+      cedula: '',
+      nombre: '',
+      parentesco: 'Titular',
+      telefono: '',
+      direccion: ''
+    });
 
     this.docMetadata.set({
       quienAutorizo: '',
