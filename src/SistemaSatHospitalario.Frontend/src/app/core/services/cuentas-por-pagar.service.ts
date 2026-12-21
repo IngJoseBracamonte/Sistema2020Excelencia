@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { OrdenCompraInventario, PagoProveedor, RegistrarPagoRequest } from '../models/cuentas-por-pagar.model';
+import { OrdenCompraInventario, PagoProveedor, RegistrarPagoRequest, TrazabilidadOrdenCompra } from '../models/cuentas-por-pagar.model';
 import { generateSecureUuid } from '../utils/secure-id';
 
 @Injectable({
@@ -50,6 +50,10 @@ export class CuentasPorPagarService {
     if (fechaHasta) params = params.set('fechaHasta', fechaHasta);
 
     return this.http.get<OrdenCompraInventario[]>(`${this.baseUrl}/ordenes-anuladas`, { params });
+  }
+
+  getEntradasInventario(ordenId: string): Observable<TrazabilidadOrdenCompra> {
+    return this.http.get<TrazabilidadOrdenCompra>(`${this.baseUrl}/ordenes/${ordenId}/entradas-inventario`);
   }
 
   anularOrden(id: string, motivo: string): Observable<OrdenCompraInventario> {

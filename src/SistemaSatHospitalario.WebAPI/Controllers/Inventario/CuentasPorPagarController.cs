@@ -65,6 +65,17 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Inventario
             return Ok(result);
         }
 
+        [HttpGet("ordenes/{id:guid}/entradas-inventario")]
+        public async Task<ActionResult<TrazabilidadOrdenCompraDto>> GetEntradasInventarioPorOrden(Guid id)
+        {
+            var result = await _mediator.Send(new GetTrazabilidadOrdenCompraQuery { OrdenCompraId = id });
+            if (result == null)
+            {
+                return NotFound(new { message = "Cuenta por pagar no encontrada." });
+            }
+            return Ok(result);
+        }
+
         [HttpPost("ordenes/{id:guid}/anular")]
         public async Task<IActionResult> AnularOrden(
             Guid id,

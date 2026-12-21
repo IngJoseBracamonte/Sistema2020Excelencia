@@ -68,3 +68,54 @@ export interface CatalogoMetodoPagoDto {
 
 export const MONEDA_USD_ID = 1;
 export const MONEDA_BS_ID = 2;
+
+export interface EntradaInventarioDetalle {
+  movimientoId: string;
+  insumoId: string;
+  codigo: string;
+  producto: string;
+  cantidadRecibida: number;
+  unidad: string;
+  almacen: string;
+  fecha: string;
+  motivo: string;
+}
+
+export interface EntradaInventarioGrupo {
+  identificadorEntrada: string;
+  fechaRecepcion: string;
+  sedeId: string;
+  sedeNombre: string;
+  estadoEntrada: string;
+  cantidadLineas: number;
+  usuarioResponsable: string;
+  productos: EntradaInventarioDetalle[];
+}
+
+export interface ResumenProductoRecibido {
+  insumoId: string;
+  codigo: string;
+  producto: string;
+  unidad: string;
+  cantidadTotalRecibida: number;
+  cantidadEntregas: number;
+}
+
+export interface TrazabilidadOrdenCompra {
+  ordenCompraId: string;
+  numeroFactura: string;
+  proveedorId?: string;
+  proveedorNombre: string;
+  fechaFactura: string;
+  montoTotalFacturaUSD: number;
+  montoTotalPagarUSD: number;
+  saldoPendienteUSD: number;
+  estadoCuenta: string;
+  anulada: boolean;
+  tieneEntradas: boolean;
+  totalEntradas: number;
+  totalLineasRecibidas: number;
+  mensajeEstado: string;
+  entradas: EntradaInventarioGrupo[];
+  resumenProductos: ResumenProductoRecibido[];
+}

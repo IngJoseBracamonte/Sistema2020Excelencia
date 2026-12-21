@@ -181,6 +181,14 @@
                     class="px-3 py-1.5 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white rounded-xl text-xs font-black uppercase tracking-wider shadow-lg shadow-cyan-500/10 active:scale-95 transition-all">
                     Pagar / Abonar
                   </button>
+                  <button type="button"
+                    (click)="openTrazabilidadModal(orden)"
+                    aria-label="Ver entradas de inventario asociadas"
+                    title="Consultar productos y entradas de inventario de esta factura"
+                    class="px-2.5 py-1.5 bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 rounded-xl text-xs font-black uppercase tracking-wider inline-flex items-center gap-1 active:scale-95 transition-all">
+                    <lucide-icon [name]="icons.Package" class="w-3.5 h-3.5"></lucide-icon>
+                    Ver Entradas
+                  </button>
                   <span *ngIf="orden.saldoPendienteUSD <= 0"
                     class="text-[10px] font-black text-emerald-400 uppercase italic">
                     Saldado 100%
@@ -304,5 +312,187 @@
     (confirm)="confirmarModificarProveedor($event)"
     (close)="closeModificarProveedorModal()">
   </app-modal-modificar-proveedor>
+
+  <!-- MODAL: Entradas de Inventario Asociadas (Trazabilidad Compras -> CxP -> Inventario) -->
+  <div *ngIf="showTrazabilidadModal()" class="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/75 backdrop-blur-md">
+    <div class="w-full max-w-5xl max-h-[90vh] bg-[#0F172A] border border-white/10 rounded-3xl shadow-2xl overflow-hidden flex flex-col">
+      <!-- Header -->
+      <div class="p-5 sm:p-6 border-b border-white/10 bg-[#111827] flex items-center justify-between gap-4 shrink-0">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-11 h-11 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
+            <lucide-icon [name]="icons.Package" class="w-5 h-5"></lucide-icon>
+          </div>
+          <div class="min-w-0">
+            <h3 class="text-base sm:text-lg font-black text-white uppercase tracking-wide truncate">
+              Entradas de Inventario Asociadas
+            </h3>
+            <p class="text-[11px] font-mono text-emerald-400 truncate" *ngIf="trazabilidadData() as data">
+              Factura Nº {{ data.numeroFactura }} • {{ data.proveedorNombre }}
+            </p>
+          </div>
+        </div>
+        <button type="button" (click)="closeTrazabilidadModal()" aria-label="Cerrar modal de entradas de inventario"
+          class="w-9 h-9 rounded-xl bg-white/5 hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 flex items-center justify-center transition-all shrink-0">
+          <lucide-icon [name]="icons.X" class="w-5 h-5"></lucide-icon>
+        </button>
+      </div>
+
+      <!-- Body -->
+      <div class="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5 custom-scrollbar">
+        <div *ngIf="isLoadingTrazabilidad()" class="py-12 text-center text-slate-400 text-xs font-bold uppercase tracking-widest">
+          <lucide-icon [name]="icons.RefreshCcw" class="w-7 h-7 animate-spin text-emerald-400 mx-auto mb-3"></lucide-icon>
+          Cargando trazabilidad de entradas de inventario...
+        </div>
+
+        <div *ngIf="trazabilidadError()" role="alert"
+          class="p-4 rounded-2xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs font-bold flex items-center gap-3">
+          <lucide-icon [name]="icons.AlertCircle" class="w-5 h-5 shrink-0"></lucide-icon>
+          <span>{{ trazabilidadError() }}</span>
+        </div>
+
+        <ng-container *ngIf="!isLoadingTrazabilidad() && !trazabilidadError() && trazabilidadData() as data">
+          <!-- Encabezado Financiero -->
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 bg-[#0B0F19] p-4 rounded-2xl border border-white/5">
+            <div>
+              <span class="text-[9px] font-black text-slate-500 uppercase tracking-widest block">Nº Factura</span>
+              <span class="text-xs font-mono font-black text-cyan-400">{{ data.numeroFactura }}</span>
+            </div>
+            <div>
+              <span class="text-[9px] font-black text-slate-500 uppercase tracking-widest block">Fecha Factura</span>
+              <span class="text-xs font-mono font-bold text-white">{{ data.fechaFactura | date:'dd/MM/yyyy' }}</span>
+            </div>
+            <div>
+              <span class="text-[9px] font-black text-slate-500 uppercase tracking-widest block">Monto Facturado</span>
+              <span class="text-xs font-mono font-black text-white">$ {{ data.montoTotalFacturaUSD | number:'1.2-2' }}</span>
+            </div>
+            <div>
+              <span class="text-[9px] font-black text-slate-500 uppercase tracking-widest block">Saldo Pendiente</span>
+              <span class="text-xs font-mono font-black" [ngClass]="data.saldoPendienteUSD > 0 ? 'text-amber-400' : 'text-emerald-400'">
+                $ {{ data.saldoPendienteUSD | number:'1.2-2' }}
+              </span>
+            </div>
+            <div>
+              <span class="text-[9px] font-black text-slate-500 uppercase tracking-widest block">Estado CxP</span>
+              <span class="inline-flex px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider mt-0.5"
+                [ngClass]="data.anulada ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30' : (data.estadoCuenta === 'Pagado' ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'bg-amber-500/20 text-amber-300 border border-amber-500/30')">
+                {{ data.estadoCuenta }}
+              </span>
+            </div>
+          </div>
+
+          <!-- Estado sin entradas -->
+          <div *ngIf="!data.tieneEntradas"
+            class="p-8 rounded-2xl bg-amber-500/10 border border-amber-500/25 text-center space-y-2">
+            <lucide-icon [name]="icons.Info" class="w-8 h-8 text-amber-400 mx-auto"></lucide-icon>
+            <p class="text-xs font-black text-amber-300 uppercase tracking-wider">Sin entradas de inventario vinculadas</p>
+            <p class="text-xs text-slate-300 max-w-xl mx-auto">{{ data.mensajeEstado }}</p>
+          </div>
+
+          <!-- Con entradas -->
+          <ng-container *ngIf="data.tieneEntradas">
+            <!-- Resumen por producto y unidad (no mezcla unidades incompatibles) -->
+            <div class="space-y-2">
+              <div class="flex items-center justify-between">
+                <h4 class="text-xs font-black text-slate-300 uppercase tracking-widest">
+                  Resumen por Producto ({{ data.resumenProductos.length }})
+                </h4>
+                <span class="text-[10px] font-mono text-emerald-400 font-bold">
+                  {{ data.totalEntradas }} recepción(es) • {{ data.totalLineasRecibidas }} línea(s)
+                </span>
+              </div>
+              <div class="overflow-x-auto rounded-2xl border border-white/10 bg-[#0B0F19]">
+                <table class="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr class="border-b border-white/10 text-[9px] font-black uppercase tracking-widest text-slate-400 bg-white/[0.02]">
+                      <th class="p-3">Código</th>
+                      <th class="p-3">Producto</th>
+                      <th class="p-3 text-right">Total Recibido</th>
+                      <th class="p-3 text-center">Unidad</th>
+                      <th class="p-3 text-center">Entregas</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-white/5">
+                    <tr *ngFor="let prod of data.resumenProductos" class="hover:bg-white/[0.03]">
+                      <td class="p-3 font-mono text-cyan-400 font-bold">{{ prod.codigo }}</td>
+                      <td class="p-3 font-bold text-white">{{ prod.producto }}</td>
+                      <td class="p-3 text-right font-mono font-black text-emerald-400">{{ prod.cantidadTotalRecibida | number:'1.2-4' }}</td>
+                      <td class="p-3 text-center font-bold uppercase text-slate-300">{{ prod.unidad }}</td>
+                      <td class="p-3 text-center font-mono text-slate-400">{{ prod.cantidadEntregas }}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Listado de Entradas Individuales -->
+            <div class="space-y-3">
+              <h4 class="text-xs font-black text-slate-300 uppercase tracking-widest">
+                Detalle de Recepciones ({{ data.totalEntradas }})
+              </h4>
+              <div *ngFor="let entrada of data.entradas" class="rounded-2xl border border-white/10 bg-[#0B0F19] overflow-hidden">
+                <button type="button" (click)="toggleEntrada(entrada.identificadorEntrada)"
+                  class="w-full p-4 flex flex-wrap items-center justify-between gap-3 text-left hover:bg-white/[0.03] transition-colors">
+                  <div class="flex flex-wrap items-center gap-3">
+                    <span class="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-mono text-[10px] font-black">
+                      {{ entrada.identificadorEntrada }}
+                    </span>
+                    <span class="text-xs font-mono text-slate-300">
+                      {{ entrada.fechaRecepcion | date:'dd/MM/yyyy HH:mm' }}
+                    </span>
+                    <span class="px-2 py-0.5 rounded-md bg-indigo-500/15 border border-indigo-500/25 text-indigo-300 text-[10px] font-bold uppercase">
+                      {{ entrada.sedeNombre }}
+                    </span>
+                    <span class="px-2 py-0.5 rounded-md text-[10px] font-black uppercase"
+                      [ngClass]="entrada.estadoEntrada === 'Anulada' ? 'bg-rose-500/20 text-rose-300' : 'bg-emerald-500/15 text-emerald-300'">
+                      {{ entrada.estadoEntrada }}
+                    </span>
+                  </div>
+                  <div class="flex items-center gap-3 text-[11px] text-slate-400">
+                    <span>{{ entrada.cantidadLineas }} línea(s)</span>
+                    <span class="hidden sm:inline">• Resp: {{ entrada.usuarioResponsable }}</span>
+                    <lucide-icon [name]="icons.ChevronDown" class="w-4 h-4 transition-transform"
+                      [class.rotate-180]="expandedEntradaId() === entrada.identificadorEntrada"></lucide-icon>
+                  </div>
+                </button>
+
+                <div *ngIf="expandedEntradaId() === entrada.identificadorEntrada" class="border-t border-white/10 overflow-x-auto">
+                  <table class="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr class="text-[9px] font-black uppercase tracking-widest text-slate-500 bg-black/30">
+                        <th class="p-3">Código</th>
+                        <th class="p-3">Producto</th>
+                        <th class="p-3 text-right">Cantidad Recibida</th>
+                        <th class="p-3 text-center">Unidad</th>
+                        <th class="p-3">Almacén</th>
+                        <th class="p-3">Fecha</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-white/5">
+                      <tr *ngFor="let item of entrada.productos">
+                        <td class="p-3 font-mono text-cyan-400">{{ item.codigo }}</td>
+                        <td class="p-3 font-bold text-white">{{ item.producto }}</td>
+                        <td class="p-3 text-right font-mono font-black text-emerald-400">{{ item.cantidadRecibida | number:'1.2-4' }}</td>
+                        <td class="p-3 text-center font-bold uppercase text-slate-300">{{ item.unidad }}</td>
+                        <td class="p-3 text-slate-300">{{ item.almacen }}</td>
+                        <td class="p-3 font-mono text-slate-400">{{ item.fecha | date:'dd/MM/yyyy HH:mm' }}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </ng-container>
+        </ng-container>
+      </div>
+
+      <!-- Footer -->
+      <div class="p-4 border-t border-white/10 bg-[#111827] flex justify-end shrink-0">
+        <button type="button" (click)="closeTrazabilidadModal()"
+          class="px-5 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 text-xs font-black uppercase tracking-widest transition-all">
+          Cerrar
+        </button>
+      </div>
+    </div>
+  </div>
 
 </div>
