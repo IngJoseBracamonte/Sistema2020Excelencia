@@ -54,6 +54,13 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
             Activo = activo;
         }
 
+        public void CambiarSede(Guid sedeId)
+        {
+            if (sedeId == Guid.Empty)
+                throw new ArgumentException("La sede de destino no puede estar vacía.", nameof(sedeId));
+            SedeId = sedeId;
+        }
+
         // Encapsulated state transitions
         public void MarcarComoOcupada()
         {

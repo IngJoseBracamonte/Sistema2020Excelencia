@@ -208,8 +208,19 @@ export class MultiSedeService {
     );
   }
 
-  updateAreaClinica(id: string, dto: { id: string; sedeId: string; codigo: string; nombre: string }): Observable<any> {
-    return this.http.put(`${environment.apiUrl}/api/AreaClinica/${id}`, dto).pipe(
+  updateAreaClinica(id: string, dto: {
+    id: string;
+    sedeId?: string;
+    codigo: string;
+    nombre: string;
+    activo?: boolean;
+    esAreaAdmision?: boolean;
+    clasificacionId?: string | null;
+  }): Observable<any> {
+    return this.http.put(`${environment.apiUrl}/api/AreaClinica/${id}`, {
+      ...dto,
+      activo: dto.activo ?? true
+    }).pipe(
       tap(() => this.clearCache())
     );
   }

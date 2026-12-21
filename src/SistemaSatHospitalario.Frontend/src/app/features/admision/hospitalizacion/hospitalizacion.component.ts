@@ -31,7 +31,8 @@ import {
   ClipboardList,
   DoorOpen,
   Trash2,
-  Layers
+  Layers,
+  Edit3
 } from 'lucide-angular';
 
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
@@ -99,7 +100,8 @@ export class HospitalizacionComponent implements OnInit, OnDestroy {
     ClipboardList,
     DoorOpen,
     Trash2,
-    Layers
+    Layers,
+    Edit3
   };
 
   // State Signals
@@ -116,8 +118,9 @@ export class HospitalizacionComponent implements OnInit, OnDestroy {
   public showHistoryModal = signal<boolean>(false);
   public selectedCamaForHistory = signal<any>(null);
 
-  // Formulario de Nueva Cama
+  // Formulario de Nueva / Editar Cama
   public showCreateForm = signal<boolean>(false);
+  public editingCamaId = signal<string | null>(null);
   public nuevaCama = {
     codigo: '',
     nombre: '',
@@ -125,8 +128,9 @@ export class HospitalizacionComponent implements OnInit, OnDestroy {
     esAreaAdmision: false
   };
 
-  // Formulario de Anexar Quirófano
+  // Formulario de Anexar / Editar Quirófano
   public showCreateQuirofanoModal = signal<boolean>(false);
+  public editingQuirofanoId = signal<string | null>(null);
   public nuevoQuirofano = {
     codigo: '',
     nombre: ''
@@ -170,22 +174,22 @@ export class HospitalizacionComponent implements OnInit, OnDestroy {
       }
     });
 
-    // 2. Cargar Sedes activas (excluyendo Almacén Principal)
-    this.sedeService.getSedes().subscribe({
+    // 2. Cargar Sedes activas (excluyendo Almacén Principal) con forceRefresh para que Refrescar siempre actualice
+    this.sedeService.getSedes(true).subscribe({
       next: (res) => {
         const clinicalSedes = res.filter(s => s.activo && !s.esPrincipal && (s.esAreaAtencion || s.tipoIngresoId != null || (s.codigo !== 'CIRUGIA' && s.codigo !== 'SEDE-CIRUGIA')));
         const noPrincipales = res.filter(s => s.activo && !s.esPrincipal);
         this.sedes.set(clinicalSedes.length > 0 ? clinicalSedes : noPrincipales);
         this.allActiveSedes.set(noPrincipales);
-        if (this.sedes().length > 0) {
+        if (this.sedes().length > 0 && !this.nuevaCama.sedeId) {
           this.nuevaCama.sedeId = this.sedes()[0].id;
         }
       },
       error: (err) => console.error('[HOSPITALIZACION] Error al cargar sedes:', err)
     });
 
-    // 3. Cargar Quirófanos
-    this.cargarQuirofanos();
+    // 3. Cargar Quirófanos (forceRefresh)
+    this.cargarQuirofanos(true);
   }
 
   public allActiveSedes = signal<SedeDto[]>([]);
@@ -198,8 +202,8 @@ export class HospitalizacionComponent implements OnInit, OnDestroy {
     )
   );
 
-  public cargarQuirofanos() {
-    this.sedeService.getAreasClinicas().subscribe({
+  public cargarQuirofanos(forceRefresh = false) {
+    this.sedeService.getAreasClinicas(undefined, forceRefresh).subscribe({
       next: (areas: any[]) => {
         const sedeCirugia = this.allActiveSedes().find(s => !s.esPrincipal && !s.esAreaAtencion && (s.codigo === 'CIRUGIA' || s.codigo === 'SEDE-CIRUGIA'));
         const cirugiaSedeId = sedeCirugia?.id || SEDE_IDS.CIRUGIA;
@@ -279,7 +283,38 @@ export class HospitalizacionComponent implements OnInit, OnDestroy {
     }
   }
 
-  // Alta Rápida de Camas
+  public abrirModalCrearCama() {
+    this.editingCamaId.set(null);
+    this.errorMessage.set(null);
+    this.nuevaCama = {
+      codigo: '',
+      nombre: '',
+      sedeId: this.sedes().length > 0 ? this.sedes()[0].id : '',
+      esAreaAdmision: false
+    };
+    this.showCreateForm.set(true);
+  }
+
+  public abrirModalEditarCama(cama: any) {
+    const id = cama.camaId || cama.id;
+    if (!id) return;
+    this.editingCamaId.set(id);
+    this.errorMessage.set(null);
+    this.nuevaCama = {
+      codigo: cama.codigo || '',
+      nombre: cama.nombre || '',
+      sedeId: cama.sedeId || (this.sedes().length > 0 ? this.sedes()[0].id : ''),
+      esAreaAdmision: !!cama.esAreaAdmision
+    };
+    this.showCreateForm.set(true);
+  }
+
+  public cerrarModalCama() {
+    this.showCreateForm.set(false);
+    this.editingCamaId.set(null);
+  }
+
+  // Alta / Actualización de Camas
   public crearNuevaCama() {
     this.errorMessage.set(null);
     if (!this.nuevaCama.codigo.trim() || !this.nuevaCama.nombre.trim() || !this.nuevaCama.sedeId) {
@@ -288,6 +323,32 @@ export class HospitalizacionComponent implements OnInit, OnDestroy {
     }
 
     this.isSaving.set(true);
+    const editId = this.editingCamaId();
+
+    if (editId) {
+      this.sedeService.updateAreaClinica(editId, {
+        id: editId,
+        sedeId: this.nuevaCama.sedeId,
+        codigo: this.nuevaCama.codigo.trim().toUpperCase(),
+        nombre: this.nuevaCama.nombre.trim(),
+        activo: true,
+        esAreaAdmision: this.nuevaCama.esAreaAdmision
+      }).subscribe({
+        next: () => {
+          this.isSaving.set(false);
+          this.cerrarModalCama();
+          this.showSuccess('Cama / habitación actualizada exitosamente.');
+          this.cargarDatos();
+        },
+        error: (err) => {
+          console.error('[HOSPITALIZACION] Error al actualizar cama:', err);
+          this.errorMessage.set(err.error?.Error || err.error?.error || err.error?.message || 'Error al actualizar la cama.');
+          this.isSaving.set(false);
+        }
+      });
+      return;
+    }
+
     const payload = {
       sedeId: this.nuevaCama.sedeId,
       codigo: this.nuevaCama.codigo.trim().toUpperCase(),
@@ -299,7 +360,7 @@ export class HospitalizacionComponent implements OnInit, OnDestroy {
     this.sedeService.crearCama(payload).subscribe({
       next: () => {
         this.isSaving.set(false);
-        this.showCreateForm.set(false);
+        this.cerrarModalCama();
         this.nuevaCama.codigo = '';
         this.nuevaCama.nombre = '';
         this.showSuccess('Cama registrada exitosamente en el sistema.');
@@ -307,7 +368,7 @@ export class HospitalizacionComponent implements OnInit, OnDestroy {
       },
       error: (err) => {
         console.error('[HOSPITALIZACION] Error al crear cama:', err);
-        this.errorMessage.set(err.error?.Error || err.error?.message || 'Error al guardar la nueva cama.');
+        this.errorMessage.set(err.error?.Error || err.error?.error || err.error?.message || 'Error al guardar la nueva cama.');
         this.isSaving.set(false);
       }
     });
@@ -315,12 +376,24 @@ export class HospitalizacionComponent implements OnInit, OnDestroy {
 
   // Métodos para Quirófanos
   public abrirModalCrearQuirofano() {
+    this.editingQuirofanoId.set(null);
     this.nuevoQuirofano = { codigo: '', nombre: '' };
+    this.showCreateQuirofanoModal.set(true);
+  }
+
+  public abrirModalEditarQuirofano(q: any) {
+    if (!q?.id) return;
+    this.editingQuirofanoId.set(q.id);
+    this.nuevoQuirofano = {
+      codigo: q.codigo || '',
+      nombre: q.nombre || ''
+    };
     this.showCreateQuirofanoModal.set(true);
   }
 
   public cerrarModalCrearQuirofano() {
     this.showCreateQuirofanoModal.set(false);
+    this.editingQuirofanoId.set(null);
     this.nuevoQuirofano = { codigo: '', nombre: '' };
   }
 
@@ -334,11 +407,34 @@ export class HospitalizacionComponent implements OnInit, OnDestroy {
       return;
     }
 
+    this.isSavingQuirofano.set(true);
+    const editId = this.editingQuirofanoId();
+    if (editId) {
+      this.sedeService.updateAreaClinica(editId, {
+        id: editId,
+        codigo: cod,
+        nombre: nom,
+        activo: true
+      }).subscribe({
+        next: () => {
+          this.isSavingQuirofano.set(false);
+          this.cerrarModalCrearQuirofano();
+          this.showSuccess(`Quirófano "${nom}" actualizado exitosamente.`);
+          this.cargarQuirofanos(true);
+        },
+        error: (err) => {
+          console.error('[HOSPITALIZACION] Error al actualizar quirófano:', err);
+          this.errorMessage.set(err.error?.Error || err.error?.error || err.error?.message || 'Error al actualizar el quirófano.');
+          this.isSavingQuirofano.set(false);
+        }
+      });
+      return;
+    }
+
     // Resolver ID de la Sede Cirugía
     const cirugiaSede = this.sedes().find(s => s.codigo === 'CIRUGIA' || (s.nombre || '').toLowerCase().includes('cirug'));
     const sedeId = cirugiaSede?.id || '10000000-0000-0000-0000-000000000005';
 
-    this.isSavingQuirofano.set(true);
     this.sedeService.createAreaClinica({
       sedeId,
       codigo: cod,
@@ -349,11 +445,11 @@ export class HospitalizacionComponent implements OnInit, OnDestroy {
         this.isSavingQuirofano.set(false);
         this.cerrarModalCrearQuirofano();
         this.showSuccess(`Quirófano "${nom}" anexado exitosamente.`);
-        this.cargarQuirofanos();
+        this.cargarQuirofanos(true);
       },
       error: (err) => {
         console.error('[HOSPITALIZACION] Error al anexar quirófano:', err);
-        this.errorMessage.set(err.error?.Error || err.error?.message || 'Error al anexar el quirófano.');
+        this.errorMessage.set(err.error?.Error || err.error?.error || err.error?.message || 'Error al anexar el quirófano.');
         this.isSavingQuirofano.set(false);
       }
     });
