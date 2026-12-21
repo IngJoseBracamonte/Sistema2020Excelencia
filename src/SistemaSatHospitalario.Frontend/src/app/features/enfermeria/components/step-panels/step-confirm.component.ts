@@ -35,8 +35,8 @@ import { LucideAngularModule, Sparkles, CheckCircle } from 'lucide-angular';
           <span *ngIf="areaClinicaNombre" class="text-slate-500">Área Destino:</span>
           <span *ngIf="areaClinicaNombre" class="font-bold text-slate-200 truncate">{{ areaClinicaNombre }}</span>
 
-          <span class="text-slate-500">Total Unitario:</span>
-          <span class="font-mono font-bold text-emerald-400">\${{ precioFinalCalculado | number:'1.2-2' }}</span>
+          <span *ngIf="showMonetary" class="text-slate-500">Total Unitario:</span>
+          <span *ngIf="showMonetary" class="font-mono font-bold text-emerald-400">\${{ precioFinalCalculado | number:'1.2-2' }}</span>
         </div>
       </div>
 
@@ -65,7 +65,7 @@ import { LucideAngularModule, Sparkles, CheckCircle } from 'lucide-angular';
                 <span class="text-[9px] text-slate-500 uppercase tracking-wider">{{ sug.codigo }}</span>
               </div>
             </div>
-            <span class="text-xs font-mono font-bold text-indigo-400">\${{ ((sug.precioUsd ?? 0) + (sug.honorarioBase ?? 0)) | number:'1.2-2' }}</span>
+            <span *ngIf="showMonetary" class="text-xs font-mono font-bold text-indigo-400">\${{ ((sug.precioUsd ?? 0) + (sug.honorarioBase ?? 0)) | number:'1.2-2' }}</span>
           </div>
         </div>
         <p class="text-[9px] text-indigo-400/80 leading-normal">
@@ -85,6 +85,7 @@ export class StepConfirmComponent {
   @Input() areaClinicaNombre: string | null = null;
   @Input() precioFinalCalculado = 0;
   @Input() classification: string | null = null;
+  @Input() showMonetary = true;
 
   // Sugerencias
   @Input() activeSuggestions: ServicioCatalogo[] = [];

@@ -103,37 +103,39 @@ import { AreaClinica } from '../../../../core/services/multi-sede.service';
         </select>
       </div>
 
-      <div class="grid grid-cols-2 gap-4 pt-2">
-        <div>
-          <label for="inputPrecioBaseUSD" class="text-[9px] uppercase font-black tracking-widest text-slate-500 block mb-0.5">Precio Base USD</label>
-          <input 
-            type="number"
-            id="inputPrecioBaseUSD"
-            aria-label="Precio Base USD"
-            [ngModel]="customPrecio"
-            (ngModelChange)="precioChange.emit($event)"
-            class="w-full bg-slate-950/60 border border-slate-700 rounded-lg py-2 px-3 text-xs text-white focus:outline-none focus:border-indigo-500 font-mono"
-            placeholder="0.00"
-          />
+      @if (showMonetary) {
+        <div class="grid grid-cols-2 gap-4 pt-2">
+          <div>
+            <label for="inputPrecioBaseUSD" class="text-[9px] uppercase font-black tracking-widest text-slate-500 block mb-0.5">Precio Base USD</label>
+            <input 
+              type="number"
+              id="inputPrecioBaseUSD"
+              aria-label="Precio Base USD"
+              [ngModel]="customPrecio"
+              (ngModelChange)="precioChange.emit($event)"
+              class="w-full bg-slate-950/60 border border-slate-700 rounded-lg py-2 px-3 text-xs text-white focus:outline-none focus:border-indigo-500 font-mono"
+              placeholder="0.00"
+            />
+          </div>
+          <div>
+            <label for="inputHonorarioMedicoUSD" class="text-[9px] uppercase font-black tracking-widest text-slate-500 block mb-0.5">Honorario Médico USD</label>
+            <input 
+              type="number"
+              id="inputHonorarioMedicoUSD"
+              aria-label="Honorario Médico USD"
+              [ngModel]="customHonorario"
+              (ngModelChange)="honorarioChange.emit($event)"
+              class="w-full bg-slate-950/60 border border-slate-700 rounded-lg py-2 px-3 text-xs text-white focus:outline-none focus:border-indigo-500 font-mono"
+              placeholder="0.00"
+            />
+          </div>
         </div>
-        <div>
-          <label for="inputHonorarioMedicoUSD" class="text-[9px] uppercase font-black tracking-widest text-slate-500 block mb-0.5">Honorario Médico USD</label>
-          <input 
-            type="number"
-            id="inputHonorarioMedicoUSD"
-            aria-label="Honorario Médico USD"
-            [ngModel]="customHonorario"
-            (ngModelChange)="honorarioChange.emit($event)"
-            class="w-full bg-slate-950/60 border border-slate-700 rounded-lg py-2 px-3 text-xs text-white focus:outline-none focus:border-indigo-500 font-mono"
-            placeholder="0.00"
-          />
-        </div>
-      </div>
 
-      <div class="mt-4 p-3 bg-white/5 rounded-lg border border-white/5 flex items-center justify-between">
-        <span class="text-xs font-bold text-slate-400">{{ totalLabel }}:</span>
-        <span class="text-base font-mono font-bold text-emerald-400">\${{ precioFinalCalculado | number:'1.2-2' }}</span>
-      </div>
+        <div class="mt-4 p-3 bg-white/5 rounded-lg border border-white/5 flex items-center justify-between">
+          <span class="text-xs font-bold text-slate-400">{{ totalLabel }}:</span>
+          <span class="text-base font-mono font-bold text-emerald-400">\${{ precioFinalCalculado | number:'1.2-2' }}</span>
+        </div>
+      }
     </div>
   `
 })
@@ -148,6 +150,7 @@ export class StepDoctorSelectComponent {
   @Input() precioFinalCalculado = 0;
   @Input() isDoctorRequired = true;
   @Input() totalLabel = 'Total Estimado de Consulta';
+  @Input() showMonetary = true;
 
   @Output() medicoSelected = new EventEmitter<string | null>();
   @Output() areaSelected = new EventEmitter<string | null>();

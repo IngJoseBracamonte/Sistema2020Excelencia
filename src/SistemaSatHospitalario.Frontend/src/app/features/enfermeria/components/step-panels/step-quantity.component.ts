@@ -96,10 +96,17 @@ import { LucideAngularModule, Plus, Minus, AlertTriangle, CheckCircle, Package }
         }
       </div>
 
-      <div class="p-3 bg-white/5 rounded-xl border border-white/5 flex items-center justify-between">
-        <span class="text-xs font-bold text-slate-400">Total Estimado de Insumos:</span>
-        <span class="text-base font-mono font-bold text-emerald-400">\${{ precioFinalCalculado | number:'1.2-2' }}</span>
-      </div>
+      @if (showMonetary) {
+        <div class="p-3 bg-white/5 rounded-xl border border-white/5 flex items-center justify-between">
+          <span class="text-xs font-bold text-slate-400">Total Estimado de Insumos:</span>
+          <span class="text-base font-mono font-bold text-emerald-400">\${{ precioFinalCalculado | number:'1.2-2' }}</span>
+        </div>
+      } @else {
+        <div class="p-3 bg-white/5 rounded-xl border border-white/5 flex items-center justify-between">
+          <span class="text-xs font-bold text-slate-400">Cantidad a Cargar:</span>
+          <span class="text-base font-mono font-bold text-indigo-300">{{ quantity | number:'1.0-2' }} {{ unitLabel || 'UND' }}</span>
+        </div>
+      }
     </div>
   `
 })
@@ -112,6 +119,7 @@ export class StepQuantityComponent {
   @Input() precioFinalCalculado = 0;
   @Input() esInventariable = false;
   @Input() stockDisponible?: number;
+  @Input() showMonetary = true;
 
   @Output() quantityChange = new EventEmitter<number>();
   @Output() areaSelected = new EventEmitter<string | null>();

@@ -234,6 +234,7 @@ export class EnfermeriaComponent implements OnInit {
   public readonly TIPO_INGRESO = TIPO_INGRESO;
   private readonly http = inject(HttpClient);
   private readonly authService = inject(AuthService);
+  public readonly canViewMonetaryValues = this.authService.canViewMonetaryValues;
   private readonly medicoService = inject(MedicoService);
   public readonly multiSedeService = inject(MultiSedeService);
   private readonly patientService = inject(PatientService);

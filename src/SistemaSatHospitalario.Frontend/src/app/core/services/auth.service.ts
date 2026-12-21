@@ -117,6 +117,18 @@ export class AuthService {
     return role.includes('laboratorio') || role.includes('bioanalista') || this.isAdmin();
   });
 
+  public canViewMonetaryValues = computed(() => {
+    if (this.isAdmin() || this.isSupervisor() || this.isCajero()) {
+      return true;
+    }
+    const role = (this.currentUser()?.role || '').toLowerCase();
+    const isNursingRole =
+      role.includes('enfermer') ||
+      role.includes(RoleKeywords.Hospitalario) ||
+      role.includes(RoleKeywords.Emergencia);
+    return !isNursingRole;
+  });
+
   // Recupera la sesión persistida (Abstracted via StorageService)
   private getUserFromSession(): AuthResponse | null {
     const data = this.storage.getAuthData();

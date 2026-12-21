@@ -14,10 +14,15 @@ export class NursingCartComponent {
   @Input() cartTotalUSD = 0;
   @Input() isSaving = false;
   @Input() patientName: string | null = null;
+  @Input() showMonetary = true;
 
   @Output() removeItem = new EventEmitter<string>();
   @Output() editItem = new EventEmitter<string>();
   @Output() registerAll = new EventEmitter<void>();
+
+  get totalUnidades(): number {
+    return this.items.reduce((acc, item) => acc + (Number(item.cantidad) || 0), 0);
+  }
 
   readonly icons = {
     Trash2,
