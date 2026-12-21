@@ -7,8 +7,8 @@ import { SettingsService } from '../../../core/services/settings.service';
 import { CatalogService } from '../../../core/services/catalog.service';
 import { InventoryService } from '../../../core/services/inventory.service';
 import { Proveedor } from '../../../core/models/inventory.model';
-import { OrdenCompraInventario, PagoProveedor, CatalogoMetodoPagoDto, MONEDA_USD_ID, MONEDA_BS_ID } from '../../../core/models/cuentas-por-pagar.model';
-import { LucideAngularModule, Trash2, AlertCircle, X, Building2, Info, FileSpreadsheet, RefreshCcw } from 'lucide-angular';
+import { OrdenCompraInventario, PagoProveedor, CatalogoMetodoPagoDto, MONEDA_USD_ID, MONEDA_BS_ID, TrazabilidadOrdenCompra } from '../../../core/models/cuentas-por-pagar.model';
+import { LucideAngularModule, Trash2, AlertCircle, X, Building2, Info, FileSpreadsheet, RefreshCcw, Package, ChevronDown } from 'lucide-angular';
 import { triggerFileDownload } from '../../../core/utils/file-download.util';
 import { ModalPagoProveedorComponent } from '../../../shared/components/modal-pago-proveedor/modal-pago-proveedor.component';
 import { ModalModificarProveedorComponent } from '../../../shared/components/modal-modificar-proveedor/modal-modificar-proveedor.component';
@@ -67,6 +67,13 @@ export class CuentasPorPagarComponent implements OnInit, OnDestroy {
   public isExportingExcel = signal<boolean>(false);
   public exportErrorMessage = signal<string | null>(null);
 
+  // Modal de Trazabilidad (Entradas de Inventario Asociadas)
+  public readonly showTrazabilidadModal = signal<boolean>(false);
+  public readonly isLoadingTrazabilidad = signal<boolean>(false);
+  public readonly trazabilidadError = signal<string | null>(null);
+  public readonly trazabilidadData = signal<TrazabilidadOrdenCompra | null>(null);
+  public readonly expandedEntradaId = signal<string | null>(null);
+
   readonly icons = {
     Trash2,
     AlertCircle,
@@ -74,7 +81,9 @@ export class CuentasPorPagarComponent implements OnInit, OnDestroy {
     Info,
     X,
     FileSpreadsheet,
-    RefreshCcw
+    RefreshCcw,
+    Package,
+    ChevronDown
   };
 
   public totalPorPagarUSD = computed(() => 
@@ -273,6 +282,39 @@ export class CuentasPorPagarComponent implements OnInit, OnDestroy {
     if (this.tasaSubscription) {
       this.tasaSubscription.unsubscribe();
     }
+  }
+
+  openTrazabilidadModal(orden: OrdenCompraInventario): void {
+    this.showTrazabilidadModal.set(true);
+    this.isLoadingTrazabilidad.set(true);
+    this.trazabilidadError.set(null);
+    this.trazabilidadData.set(null);
+    this.expandedEntradaId.set(null);
+
+    this.cuentasService.getEntradasInventario(orden.id).subscribe({
+      next: (res) => {
+        this.trazabilidadData.set(res);
+        if (res.entradas && res.entradas.length > 0) {
+          this.expandedEntradaId.set(res.entradas[0].identificadorEntrada);
+        }
+        this.isLoadingTrazabilidad.set(false);
+      },
+      error: (err) => {
+        this.trazabilidadError.set(err?.error?.message || 'Error al cargar las entradas de inventario asociadas a esta factura.');
+        this.isLoadingTrazabilidad.set(false);
+      }
+    });
+  }
+
+  closeTrazabilidadModal(): void {
+    this.showTrazabilidadModal.set(false);
+    this.trazabilidadData.set(null);
+    this.trazabilidadError.set(null);
+    this.expandedEntradaId.set(null);
+  }
+
+  toggleEntrada(identificador: string): void {
+    this.expandedEntradaId.set(this.expandedEntradaId() === identificador ? null : identificador);
   }
 
   exportarExcel(): void {
