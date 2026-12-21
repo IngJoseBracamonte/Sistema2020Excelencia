@@ -197,11 +197,7 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
                 : (FechaCompromiso ?? VenezuelaTimeHelper.ToVenezuelaTime(FechaCreacion))).Date;
 
             DateTime fechaVenc;
-            if (diasLiquidar.HasValue && diasLiquidar.Value > 0)
-            {
-                fechaVenc = fechaBase.AddDays(diasEfectivos);
-            }
-            else if (fechaVencimiento.HasValue && fechaVencimiento.Value != default)
+            if (fechaVencimiento.HasValue && fechaVencimiento.Value != default)
             {
                 fechaVenc = VenezuelaTimeHelper.ToVenezuelaTime(fechaVencimiento.Value).Date;
             }
