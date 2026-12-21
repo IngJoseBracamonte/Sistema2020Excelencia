@@ -582,8 +582,8 @@
                         class="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500"></lucide-icon>
                 </div>
 
-                <!-- FILTROS DE FECHA ESTILO APP MÓVIL (Con scroll táctil suave) -->
-                <div class="flex gap-1.5 sm:gap-2 overflow-x-auto pb-1.5 -mx-1 px-1 scrollbar-none" style="scrollbar-width: none;">
+                <!-- FILTROS DE FECHA ESTILO APP MÓVIL (Scroll horizontal en escritorio y táctil) -->
+                <div class="flex gap-1.5 sm:gap-2 overflow-x-auto pb-2 -mx-1 px-1 custom-scrollbar">
                     <button type="button" (click)="setDateFilter('todos')"
                         [class]="dateFilter() === 'todos' ? 'bg-rose-600 text-white border-rose-500 shadow-lg shadow-rose-500/20' : 'bg-white/5 text-slate-400 border-white/10 hover:text-white'"
                         class="px-3 sm:px-4 py-1.5 sm:py-2 border rounded-full text-[8px] sm:text-[9px] font-black uppercase tracking-widest whitespace-nowrap transition-all active:scale-95 shrink-0">
@@ -750,7 +750,7 @@
                 </div>
 
                 <!-- CLINICAL TABS CONTROL -->
-                <div class="flex border-b border-white/5 gap-1 sm:gap-2 overflow-x-auto scrollbar-none" style="scrollbar-width: none;">
+                <div class="flex border-b border-white/5 gap-1 sm:gap-2 overflow-x-auto custom-scrollbar pb-1">
                     <button (click)="activeTab.set('fast-charge')"
                         [class]="activeTab() === 'fast-charge' ? 'border-rose-500 text-rose-500' : 'border-transparent text-slate-400 hover:text-slate-200'"
                         class="px-4 sm:px-6 py-3 sm:py-4 border-b-2 font-black uppercase text-[9px] sm:text-[10px] tracking-widest transition-all cursor-pointer whitespace-nowrap">
