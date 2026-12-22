@@ -146,6 +146,10 @@ export class HospitalizacionComponent implements OnInit, OnDestroy {
     return this.auth.isAdmin();
   }
 
+  public canShowDisabledBedsToggle(): boolean {
+    return this.activeTab() === this.TABS.CAMAS && this.isAdmin();
+  }
+
   ngOnInit() {
     const token = this.auth.getToken() || '';
     const role = this.auth.currentUser()?.role || '';
