@@ -33,6 +33,16 @@
             </div>
 
             <!-- Botones de Acción -->
+            <button *ngIf="activeTab() === TABS.CAMAS && isAdmin()"
+                type="button"
+                (click)="toggleMostrarDeshabilitadas()"
+                [class.bg-rose-500/15]="mostrarDeshabilitadas()"
+                [class.border-rose-500/30]="mostrarDeshabilitadas()"
+                class="h-11 px-4 bg-white/5 hover:bg-white/10 text-slate-300 rounded-xl flex items-center gap-2 border border-white/5 transition-all">
+                <lucide-icon [name]="icons.Bed" class="w-4 h-4"></lucide-icon>
+                <span class="text-[9px] font-black uppercase tracking-wider">{{ mostrarDeshabilitadas() ? 'Ocultar deshabilitadas' : 'Ver deshabilitadas' }}</span>
+                <span class="bg-black/30 px-1.5 py-0.5 rounded-full text-[9px] font-mono">{{ habitacionesDeshabilitadasFiltradas().length }}</span>
+            </button>
             <button (click)="cargarDatos()" class="h-11 px-4 bg-white/5 hover:bg-white/10 text-white rounded-xl flex items-center gap-2 border border-white/5 transition-all">
                 <lucide-icon [name]="icons.RefreshCcw" class="w-4 h-4"></lucide-icon>
                 <span class="text-[9px] font-black uppercase tracking-wider hidden sm:inline">Refrescar</span>
@@ -175,6 +185,25 @@
                                 <lucide-icon [name]="icons.Edit3" class="w-3 h-3"></lucide-icon>
                                 Editar
                             </button>
+                            <button *ngIf="isAdmin() && confirmarDeshabilitarHabitacionId() !== (cama.camaId || cama.id)"
+                                type="button"
+                                (click)="solicitarDeshabilitarHabitacion(cama)"
+                                [disabled]="cama.estado !== 'Disponible'"
+                                [title]="cama.estado !== 'Disponible' ? 'No se puede deshabilitar una habitación ocupada o retenida.' : 'Deshabilitar habitación'"
+                                class="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500 text-rose-300 hover:text-white border border-rose-400/40 text-[8px] font-black uppercase tracking-wider flex items-center gap-1 transition-all disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-rose-500/15">
+                                <lucide-icon [name]="icons.X" class="w-3 h-3"></lucide-icon>
+                                Deshabilitar
+                            </button>
+                            <button *ngIf="isAdmin() && confirmarDeshabilitarHabitacionId() === (cama.camaId || cama.id)"
+                                type="button" (click)="deshabilitarHabitacion(cama)"
+                                class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white border border-rose-400/50 text-[8px] font-black uppercase tracking-wider transition-all">
+                                Confirmar
+                            </button>
+                            <button *ngIf="isAdmin() && confirmarDeshabilitarHabitacionId() === (cama.camaId || cama.id)"
+                                type="button" (click)="cancelarDeshabilitarHabitacion()"
+                                class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 text-[8px] font-black uppercase tracking-wider transition-all">
+                                Cancelar
+                            </button>
                         </div>
                     </div>
 
@@ -231,6 +260,37 @@
 
             </div>
         </div>
+
+        <!-- Habitaciones deshabilitadas: no participan en asignaciones ni en métricas de ocupación. -->
+        <section *ngIf="mostrarDeshabilitadas() && isAdmin()" class="glass-panel p-5 rounded-[1.5rem] border border-rose-500/20 space-y-4">
+            <div class="flex items-center justify-between gap-3 flex-wrap">
+                <div>
+                    <h3 class="text-xs font-black text-rose-300 uppercase tracking-widest">Habitaciones deshabilitadas</h3>
+                    <p class="text-[9px] text-slate-500 font-bold uppercase tracking-wider mt-1">No están disponibles para nuevas asignaciones. El historial se conserva.</p>
+                </div>
+                <span class="text-[10px] font-mono text-rose-300 bg-rose-500/10 border border-rose-500/20 rounded-lg px-2.5 py-1">{{ habitacionesDeshabilitadasFiltradas().length }} registros</span>
+            </div>
+
+            <div *ngIf="habitacionesDeshabilitadasFiltradas().length === 0" class="py-6 text-center text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                No hay habitaciones deshabilitadas para mostrar.
+            </div>
+
+            <div *ngIf="habitacionesDeshabilitadasFiltradas().length > 0" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+                <div *ngFor="let habitacion of habitacionesDeshabilitadasFiltradas()" class="flex items-center justify-between gap-3 p-4 rounded-xl bg-black/20 border border-dashed border-rose-500/20">
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="text-[9px] font-mono font-black text-slate-400">{{ habitacion.codigo }}</span>
+                            <span class="text-[8px] font-black uppercase tracking-wider text-rose-300 bg-rose-500/10 border border-rose-500/20 rounded-md px-2 py-0.5">Deshabilitada</span>
+                        </div>
+                        <p class="text-xs font-black text-slate-200 uppercase mt-1 truncate">{{ habitacion.nombre }}</p>
+                        <p class="text-[9px] font-bold text-slate-500 uppercase mt-0.5 truncate">{{ habitacion.sedeNombre }}</p>
+                    </div>
+                    <button type="button" (click)="habilitarHabitacion(habitacion)" class="shrink-0 px-3 py-2 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/20 text-[9px] font-black uppercase tracking-wider transition-all">
+                        Habilitar
+                    </button>
+                </div>
+            </div>
+        </section>
     </ng-container>
 
     <!-- ==================== PESTAÑA 2: QUIRÓFANOS ==================== -->
