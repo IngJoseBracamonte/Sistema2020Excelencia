@@ -104,11 +104,13 @@ describe('HospitalizacionComponent', () => {
   });
 
   it('no debe permitir deshabilitar una habitación ocupada o retenida', () => {
-    const ocupada = { ...mockCamas[0], camaId: 'cama-1', estado: 'Ocupada' };
-    component.solicitarDeshabilitarHabitacion(ocupada);
-    expect(mockMultiSedeService.deleteAreaClinica).not.toHaveBeenCalled();
-    expect(component.confirmarDeshabilitarHabitacionId()).toBeNull();
-    expect(component.errorMessage()).toContain('ocupada o retenida');
+    for (const estado of ['Ocupada', 'RetencionQuirurgica']) {
+      const noDisponible = { ...mockCamas[0], camaId: 'cama-1', estado };
+      component.solicitarDeshabilitarHabitacion(noDisponible);
+      expect(mockMultiSedeService.deleteAreaClinica).not.toHaveBeenCalled();
+      expect(component.confirmarDeshabilitarHabitacionId()).toBeNull();
+      expect(component.errorMessage()).toContain('ocupada o retenida');
+    }
   });
 
   it('debe deshabilitar una habitación disponible después de confirmar', () => {
