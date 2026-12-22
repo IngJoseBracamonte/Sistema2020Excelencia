@@ -249,7 +249,7 @@ export class ControlCitasComponent implements OnInit {
     citasActivas.forEach((c) => {
       const tipo = (c.tipoIngreso || 'Particular')
         .normalize('NFD')
-        .replace(/[\\u0300-\\u036f]/g, '')
+        .replace(/[\u0300-\u036f]/g, '')
         .trim()
         .toLowerCase();
       const valHonorario = this.getHonorario(c);
@@ -283,6 +283,15 @@ export class ControlCitasComponent implements OnInit {
     if (hospitalizacion.length > 0) {
       mensaje += `*Área de Hospitalización*\n`;
       hospitalizacion.forEach(line => {
+        mensaje += `${line.replace('{IDX}', globalIdx.toString())}\n`;
+        globalIdx++;
+      });
+      mensaje += `\n`;
+    }
+
+    if (procedimientosQuirurgicos.length > 0) {
+      mensaje += `*Procedimientos Quirúrgicos*\n`;
+      procedimientosQuirurgicos.forEach(line => {
         mensaje += `${line.replace('{IDX}', globalIdx.toString())}\n`;
         globalIdx++;
       });
