@@ -78,6 +78,10 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
             try
             {
                 await _mediator.Send(new DeleteAreaClinicaCommand { Id = id });
+                await _hubContext.Clients.All.SendAsync("ReceiveCamaUpdate", new
+                {
+                    VersionEstado = GlobalStateVersion.Increment()
+                });
                 return NoContent();
             }
             catch (InvalidOperationException ex)
@@ -90,6 +94,10 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
         public async Task<IActionResult> Activar(Guid id)
         {
             await _mediator.Send(new ActivarAreaClinicaCommand { Id = id });
+            await _hubContext.Clients.All.SendAsync("ReceiveCamaUpdate", new
+            {
+                VersionEstado = GlobalStateVersion.Increment()
+            });
             return NoContent();
         }
     }
