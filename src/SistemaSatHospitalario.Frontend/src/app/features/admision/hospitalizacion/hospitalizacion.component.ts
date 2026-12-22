@@ -106,6 +106,9 @@ export class HospitalizacionComponent implements OnInit, OnDestroy {
 
   // State Signals
   public camas = signal<any[]>([]);
+  public habitacionesDeshabilitadas = signal<any[]>([]);
+  public mostrarDeshabilitadas = signal<boolean>(false);
+  public confirmarDeshabilitarHabitacionId = signal<string | null>(null);
   public quirofanos = signal<any[]>([]);
   public sedes = signal<any[]>([]);
   public isLoading = signal<boolean>(false);
@@ -190,6 +193,9 @@ export class HospitalizacionComponent implements OnInit, OnDestroy {
 
     // 3. Cargar Quirófanos (forceRefresh)
     this.cargarQuirofanos(true);
+
+    // 4. Cargar habitaciones deshabilitadas para permitir su reactivación.
+    this.cargarHabitacionesDeshabilitadas(true);
   }
 
   public allActiveSedes = signal<SedeDto[]>([]);
@@ -255,6 +261,43 @@ export class HospitalizacionComponent implements OnInit, OnDestroy {
       (c.sedeNombre || '').toLowerCase().includes(filter)
     );
   });
+
+  // Habitaciones deshabilitadas. El filtro por clasificación evita mezclar áreas comunes o quirófanos.
+  public habitacionesDeshabilitadasFiltradas = computed(() => {
+    const camaId = CLASIFICACION_AREA_IDS.CAMA.toLowerCase();
+    const list = this.habitacionesDeshabilitadas().filter(h =>
+      h.activo === false &&
+      String(h.clasificacionId || CLASIFICACION_AREA_IDS.CAMA).toLowerCase() === camaId &&
+      !h.esSubAreaAlmacenPrincipal &&
+      h.sedeId !== SEDE_IDS.PRINCIPAL
+    );
+    const filter = this.selectedSedeFilter().toLowerCase().trim();
+    if (!filter) return list;
+    return list.filter(h =>
+      (h.sedeId || '').toLowerCase() === filter ||
+      (h.nombre || '').toLowerCase().includes(filter) ||
+      (h.codigo || '').toLowerCase().includes(filter) ||
+      (h.sedeNombre || '').toLowerCase().includes(filter)
+    );
+  });
+
+  public cargarHabitacionesDeshabilitadas(forceRefresh = false) {
+    this.sedeService.getAreasClinicas(undefined, forceRefresh, true).subscribe({
+      next: (areas: any[]) => {
+        this.habitacionesDeshabilitadas.set((areas || []).filter(a =>
+          a.activo === false &&
+          String(a.clasificacionId || CLASIFICACION_AREA_IDS.CAMA).toLowerCase() === CLASIFICACION_AREA_IDS.CAMA.toLowerCase()
+        ));
+      },
+      error: (err) => console.error('[HOSPITALIZACION] Error al cargar habitaciones deshabilitadas:', err)
+    });
+  }
+
+  public toggleMostrarDeshabilitadas() {
+    const mostrar = !this.mostrarDeshabilitadas();
+    this.mostrarDeshabilitadas.set(mostrar);
+    if (mostrar) this.cargarHabitacionesDeshabilitadas(true);
+  }
 
   // Métricas rápidas
   public totalCamas = computed(() => this.camasFiltradas().length);
@@ -370,6 +413,60 @@ export class HospitalizacionComponent implements OnInit, OnDestroy {
         console.error('[HOSPITALIZACION] Error al crear cama:', err);
         this.errorMessage.set(err.error?.Error || err.error?.error || err.error?.message || 'Error al guardar la nueva cama.');
         this.isSaving.set(false);
+      }
+    });
+  }
+
+  public solicitarDeshabilitarHabitacion(cama: any) {
+    const id = cama?.camaId || cama?.id;
+    if (!id) return;
+    if (cama.estado !== 'Disponible') {
+      this.errorMessage.set('No se puede deshabilitar una habitación ocupada o retenida por un paciente.');
+      return;
+    }
+    this.errorMessage.set(null);
+    this.confirmarDeshabilitarHabitacionId.set(id);
+  }
+
+  public cancelarDeshabilitarHabitacion() {
+    this.confirmarDeshabilitarHabitacionId.set(null);
+  }
+
+  public deshabilitarHabitacion(cama: any) {
+    const id = cama?.camaId || cama?.id;
+    if (!id || this.confirmarDeshabilitarHabitacionId() !== id) return;
+    if (cama.estado !== 'Disponible') {
+      this.confirmarDeshabilitarHabitacionId.set(null);
+      this.errorMessage.set('No se puede deshabilitar una habitación ocupada o retenida por un paciente.');
+      return;
+    }
+
+    this.sedeService.deleteAreaClinica(id).subscribe({
+      next: () => {
+        this.confirmarDeshabilitarHabitacionId.set(null);
+        this.showSuccess(`Habitación "${cama.nombre || cama.codigo}" deshabilitada. El registro y su historial se conservaron.`);
+        this.cargarDatos();
+      },
+      error: (err) => {
+        this.confirmarDeshabilitarHabitacionId.set(null);
+        console.error('[HOSPITALIZACION] Error al deshabilitar habitación:', err);
+        this.errorMessage.set(err.error?.message || err.error?.Message || 'No se pudo deshabilitar la habitación.');
+      }
+    });
+  }
+
+  public habilitarHabitacion(habitacion: any) {
+    const id = habitacion?.id || habitacion?.camaId;
+    if (!id) return;
+
+    this.sedeService.activarAreaClinica(id).subscribe({
+      next: () => {
+        this.showSuccess(`Habitación "${habitacion.nombre || habitacion.codigo}" habilitada correctamente.`);
+        this.cargarDatos();
+      },
+      error: (err) => {
+        console.error('[HOSPITALIZACION] Error al habilitar habitación:', err);
+        this.errorMessage.set(err.error?.message || err.error?.Message || 'No se pudo habilitar la habitación.');
       }
     });
   }
