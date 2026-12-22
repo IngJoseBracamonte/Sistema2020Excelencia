@@ -428,7 +428,18 @@ export class FacturacionComponent {
   }
 
   public updateTrabajadorField(field: 'cedula' | 'nombre' | 'parentesco' | 'telefono' | 'direccion', value: string): void {
-    this.trabajadorData.update(t => ({ ...t, [field]: value ?? '' }));
+    const val = value ?? '';
+    this.trabajadorData.update(t => ({ ...t, [field]: val }));
+    if (field === 'parentesco') {
+      const esTitular = val === 'Titular';
+      this.trabajadorEsPaciente.set(esTitular);
+      if (esTitular) {
+        const p: any = this.selectedPatientData();
+        if (p) {
+          this.sincronizarTrabajadorDesdePaciente(p);
+        }
+      }
+    }
   }
 
   private sincronizarTrabajadorDesdePaciente(p: any): void {
