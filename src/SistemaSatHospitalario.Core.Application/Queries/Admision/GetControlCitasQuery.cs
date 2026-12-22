@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using SistemaSatHospitalario.Core.Application.Common.Interfaces;
 using SistemaSatHospitalario.Core.Application.DTOs.Admision;
 using SistemaSatHospitalario.Core.Domain.Constants;
+using SistemaSatHospitalario.Core.Domain.Entities.Admision;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -42,6 +43,18 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
             // 2. Obtener IDs de pacientes y cuentas para joins en memoria (más eficiente que joins complejos en DB para este volumen)
             var pacienteIds = citas.Select(c => c.PacienteId).Distinct().ToList();
             var cuentaIds = citas.Select(c => c.CuentaServicioId).Distinct().ToList();
+
+            // Clasificar procedimientos quirúrgicos por cuenta, sin consultas N+1.
+            // Solo se consideran órdenes activas; las canceladas/finalizadas no deben aparecer como pendientes.
+            var cuentasConCirugiaActiva = await _context.OrdenesCirugia
+                .AsNoTracking()
+                .Where(o => cuentaIds.Contains(o.CuentaServicioId) &&
+                    (o.Estado == EstadoCirugiaConstants.Programada ||
+                     o.Estado == EstadoCirugiaConstants.EnEspera ||
+                     o.Estado == EstadoCirugiaConstants.EnCirugia))
+                .Select(o => o.CuentaServicioId)
+                .Distinct()
+                .ToHashSetAsync(cancellationToken);
 
             var pacientes = await _context.PacientesAdmision
                 .Where(p => pacienteIds.Contains(p.Id))
@@ -141,7 +154,8 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     Observaciones = cita.Comentario ?? "",
                     Turno = turnosContador[cita.MedicoId],
                     CuentaServicioId = cita.CuentaServicioId,
-                    TipoIngreso = cita.CuentaServicio?.TipoIngresoNav?.Nombre ?? "Particular"
+                    TipoIngreso = cita.CuentaServicio?.TipoIngresoNav?.Nombre ?? "Particular",
+                    EsProcedimientoQuirurgico = cuentasConCirugiaActiva.Contains(cita.CuentaServicioId)
                 });
             }
 
