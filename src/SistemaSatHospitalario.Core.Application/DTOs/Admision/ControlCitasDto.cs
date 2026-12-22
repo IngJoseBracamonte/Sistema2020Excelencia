@@ -21,5 +21,6 @@ namespace SistemaSatHospitalario.Core.Application.DTOs.Admision
         public int Turno { get; set; } // Calculado: Orden de llegada/cita
         public Guid CuentaServicioId { get; set; } // Para navegación a Expediente
         public string? TipoIngreso { get; set; } // Particular, Seguro, Hospitalizacion, Emergencia
+        public bool EsProcedimientoQuirurgico { get; set; }
     }
 }
