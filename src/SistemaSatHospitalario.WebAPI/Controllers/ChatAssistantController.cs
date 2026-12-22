@@ -350,11 +350,26 @@ public sealed class ChatAssistantController : ControllerBase
         if (cloudflareCooldownUntil > DateTimeOffset.UtcNow.ToUnixTimeSeconds())
             return null;
 
-        var cloudflareResult = await SendToCloudflareAsync(basePayload, cancellationToken);
-        if (!cloudflareResult.IsSuccess && ShouldFallback(cloudflareResult.StatusCode))
-            SetCloudflareCooldown(cloudflareResult.Body);
+        try
+        {
+            var cloudflareResult = await SendToCloudflareAsync(basePayload, cancellationToken);
+            if (!cloudflareResult.IsSuccess && ShouldFallback(cloudflareResult.StatusCode))
+                SetCloudflareCooldown(cloudflareResult.Body);
 
-        return cloudflareResult;
+            return cloudflareResult;
+        }
+        catch (HttpRequestException exception)
+        {
+            SetShortCloudflareCooldown();
+            _logger.LogWarning(exception, "No fue posible conectar con Cloudflare Workers AI.");
+            return null;
+        }
+        catch (TaskCanceledException exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            SetShortCloudflareCooldown();
+            _logger.LogWarning(exception, "Cloudflare Workers AI excedió el tiempo de espera.");
+            return null;
+        }
     }
 
     private async Task<ProviderResult> SendToCloudflareAsync(
@@ -440,6 +455,13 @@ public sealed class ChatAssistantController : ControllerBase
             : DateTimeOffset.UtcNow.AddMinutes(2);
 
         Interlocked.Exchange(ref _cloudflareUnavailableUntilUnixSeconds, until.ToUnixTimeSeconds());
+    }
+
+    private static void SetShortCloudflareCooldown()
+    {
+        Interlocked.Exchange(
+            ref _cloudflareUnavailableUntilUnixSeconds,
+            DateTimeOffset.UtcNow.AddSeconds(45).ToUnixTimeSeconds());
     }
 
     private static string? ReadString(JsonNode? node) =>
