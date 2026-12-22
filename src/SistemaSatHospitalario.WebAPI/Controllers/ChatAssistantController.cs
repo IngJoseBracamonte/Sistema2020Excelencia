@@ -194,7 +194,7 @@ public sealed class ChatAssistantController : ControllerBase
             "Prompts",
             "ChatAssistant.SystemPrompt.txt");
 
-        if (!System.IO.File.Exists(promptPath))
+        if (!global::System.IO.File.Exists(promptPath))
         {
             _logger.LogError("No se encontró el System Prompt del asistente.");
             return StatusCode(StatusCodes.Status503ServiceUnavailable,
@@ -204,7 +204,7 @@ public sealed class ChatAssistantController : ControllerBase
         string systemPrompt;
         try
         {
-            systemPrompt = await System.IO.File.ReadAllTextAsync(promptPath, cancellationToken);
+            systemPrompt = await global::System.IO.File.ReadAllTextAsync(promptPath, cancellationToken);
         }
         catch (IOException exception)
         {
