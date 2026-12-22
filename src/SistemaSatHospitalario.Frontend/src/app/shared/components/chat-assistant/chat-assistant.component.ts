@@ -57,8 +57,9 @@ export class ChatAssistantComponent implements OnInit {
     }
   }
 
-  onEnterKey(event: KeyboardEvent): void {
-    if (!event.shiftKey) {
+  onEnterKey(event: Event): void {
+    const keyboardEvent = event as KeyboardEvent;
+    if (!keyboardEvent.shiftKey) {
       event.preventDefault();
       void this.sendMessage();
     }
