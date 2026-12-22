@@ -53,6 +53,7 @@ export interface ControlCitaRow {
   turno: number;
   cuentaServicioId: string;
   tipoIngreso?: string;
+  esProcedimientoQuirurgico?: boolean;
 }
 
 @Injectable({
