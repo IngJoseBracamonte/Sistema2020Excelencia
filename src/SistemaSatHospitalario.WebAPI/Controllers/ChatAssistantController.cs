@@ -267,7 +267,7 @@ public sealed class ChatAssistantController : ControllerBase
         if (content is not null && content.ToJsonString().Length > 12000)
             return "Uno de los mensajes supera el tamaño permitido.";
 
-        if (role is "user" or "tool" && ReadString(content) is null)
+        if ((role == "user" || role == "tool") && ReadString(content) is null)
             return "El contenido del mensaje debe ser texto.";
 
         if (role == "tool")

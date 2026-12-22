@@ -146,6 +146,9 @@ export class ChatAssistantToolsService {
         }));
         return { success: true, message: 'El médico fue registrado por la API.', id };
       }
+
+      default:
+        throw new Error('Tipo de acción no admitido.');
     }
   }
 
