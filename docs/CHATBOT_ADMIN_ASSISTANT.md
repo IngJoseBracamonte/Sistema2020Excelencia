@@ -35,7 +35,7 @@ Variables de entorno:
 
 El token de Cloudflare debe tener permisos mínimos para ejecutar Workers AI en la cuenta correspondiente. Las claves solo se configuran al habilitar la función.
 
-Cuando Groq devuelve HTTP 429, la pasarela conmuta a Cloudflare. Si la respuesta indica cuota diaria, se evita llamar nuevamente a Groq hasta el siguiente reinicio UTC; los límites por minuto utilizan una pausa temporal. También se intenta Cloudflare ante fallos transitorios de Groq (HTTP 408/5xx o timeout). Si Cloudflare no está configurado o también agota su cuota gratuita, el asistente informa que no está disponible; no se realizan consumos pagados automáticamente.
+Cuando Groq devuelve HTTP 429, la pasarela conmuta a Cloudflare. Si la respuesta indica cuota diaria, se evita llamar nuevamente a Groq hasta el siguiente reinicio UTC; los límites por minuto utilizan una pausa temporal. También se intenta Cloudflare ante fallos transitorios de Groq (HTTP 408/5xx o timeout). Si Cloudflare devuelve un 429 o un error transitorio, la pasarela aplica un segundo circuito de pausa para no insistir con un proveedor que ya no está disponible. Si Cloudflare no está configurado o también agota su cuota gratuita, el asistente informa que no está disponible; no se realizan reintentos continuos.
 
 ## Límites y seguridad
 - La función permanece desactivada por defecto: ChatAssistant__Enabled debe activarse explícitamente.

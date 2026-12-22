@@ -125,6 +125,7 @@ public sealed class ChatAssistantController : ControllerBase
 
     // Breaker local al proceso: evita insistir con Groq después de agotar su cuota.
     private static long _groqFallbackUntilUnixSeconds;
+    private static long _cloudflareUnavailableUntilUnixSeconds;
 
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly IConfiguration _configuration;
@@ -332,7 +333,15 @@ public sealed class ChatAssistantController : ControllerBase
             return null;
         }
 
-        return await SendToCloudflareAsync(basePayload, cancellationToken);
+        var cloudflareCooldownUntil = Interlocked.Read(ref _cloudflareUnavailableUntilUnixSeconds);
+        if (cloudflareCooldownUntil > DateTimeOffset.UtcNow.ToUnixTimeSeconds())
+            return null;
+
+        var cloudflareResult = await SendToCloudflareAsync(basePayload, cancellationToken);
+        if (!cloudflareResult.IsSuccess && ShouldFallback(cloudflareResult.StatusCode))
+            SetCloudflareCooldown(cloudflareResult.Body);
+
+        return cloudflareResult;
     }
 
     private async Task<ProviderResult> SendToCloudflareAsync(
@@ -396,6 +405,21 @@ public sealed class ChatAssistantController : ControllerBase
             : DateTimeOffset.UtcNow.AddMinutes(2);
 
         Interlocked.Exchange(ref _groqFallbackUntilUnixSeconds, until.ToUnixTimeSeconds());
+    }
+
+    private static void SetCloudflareCooldown(string errorBody)
+    {
+        var normalized = errorBody.ToLowerInvariant();
+        var dailyLimit = normalized.Contains("per day") ||
+                         normalized.Contains("daily") ||
+                         normalized.Contains("neurons") ||
+                         normalized.Contains("quota");
+
+        var until = dailyLimit
+            ? DateTimeOffset.UtcNow.Date.AddDays(1)
+            : DateTimeOffset.UtcNow.AddMinutes(2);
+
+        Interlocked.Exchange(ref _cloudflareUnavailableUntilUnixSeconds, until.ToUnixTimeSeconds());
     }
 
     private static string? ReadString(JsonNode? node) =>
