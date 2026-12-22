@@ -70,6 +70,7 @@ try
         options.LowercaseQueryStrings = true; // Recomendado para los parámetros de URL
     });
     builder.Services.AddOpenApi();
+    builder.Services.AddHttpClient("ChatAssistant", client => client.Timeout = TimeSpan.FromSeconds(45));
     builder.Services.AddControllers()
         .AddJsonOptions(options =>
         {
