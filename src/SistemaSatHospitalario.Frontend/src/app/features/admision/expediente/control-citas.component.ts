@@ -244,9 +244,14 @@ export class ControlCitasComponent implements OnInit {
     const consultas: string[] = [];
     const hospitalizacion: string[] = [];
     const observacion: string[] = [];
+    const procedimientosQuirurgicos: string[] = [];
 
     citasActivas.forEach((c) => {
-      const tipo = c.tipoIngreso || 'Particular';
+      const tipo = (c.tipoIngreso || 'Particular')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .trim()
+        .toLowerCase();
       const valHonorario = this.getHonorario(c);
       const honorario = `$${valHonorario.toFixed(2)}`;
       
@@ -255,9 +260,11 @@ export class ControlCitasComponent implements OnInit {
       const roomNum = 100 + (seed % 15);
       const roomLet = String.fromCodePoint(65 + (seed % 3));
       
-      if (tipo === 'Hospitalizacion') {
+      if (c.esProcedimientoQuirurgico || tipo.includes('cirugia') || tipo.includes('quirurg')) {
+        procedimientosQuirurgicos.push(`{IDX}. ${c.pacienteNombre} (${honorario})`);
+      } else if (tipo.includes('hospitalizacion') || tipo.includes('hospitalizado')) {
         hospitalizacion.push(`{IDX}. ${c.pacienteNombre} (${honorario}) • Hab. ${roomNum}${roomLet}`);
-      } else if (tipo === 'Emergencia') {
+      } else if (tipo.includes('emergencia') || tipo.includes('observacion')) {
         observacion.push(`{IDX}. ${c.pacienteNombre} (${honorario}) • Box ${roomNum}${roomLet}`);
       } else {
         consultas.push(`{IDX}. ${c.pacienteNombre} (${honorario})`);
@@ -276,6 +283,15 @@ export class ControlCitasComponent implements OnInit {
     if (hospitalizacion.length > 0) {
       mensaje += `*Área de Hospitalización*\n`;
       hospitalizacion.forEach(line => {
+        mensaje += `${line.replace('{IDX}', globalIdx.toString())}\n`;
+        globalIdx++;
+      });
+      mensaje += `\n`;
+    }
+
+    if (procedimientosQuirurgicos.length > 0) {
+      mensaje += `*Procedimientos Quirúrgicos*\n`;
+      procedimientosQuirurgicos.forEach(line => {
         mensaje += `${line.replace('{IDX}', globalIdx.toString())}\n`;
         globalIdx++;
       });
