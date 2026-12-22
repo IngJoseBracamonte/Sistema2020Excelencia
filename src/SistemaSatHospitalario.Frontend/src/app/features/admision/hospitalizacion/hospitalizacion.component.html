@@ -36,8 +36,7 @@
             <button *ngIf="activeTab() === TABS.CAMAS && isAdmin()"
                 type="button"
                 (click)="toggleMostrarDeshabilitadas()"
-                [class.bg-rose-500/15]="mostrarDeshabilitadas()"
-                [class.border-rose-500/30]="mostrarDeshabilitadas()"
+                [ngClass]="mostrarDeshabilitadas() ? 'bg-rose-500/15 border-rose-500/30' : ''"
                 class="h-11 px-4 bg-white/5 hover:bg-white/10 text-slate-300 rounded-xl flex items-center gap-2 border border-white/5 transition-all">
                 <lucide-icon [name]="icons.Bed" class="w-4 h-4"></lucide-icon>
                 <span class="text-[9px] font-black uppercase tracking-wider">{{ mostrarDeshabilitadas() ? 'Ocultar deshabilitadas' : 'Ver deshabilitadas' }}</span>
