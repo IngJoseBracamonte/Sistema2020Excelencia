@@ -47,6 +47,7 @@ Cuando Groq devuelve HTTP 429, la pasarela conmuta a Cloudflare. Si la respuesta
 - El filtro de privacidad bloquea términos explícitos comunes, pero no sustituye un sistema DLP ni garantiza reconocer cualquier dato personal.
 - No hay ejecución automática de acciones de escritura. La confirmación de la interfaz es obligatoria.
 - Las operaciones continúan sujetas a la autenticación y validaciones de las APIs actuales.
+- Revisión de permisos pendiente: AreaClinicaController tiene [Authorize] a nivel de controlador, pero DELETE y PATCH no exigen explícitamente Admin/Administrador. La pasarela del chatbot sí exige esos roles; no se modificó la política de los endpoints existentes para no alterar permisos de otros perfiles. Antes de producción, validar qué roles deben conservar acceso directo a esas operaciones.
 - No se persisten conversaciones en MySQL en esta primera versión.
 - Los límites gratuitos no son un SLA y pueden cambiar.
 
