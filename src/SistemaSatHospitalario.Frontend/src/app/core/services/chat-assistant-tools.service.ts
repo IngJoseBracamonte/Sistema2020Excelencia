@@ -113,6 +113,8 @@ export class ChatAssistantToolsService {
       case 'deactivateBed': {
         const areaId = String(action.payload['areaId'] || '');
         if (!GUID_PATTERN.test(areaId)) throw new Error('El identificador de cama no es válido.');
+        const currentBed = await this.findBed(areaId);
+        if (!currentBed || currentBed.activo === false) throw new Error('La cama ya no está disponible para desactivación. Actualiza la lista e inténtalo nuevamente.');
         await firstValueFrom(this.multiSede.deleteAreaClinica(areaId));
         return { success: true, message: 'La solicitud de desactivación fue aceptada por la API.' };
       }
@@ -120,6 +122,8 @@ export class ChatAssistantToolsService {
       case 'reactivateBed': {
         const areaId = String(action.payload['areaId'] || '');
         if (!GUID_PATTERN.test(areaId)) throw new Error('El identificador de cama no es válido.');
+        const currentBed = await this.findBed(areaId);
+        if (!currentBed || currentBed.activo !== false) throw new Error('La cama ya no está desactivada. Actualiza la lista e inténtalo nuevamente.');
         await firstValueFrom(this.multiSede.activarAreaClinica(areaId));
         return { success: true, message: 'La solicitud de reactivación fue aceptada por la API.' };
       }
@@ -131,6 +135,9 @@ export class ChatAssistantToolsService {
         if (nombre.length < 2 || nombre.length > 120) throw new Error('El nombre del médico no es válido.');
         if (!GUID_PATTERN.test(especialidadId)) throw new Error('La especialidad no es válida.');
         if (!Number.isFinite(honorarioBase) || honorarioBase < 0) throw new Error('El honorario base no es válido.');
+        const specialties = await firstValueFrom(this.specialtyService.getAll());
+        const specialtyIsActive = specialties.some(item => item.id.toLowerCase() === especialidadId.toLowerCase() && item.activo);
+        if (!specialtyIsActive) throw new Error('La especialidad ya no está activa. Actualiza el listado antes de registrar el médico.');
 
         const id = await firstValueFrom(this.medicoService.create({
           nombre,

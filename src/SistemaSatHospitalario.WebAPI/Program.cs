@@ -134,7 +134,6 @@ try
     }
 
     app.UseCustomSecurityHeaders();
-    app.UseRateLimiter();
 
     // Database Initialization (Robust Loop)
     if (!app.Environment.IsEnvironment("Testing"))
@@ -151,6 +150,7 @@ try
     }
 
     app.UseRouting();
+    app.UseRateLimiter();
     app.UseCors("AngularPolicy");
     app.UseAuthentication();
     app.UseAuthorization();

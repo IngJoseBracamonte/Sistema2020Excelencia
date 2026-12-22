@@ -57,7 +57,7 @@
             (keydown.enter)="onEnterKey($event)"></textarea>
           <button type="submit" [disabled]="loading() || !!pendingAction() || !draft.trim()" aria-label="Enviar mensaje">Enviar</button>
         </form>
-        <div class="chat-assistant-footer">Las acciones de escritura requieren tu confirmación.</div>
+        <div class="chat-assistant-footer">No ingreses datos de pacientes. Las acciones de escritura requieren tu confirmación.</div>
       </section>
     }
     <button type="button" class="chat-assistant-launcher" (click)="toggle()"

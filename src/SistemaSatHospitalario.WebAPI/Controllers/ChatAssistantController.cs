@@ -389,8 +389,7 @@ public sealed class ChatAssistantController : ControllerBase
         var dailyLimit = normalized.Contains("per day") ||
                          normalized.Contains("daily") ||
                          normalized.Contains("tpd") ||
-                         normalized.Contains("rpd") ||
-                         normalized.Contains("quota");
+                         normalized.Contains("rpd");
 
         var until = dailyLimit
             ? DateTimeOffset.UtcNow.Date.AddDays(1)
