@@ -304,27 +304,40 @@ public sealed class ChatAssistantController : ControllerBase
 
         if (groqConfigured && !groqCoolingDown)
         {
-            var groqPayload = (JsonObject)basePayload.DeepClone();
-            groqPayload["model"] = _configuration["ChatAssistant:Groq:Model"]
-                ?? "openai/gpt-oss-20b";
+            try
+            {
+                var groqPayload = (JsonObject)basePayload.DeepClone();
+                groqPayload["model"] = _configuration["ChatAssistant:Groq:Model"]
+                    ?? "openai/gpt-oss-20b";
 
-            var groqResult = await SendAsync(
-                GroqEndpoint,
-                groqKey!,
-                groqPayload,
-                "Groq",
-                cancellationToken);
+                var groqResult = await SendAsync(
+                    GroqEndpoint,
+                    groqKey!,
+                    groqPayload,
+                    "Groq",
+                    cancellationToken);
 
-            if (groqResult.IsSuccess)
-                return groqResult;
+                if (groqResult.IsSuccess)
+                    return groqResult;
 
-            if (!ShouldFallback(groqResult.StatusCode))
-                return groqResult;
+                if (!ShouldFallback(groqResult.StatusCode))
+                    return groqResult;
 
-            SetGroqCooldown(groqResult.Body);
-            _logger.LogWarning(
-                "Groq no está disponible (HTTP {StatusCode}). Se utilizará Cloudflare Workers AI.",
-                groqResult.StatusCode);
+                SetGroqCooldown(groqResult.Body);
+                _logger.LogWarning(
+                    "Groq no está disponible (HTTP {StatusCode}). Se utilizará Cloudflare Workers AI.",
+                    groqResult.StatusCode);
+            }
+            catch (HttpRequestException exception)
+            {
+                SetShortGroqCooldown();
+                _logger.LogWarning(exception, "No fue posible conectar con Groq. Se intentará Cloudflare Workers AI.");
+            }
+            catch (TaskCanceledException exception) when (!cancellationToken.IsCancellationRequested)
+            {
+                SetShortGroqCooldown();
+                _logger.LogWarning(exception, "Groq excedió el tiempo de espera. Se intentará Cloudflare Workers AI.");
+            }
         }
 
         if (!HasCloudflareConfiguration())
@@ -405,6 +418,13 @@ public sealed class ChatAssistantController : ControllerBase
             : DateTimeOffset.UtcNow.AddMinutes(2);
 
         Interlocked.Exchange(ref _groqFallbackUntilUnixSeconds, until.ToUnixTimeSeconds());
+    }
+
+    private static void SetShortGroqCooldown()
+    {
+        Interlocked.Exchange(
+            ref _groqFallbackUntilUnixSeconds,
+            DateTimeOffset.UtcNow.AddSeconds(45).ToUnixTimeSeconds());
     }
 
     private static void SetCloudflareCooldown(string errorBody)
