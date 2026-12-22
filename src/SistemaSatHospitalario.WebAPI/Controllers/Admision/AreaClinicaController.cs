@@ -75,8 +75,15 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
         [HttpDelete("{id}")]
         public async Task<IActionResult> Delete(Guid id)
         {
-            await _mediator.Send(new DeleteAreaClinicaCommand { Id = id });
-            return NoContent();
+            try
+            {
+                await _mediator.Send(new DeleteAreaClinicaCommand { Id = id });
+                return NoContent();
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
         }
 
         [HttpPatch("{id}/activar")]
