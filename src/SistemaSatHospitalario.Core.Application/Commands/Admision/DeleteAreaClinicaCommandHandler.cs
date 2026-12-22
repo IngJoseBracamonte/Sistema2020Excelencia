@@ -4,6 +4,8 @@ using System.Threading.Tasks;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using SistemaSatHospitalario.Core.Application.Common.Interfaces;
+using SistemaSatHospitalario.Core.Domain.Constants;
+using SistemaSatHospitalario.Core.Domain.Enums;
 
 namespace SistemaSatHospitalario.Core.Application.Commands.Admision
 {
@@ -24,7 +26,23 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             if (area == null)
                 throw new InvalidOperationException($"No se encontró el área clínica con ID {request.Id}.");
 
-            // Soft-delete: desactiva el área sin eliminar el registro (integridad histórica)
+            // Una cama/habitación solo puede deshabilitarse cuando está libre.
+            // La validación se ejecuta en servidor para proteger también las llamadas directas a la API.
+            var esHabitacion = !area.ClasificacionId.HasValue || area.ClasificacionId.Value == SeedConstants.ClasificacionId_Cama;
+            if (esHabitacion)
+            {
+                if (area.Estado != EstadoUbicacion.Disponible)
+                    throw new InvalidOperationException("No se puede deshabilitar una habitación ocupada o retenida quirúrgicamente.");
+
+                var tieneCuentaAbierta = await _context.CuentasServicios.AnyAsync(c =>
+                    c.EstadoId == (int)EstadoCuentaServicio.Abierta &&
+                    (c.AreaClinicaId == area.Id || c.CamaRetenidaId == area.Id), cancellationToken);
+
+                if (tieneCuentaAbierta)
+                    throw new InvalidOperationException("No se puede deshabilitar la habitación porque tiene un paciente con una cuenta abierta o una reserva activa.");
+            }
+
+            // Soft-delete: desactiva el área sin eliminar el registro (integridad histórica).
             area.SetEstado(false);
 
             await _context.SaveChangesAsync(cancellationToken);
