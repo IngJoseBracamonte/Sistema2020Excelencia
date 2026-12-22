@@ -25,7 +25,7 @@ jobs:
       - name: Generate build metadata
         run: node scripts/generate-version.mjs
       - name: Build Angular
-        run: npm run build -- --configuration docker
+        run: npm run build
 
   build_backend:
     name: Build & Test .NET API
