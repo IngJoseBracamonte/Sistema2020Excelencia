@@ -35,7 +35,8 @@ describe('HospitalizacionComponent', () => {
       'getAreasClinicas',
       'createAreaClinica',
       'crearCama',
-      'deleteAreaClinica'
+      'deleteAreaClinica',
+      'activarAreaClinica'
     ]);
     mockAuthService = jasmine.createSpyObj('AuthService', ['getToken', 'currentUser', 'isAdmin']);
     mockSignalrService = jasmine.createSpyObj('SignalrService', ['startConnection', 'stopConnection', 'incomingCamaUpdates']);
@@ -51,6 +52,7 @@ describe('HospitalizacionComponent', () => {
     mockMultiSedeService.getAreasClinicas.and.returnValue(of(mockAreasClinicas));
     mockMultiSedeService.createAreaClinica.and.returnValue(of('new-id'));
     mockMultiSedeService.deleteAreaClinica.and.returnValue(of(null));
+    mockMultiSedeService.activarAreaClinica.and.returnValue(of(null));
 
     await TestBed.configureTestingModule({
       imports: [HttpClientTestingModule, FormsModule, HospitalizacionComponent],
@@ -99,6 +101,31 @@ describe('HospitalizacionComponent', () => {
       nombre: 'Quirófano 2'
     });
     expect(component.showCreateQuirofanoModal()).toBeFalse();
+  });
+
+  it('no debe permitir deshabilitar una habitación ocupada o retenida', () => {
+    const ocupada = { ...mockCamas[0], camaId: 'cama-1', estado: 'Ocupada' };
+    component.solicitarDeshabilitarHabitacion(ocupada);
+    expect(mockMultiSedeService.deleteAreaClinica).not.toHaveBeenCalled();
+    expect(component.confirmarDeshabilitarHabitacionId()).toBeNull();
+    expect(component.errorMessage()).toContain('ocupada o retenida');
+  });
+
+  it('debe deshabilitar una habitación disponible después de confirmar', () => {
+    const disponible = { ...mockCamas[0], camaId: 'cama-1', estado: 'Disponible' };
+    component.solicitarDeshabilitarHabitacion(disponible);
+    expect(component.confirmarDeshabilitarHabitacionId()).toBe('cama-1');
+
+    component.deshabilitarHabitacion(disponible);
+
+    expect(mockMultiSedeService.deleteAreaClinica).toHaveBeenCalledWith('cama-1');
+    expect(component.confirmarDeshabilitarHabitacionId()).toBeNull();
+  });
+
+  it('debe reactivar una habitación deshabilitada', () => {
+    const deshabilitada = { id: 'cama-1', nombre: 'Habitación 101', codigo: 'HAB-101' };
+    component.habilitarHabitacion(deshabilitada);
+    expect(mockMultiSedeService.activarAreaClinica).toHaveBeenCalledWith('cama-1');
   });
 
   it('debe filtrar camas por sedeId al seleccionar en el combobox y mostrar todas con filtro vacio', () => {
