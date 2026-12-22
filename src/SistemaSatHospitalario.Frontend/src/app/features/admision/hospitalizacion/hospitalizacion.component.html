@@ -33,7 +33,7 @@
             </div>
 
             <!-- Botones de Acción -->
-            <button *ngIf="activeTab() === TABS.CAMAS && isAdmin()"
+            <button *ngIf="canShowDisabledBedsToggle()"
                 type="button"
                 (click)="toggleMostrarDeshabilitadas()"
                 [class.bg-rose-500/15]="mostrarDeshabilitadas()"
