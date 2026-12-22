@@ -113,6 +113,24 @@ public sealed class ChatAssistantController : ControllerBase
     ]
     """;
 
+    private static readonly string[] PatientDataIndicators =
+    {
+        "paciente",
+        "cédula",
+        "cedula",
+        "diagnóstico",
+        "diagnostico",
+        "historia clínica",
+        "historia clinica",
+        "expediente médico",
+        "expediente medico",
+        "fecha de nacimiento",
+        "número de historia",
+        "numero de historia",
+        "datos médicos",
+        "datos medicos"
+    };
+
     private static readonly HashSet<string> AllowedToolNames = new(StringComparer.Ordinal)
     {
         "list_beds",
@@ -269,6 +287,12 @@ public sealed class ChatAssistantController : ControllerBase
 
         if ((role == "user" || role == "tool") && ReadString(content) is null)
             return "El contenido del mensaje debe ser texto.";
+
+        if (role == "user" && ReadString(content) is string userText &&
+            PatientDataIndicators.Any(indicator => userText.Contains(indicator, StringComparison.OrdinalIgnoreCase)))
+        {
+            return "Este asistente no procesa datos clínicos ni de pacientes. Reenvía la consulta usando únicamente datos administrativos, como código de cama, sede o especialidad.";
+        }
 
         if (role == "tool")
         {

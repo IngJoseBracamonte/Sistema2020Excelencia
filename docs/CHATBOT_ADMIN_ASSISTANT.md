@@ -40,10 +40,11 @@ Cuando Groq devuelve HTTP 429, la pasarela conmuta a Cloudflare. Si la respuesta
 ## Límites y seguridad
 - La función permanece desactivada por defecto: ChatAssistant__Enabled debe activarse explícitamente.
 - Solo Admin y Administrador pueden consultar el estado o usar la pasarela.
-- No se envían datos de pacientes al proveedor IA.
+- La interfaz advierte no ingresar datos de pacientes y la pasarela bloquea términos clínicos evidentes en mensajes de usuario. Este filtro es heurístico, no garantiza detectar nombres o todos los datos personales; la instrucción operativa sigue siendo no introducir información de pacientes.
 - El historial se limita a 24 mensajes; cada mensaje tiene un máximo aproximado de 12.000 caracteres.
 - La respuesta se limita a 700 tokens.
-- Las tool calls se validan contra una lista fija de seis nombres en el backend; Angular debe volver a validarlas antes de ejecutarlas.
+- Las tool calls se validan contra una lista fija de seis nombres en el backend; Angular vuelve a validarlas antes de ejecutarlas.
+- El filtro de privacidad bloquea términos explícitos comunes, pero no sustituye un sistema DLP ni garantiza reconocer cualquier dato personal.
 - No hay ejecución automática de acciones de escritura. La confirmación de la interfaz es obligatoria.
 - Las operaciones continúan sujetas a la autenticación y validaciones de las APIs actuales.
 - No se persisten conversaciones en MySQL en esta primera versión.
