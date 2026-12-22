@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace SistemaSatHospitalario.WebAPI.Controllers;
 
@@ -15,6 +16,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers;
 [ApiController]
 [Route("api/[controller]")]
 [Authorize(Roles = "Admin,Administrador")]
+[EnableRateLimiting("fixed")]
 public sealed class ChatAssistantController : ControllerBase
 {
     private const string GroqEndpoint = "https://api.groq.com/openai/v1/chat/completions";

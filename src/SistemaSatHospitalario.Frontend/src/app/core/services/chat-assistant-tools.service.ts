@@ -135,8 +135,7 @@ export class ChatAssistantToolsService {
         const id = await firstValueFrom(this.medicoService.create({
           nombre,
           especialidadId,
-          honorarioBase,
-          activo: true
+          honorarioBase
         }));
         return { success: true, message: 'El médico fue registrado por la API.', id };
       }

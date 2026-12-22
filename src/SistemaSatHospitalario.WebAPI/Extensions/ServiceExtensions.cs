@@ -34,7 +34,7 @@ namespace SistemaSatHospitalario.WebAPI.Extensions
                         policy.WithOrigins(allowedOrigins)
                               .AllowAnyHeader()
                               .AllowAnyMethod()
-                              .WithExposedHeaders("X-Idempotency-Key", "Idempotency-Key")
+                              .WithExposedHeaders("X-Idempotency-Key", "Idempotency-Key", "X-Chat-Assistant-Provider")
                               .AllowCredentials();
                     }
                     else
@@ -42,7 +42,7 @@ namespace SistemaSatHospitalario.WebAPI.Extensions
                         policy.SetIsOriginAllowed(origin => true)
                               .AllowAnyHeader()
                               .AllowAnyMethod()
-                              .WithExposedHeaders("X-Idempotency-Key", "Idempotency-Key")
+                              .WithExposedHeaders("X-Idempotency-Key", "Idempotency-Key", "X-Chat-Assistant-Provider")
                               .AllowCredentials();
                     }
                 });
