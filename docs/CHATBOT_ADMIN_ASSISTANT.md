@@ -14,7 +14,7 @@ Función opcional y aislada para que administradores consulten y realicen determ
 
 ## Operaciones iniciales
 1. list_beds: consulta GET /api/AreaClinica?includeInactive=true y filtra áreas clasificadas como cama/habitación.
-2. deactivate_bed: confirma y llama DELETE /api/AreaClinica/{id}. La validación de cama libre/cuenta abierta permanece en DeleteAreaClinicaCommandHandler.
+2. deactivate_bed: confirma y llama DELETE /api/AreaClinica/{id}. La operación realiza soft delete: desactiva la cama y conserva el registro y su historial. DeleteAreaClinicaCommandHandler valida que esté libre y que no tenga cuenta abierta ni reserva activa.
 3. reactivate_bed: confirma y llama PATCH /api/AreaClinica/{id}/activar.
 4. list_specialties: consulta GET /api/Especialidades.
 5. list_doctors: consulta GET /api/Medicos.
@@ -47,7 +47,6 @@ Cuando Groq devuelve HTTP 429, la pasarela conmuta a Cloudflare. Si la respuesta
 - El filtro de privacidad bloquea términos explícitos comunes, pero no sustituye un sistema DLP ni garantiza reconocer cualquier dato personal.
 - No hay ejecución automática de acciones de escritura. La confirmación de la interfaz es obligatoria.
 - Las operaciones continúan sujetas a la autenticación y validaciones de las APIs actuales.
-- Revisión de permisos pendiente: AreaClinicaController tiene [Authorize] a nivel de controlador, pero DELETE y PATCH no exigen explícitamente Admin/Administrador. La pasarela del chatbot sí exige esos roles; no se modificó la política de los endpoints existentes para no alterar permisos de otros perfiles. Antes de producción, validar qué roles deben conservar acceso directo a esas operaciones.
 - No se persisten conversaciones en MySQL en esta primera versión.
 - Los límites gratuitos no son un SLA y pueden cambiar.
 
