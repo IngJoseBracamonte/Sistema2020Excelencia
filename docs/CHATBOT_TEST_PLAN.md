@@ -34,6 +34,8 @@ Este plan cubre la pasarela del modelo y el registro de herramientas que invoca 
 
 ## Ejecución en CI
 
+La rama feature/chatbot-admin-groq-cloudflare también dispara este workflow mediante push; el hook de Render queda limitado a main/master y no se ejecuta en esta rama.
+
 El workflow .github/workflows/master_deploy.yml compila Angular y la WebAPI, ejecuta el proyecto xUnit src/SistemaSatHospitalario.UnitTests y ejecuta la spec Jasmine del servicio chat-assistant-tools.service.spec.ts.
 
 ## Fuera del alcance de estas pruebas
