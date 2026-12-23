@@ -1,11 +1,68 @@
 name: master_deploy_orchestration
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, feature/chatbot-admin-groq-cloudflare ]
   pull_request:
     branches: [ main, master ]
 
 jobs:
+  build_frontend:
+    name: Build Angular Frontend
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: src/SistemaSatHospitalario.Frontend
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: src/SistemaSatHospitalario.Frontend/package-lock.json
+      - name: Resolve Karma-compatible dependency overrides
+        env:
+          GH_BRANCH: ${{ github.ref_name }}
+          GH_SHA: ${{ github.sha }}
+        run: |
+          npm install --package-lock-only --ignore-scripts --prefer-offline --no-audit --legacy-peer-deps
+          if ! git diff --quiet -- package-lock.json; then
+            remote_sha="$(git ls-remote origin "refs/heads/$GH_BRANCH" | cut -f1)"
+            if [ "$remote_sha" = "$GH_SHA" ]; then
+              git config user.name "github-actions[bot]"
+              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+              git add package-lock.json
+              git commit -m "chore(frontend): lock Karma-compatible test dependencies [skip ci]"
+              git push origin "HEAD:$GH_BRANCH"
+            else
+              echo "Skipping lockfile commit because the branch has advanced."
+            fi
+          fi
+      - name: Install dependencies
+        run: npm ci --ignore-scripts --prefer-offline --no-audit --legacy-peer-deps
+      - name: Generate build metadata
+        run: node scripts/generate-version.mjs
+      - name: Build Angular
+        run: npm run build
+      - name: Setup Chrome for Karma
+        id: setup-chrome
+        uses: browser-actions/setup-chrome@v2
+        with:
+          install-dependencies: true
+      - name: Run chatbot Angular unit tests
+        env:
+          CHROME_BIN_REAL: ${{ steps.setup-chrome.outputs.chrome-path }}
+        run: |
+          cat > "$RUNNER_TEMP/chrome-no-sandbox" <<'EOF'
+          #!/usr/bin/env bash
+          exec "$CHROME_BIN_REAL" --no-sandbox --disable-dev-shm-usage "$@"
+          EOF
+          chmod +x "$RUNNER_TEMP/chrome-no-sandbox"
+          export CHROME_BIN="$RUNNER_TEMP/chrome-no-sandbox"
+          npm test -- --watch=false --browsers=ChromeHeadless --include=src/app/core/services/chat-assistant-tools.service.spec.ts
+
   build_backend:
     name: Build & Test .NET API
     runs-on: ubuntu-latest
@@ -14,13 +71,15 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: '9.0.x'
       - name: Restore dependencies
-        run: dotnet restore src/SistemaSatHospitalario.WebAPI/SistemaSatHospitalario.WebAPI.csproj
+        run: dotnet restore src/SistemaSatHospitalario.ChatAssistant.Tests/SistemaSatHospitalario.ChatAssistant.Tests.csproj
       - name: Build
         run: dotnet build src/SistemaSatHospitalario.WebAPI/SistemaSatHospitalario.WebAPI.csproj --no-restore -c Release
+      - name: Run .NET unit tests
+        run: dotnet test src/SistemaSatHospitalario.ChatAssistant.Tests/SistemaSatHospitalario.ChatAssistant.Tests.csproj --no-restore -c Release --logger "console;verbosity=normal"
       - name: Trigger Render Deploy
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
         env:
           RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
         run: |

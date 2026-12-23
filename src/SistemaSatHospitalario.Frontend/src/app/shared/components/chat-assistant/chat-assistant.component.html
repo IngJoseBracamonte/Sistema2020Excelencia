@@ -1,0 +1,68 @@
+@if (enabled() && isAdmin()) {
+  <div class="chat-assistant-root">
+    @if (open()) {
+      <section class="chat-assistant-panel" aria-label="Asistente administrativo">
+        <header class="chat-assistant-header">
+          <div>
+            <div class="chat-assistant-title">Asistente administrativo</div>
+            <div class="chat-assistant-subtitle">
+              Sistema2020Excelencia
+              @if (provider()) { <span> · {{ provider() }}</span> }
+            </div>
+          </div>
+          <div class="chat-assistant-header-actions">
+            <button type="button" (click)="clearConversation()" [disabled]="loading() || !!pendingAction()" title="Nueva conversación">↻</button>
+            <button type="button" (click)="toggle()" aria-label="Cerrar asistente">×</button>
+          </div>
+        </header>
+
+        <div class="chat-assistant-messages" aria-live="polite">
+          @if (displayItems().length === 0) {
+            <div class="chat-assistant-welcome">
+              <div class="chat-assistant-avatar">IA</div>
+              <p>Hola. Puedo ayudarte con tareas administrativas disponibles en el sistema.</p>
+              <p class="chat-assistant-hint">Ejemplos: “¿Qué camas están activas?” o “Quiero registrar un médico”.</p>
+            </div>
+          }
+          @for (item of displayItems(); track item.id) {
+            <div class="chat-assistant-message" [class.user]="item.role === 'user'">
+              <div class="chat-assistant-bubble">{{ item.content }}</div>
+            </div>
+          }
+          @if (pendingAction(); as action) {
+            <div class="chat-assistant-confirmation">
+              <div class="chat-assistant-confirm-title">{{ action.title }}</div>
+              <p>{{ action.description }}</p>
+              <p class="chat-assistant-confirm-warning">Esta acción modificará información del sistema.</p>
+              <div class="chat-assistant-confirm-actions">
+                <button type="button" class="confirm" (click)="confirmAction()">Confirmar y ejecutar</button>
+                <button type="button" class="cancel" (click)="cancelAction()">Cancelar</button>
+              </div>
+            </div>
+          }
+          @if (loading()) {
+            <div class="chat-assistant-typing">El asistente está procesando…</div>
+          }
+        </div>
+
+        <form class="chat-assistant-composer" (ngSubmit)="sendMessage()">
+          <textarea
+            name="message"
+            [(ngModel)]="draft"
+            [disabled]="loading() || !!pendingAction()"
+            maxlength="2000"
+            rows="2"
+            placeholder="Escribe una consulta administrativa…"
+            aria-label="Escribe una consulta administrativa"
+            (keydown.enter)="onEnterKey($event)"></textarea>
+          <button type="submit" [disabled]="loading() || !!pendingAction() || !draft.trim()" aria-label="Enviar mensaje">Enviar</button>
+        </form>
+        <div class="chat-assistant-footer">No ingreses datos de pacientes. Las acciones de escritura requieren tu confirmación.</div>
+      </section>
+    }
+    <button type="button" class="chat-assistant-launcher" (click)="toggle()"
+      [attr.aria-label]="open() ? 'Cerrar asistente' : 'Abrir asistente administrativo'">
+      @if (open()) { × } @else { IA }
+    </button>
+  </div>
+}
