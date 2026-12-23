@@ -123,6 +123,49 @@ namespace SistemaSatHospitalario.UnitTests.Infrastructure
             Assert.Equal(MySqlSslMode.VerifyFull, builder.SslMode);
         }
 
+        [Fact]
+        public void ConvertToMySqlConnectorConnectionString_ShouldConvertTiDbUriAndEnforceVerifiedTls()
+        {
+            const string raw = "mysql://testuser:pass%40word@gateway01.us-west-2.prod.aws.tidbcloud.com:4000/SatHospitalario";
+
+            var converted = ConnectionStringHelper.ConvertToMySqlConnectorConnectionString(raw);
+            var builder = new MySqlConnectionStringBuilder(converted);
+
+            Assert.Equal("gateway01.us-west-2.prod.aws.tidbcloud.com", builder.Server);
+            Assert.Equal((uint)4000, builder.Port);
+            Assert.Equal("testuser", builder.UserID);
+            Assert.Equal("pass@word", builder.Password);
+            Assert.Equal("SatHospitalario", builder.Database);
+            Assert.Equal(MySqlSslMode.VerifyFull, builder.SslMode);
+            Assert.True(builder.ConvertZeroDateTime);
+        }
+
+        [Fact]
+        public void ConvertToMySqlConnectorConnectionString_ShouldKeepExplicitHostFromKeyValueString()
+        {
+            const string raw = "Server=gateway01.us-west-2.prod.aws.tidbcloud.com;Port=4000;Database=testdb;User ID=testuser;Password=testpass;";
+
+            var converted = ConnectionStringHelper.ConvertToMySqlConnectorConnectionString(raw);
+            var builder = new MySqlConnectionStringBuilder(converted);
+
+            Assert.Equal("gateway01.us-west-2.prod.aws.tidbcloud.com", builder.Server);
+            Assert.Equal((uint)4000, builder.Port);
+            Assert.Equal(MySqlSslMode.VerifyFull, builder.SslMode);
+        }
+
+        [Fact]
+        public void ConvertToMySqlConnectorConnectionString_ShouldRejectUriWithPwdSuffixWithoutLeakingCredentials()
+        {
+            const string secret = "testpass";
+            const string raw = "mysql://testuser:testpass@gateway01.us-west-2.prod.aws.tidbcloud.com:4000/testdb;pwd";
+
+            var exception = Assert.Throws<FormatException>(
+                () => ConnectionStringHelper.ConvertToMySqlConnectorConnectionString(raw));
+
+            Assert.DoesNotContain(secret, exception.Message, StringComparison.Ordinal);
+            Assert.Contains("No agregues ';pwd'", exception.Message, StringComparison.Ordinal);
+        }
+
         [Theory]
         [InlineData("mysql://testuser:testpass@gateway01.us-west-2.prod.aws.tidbcloud.com:4000/testdb;pwd")]
         [InlineData("mysql://testuser:testpass@gateway01.us-west-2.prod.aws.tidbcloud.com:4000/")]
