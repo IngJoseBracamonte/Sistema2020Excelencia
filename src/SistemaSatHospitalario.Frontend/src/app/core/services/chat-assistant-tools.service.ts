@@ -114,7 +114,7 @@ export class ChatAssistantToolsService {
 
         const fromDate = args['fromDate'] === undefined ? undefined : String(args['fromDate']);
         const toDate = args['toDate'] === undefined ? undefined : String(args['toDate']);
-        const datePattern = /^\\d{4}-\\d{2}-\\d{2}$/;
+        const datePattern = /^\d{4}-\d{2}-\d{2}$/;
         if ((fromDate && !datePattern.test(fromDate)) || (toDate && !datePattern.test(toDate))) {
           return { kind: 'result', data: { success: false, message: 'Las fechas deben usar el formato YYYY-MM-DD.' } };
         }
