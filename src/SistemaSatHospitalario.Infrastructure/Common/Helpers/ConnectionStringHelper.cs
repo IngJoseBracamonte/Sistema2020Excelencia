@@ -2,26 +2,22 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Xml;
+using MySqlConnector;
 
 namespace SistemaSatHospitalario.Infrastructure.Common.Helpers
 {
     /// <summary>
-    /// Senior Utility for handling MySQL infrastructure quirks.
-    /// Addresses case-sensitivity issues in database names across different OS/Clouds.
-    /// Also reads legacy server/port configuration from App.config dynamically.
+    /// Helpers for converting and normalizing MySQL connection strings used by
+    /// local configuration files and managed cloud providers.
     /// </summary>
     public static class ConnectionStringHelper
     {
-        /// <summary>
-        /// Traverses directories upwards from BaseDirectory to find App.config and extracts Server/PuertoServer.
-        /// </summary>
         public static (string? Server, string? Port) GetServerSettingsFromAppConfig()
         {
             try
             {
                 string? configPath = null;
-                var baseDir = AppDomain.CurrentDomain.BaseDirectory;
-                var currentDir = new DirectoryInfo(baseDir);
+                var currentDir = new DirectoryInfo(AppDomain.CurrentDomain.BaseDirectory);
 
                 while (currentDir != null)
                 {
@@ -36,16 +32,12 @@ namespace SistemaSatHospitalario.Infrastructure.Common.Helpers
                         break;
                     }
 
-                    // Check if Laboratorio folder exists in current directory and has App.config
                     var labDir = currentDir.GetDirectories("Laboratorio", SearchOption.TopDirectoryOnly).FirstOrDefault();
-                    if (labDir != null)
+                    var labFile = labDir?.GetFiles("App.config", SearchOption.TopDirectoryOnly).FirstOrDefault();
+                    if (labFile != null)
                     {
-                        var labFile = labDir.GetFiles("App.config", SearchOption.TopDirectoryOnly).FirstOrDefault();
-                        if (labFile != null)
-                        {
-                            configPath = labFile.FullName;
-                            break;
-                        }
+                        configPath = labFile.FullName;
+                        break;
                     }
 
                     currentDir = currentDir.Parent;
@@ -68,7 +60,7 @@ namespace SistemaSatHospitalario.Infrastructure.Common.Helpers
                     {
                         var nameAttr = node.Attributes?["name"]?.Value;
                         var connStrAttr = node.Attributes?["connectionString"]?.Value;
-                        
+
                         if (string.Equals(nameAttr, "Server", StringComparison.OrdinalIgnoreCase))
                         {
                             server = connStrAttr;
@@ -89,13 +81,7 @@ namespace SistemaSatHospitalario.Infrastructure.Common.Helpers
             }
         }
 
-        /// <summary>
-        /// Resolves and overrides server/port in connection string with settings from App.config.
-        /// </summary>
-        /// <summary>
-        /// Configures connection pooling and TCP keepalive defaults to survive Docker network bridges and cloud firewalls.
-        /// </summary>
-        private static void ApplyResilienceDefaults(MySqlConnector.MySqlConnectionStringBuilder builder)
+        private static void ApplyResilienceDefaults(MySqlConnectionStringBuilder builder)
         {
             builder.ConvertZeroDateTime = true;
             builder.AllowUserVariables = true;
@@ -105,26 +91,132 @@ namespace SistemaSatHospitalario.Infrastructure.Common.Helpers
         }
 
         /// <summary>
-        /// Resolves and overrides server/port in connection string with settings from App.config.
+        /// Parses either a conventional key/value MySQL connection string or a
+        /// mysql:// URI. TiDB Cloud URI values are converted to MySqlConnector's
+        /// key/value format and enforce full TLS certificate/hostname validation.
         /// </summary>
+        private static MySqlConnectionStringBuilder CreateMySqlBuilder(string connectionString)
+        {
+            if (TryParseMySqlUri(connectionString, out var uriBuilder))
+            {
+                return uriBuilder;
+            }
+
+            return new MySqlConnectionStringBuilder(connectionString);
+        }
+
+        private static bool TryParseMySqlUri(
+            string connectionString,
+            out MySqlConnectionStringBuilder builder)
+        {
+            builder = new MySqlConnectionStringBuilder();
+
+            if (!Uri.TryCreate(connectionString, UriKind.Absolute, out var uri) ||
+                (!uri.Scheme.Equals("mysql", StringComparison.OrdinalIgnoreCase) &&
+                 !uri.Scheme.Equals("mariadb", StringComparison.OrdinalIgnoreCase)))
+            {
+                return false;
+            }
+
+            if (string.IsNullOrWhiteSpace(uri.Host))
+            {
+                throw new FormatException("La URI MySQL debe incluir el host.");
+            }
+
+            var userInfo = uri.UserInfo;
+            var separator = userInfo.IndexOf(':');
+            if (separator <= 0)
+            {
+                throw new FormatException("La URI MySQL debe incluir usuario y contraseña en el formato mysql://usuario:contraseña@host:puerto/base.");
+            }
+
+            var database = Uri.UnescapeDataString(uri.AbsolutePath.Trim('/'));
+            if (string.IsNullOrWhiteSpace(database))
+            {
+                throw new FormatException("La URI MySQL debe incluir el nombre de la base de datos.");
+            }
+
+            if (database.Contains(';', StringComparison.Ordinal))
+            {
+                throw new FormatException("La ruta de la URI MySQL contiene ';'. Usa únicamente el nombre de la base de datos en la ruta y coloca las opciones en la query string.");
+            }
+
+            builder.Server = uri.Host;
+            builder.Port = uri.IsDefaultPort || uri.Port <= 0 ? 3306u : checked((uint)uri.Port);
+            builder.UserID = Uri.UnescapeDataString(userInfo[..separator]);
+            builder.Password = Uri.UnescapeDataString(userInfo[(separator + 1)..]);
+            builder.Database = database;
+
+            if (uri.Host.EndsWith("tidbcloud.com", StringComparison.OrdinalIgnoreCase))
+            {
+                builder.SslMode = MySqlSslMode.VerifyFull;
+            }
+
+            var query = uri.Query.TrimStart('?');
+            if (!string.IsNullOrWhiteSpace(query))
+            {
+                foreach (var parameter in query.Split('&', StringSplitOptions.RemoveEmptyEntries))
+                {
+                    var parts = parameter.Split('=', 2);
+                    var key = Uri.UnescapeDataString(parts[0]);
+                    var value = parts.Length > 1 ? Uri.UnescapeDataString(parts[1]) : string.Empty;
+
+                    if (key.Equals("ssl-mode", StringComparison.OrdinalIgnoreCase) ||
+                        key.Equals("sslmode", StringComparison.OrdinalIgnoreCase))
+                    {
+                        builder.SslMode = value.ToUpperInvariant().Replace("_", string.Empty) switch
+                        {
+                            "VERIFYIDENTITY" or "VERIFYFULL" => MySqlSslMode.VerifyFull,
+                            "VERIFYCA" => MySqlSslMode.VerifyCA,
+                            "REQUIRED" => MySqlSslMode.Required,
+                            "PREFERRED" => MySqlSslMode.Preferred,
+                            "DISABLED" or "NONE" => MySqlSslMode.None,
+                            _ => throw new FormatException($"Modo SSL MySQL no reconocido: '{value}'.")
+                        };
+                    }
+                }
+            }
+
+            return true;
+        }
+
         public static string ResolveConnectionStringWithAppConfig(string connectionString)
         {
-            if (string.IsNullOrWhiteSpace(connectionString) || !connectionString.Contains('=')) return connectionString;
+            if (string.IsNullOrWhiteSpace(connectionString))
+            {
+                return connectionString;
+            }
 
             try
             {
-                var builder = new MySqlConnector.MySqlConnectionStringBuilder(connectionString);
-                ApplyResilienceDefaults(builder);
+                var isMySqlUri = Uri.TryCreate(connectionString, UriKind.Absolute, out var uri) &&
+                    (uri.Scheme.Equals("mysql", StringComparison.OrdinalIgnoreCase) ||
+                     uri.Scheme.Equals("mariadb", StringComparison.OrdinalIgnoreCase));
 
-                var (server, port) = GetServerSettingsFromAppConfig();
-                if (!string.IsNullOrEmpty(server) && builder.Server != server)
+                if (!isMySqlUri && !connectionString.Contains('='))
                 {
-                    builder.Server = server;
+                    return connectionString;
                 }
 
-                if (!string.IsNullOrEmpty(port) && uint.TryParse(port, out var portVal) && builder.Port != portVal)
+                var builder = CreateMySqlBuilder(connectionString);
+                ApplyResilienceDefaults(builder);
+
+                // App.config contains legacy LAN settings. Never let those values
+                // overwrite a cloud host/port supplied explicitly through a URI.
+                if (!isMySqlUri)
                 {
-                    builder.Port = portVal;
+                    var (server, port) = GetServerSettingsFromAppConfig();
+                    if (!string.IsNullOrEmpty(server) && builder.Server != server)
+                    {
+                        builder.Server = server;
+                    }
+
+                    if (!string.IsNullOrEmpty(port) &&
+                        uint.TryParse(port, out var portVal) &&
+                        builder.Port != portVal)
+                    {
+                        builder.Port = portVal;
+                    }
                 }
 
                 return builder.ConnectionString;
@@ -132,83 +224,97 @@ namespace SistemaSatHospitalario.Infrastructure.Common.Helpers
             catch (Exception ex)
             {
                 Console.WriteLine($"[CONFIG-ERROR] ResolveConnectionStringWithAppConfig failed: {ex.Message}");
+                return connectionString;
             }
-
-            return connectionString;
         }
 
-        /// <summary>
-        /// Normalizes the database name in a MySQL connection string.
-        /// By default, it forces lowercase to ensure compatibility with case-sensitive environments (Docker/Linux).
-        /// Set forceLowercase to false for legacy systems that require specific casing (e.g. Sistema2020).
-        /// Also enforces ConvertZeroDateTime=True globally to avoid InvalidCastException on 0000-00-00 dates.
-        /// </summary>
-        public static string NormalizeMySqlConnectionString(string connectionString, bool forceLowercase = false)
+        public static string NormalizeMySqlConnectionString(
+            string connectionString,
+            bool forceLowercase = false)
         {
-            if (string.IsNullOrWhiteSpace(connectionString) || !connectionString.Contains('=')) return connectionString;
-            
-            try 
+            if (string.IsNullOrWhiteSpace(connectionString))
             {
-                var builder = new MySqlConnector.MySqlConnectionStringBuilder(connectionString);
-                ApplyResilienceDefaults(builder);
-                
-                var originalDb = builder.Database;
-                if (!string.IsNullOrEmpty(originalDb))
-                {
-                    // [MICRO-CICLO 31] Normalized strategy:
-                    // Force lowercase for internal systems by default, but allow case-preservation for legacy externos.
-                    var targetDb = forceLowercase ? originalDb.ToLowerInvariant() : originalDb;
-                    if (originalDb != targetDb)
-                    {
-                        builder.Database = targetDb;
-                    }
-                }
-
-                return builder.ConnectionString;
+                return connectionString;
             }
-            catch 
-            {
-                // Silent fallback to avoid breaking startup if the string is malformed
-            }
-            
-            return connectionString;
-        }
-
-        /// <summary>
-        /// Detects if the connection is pointing to a cloud managed database (like Aiven)
-        /// and enforces secure defaults (SSL, Public Key Retrieval) and zero-datetime conversion.
-        /// </summary>
-        public static string EnhanceForCloud(string connectionString)
-        {
-            if (string.IsNullOrWhiteSpace(connectionString) || !connectionString.Contains('=')) return connectionString;
 
             try
             {
-                var builder = new MySqlConnector.MySqlConnectionStringBuilder(connectionString);
+                var isMySqlUri = Uri.TryCreate(connectionString, UriKind.Absolute, out var uri) &&
+                    (uri.Scheme.Equals("mysql", StringComparison.OrdinalIgnoreCase) ||
+                     uri.Scheme.Equals("mariadb", StringComparison.OrdinalIgnoreCase));
+
+                if (!isMySqlUri && !connectionString.Contains('='))
+                {
+                    return connectionString;
+                }
+
+                var builder = CreateMySqlBuilder(connectionString);
                 ApplyResilienceDefaults(builder);
 
-                var host = builder.Server?.ToLowerInvariant() ?? "";
-
-                // Aiven Detection Strategy
-                if (host.Contains("aivencloud.com"))
+                var originalDatabase = builder.Database;
+                if (!string.IsNullOrEmpty(originalDatabase) && forceLowercase)
                 {
-                    // Enforced secure defaults for Managed Cloud Databases
-                    if (builder.SslMode == MySqlConnector.MySqlSslMode.None)
-                    {
-                        builder.SslMode = MySqlConnector.MySqlSslMode.Required;
-                    }
-
-                    builder.AllowPublicKeyRetrieval = true;
+                    builder.Database = originalDatabase.ToLowerInvariant();
                 }
 
                 return builder.ConnectionString;
             }
             catch
             {
-                // Fallback to original if parsing fails
+                return connectionString;
+            }
+        }
+
+        /// <summary>
+        /// Applies secure defaults for managed cloud MySQL providers.
+        /// TiDB Cloud Starter/Essential uses publicly trusted certificates, so
+        /// VerifyFull validates both the certificate chain and hostname.
+        /// </summary>
+        public static string EnhanceForCloud(string connectionString)
+        {
+            if (string.IsNullOrWhiteSpace(connectionString))
+            {
+                return connectionString;
             }
 
-            return connectionString;
+            try
+            {
+                var isMySqlUri = Uri.TryCreate(connectionString, UriKind.Absolute, out var uri) &&
+                    (uri.Scheme.Equals("mysql", StringComparison.OrdinalIgnoreCase) ||
+                     uri.Scheme.Equals("mariadb", StringComparison.OrdinalIgnoreCase));
+
+                if (!isMySqlUri && !connectionString.Contains('='))
+                {
+                    return connectionString;
+                }
+
+                var builder = CreateMySqlBuilder(connectionString);
+                ApplyResilienceDefaults(builder);
+
+                var host = builder.Server?.ToLowerInvariant() ?? string.Empty;
+
+                if (host.Contains("aivencloud.com", StringComparison.Ordinal))
+                {
+                    if (builder.SslMode == MySqlSslMode.None)
+                    {
+                        builder.SslMode = MySqlSslMode.Required;
+                    }
+
+                    builder.AllowPublicKeyRetrieval = true;
+                }
+
+                if (host.EndsWith("tidbcloud.com", StringComparison.Ordinal) &&
+                    builder.SslMode is MySqlSslMode.None or MySqlSslMode.Preferred)
+                {
+                    builder.SslMode = MySqlSslMode.VerifyFull;
+                }
+
+                return builder.ConnectionString;
+            }
+            catch
+            {
+                return connectionString;
+            }
         }
     }
 }
