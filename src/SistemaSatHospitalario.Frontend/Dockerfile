@@ -17,8 +17,7 @@ RUN npm ci --ignore-scripts --prefer-offline --no-audit --legacy-peer-deps
 
 # Copiar código fuente, sincronizar versión/PR y compilar
 COPY . .
-RUN node scripts/generate-version.mjs \
-    && npm run build -- --configuration docker
+RUN npm run build
 
 # Stage Dev: Live reload with ng serve
 FROM node:22-alpine AS dev
