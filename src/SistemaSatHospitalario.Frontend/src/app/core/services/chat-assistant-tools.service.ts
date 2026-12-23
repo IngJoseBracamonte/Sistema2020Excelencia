@@ -3,6 +3,7 @@ import { firstValueFrom } from 'rxjs';
 import { MultiSedeService, AreaClinica } from './multi-sede.service';
 import { MedicoService } from './medico.service';
 import { SpecialtyService } from './specialty.service';
+import { ChatAssistantApiService, ChatAssistantModule } from './chat-assistant-api.service';
 
 const BED_CLASSIFICATION_ID = '60000000-0000-0000-0000-000000000001';
 const GUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -23,6 +24,7 @@ export class ChatAssistantToolsService {
   private readonly multiSede = inject(MultiSedeService);
   private readonly medicoService = inject(MedicoService);
   private readonly specialtyService = inject(SpecialtyService);
+  private readonly assistantApi = inject(ChatAssistantApiService);
 
   async prepare(name: string, args: Record<string, unknown>): Promise<ToolPreparation> {
     switch (name) {
@@ -102,6 +104,26 @@ export class ChatAssistantToolsService {
 
       case 'create_doctor':
         return await this.prepareCreateDoctor(args);
+
+      case 'get_module_overview': {
+        const module = String(args['module'] || '') as ChatAssistantModule;
+        const allowedModules: ChatAssistantModule[] = ['pacientes', 'inventario', 'enfermeria', 'cxc'];
+        if (!allowedModules.includes(module)) {
+          return { kind: 'result', data: { success: false, message: 'El módulo solicitado no está habilitado.' } };
+        }
+
+        const fromDate = args['fromDate'] === undefined ? undefined : String(args['fromDate']);
+        const toDate = args['toDate'] === undefined ? undefined : String(args['toDate']);
+        const datePattern = /^\\d{4}-\\d{2}-\\d{2}$/;
+        if ((fromDate && !datePattern.test(fromDate)) || (toDate && !datePattern.test(toDate))) {
+          return { kind: 'result', data: { success: false, message: 'Las fechas deben usar el formato YYYY-MM-DD.' } };
+        }
+
+        const data = await firstValueFrom(
+          this.assistantApi.getModuleSummary(module, fromDate, toDate)
+        );
+        return { kind: 'result', data };
+      }
 
       default:
         return { kind: 'result', data: { success: false, message: 'La función solicitada no está habilitada.' } };
