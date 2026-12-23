@@ -49,6 +49,15 @@ try
             var originalValue = cs.Value;
             if (string.IsNullOrEmpty(originalValue) || cs.Key.Equals("Redis", StringComparison.OrdinalIgnoreCase)) continue;
 
+            // Render/runtime environment variables must remain authoritative.
+            // Never replace managed cloud hosts with legacy LAN values from Laboratorio/App.config.
+            var environmentVariableName = $"ConnectionStrings__{cs.Key}";
+            if (Environment.GetEnvironmentVariable(environmentVariableName) is not null)
+            {
+                Log.Information("[CONFIG] Preserving environment-provided ConnectionStrings:{Key}.", cs.Key);
+                continue;
+            }
+
             var resolvedValue = SistemaSatHospitalario.Infrastructure.Common.Helpers.ConnectionStringHelper.ResolveConnectionStringWithAppConfig(originalValue);
             if (originalValue != resolvedValue)
             {
