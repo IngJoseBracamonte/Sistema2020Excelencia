@@ -37,7 +37,9 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: |\n            9.0.x\n            10.0.x
+          dotnet-version: |
+            9.0.x
+            10.0.x
       - name: Restore dependencies
         run: dotnet restore src/SistemaSatHospitalario.UnitTests/SistemaSatHospitalario.UnitTests.csproj
       - name: Build
