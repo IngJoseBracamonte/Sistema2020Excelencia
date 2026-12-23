@@ -35,9 +35,9 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Legacy
                 throw new InvalidOperationException("LegacyConnection string is missing or empty.");
             }
 
-            // Senior Architecture: Normalize and Enhance for Cloud
-            var conStr = ConnectionStringHelper.NormalizeMySqlConnectionString(rawConnStr);
-            conStr = ConnectionStringHelper.EnhanceForCloud(conStr);
+            // Strict conversion supports TiDB mysql:// URIs and prevents malformed
+            // connection strings from reaching MySqlConnector or leaking into logs.
+            var conStr = ConnectionStringHelper.ConvertToMySqlConnectorConnectionString(rawConnStr);
 
             try
             {
