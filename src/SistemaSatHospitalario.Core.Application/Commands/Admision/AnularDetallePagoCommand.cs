@@ -47,26 +47,113 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             _notificationService = notificationService ?? throw new ArgumentNullException(nameof(notificationService));
         }
 
-        public async Task<AnularDetallePagoResultDto> Handle(AnularDetallePagoCommand request, CancellationToken cancellationToken)
+        public async Task<AnularDetallePagoResultDto> Handle(
+            AnularDetallePagoCommand request,
+            CancellationToken cancellationToken)
+        {
+            ValidarSolicitud(request);
+
+            var (detalle, recibo) = await ObtenerDetalleYReciboAsync(
+                request.DetallePagoId,
+                cancellationToken);
+            var motivo = request.Motivo.Trim();
+            var userId = ObtenerUsuarioId();
+
+            detalle.Anular(userId, motivo);
+
+            var cuentaId = recibo.CuentaServicioId;
+            var cajaEstabaCerrada = recibo.CajaDiaria != null && !recibo.CajaDiaria.EstaAbierta;
+            var totalCuentaUSD = await CalcularTotalCuentaAsync(recibo, cuentaId, cancellationToken);
+            var pagosActivosRecibo = await ActualizarReciboYObtenerPagosActivosAsync(
+                recibo,
+                detalle,
+                cancellationToken);
+            var totalPagadoCuenta = await CalcularTotalPagadoCuentaRestanteAsync(
+                recibo,
+                detalle,
+                pagosActivosRecibo,
+                cuentaId,
+                cancellationToken);
+
+            var reconciliacion = await ReconciliarCuentaPorCobrarAsync(
+                recibo,
+                detalle,
+                cuentaId,
+                totalCuentaUSD,
+                totalPagadoCuenta,
+                userId,
+                cancellationToken);
+
+            await SincronizarArqueoCajaCerradaAsync(
+                recibo,
+                detalle,
+                cajaEstabaCerrada,
+                cancellationToken);
+
+            var saldoPendiente = reconciliacion.Cuenta?.SaldoPendienteBase
+                ?? Math.Max(0m, totalCuentaUSD - totalPagadoCuenta);
+            var saldoEfectivo = saldoPendiente <= 0.005m ? 0m : saldoPendiente;
+            var estadoAr = reconciliacion.Cuenta?.Estado
+                ?? (saldoEfectivo <= 0.005m ? EstadoConstants.Cobrada : EstadoConstants.Pendiente);
+
+            await RegistrarAuditoriaAsync(
+                detalle,
+                recibo,
+                cuentaId,
+                motivo,
+                userId,
+                cajaEstabaCerrada,
+                reconciliacion.SaldoPrevioUSD,
+                saldoEfectivo,
+                cancellationToken);
+
+            await _context.SaveChangesAsync(cancellationToken);
+            await NotificarActualizacionCuentaPorCobrarAsync(reconciliacion.Cuenta, cancellationToken);
+
+            return new AnularDetallePagoResultDto
+            {
+                DetallePagoId = detalle.Id,
+                CuentaServicioId = cuentaId,
+                NuevoTotalPagadoUSD = totalPagadoCuenta,
+                NuevoSaldoPendienteUSD = saldoEfectivo,
+                EstadoCuentaPorCobrar = estadoAr,
+                CajaEstabaCerrada = cajaEstabaCerrada
+            };
+        }
+
+        private static void ValidarSolicitud(AnularDetallePagoCommand request)
         {
             if (request.DetallePagoId == Guid.Empty)
+            {
                 throw new InvalidOperationException("El identificador del pago es obligatorio.");
+            }
 
             if (string.IsNullOrWhiteSpace(request.Motivo))
+            {
                 throw new InvalidOperationException("Debe indicar el motivo de la anulación del pago.");
+            }
+        }
 
+        private async Task<(DetallePago Detalle, ReciboFactura Recibo)> ObtenerDetalleYReciboAsync(
+            Guid detallePagoId,
+            CancellationToken cancellationToken)
+        {
             var detalle = await _context.DetallesPago
                 .IgnoreQueryFilters()
                 .Include(d => d.ReciboFactura)
                     .ThenInclude(r => r.CajaDiaria)
                 .Include(d => d.MetodoPagoNav)
-                .FirstOrDefaultAsync(d => d.Id == request.DetallePagoId, cancellationToken);
+                .FirstOrDefaultAsync(d => d.Id == detallePagoId, cancellationToken);
 
             if (detalle == null)
+            {
                 throw new InvalidOperationException("El registro de pago solicitado no existe.");
+            }
 
             if (detalle.Anulado)
+            {
                 throw new InvalidOperationException("El pago seleccionado ya se encuentra anulado.");
+            }
 
             var recibo = detalle.ReciboFactura;
             if (recibo == null && _context.RecibosFactura != null)
@@ -77,7 +164,9 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             }
 
             if (recibo == null)
+            {
                 throw new InvalidOperationException("No se encontró el recibo asociado al pago.");
+            }
 
             if (recibo.EsFacturaFiscalSeniat)
             {
@@ -85,32 +174,41 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                     "No se puede borrar un pago perteneciente a una factura fiscal ya emitida ante el SENIAT. Utilice una Nota de Crédito fiscal.");
             }
 
-            var motivoClean = request.Motivo.Trim();
-            var userId = (_currentUserService.UserId.HasValue && _currentUserService.UserId.Value != Guid.Empty)
-                ? _currentUserService.UserId
-                : null;
+            return (detalle, recibo);
+        }
 
-            detalle.Anular(userId, motivoClean);
+        private Guid? ObtenerUsuarioId()
+        {
+            var userId = _currentUserService.UserId;
+            return userId.HasValue && userId.Value != Guid.Empty ? userId : null;
+        }
 
-            var cuentaId = recibo.CuentaServicioId;
-            var cajaEstabaCerrada = recibo.CajaDiaria != null && !recibo.CajaDiaria.EstaAbierta;
-
-            // Calcular total real de servicios de la cuenta (o TotalFacturadoUSD del recibo como respaldo)
-            decimal totalCuentaUSD = recibo.TotalFacturadoUSD;
-            if (_context.DetallesServicioCuenta != null)
+        private async Task<decimal> CalcularTotalCuentaAsync(
+            ReciboFactura recibo,
+            Guid cuentaId,
+            CancellationToken cancellationToken)
+        {
+            var totalCuentaUSD = recibo.TotalFacturadoUSD;
+            if (_context.DetallesServicioCuenta == null)
             {
-                var totalServiciosDb = await _context.DetallesServicioCuenta
-                    .AsNoTracking()
-                    .Where(d => d.CuentaServicioId == cuentaId && !d.IncluidoEnTarifaBase)
-                    .SumAsync(d => (decimal?)(d.Precio * d.Cantidad), cancellationToken);
-
-                if (totalServiciosDb.HasValue && totalServiciosDb.Value > 0.005m)
-                {
-                    totalCuentaUSD = totalServiciosDb.Value;
-                }
+                return totalCuentaUSD;
             }
 
-            // Calcular pagos activos remanentes del recibo y de toda la cuenta
+            var totalServiciosDb = await _context.DetallesServicioCuenta
+                .AsNoTracking()
+                .Where(d => d.CuentaServicioId == cuentaId && !d.IncluidoEnTarifaBase)
+                .SumAsync(d => (decimal?)(d.Precio * d.Cantidad), cancellationToken);
+
+            return totalServiciosDb.HasValue && totalServiciosDb.Value > 0.005m
+                ? totalServiciosDb.Value
+                : totalCuentaUSD;
+        }
+
+        private async Task<decimal> ActualizarReciboYObtenerPagosActivosAsync(
+            ReciboFactura recibo,
+            DetallePago detalle,
+            CancellationToken cancellationToken)
+        {
             var pagosActivosRecibo = await _context.DetallesPago
                 .IgnoreQueryFilters()
                 .AsNoTracking()
@@ -133,82 +231,174 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 }
             }
 
-            decimal totalPagadoCuentaRestante = pagosActivosRecibo;
-            if (_context.RecibosFactura != null)
-            {
-                var pagadoOtrosRecibos = await _context.RecibosFactura
-                    .AsNoTracking()
-                    .Where(r => r.CuentaServicioId == cuentaId && r.Id != recibo.Id && r.EstadoFiscalId != EstadoFiscalConstants.AnuladaId)
-                    .SelectMany(r => r.DetallesPago)
-                    .Where(dp => !dp.Anulado && dp.Id != detalle.Id)
-                    .SumAsync(dp => (decimal?)dp.EquivalenteAbonadoBase, cancellationToken) ?? 0m;
+            return pagosActivosRecibo;
+        }
 
-                totalPagadoCuentaRestante += pagadoOtrosRecibos;
+        private async Task<decimal> CalcularTotalPagadoCuentaRestanteAsync(
+            ReciboFactura recibo,
+            DetallePago detalle,
+            decimal pagosActivosRecibo,
+            Guid cuentaId,
+            CancellationToken cancellationToken)
+        {
+            if (_context.RecibosFactura == null)
+            {
+                return pagosActivosRecibo;
             }
 
-            // Reconciliar CuentaPorCobrar (incluso si la cuenta se cerró previamente de contado)
-            CuentaPorCobrar? ar = null;
-            decimal saldoPrevioRef = Math.Max(0m, totalCuentaUSD - (totalPagadoCuentaRestante + detalle.EquivalenteAbonadoBase));
-            if (_context.CuentasPorCobrar != null)
-            {
-                ar = await _context.CuentasPorCobrar
-                    .FirstOrDefaultAsync(a => a.CuentaServicioId == cuentaId, cancellationToken);
+            var pagadoOtrosRecibos = await _context.RecibosFactura
+                .AsNoTracking()
+                .Where(r => r.CuentaServicioId == cuentaId
+                    && r.Id != recibo.Id
+                    && r.EstadoFiscalId != EstadoFiscalConstants.AnuladaId)
+                .SelectMany(r => r.DetallesPago)
+                .Where(dp => !dp.Anulado && dp.Id != detalle.Id)
+                .SumAsync(dp => (decimal?)dp.EquivalenteAbonadoBase, cancellationToken) ?? 0m;
 
-                if (ar != null)
+            return pagosActivosRecibo + pagadoOtrosRecibos;
+        }
+
+        private async Task<ReconciliacionCuentaPorCobrar> ReconciliarCuentaPorCobrarAsync(
+            ReciboFactura recibo,
+            DetallePago detalle,
+            Guid cuentaId,
+            decimal totalCuentaUSD,
+            decimal totalPagadoCuenta,
+            Guid? userId,
+            CancellationToken cancellationToken)
+        {
+            var saldoPrevioUSD = Math.Max(
+                0m,
+                totalCuentaUSD - (totalPagadoCuenta + detalle.EquivalenteAbonadoBase));
+
+            if (_context.CuentasPorCobrar == null)
+            {
+                return new ReconciliacionCuentaPorCobrar(null, saldoPrevioUSD);
+            }
+
+            var cuentaPorCobrar = await _context.CuentasPorCobrar
+                .FirstOrDefaultAsync(a => a.CuentaServicioId == cuentaId, cancellationToken);
+
+            if (cuentaPorCobrar != null)
+            {
+                saldoPrevioUSD = cuentaPorCobrar.SaldoPendienteBase;
+                cuentaPorCobrar.SincronizarMontos(totalCuentaUSD, totalPagadoCuenta);
+                return new ReconciliacionCuentaPorCobrar(cuentaPorCobrar, saldoPrevioUSD);
+            }
+
+            if (totalPagadoCuenta >= totalCuentaUSD - 0.005m)
+            {
+                return new ReconciliacionCuentaPorCobrar(null, saldoPrevioUSD);
+            }
+
+            cuentaPorCobrar = await CrearCuentaPorCobrarAsync(
+                recibo,
+                cuentaId,
+                totalCuentaUSD,
+                totalPagadoCuenta,
+                userId,
+                cancellationToken);
+
+            return new ReconciliacionCuentaPorCobrar(cuentaPorCobrar, saldoPrevioUSD);
+        }
+
+        private async Task<CuentaPorCobrar?> CrearCuentaPorCobrarAsync(
+            ReciboFactura recibo,
+            Guid cuentaId,
+            decimal totalCuentaUSD,
+            decimal totalPagadoCuenta,
+            Guid? userId,
+            CancellationToken cancellationToken)
+        {
+            int? convenioId = null;
+            var pacienteId = recibo.PacienteId;
+            var metadatosCuenta = await ObtenerMetadatosCuentaAsync(cuentaId, cancellationToken);
+
+            if (metadatosCuenta.HasValue)
+            {
+                convenioId = metadatosCuenta.Value.ConvenioId;
+                if (pacienteId == Guid.Empty)
                 {
-                    saldoPrevioRef = ar.SaldoPendienteBase;
-                    ar.SincronizarMontos(totalCuentaUSD, totalPagadoCuentaRestante);
-                }
-                else if (totalPagadoCuentaRestante < (totalCuentaUSD - 0.005m))
-                {
-                    int? convenioId = null;
-                    Guid pacienteEfectivoId = recibo.PacienteId;
-                    if (_context.CuentasServicios != null)
-                    {
-                        var cuentaMeta = await _context.CuentasServicios
-                            .AsNoTracking()
-                            .Where(c => c.Id == cuentaId)
-                            .Select(c => new { c.ConvenioId, c.PacienteId })
-                            .FirstOrDefaultAsync(cancellationToken);
-
-                        if (cuentaMeta != null)
-                        {
-                            convenioId = cuentaMeta.ConvenioId;
-                            if (pacienteEfectivoId == Guid.Empty)
-                            {
-                                pacienteEfectivoId = cuentaMeta.PacienteId;
-                            }
-                        }
-                    }
-
-                    if (pacienteEfectivoId != Guid.Empty)
-                    {
-                        var convenioTasaFijaId = await ConvenioTasaFijaHelper.ResolverIdVigenteAsync(_context, convenioId, cancellationToken);
-                        ar = new CuentaPorCobrar(cuentaId, pacienteEfectivoId, totalCuentaUSD, totalPagadoCuentaRestante, convenioTasaFijaId);
-                        if (convenioId == null && userId.HasValue)
-                        {
-                            ar.MarcarComoAuditada(userId);
-                        }
-                        _context.CuentasPorCobrar.Add(ar);
-                    }
+                    pacienteId = metadatosCuenta.Value.PacienteId;
                 }
             }
 
-            // Si la caja diaria ya estaba cerrada o consolidada, recalcular el arqueo post-cierre automáticamente
-            if (cajaEstabaCerrada && recibo.CajaDiariaId.HasValue)
+            if (pacienteId == Guid.Empty)
             {
-                await CajaCalculationHelper.SincronizarDeclaracionesCajaCerradaAsync(
-                    _context,
-                    recibo.CajaDiariaId.Value,
-                    detalle.Id,
-                    null,
-                    cancellationToken);
+                return null;
             }
 
-            var saldoPendiente = ar?.SaldoPendienteBase ?? Math.Max(0m, totalCuentaUSD - totalPagadoCuentaRestante);
-            var saldoEfectivo = saldoPendiente <= 0.005m ? 0m : saldoPendiente;
-            var estadoAr = ar?.Estado ?? (saldoEfectivo <= 0.005m ? EstadoConstants.Cobrada : EstadoConstants.Pendiente);
+            var convenioTasaFijaId = await ConvenioTasaFijaHelper.ResolverIdVigenteAsync(
+                _context,
+                convenioId,
+                cancellationToken);
 
+            var cuentaPorCobrar = new CuentaPorCobrar(
+                cuentaId,
+                pacienteId,
+                totalCuentaUSD,
+                totalPagadoCuenta,
+                convenioTasaFijaId);
+
+            if (convenioId == null && userId.HasValue)
+            {
+                cuentaPorCobrar.MarcarComoAuditada(userId);
+            }
+
+            _context.CuentasPorCobrar!.Add(cuentaPorCobrar);
+            return cuentaPorCobrar;
+        }
+
+        private async Task<(int? ConvenioId, Guid PacienteId)?> ObtenerMetadatosCuentaAsync(
+            Guid cuentaId,
+            CancellationToken cancellationToken)
+        {
+            if (_context.CuentasServicios == null)
+            {
+                return null;
+            }
+
+            var metadatosCuenta = await _context.CuentasServicios
+                .AsNoTracking()
+                .Where(c => c.Id == cuentaId)
+                .Select(c => new { c.ConvenioId, c.PacienteId })
+                .FirstOrDefaultAsync(cancellationToken);
+
+            return metadatosCuenta == null
+                ? null
+                : (metadatosCuenta.ConvenioId, metadatosCuenta.PacienteId);
+        }
+
+        private async Task SincronizarArqueoCajaCerradaAsync(
+            ReciboFactura recibo,
+            DetallePago detalle,
+            bool cajaEstabaCerrada,
+            CancellationToken cancellationToken)
+        {
+            if (!cajaEstabaCerrada || !recibo.CajaDiariaId.HasValue)
+            {
+                return;
+            }
+
+            await CajaCalculationHelper.SincronizarDeclaracionesCajaCerradaAsync(
+                _context,
+                recibo.CajaDiariaId.Value,
+                detalle.Id,
+                null,
+                cancellationToken);
+        }
+
+        private async Task RegistrarAuditoriaAsync(
+            DetallePago detalle,
+            ReciboFactura recibo,
+            Guid cuentaId,
+            string motivo,
+            Guid? userId,
+            bool cajaEstabaCerrada,
+            decimal saldoPrevioUSD,
+            decimal saldoEfectivo,
+            CancellationToken cancellationToken)
+        {
             var metodoNombre = detalle.MetodoPagoNav?.Nombre ?? "Método Registrado";
             var usuarioActor = _currentUserService.UserName ?? userId?.ToString() ?? "Administrador";
             var etiquetaCaja = cajaEstabaCerrada ? " [CAJA CERRADA - AJUSTE POST-CIERRE]" : string.Empty;
@@ -223,42 +413,41 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 usuarioActor,
                 AnulacionAuditLogHelper.AnulacionPagoPaciente,
                 cuentaId,
-                $"Recibo: {docRef}, SaldoPrevioUSD: ${saldoPrevioRef:F2}",
-                $"Pago anulado en {docRef} ({metodoNombre}, Ref: '{detalle.ReferenciaBancaria}', Monto: ${detalle.EquivalenteAbonadoBase:F2} USD / {detalle.MontoAbonadoMoneda:F2} Moneda, NuevoSaldoUSD: ${saldoEfectivo:F2}){etiquetaCaja}. Motivo: {motivoClean}.",
+                $"Recibo: {docRef}, SaldoPrevioUSD: ${saldoPrevioUSD:F2}",
+                $"Pago anulado en {docRef} ({metodoNombre}, Ref: '{detalle.ReferenciaBancaria}', Monto: ${detalle.EquivalenteAbonadoBase:F2} USD / {detalle.MontoAbonadoMoneda:F2} Moneda, NuevoSaldoUSD: ${saldoEfectivo:F2}){etiquetaCaja}. Motivo: {motivo}.",
                 cancellationToken);
+        }
 
-            await _context.SaveChangesAsync(cancellationToken);
-
-            if (ar != null)
+        private async Task NotificarActualizacionCuentaPorCobrarAsync(
+            CuentaPorCobrar? cuentaPorCobrar,
+            CancellationToken cancellationToken)
+        {
+            if (cuentaPorCobrar == null)
             {
-                try
-                {
-                    await _notificationService.BroadcastARBalanceUpdateAsync(
-                        new ARBalanceUpdateNotificationDto(
-                            ar.Id,
-                            ar.CuentaServicioId,
-                            ar.MontoTotalBase,
-                            ar.MontoPagadoBase,
-                            ar.SaldoPendienteBase,
-                            ar.Estado,
-                            _currentUserService.UserId),
-                        cancellationToken);
-                }
-                catch
-                {
-                    // La notificación SignalR no debe revertir la transacción contable ya persistida
-                }
+                return;
             }
 
-            return new AnularDetallePagoResultDto
+            try
             {
-                DetallePagoId = detalle.Id,
-                CuentaServicioId = cuentaId,
-                NuevoTotalPagadoUSD = totalPagadoCuentaRestante,
-                NuevoSaldoPendienteUSD = saldoEfectivo,
-                EstadoCuentaPorCobrar = estadoAr,
-                CajaEstabaCerrada = cajaEstabaCerrada
-            };
+                await _notificationService.BroadcastARBalanceUpdateAsync(
+                    new ARBalanceUpdateNotificationDto(
+                        cuentaPorCobrar.Id,
+                        cuentaPorCobrar.CuentaServicioId,
+                        cuentaPorCobrar.MontoTotalBase,
+                        cuentaPorCobrar.MontoPagadoBase,
+                        cuentaPorCobrar.SaldoPendienteBase,
+                        cuentaPorCobrar.Estado,
+                        _currentUserService.UserId),
+                    cancellationToken);
+            }
+            catch
+            {
+                // La notificación SignalR no debe revertir la transacción contable ya persistida.
+            }
         }
+
+        private sealed record ReconciliacionCuentaPorCobrar(
+            CuentaPorCobrar? Cuenta,
+            decimal SaldoPrevioUSD);
     }
 }
