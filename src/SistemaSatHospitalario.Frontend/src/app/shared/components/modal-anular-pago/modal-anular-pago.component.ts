@@ -46,7 +46,7 @@ export class ModalAnularPagoComponent {
   @Input() errorMessage: string | null = null;
 
   @Output() readonly confirm = new EventEmitter<string>();
-  @Output() readonly close = new EventEmitter<void>();
+  @Output() readonly dismissRequested = new EventEmitter<void>();
 
   public readonly motivo = signal<string>('');
 
@@ -63,6 +63,6 @@ export class ModalAnularPagoComponent {
 
   onClose(): void {
     this.motivo.set('');
-    this.close.emit();
+    this.dismissRequested.emit();
   }
 }
