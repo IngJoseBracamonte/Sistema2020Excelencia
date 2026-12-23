@@ -315,7 +315,7 @@ public sealed class ChatAssistantController : ControllerBase
             PatientDataIndicators.Any(indicator => userText.Contains(indicator, StringComparison.OrdinalIgnoreCase)) &&
             !SafePatientAggregateRequest.IsMatch(userText))
         {
-            return "Este asistente solo puede consultar indicadores agregados de pacientes. No envíes nombres, cédulas, teléfonos, diagnósticos ni historias clínicas.";
+            return "Este asistente solo procesa indicadores agregados y no datos clínicos ni identificables de pacientes. No envíes nombres, cédulas, teléfonos, diagnósticos ni historias clínicas.";
         }
 
         if (role == "tool")
