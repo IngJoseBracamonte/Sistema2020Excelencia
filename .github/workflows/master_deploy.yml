@@ -39,11 +39,11 @@ jobs:
         with:
           dotnet-version: '9.0.x'
       - name: Restore dependencies
-        run: dotnet restore src/SistemaSatHospitalario.UnitTests/SistemaSatHospitalario.UnitTests.csproj
+        run: dotnet restore src/SistemaSatHospitalario.ChatAssistant.Tests/SistemaSatHospitalario.ChatAssistant.Tests.csproj
       - name: Build
         run: dotnet build src/SistemaSatHospitalario.WebAPI/SistemaSatHospitalario.WebAPI.csproj --no-restore -c Release
       - name: Run .NET unit tests
-        run: dotnet test src/SistemaSatHospitalario.UnitTests/SistemaSatHospitalario.UnitTests.csproj --no-restore -c Release --logger "console;verbosity=normal"
+        run: dotnet test src/SistemaSatHospitalario.ChatAssistant.Tests/SistemaSatHospitalario.ChatAssistant.Tests.csproj --no-restore -c Release --logger "console;verbosity=normal"
       - name: Trigger Render Deploy
         if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
         env:
