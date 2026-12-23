@@ -9,6 +9,8 @@ jobs:
   build_frontend:
     name: Build Angular Frontend
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     defaults:
       run:
         working-directory: src/SistemaSatHospitalario.Frontend
@@ -20,6 +22,24 @@ jobs:
           node-version: '22'
           cache: npm
           cache-dependency-path: src/SistemaSatHospitalario.Frontend/package-lock.json
+      - name: Resolve Karma-compatible dependency overrides
+        env:
+          GH_BRANCH: ${{ github.ref_name }}
+          GH_SHA: ${{ github.sha }}
+        run: |
+          npm install --package-lock-only --ignore-scripts --prefer-offline --no-audit --legacy-peer-deps
+          if ! git diff --quiet -- package-lock.json; then
+            remote_sha="$(git ls-remote origin "refs/heads/$GH_BRANCH" | cut -f1)"
+            if [ "$remote_sha" = "$GH_SHA" ]; then
+              git config user.name "github-actions[bot]"
+              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+              git add package-lock.json
+              git commit -m "chore(frontend): lock Karma-compatible test dependencies [skip ci]"
+              git push origin "HEAD:$GH_BRANCH"
+            else
+              echo "Skipping lockfile commit because the branch has advanced."
+            fi
+          fi
       - name: Install dependencies
         run: npm ci --ignore-scripts --prefer-offline --no-audit --legacy-peer-deps
       - name: Generate build metadata
