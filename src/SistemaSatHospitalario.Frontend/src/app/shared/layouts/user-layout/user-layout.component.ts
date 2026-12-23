@@ -3,7 +3,6 @@ import { CommonModule } from '@angular/common';
 import { RouterOutlet } from '@angular/router';
 import { SidebarComponent } from '../../components/sidebar/sidebar.component';
 import { NotificationCenterComponent } from '../../components/notification-center/notification-center.component';
-import { ChatAssistantComponent } from '../../components/chat-assistant/chat-assistant.component';
 import { LayoutService } from '../../../core/services/layout.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { LucideAngularModule, Menu, X, LogOut } from 'lucide-angular';
@@ -11,7 +10,7 @@ import { LucideAngularModule, Menu, X, LogOut } from 'lucide-angular';
 @Component({
     selector: 'app-user-layout',
     standalone: true,
-    imports: [CommonModule, RouterOutlet, SidebarComponent, NotificationCenterComponent, ChatAssistantComponent, LucideAngularModule],
+    imports: [CommonModule, RouterOutlet, SidebarComponent, NotificationCenterComponent, LucideAngularModule],
 
     template: `
     <div class="flex h-screen bg-surface overflow-hidden">
@@ -97,7 +96,6 @@ import { LucideAngularModule, Menu, X, LogOut } from 'lucide-angular';
            </svg>
         </div>
       </main>
-      <app-chat-assistant></app-chat-assistant>
     </div>
   `,
     styles: [`

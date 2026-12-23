@@ -70,7 +70,6 @@ try
         options.LowercaseQueryStrings = true; // Recomendado para los parámetros de URL
     });
     builder.Services.AddOpenApi();
-    builder.Services.AddHttpClient("ChatAssistant", client => client.Timeout = TimeSpan.FromSeconds(45));
     builder.Services.AddControllers()
         .AddJsonOptions(options =>
         {
@@ -134,6 +133,7 @@ try
     }
 
     app.UseCustomSecurityHeaders();
+    app.UseRateLimiter();
 
     // Database Initialization (Robust Loop)
     if (!app.Environment.IsEnvironment("Testing"))
@@ -150,7 +150,6 @@ try
     }
 
     app.UseRouting();
-    app.UseRateLimiter();
     app.UseCors("AngularPolicy");
     app.UseAuthentication();
     app.UseAuthorization();
