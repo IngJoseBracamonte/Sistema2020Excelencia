@@ -13,3 +13,10 @@ El formulario de demostración valida los campos, prepara el texto de la solicit
 
 ## Contenido
 Las funcionalidades se describen a partir de la estructura y rutas del repositorio. La tarjeta de panel es una ilustración, no datos reales de una institución.
+
+## Deployment realizado
+- Proyecto Cloudflare Pages: `sistema2020-excelencia`
+- URL estable: https://sistema2020-excelencia.pages.dev
+- Deployment publicado: https://dab0b3a9.sistema2020-excelencia.pages.dev
+- Método: Direct Upload mediante API de Cloudflare Pages (sin Git integration).
+- Estado del deployment: `production / success`.
