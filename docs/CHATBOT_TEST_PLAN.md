@@ -36,7 +36,7 @@ Este plan cubre la pasarela del modelo y el registro de herramientas que invoca 
 
 La rama feature/chatbot-admin-groq-cloudflare también dispara este workflow mediante push; el hook de Render queda limitado a main/master y no se ejecuta en esta rama.
 
-El workflow .github/workflows/master_deploy.yml compila Angular y la WebAPI, ejecuta el proyecto xUnit src/SistemaSatHospitalario.UnitTests y ejecuta la spec Jasmine del servicio chat-assistant-tools.service.spec.ts.
+El workflow .github/workflows/master_deploy.yml compila Angular y la WebAPI, ejecuta el proyecto xUnit aislado src/SistemaSatHospitalario.ChatAssistant.Tests y ejecuta la spec Jasmine src/app/core/services/chat-assistant-tools.service.spec.ts. Karma usa Chrome for Testing en modo headless, con un wrapper --no-sandbox exclusivo del runner Linux.
 
 ## Fuera del alcance de estas pruebas
 
@@ -46,3 +46,19 @@ El workflow .github/workflows/master_deploy.yml compila Angular y la WebAPI, eje
 - Acceso a datos de pacientes o pruebas de operaciones contra la base de datos productiva.
 
 Las pruebas simuladas verifican el encaminamiento y el contrato del fallback; no prueban que una cuenta externa tenga cuota o que sus credenciales sean válidas.
+
+
+## Resultado de la última ejecución
+
+- Fecha: 23 de diciembre de 2026.
+- GitHub Actions: [run 51207694188](https://github.com/IngJoseBracamonte/Sistema2020Excelencia/actions/runs/51207694188).
+- Commit probado: b217719a00f2dce64776c46d10e1a54e5ee3114b.
+- Build WebAPI .NET: aprobado.
+- xUnit ChatAssistant.Tests: **14 ejecutadas, 14 aprobadas, 0 fallidas**.
+- Build Angular: aprobado.
+- Jasmine ChatAssistantTools: **11 ejecutadas, 11 aprobadas, 0 fallidas**.
+- Resultado global del workflow: **success**.
+
+Las llamadas a proveedores se simularon con un HttpMessageHandler. El caso HTTP 429 verifica que Groq active el enrutamiento de respaldo a Cloudflare y que se identifique el proveedor de respuesta; no envía tráfico a cuentas reales ni consume cuota.
+
+El frontend fija overrides compatibles solo dentro de Karma (glob 7.2.3 y rimraf 3.0.2). Los overrides generales del resto del frontend se mantienen; el lockfile actualizado quedó versionado en esta rama.
