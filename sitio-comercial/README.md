@@ -17,6 +17,6 @@ Las funcionalidades se describen a partir de la estructura y rutas del repositor
 ## Deployment realizado
 - Proyecto Cloudflare Pages: `sistema2020-excelencia`
 - URL estable: https://sistema2020-excelencia.pages.dev
-- Deployment publicado: https://dab0b3a9.sistema2020-excelencia.pages.dev
+- Deployment publicado: https://4cca2c2a.sistema2020-excelencia.pages.dev
 - Método: Direct Upload mediante API de Cloudflare Pages (sin Git integration).
 - Estado del deployment: `production / success`.
