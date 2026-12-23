@@ -18,7 +18,7 @@ export class ModalModificarProveedorComponent {
   public readonly isSaving = input<boolean>(false);
   public readonly errorMessage = input<string | null>(null);
 
-  public readonly close = output<void>();
+  public readonly dismissRequested = output<void>();
   public readonly confirm = output<{ nuevoProveedorId: string; motivo: string }>();
 
   public readonly nuevoProveedorId = signal<string>('');
@@ -41,7 +41,7 @@ export class ModalModificarProveedorComponent {
   }
 
   public onClose(): void {
-    this.close.emit();
+    this.dismissRequested.emit();
   }
 
   public onConfirm(): void {
