@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0b1726">
+  <meta name="description" content="Sistema SAT Hospitalario: plataforma modular para coordinar admisión, hospitalización, quirófano, facturación, inventario y gestión administrativa de centros de salud.">
+  <meta property="og:title" content="Sistema2020 Excelencia | Gestión hospitalaria conectada">
+  <meta property="og:description" content="Una plataforma para conectar la operación clínica y administrativa de tu centro de salud.">
+  <meta property="og:type" content="website">
+  <title>Sistema2020 Excelencia | Gestión hospitalaria conectada</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230b1726'/%3E%3Cpath d='M28 12h8v16h16v8H36v16h-8V36H12v-8h16z' fill='%235de0c0'/%3E%3C/svg%3E">
+  <style>
+    :root{--ink:#101d2c;--navy:#0b1726;--navy2:#12243a;--muted:#64748b;--line:#e5eaf0;--paper:#f7f9fb;--white:#fff;--mint:#5de0c0;--mint2:#b9f4e5;--blue:#6aa8ff;--orange:#f5b86b;--shadow:0 24px 70px rgba(14,33,54,.13);--radius:22px}
+    *{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:88px}body{margin:0;background:var(--paper);color:var(--ink);font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;line-height:1.55}a{color:inherit;text-decoration:none}button{font:inherit}.container{width:min(1160px,calc(100% - 44px));margin:auto}
+    .topbar{position:sticky;top:0;z-index:20;background:rgba(11,23,38,.94);backdrop-filter:blur(16px);border-bottom:1px solid rgba(255,255,255,.09);color:#fff}.nav{height:78px;display:flex;align-items:center;justify-content:space-between;gap:24px}.brand{display:flex;align-items:center;gap:12px;font-weight:760;letter-spacing:-.03em}.brand-mark{height:38px;width:38px;border-radius:12px;background:var(--mint);color:var(--navy);display:grid;place-items:center;font-size:19px;font-weight:900}.brand small{display:block;color:#9eb0c4;font-size:10px;font-weight:650;letter-spacing:.14em;text-transform:uppercase}.navlinks{display:flex;align-items:center;gap:28px;color:#c2cfdd;font-size:13px}.navlinks a:hover{color:var(--mint)}.nav-cta,.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;border:0;border-radius:999px;padding:13px 20px;font-size:13px;font-weight:750;transition:.2s ease;cursor:pointer}.nav-cta,.btn-primary{background:var(--mint);color:var(--navy);box-shadow:0 8px 24px rgba(93,224,192,.18)}.nav-cta:hover,.btn-primary:hover{transform:translateY(-2px);background:#7de9cf}.btn-ghost{border:1px solid rgba(255,255,255,.25);color:#fff;background:rgba(255,255,255,.04)}.btn-ghost:hover{background:rgba(255,255,255,.1)}.menu-toggle{display:none;background:none;color:#fff;border:0;font-size:25px}
+    .hero{background:radial-gradient(ellipse at 78% 38%,rgba(65,129,163,.23),transparent 34%),linear-gradient(135deg,#0b1726 0%,#11243a 65%,#0c1a2a 100%);color:#fff;position:relative;overflow:hidden;padding:84px 0 94px}.hero:before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);background-size:54px 54px;mask-image:linear-gradient(90deg,black,transparent 88%);pointer-events:none}.hero-grid{display:grid;grid-template-columns:1fr 1.03fr;align-items:center;gap:55px;position:relative}.eyebrow{display:inline-flex;align-items:center;gap:9px;color:var(--mint);font-size:11px;text-transform:uppercase;letter-spacing:.16em;font-weight:800}.eyebrow:before{content:"";height:1px;width:28px;background:currentColor}.hero h1{font-size:clamp(42px,5vw,66px);line-height:1.04;letter-spacing:-.055em;margin:22px 0 20px;max-width:640px}.hero h1 span{color:var(--mint)}.hero-copy{font-size:17px;color:#bdcad7;max-width:545px;line-height:1.75}.hero-actions{display:flex;gap:12px;flex-wrap:wrap;margin:31px 0 30px}.hero-note{display:flex;align-items:center;gap:10px;color:#8fa3b9;font-size:12px}.pulse{height:8px;width:8px;border-radius:50%;background:var(--mint);box-shadow:0 0 0 5px rgba(93,224,192,.12)}
+    .product-window{background:#f7fafc;border-radius:20px;padding:12px;box-shadow:0 34px 90px rgba(0,0,0,.32);transform:perspective(1200px) rotateY(-5deg) rotateX(2deg);border:1px solid rgba(255,255,255,.26);color:var(--ink)}.window-bar{height:32px;display:flex;align-items:center;gap:6px;padding:0 7px 8px}.dot{height:7px;width:7px;border-radius:50%;background:#c8d1db}.window-label{margin-left:auto;font-size:9px;color:#7c8998;font-weight:700;letter-spacing:.12em;text-transform:uppercase}.dash{display:grid;grid-template-columns:116px 1fr;min-height:300px;background:#fff;border:1px solid #e8edf2;border-radius:13px;overflow:hidden}.dash-side{background:#101e30;padding:17px 11px;color:#a5b6c8}.dash-logo{font-size:9px;color:#fff;font-weight:850;letter-spacing:.07em;margin-bottom:24px}.dash-item{padding:8px 7px;border-radius:7px;font-size:8px;margin:4px 0}.dash-item.active{background:rgba(93,224,192,.15);color:var(--mint)}.dash-main{padding:19px 18px}.dash-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:17px}.dash-top strong{font-size:12px}.dash-top span{font-size:8px;color:#8290a0}.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.kpi{padding:11px;background:#f5f8fa;border-radius:9px}.kpi small{display:block;color:#8693a2;font-size:7px}.kpi b{font-size:16px;letter-spacing:-.04em}.kpi em{display:block;font-style:normal;color:#3b9b82;font-size:7px;margin-top:3px}.dash-lower{display:grid;grid-template-columns:1.2fr .8fr;gap:9px;margin-top:10px}.panel{background:#f5f8fa;border-radius:9px;padding:12px;min-height:113px}.panel-title{font-size:8px;font-weight:800;margin-bottom:13px}.bars{height:65px;display:flex;align-items:end;gap:7px}.bars i{display:block;flex:1;border-radius:4px 4px 1px 1px;background:#a9e9d9}.bars i:nth-child(2n){background:#83b7ed}.activity{display:flex;align-items:center;gap:7px;font-size:7px;color:#68788b;margin:8px 0}.activity span{width:7px;height:7px;border-radius:50%;background:#54c5a7}.mini-tag{font-size:7px;padding:3px 6px;border-radius:5px;background:#e5f8f2;color:#298b72}
+    .trust-strip{background:#fff;border-bottom:1px solid var(--line)}.trust-inner{display:flex;justify-content:space-between;align-items:center;gap:25px;padding:24px 0}.trust-label{color:#8995a4;font-size:10px;text-transform:uppercase;letter-spacing:.14em;font-weight:800}.trust-item{font-size:12px;font-weight:750;color:#536274;display:flex;align-items:center;gap:8px}.trust-item b{color:#34a78b;font-size:16px}
+    section{padding:88px 0}.section-heading{max-width:680px;margin-bottom:42px}.section-kicker{color:#279b80;font-size:11px;font-weight:850;letter-spacing:.16em;text-transform:uppercase}.section-heading h2{font-size:clamp(30px,4vw,45px);letter-spacing:-.045em;line-height:1.1;margin:13px 0 14px}.section-heading p{color:#667589;font-size:16px;margin:0;line-height:1.75}.modules-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:15px}.module-card{background:#fff;border:1px solid #e7edf2;border-radius:17px;padding:25px 23px;min-height:210px;transition:.22s}.module-card:hover{transform:translateY(-4px);box-shadow:var(--shadow);border-color:#c5eee3}.module-icon{height:42px;width:42px;border-radius:12px;background:#e9f8f3;color:#219879;display:grid;place-items:center;margin-bottom:20px}.module-icon svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.module-card h3{margin:0 0 8px;font-size:16px;letter-spacing:-.02em}.module-card p{margin:0;color:#718094;font-size:13px;line-height:1.7}.module-card .mini{display:block;margin-top:14px;color:#2d9d82;font-weight:750;font-size:10px;letter-spacing:.04em}
+    .dark-band{background:#0e1d2d;color:#fff;position:relative;overflow:hidden}.dark-band:after{content:"";position:absolute;width:440px;height:440px;border:1px solid rgba(93,224,192,.12);border-radius:50%;right:-130px;top:-220px;box-shadow:0 0 0 45px rgba(93,224,192,.025),0 0 0 90px rgba(93,224,192,.02)}.two-col{display:grid;grid-template-columns:1fr 1fr;gap:65px;align-items:center;position:relative;z-index:1}.dark-band .section-heading{margin:0}.dark-band .section-heading p{color:#a8b7c8}.check-list{display:grid;gap:15px}.check-row{display:flex;gap:13px;align-items:flex-start}.checkmark{flex:none;width:23px;height:23px;display:grid;place-items:center;border-radius:50%;background:rgba(93,224,192,.13);color:var(--mint);font-size:13px;font-weight:900}.check-row strong{display:block;font-size:14px;margin:0 0 3px}.check-row p{margin:0;color:#9eafc1;font-size:12px;line-height:1.65}
+    .legacy-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.legacy-card{border:1px solid var(--line);border-radius:18px;background:#fff;padding:28px;display:flex;gap:20px;align-items:flex-start}.legacy-symbol{height:50px;width:50px;flex:none;border-radius:15px;background:#eff4fa;color:#4a78a8;display:grid;place-items:center;font-weight:900;font-size:20px}.legacy-card h3{margin:0 0 6px;font-size:17px}.legacy-card p{margin:0;color:#718094;font-size:13px;line-height:1.7}
+    .tech-panel{background:#fff;border:1px solid var(--line);border-radius:20px;padding:32px;display:grid;grid-template-columns:1.15fr .85fr;gap:35px;align-items:center}.tech-panel h3{font-size:23px;letter-spacing:-.03em;margin:0 0 10px}.tech-panel p{font-size:13px;color:#718094;line-height:1.7;margin:0}.tech-tags{display:flex;flex-wrap:wrap;gap:9px;justify-content:flex-end}.tech-tags span{background:#f0f5f8;color:#34475c;border-radius:999px;padding:10px 14px;font-size:11px;font-weight:800}
+    .cta-section{background:linear-gradient(135deg,#e9f8f3,#f4f8fb);padding:74px 0}.cta-box{display:flex;align-items:center;justify-content:space-between;gap:30px}.cta-box h2{font-size:clamp(28px,4vw,40px);letter-spacing:-.04em;line-height:1.1;margin:0 0 10px}.cta-box p{margin:0;color:#647589;font-size:14px}.cta-actions{display:flex;gap:10px;flex-wrap:wrap}.btn-dark{background:var(--navy);color:#fff}.btn-dark:hover{background:#1b3854;transform:translateY(-2px)}.btn-outline{border:1px solid #cbd7df;color:#33475d;background:transparent}.btn-outline:hover{background:#fff}
+    .contact-grid{display:grid;grid-template-columns:.85fr 1.15fr;gap:55px}.contact-info h2{font-size:40px;line-height:1.1;letter-spacing:-.05em;margin:12px 0 16px}.contact-info p{color:#718094;font-size:14px;line-height:1.75}.contact-link{display:inline-flex;align-items:center;gap:10px;color:#258d74;font-size:13px;font-weight:800;margin-top:12px}.contact-form{padding:27px;background:#fff;border:1px solid var(--line);border-radius:18px;display:grid;gap:14px}.field{display:grid;gap:6px}.field label{font-size:11px;font-weight:800;color:#43546a}.field input,.field select,.field textarea{width:100%;border:1px solid #dfe6ec;border-radius:10px;padding:12px 13px;font:inherit;font-size:13px;color:var(--ink);background:#fbfcfd;outline:none}.field input:focus,.field select:focus,.field textarea:focus{border-color:#66cdb2;box-shadow:0 0 0 3px rgba(93,224,192,.13)}.field textarea{min-height:96px;resize:vertical}.form-hint{font-size:10px;color:#8290a1;margin:0}.form-status{font-size:12px;color:#28896f;min-height:18px}
+    footer{background:#091421;color:#8ea0b3;padding:27px 0}.footer-inner{display:flex;align-items:center;justify-content:space-between;gap:20px;font-size:11px}.footer-brand{color:#fff;font-weight:800}
+    .reveal{opacity:0;transform:translateY(15px);transition:opacity .55s ease,transform .55s ease}.reveal.visible{opacity:1;transform:none}
+    @media(max-width:900px){.hero-grid{grid-template-columns:1fr;gap:45px}.hero-copy{max-width:650px}.product-window{max-width:630px;transform:none;margin:auto;width:100%}.modules-grid{grid-template-columns:repeat(2,1fr)}.two-col{grid-template-columns:1fr;gap:38px}.contact-grid{gap:30px}.navlinks{gap:16px}}
+    @media(max-width:680px){.container{width:min(100% - 32px,560px)}.nav{height:68px}.menu-toggle{display:block}.nav-cta{display:none}.navlinks{display:none;position:absolute;top:68px;left:0;right:0;padding:16px 22px 22px;background:#0b1726;border-bottom:1px solid rgba(255,255,255,.1);flex-direction:column;align-items:flex-start}.navlinks.open{display:flex}.hero{padding:62px 0 65px}.hero h1{font-size:43px}.hero-copy{font-size:15px}.hero-actions{flex-direction:column;align-items:stretch}.hero-actions .btn{width:100%}.dash{grid-template-columns:82px 1fr;min-height:250px}.dash-side{padding:13px 7px}.dash-item{font-size:7px;padding:7px 5px}.dash-main{padding:13px 10px}.kpi{padding:8px 7px}.kpi b{font-size:13px}.dash-lower{grid-template-columns:1fr}.panel{min-height:85px}.panel:last-child{display:none}.trust-inner{flex-wrap:wrap;justify-content:flex-start;padding:18px 0}.trust-label{width:100%}.trust-item{font-size:10px}.trust-item:nth-last-child(-n+2){display:none}section{padding:65px 0}.section-heading{margin-bottom:28px}.modules-grid{grid-template-columns:1fr}.module-card{min-height:0;padding:22px}.legacy-grid{grid-template-columns:1fr}.legacy-card{padding:22px}.tech-panel{grid-template-columns:1fr;padding:24px}.tech-tags{justify-content:flex-start}.cta-box{align-items:flex-start;flex-direction:column}.cta-actions{width:100%}.cta-actions .btn{flex:1}.contact-grid{grid-template-columns:1fr}.contact-info h2{font-size:34px}.footer-inner{align-items:flex-start;flex-direction:column;gap:8px}}
+    @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.reveal{opacity:1;transform:none;transition:none}*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container nav">
+      <a class="brand" href="#inicio" aria-label="Sistema2020 Excelencia, inicio">
+        <span class="brand-mark">+</span>
+        <span>Sistema2020 <small>EXCELENCIA · SAT HOSPITALARIO</small></span>
+      </a>
+      <button class="menu-toggle" id="menuToggle" aria-label="Abrir menú" aria-expanded="false">☰</button>
+      <nav class="navlinks" id="navLinks" aria-label="Navegación principal">
+        <a href="#solucion">Solución</a><a href="#modulos">Módulos</a><a href="#laboratorio">Ecosistema</a><a href="#tecnologia">Tecnología</a>
+      </nav>
+      <a class="nav-cta" href="#contacto">Solicitar demostración <span>↗</span></a>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" id="inicio">
+      <div class="container hero-grid">
+        <div class="reveal visible">
+          <div class="eyebrow">Tecnología para centros de salud</div>
+          <h1>La gestión de tu centro de salud, <span>conectada.</span></h1>
+          <p class="hero-copy">Coordina la atención del paciente y la operación administrativa desde una plataforma modular: admisión, hospitalización, quirófano, facturación, inventario y control financiero.</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="#contacto">Solicitar una demostración <span>↗</span></a>
+            <a class="btn btn-ghost" href="#modulos">Explorar funcionalidades <span>↓</span></a>
+          </div>
+          <div class="hero-note"><span class="pulse"></span> Una solución que se adapta a los procesos de tu institución.</div>
+        </div>
+        <div class="product-window reveal" aria-label="Vista ilustrativa del panel administrativo">
+          <div class="window-bar"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span class="window-label">SAT · Panel operativo</span></div>
+          <div class="dash">
+            <aside class="dash-side">
+              <div class="dash-logo">SAT HOSPITALARIO</div>
+              <div class="dash-item active">▦ &nbsp; Resumen</div>
+              <div class="dash-item">⌂ &nbsp; Admisión</div>
+              <div class="dash-item">♡ &nbsp; Pacientes</div>
+              <div class="dash-item">▤ &nbsp; Facturación</div>
+              <div class="dash-item">▣ &nbsp; Inventario</div>
+              <div class="dash-item">⚙ &nbsp; Gestión</div>
+            </aside>
+            <div class="dash-main">
+              <div class="dash-top"><strong>Resumen de operaciones</strong><span>VISTA ILUSTRATIVA</span></div>
+              <div class="kpis">
+                <div class="kpi"><small>Admisiones</small><b>—</b><em>● Operación</em></div>
+                <div class="kpi"><small>Cuentas</small><b>—</b><em>● Facturación</em></div>
+                <div class="kpi"><small>Inventario</small><b>—</b><em>● Existencias</em></div>
+              </div>
+              <div class="dash-lower">
+                <div class="panel"><div class="panel-title">Actividad por área</div><div class="bars"><i style="height:40%"></i><i style="height:70%"></i><i style="height:52%"></i><i style="height:88%"></i><i style="height:62%"></i><i style="height:76%"></i><i style="height:48%"></i><i style="height:94%"></i></div></div>
+                <div class="panel"><div class="panel-title">Flujo de trabajo</div><div class="activity"><span></span> Admisión <b class="mini-tag">Registro</b></div><div class="activity"><span></span> Atención <b class="mini-tag">Proceso</b></div><div class="activity"><span></span> Cuenta <b class="mini-tag">Gestión</b></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="trust-strip"><div class="container trust-inner">
+      <span class="trust-label">Una operación integrada</span>
+      <span class="trust-item"><b>✓</b> Atención clínica</span><span class="trust-item"><b>✓</b> Gestión administrativa</span><span class="trust-item"><b>✓</b> Control de inventario</span><span class="trust-item"><b>✓</b> Información centralizada</span>
+    </div></div>
+
+    <section id="solucion">
+      <div class="container">
+        <div class="section-heading reveal">
+          <div class="section-kicker">Una visión completa</div>
+          <h2>Menos procesos aislados. Más control de la operación.</h2>
+          <p>SAT Hospitalario reúne procesos que suelen estar repartidos entre distintas áreas. Cada institución puede organizar su flujo de trabajo con módulos conectados y una estructura preparada para crecer.</p>
+        </div>
+        <div class="modules-grid">
+          <article class="module-card reveal"><div class="module-icon"><svg viewBox="0 0 24 24"><path d="M3 20h18M5 20V7l7-4 7 4v13M9 10h6M12 7v6M9 16h.01M15 16h.01"/></svg></div><h3>Admisión y expediente</h3><p>Registro y gestión de pacientes, citas, historial clínico, triage y seguimiento de la atención.</p><span class="mini">PACIENTES · CITAS · EXPEDIENTE</span></article>
+          <article class="module-card reveal"><div class="module-icon"><svg viewBox="0 0 24 24"><path d="M4 21V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v16M2 21h20M9 7h6M12 4v6M8 14h2m4 0h2m-8 4h2m4 0h2"/></svg></div><h3>Hospitalización y enfermería</h3><p>Gestión de hospitalización, áreas clínicas y actividades vinculadas al cuidado del paciente.</p><span class="mini">HOSPITALIZACIÓN · ENFERMERÍA</span></article>
+          <article class="module-card reveal"><div class="module-icon"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM8 8h8v8H8zM12 2v4m0 12v4M2 12h4m12 0h4"/></svg></div><h3>Quirófano y pabellón</h3><p>Organización de órdenes, requerimientos, insumos y traslados relacionados con el pabellón.</p><span class="mini">ÓRDENES · INSUMOS · FINANZAS</span></article>
+          <article class="module-card reveal"><div class="module-icon"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/></svg></div><h3>Facturación, caja y cuentas</h3><p>Facturación, recibos, cierres de cuenta, cajas, cuentas por cobrar y seguimiento de pagos.</p><span class="mini">FACTURACIÓN · CAJA · CXC</span></article>
+          <article class="module-card reveal"><div class="module-icon"><svg viewBox="0 0 24 24"><path d="M3 7h18v14H3zM7 7V4h10v3M3 12h18M8 16h3"/></svg></div><h3>Inventario multisede</h3><p>Compras, existencias, solicitudes entre sedes, envíos, recepciones, reposición y descartes.</p><span class="mini">STOCK · COMPRAS · MOVIMIENTOS</span></article>
+          <article class="module-card reveal"><div class="module-icon"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M5 5l14 14M19 5 5 19"/></svg></div><h3>Seguros y convenios</h3><p>Gestión de seguros, convenios y condiciones comerciales asociadas a los servicios de salud.</p><span class="mini">SEGUROS · CONVENIOS</span></article>
+          <article class="module-card reveal"><div class="module-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0M17 4l2 2 3-3"/></svg></div><h3>Médicos y honorarios</h3><p>Administración de profesionales, especialidades, asignaciones y reportes de honorarios.</p><span class="mini">PROFESIONALES · REPORTES</span></article>
+          <article class="module-card reveal"><div class="module-icon"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM8 8h8M8 12h8M8 16h5"/></svg></div><h3>Auditoría y administración</h3><p>Herramientas de auditoría de cuentas y precios, reportes, parámetros y administración del sistema.</p><span class="mini">AUDITORÍA · REPORTES · CONTROL</span></article>
+          <article class="module-card reveal"><div class="module-icon"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM8 8h8v8H8zM2 9h2m16 0h2M2 15h2m16 0h2"/></svg></div><h3>Imagenología y estudios</h3><p>Flujos de trabajo para solicitudes de radiología y tomografía, con seguimiento de procesamiento.</p><span class="mini">RX · TOMOGRAFÍA · MONITOREO</span></article>
+        </div>
+      </div>
+    </section>
+
+    <section class="dark-band">
+      <div class="container two-col">
+        <div class="section-heading reveal">
+          <div class="section-kicker">Conectividad operativa</div>
+          <h2>La información acompaña el recorrido del paciente.</h2>
+          <p>Desde la admisión hasta la cuenta, los equipos necesitan trabajar con datos consistentes y procesos visibles. La plataforma está organizada para conectar las áreas clínicas, administrativas y de apoyo.</p>
+        </div>
+        <div class="check-list reveal">
+          <div class="check-row"><span class="checkmark">✓</span><div><strong>Procesos relacionados entre módulos</strong><p>Admisión, atención, hospitalización, servicios y facturación dentro de un mismo ecosistema.</p></div></div>
+          <div class="check-row"><span class="checkmark">✓</span><div><strong>Control de sedes y áreas</strong><p>Gestión de existencias y movimientos de inventario con operaciones entre sedes.</p></div></div>
+          <div class="check-row"><span class="checkmark">✓</span><div><strong>Seguimiento administrativo</strong><p>Herramientas de caja, cuentas por cobrar, auditoría y reportes para apoyar la gestión.</p></div></div>
+          <div class="check-row"><span class="checkmark">✓</span><div><strong>Configuración por institución</strong><p>Revisamos los procesos, las áreas y los módulos que necesita cada organización.</p></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="laboratorio">
+      <div class="container">
+        <div class="section-heading reveal">
+          <div class="section-kicker">Más que una aplicación web</div>
+          <h2>Un ecosistema que también contempla la operación de laboratorio.</h2>
+          <p>El repositorio integra el nuevo núcleo web con aplicaciones de escritorio existentes, para atender procesos especializados y entornos que ya cuentan con herramientas instaladas.</p>
+        </div>
+        <div class="legacy-grid">
+          <article class="legacy-card reveal"><div class="legacy-symbol">LAB</div><div><h3>Laboratorio clínico</h3><p>Aplicación de escritorio para órdenes y análisis, perfiles, resultados, cobros, pendientes, estadísticas e impresión de informes.</p></div></article>
+          <article class="legacy-card reveal"><div class="legacy-symbol">ID</div><div><h3>Asistencia biométrica</h3><p>Componente de integración con dispositivos Anviz para la sincronización de registros de asistencia del personal.</p></div></article>
+        </div>
+      </div>
+    </section>
+
+    <section id="tecnologia">
+      <div class="container">
+        <div class="section-heading reveal">
+          <div class="section-kicker">Arquitectura</div>
+          <h2>Construido con tecnologías actuales y una base modular.</h2>
+          <p>La solución web utiliza una interfaz Angular y una API en .NET, con persistencia sobre MySQL. Su organización por capas facilita mantener y evolucionar los componentes del sistema.</p>
+        </div>
+        <div class="tech-panel reveal">
+          <div><h3>Tecnología al servicio de la operación.</h3><p>La arquitectura separa la experiencia web, los casos de uso, el dominio y el acceso a datos. La instalación se puede planificar de acuerdo con la infraestructura y las necesidades de cada institución.</p></div>
+          <div class="tech-tags"><span>Angular</span><span>.NET 10</span><span>API REST</span><span>MySQL</span><span>Entity Framework Core</span><span>Docker</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="cta-section">
+      <div class="container cta-box reveal">
+        <div><h2>Tu institución tiene procesos propios.<br>El software debe entenderlos.</h2><p>Conversemos sobre las áreas, sedes y flujos que quieres gestionar.</p></div>
+        <div class="cta-actions"><a class="btn btn-dark" href="#contacto">Coordinar una demostración ↗</a><a class="btn btn-outline" href="https://github.com/IngJoseBracamonte" target="_blank" rel="noopener noreferrer">Conocer al desarrollador</a></div>
+      </div>
+    </section>
+
+    <section id="contacto">
+      <div class="container contact-grid">
+        <div class="contact-info reveal">
+          <div class="section-kicker">Hablemos de tu proyecto</div>
+          <h2>Conoce cómo puede encajar en tu institución.</h2>
+          <p>Cuéntanos qué tipo de centro de salud administras, cuántas sedes tienes y cuáles son los procesos que deseas integrar. Prepararemos una conversación enfocada en tu operación.</p>
+          <a class="contact-link" href="https://github.com/IngJoseBracamonte" target="_blank" rel="noopener noreferrer">Contactar al equipo de desarrollo <span>↗</span></a>
+        </div>
+        <form class="contact-form reveal" id="leadForm">
+          <div class="field"><label for="name">Nombre y apellido</label><input id="name" name="name" autocomplete="name" required placeholder="Tu nombre"></div>
+          <div class="field"><label for="organization">Institución</label><input id="organization" name="organization" required placeholder="Nombre de la clínica, hospital o laboratorio"></div>
+          <div class="field"><label for="interest">¿Qué necesitas gestionar?</label><select id="interest" name="interest" required><option value="">Selecciona una opción</option><option>Gestión hospitalaria integral</option><option>Admisión y facturación</option><option>Inventario y compras</option><option>Quirófano y hospitalización</option><option>Laboratorio clínico</option><option>Integración o desarrollo a medida</option></select></div>
+          <div class="field"><label for="details">Cuéntanos brevemente sobre tu operación</label><textarea id="details" name="details" placeholder="Sedes, áreas, sistemas actuales o necesidades principales..."></textarea></div>
+          <button class="btn btn-primary" type="submit">Preparar solicitud de demostración ↗</button>
+          <p class="form-hint">El formulario prepara tu solicitud para compartirla con el equipo. No envía datos automáticamente ni almacena información en esta página.</p>
+          <p class="form-status" id="formStatus" role="status" aria-live="polite"></p>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <footer><div class="container footer-inner"><span class="footer-brand">＋ Sistema2020 Excelencia · SAT Hospitalario</span><span>Software para conectar la gestión de centros de salud.</span><span>© <span id="year"></span> · Todos los derechos reservados.</span></div></footer>
+  <script>
+    const menuToggle = document.getElementById('menuToggle');
+    const navLinks = document.getElementById('navLinks');
+    menuToggle.addEventListener('click', () => {
+      const open = navLinks.classList.toggle('open');
+      menuToggle.setAttribute('aria-expanded', String(open));
+      menuToggle.textContent = open ? '×' : '☰';
+    });
+    navLinks.querySelectorAll('a').forEach(a => a.addEventListener('click', () => {
+      navLinks.classList.remove('open');
+      menuToggle.setAttribute('aria-expanded', 'false');
+      menuToggle.textContent = '☰';
+    }));
+    document.getElementById('year').textContent = new Date().getFullYear();
+    const observer = new IntersectionObserver(entries => entries.forEach(entry => {
+      if (entry.isIntersecting) { entry.target.classList.add('visible'); observer.unobserve(entry.target); }
+    }), { threshold: .12 });
+    document.querySelectorAll('.reveal:not(.visible)').forEach(el => observer.observe(el));
+    document.getElementById('leadForm').addEventListener('submit', async event => {
+      event.preventDefault();
+      const data = new FormData(event.currentTarget);
+      const message = [
+        'Solicitud de demostración - Sistema2020 Excelencia',
+        'Nombre: ' + data.get('name'),
+        'Institución: ' + data.get('organization'),
+        'Interés: ' + data.get('interest'),
+        'Detalles: ' + (data.get('details') || 'No especificados')
+      ].join('\n');
+      const status = document.getElementById('formStatus');
+      try {
+        await navigator.clipboard.writeText(message);
+        status.textContent = 'Solicitud copiada. Abre el perfil del desarrollador para compartirla y coordinar la demostración.';
+      } catch {
+        status.textContent = 'No se pudo copiar automáticamente. Selecciona y copia los datos del formulario para compartirlos.';
+      }
+      window.open('https://github.com/IngJoseBracamonte', '_blank', 'noopener,noreferrer');
+    });
+  </script>
+</body>
+</html>
