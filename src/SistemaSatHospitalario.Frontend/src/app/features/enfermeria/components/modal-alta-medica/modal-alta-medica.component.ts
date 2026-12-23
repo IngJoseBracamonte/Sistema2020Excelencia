@@ -77,14 +77,14 @@ export class ModalAltaMedicaComponent {
   @Input() pacienteNombre: string = '';
   @Input() isProcessing: boolean = false;
 
-  @Output() close = new EventEmitter<void>();
+  @Output() dismissRequested = new EventEmitter<void>();
   @Output() confirm = new EventEmitter<{ tipo: number; observaciones: string }>();
 
   public tipoAlta = signal<number>(0);
   public observaciones = signal<string>('');
 
   onClose(): void {
-    this.close.emit();
+    this.dismissRequested.emit();
   }
 
   onConfirm(): void {
