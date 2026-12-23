@@ -206,7 +206,7 @@ describe('ChatAssistantToolsService', () => {
     const result = await service.prepare('list_doctors', {});
     const doctors = (result as { kind: 'result'; data: Array<{ id: string }> }).data;
 
-    expect(doctors.map(item => item.id)).toEqual([doctor.id]);
+    expect(doctors.map(item => item.id)).toEqual(['77777777-7777-4777-8777-777777777777']);
     expect(medicoService.getAll).toHaveBeenCalledTimes(1);
   });
 });
