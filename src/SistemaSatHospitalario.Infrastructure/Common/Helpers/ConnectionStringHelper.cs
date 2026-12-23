@@ -180,6 +180,57 @@ namespace SistemaSatHospitalario.Infrastructure.Common.Helpers
             return true;
         }
 
+        /// <summary>
+        /// Strictly converts a MySQL URI or key/value string into a validated
+        /// MySqlConnector connection string. The exception deliberately omits
+        /// the supplied value so credentials can never leak into application logs.
+        /// </summary>
+        public static string ConvertToMySqlConnectorConnectionString(
+            string connectionString,
+            bool forceLowercase = false)
+        {
+            if (string.IsNullOrWhiteSpace(connectionString))
+            {
+                throw new FormatException("La cadena de conexión MySQL está vacía.");
+            }
+
+            try
+            {
+                var builder = CreateMySqlBuilder(connectionString);
+                ApplyResilienceDefaults(builder);
+
+                if (forceLowercase && !string.IsNullOrWhiteSpace(builder.Database))
+                {
+                    builder.Database = builder.Database.ToLowerInvariant();
+                }
+
+                var host = builder.Server?.ToLowerInvariant() ?? string.Empty;
+
+                if (host.Contains("aivencloud.com", StringComparison.Ordinal) &&
+                    builder.SslMode == MySqlSslMode.None)
+                {
+                    builder.SslMode = MySqlSslMode.Required;
+                    builder.AllowPublicKeyRetrieval = true;
+                }
+
+                if (host.EndsWith("tidbcloud.com", StringComparison.Ordinal) &&
+                    builder.SslMode is MySqlSslMode.None or MySqlSslMode.Preferred)
+                {
+                    builder.SslMode = MySqlSslMode.VerifyFull;
+                }
+
+                return builder.ConnectionString;
+            }
+            catch
+            {
+                throw new FormatException(
+                    "La cadena de conexión MySQL no tiene un formato válido. " +
+                    "Usa mysql://<usuario>:<contraseña_codificada>@<host>:<puerto>/<base_de_datos> " +
+                    "o Server=<host>;Port=<puerto>;Database=<base>;User ID=<usuario>;Password=<contraseña>;. " +
+                    "No agregues ';pwd' al final de una URI. Los valores secretos se omitieron del mensaje.");
+            }
+        }
+
         public static string ResolveConnectionStringWithAppConfig(string connectionString)
         {
             if (string.IsNullOrWhiteSpace(connectionString))
