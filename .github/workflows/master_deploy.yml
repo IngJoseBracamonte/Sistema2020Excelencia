@@ -26,6 +26,8 @@ jobs:
         run: node scripts/generate-version.mjs
       - name: Build Angular
         run: npm run build
+      - name: Run chatbot Angular unit tests
+        run: npm test -- --watch=false --browsers=ChromeHeadless --include=src/app/core/services/chat-assistant-tools.service.spec.ts
 
   build_backend:
     name: Build & Test .NET API
@@ -35,11 +37,13 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: |\n            9.0.x\n            10.0.x
       - name: Restore dependencies
-        run: dotnet restore src/SistemaSatHospitalario.WebAPI/SistemaSatHospitalario.WebAPI.csproj
+        run: dotnet restore src/SistemaSatHospitalario.UnitTests/SistemaSatHospitalario.UnitTests.csproj
       - name: Build
         run: dotnet build src/SistemaSatHospitalario.WebAPI/SistemaSatHospitalario.WebAPI.csproj --no-restore -c Release
+      - name: Run .NET unit tests
+        run: dotnet test src/SistemaSatHospitalario.UnitTests/SistemaSatHospitalario.UnitTests.csproj --no-restore -c Release --logger "console;verbosity=normal"
       - name: Trigger Render Deploy
         if: github.event_name == 'push'
         env:
