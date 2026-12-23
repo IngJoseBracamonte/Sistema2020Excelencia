@@ -38,76 +38,147 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             _auditLogger = auditLogger;
         }
 
-        public async Task<bool> Handle(AnularLiquidacionLoteCxCCommand request, CancellationToken cancellationToken)
+        public async Task<bool> Handle(
+            AnularLiquidacionLoteCxCCommand request,
+            CancellationToken cancellationToken)
+        {
+            ValidarSolicitud(request);
+
+            var lote = await ObtenerLoteAsync(request.LiquidacionLoteId, cancellationToken);
+            var detallesLote = await ObtenerDetallesActivosAsync(lote.Id, cancellationToken);
+            ValidarFacturasFiscales(detallesLote);
+
+            var userId = ObtenerUsuarioId();
+            var motivo = request.Motivo.Trim();
+            lote.Anular(userId, motivo);
+
+            var elementosAnulados = AnularDetallesLote(lote, detallesLote, userId, motivo);
+            var arsActualizadas = await ActualizarCuentasPorCobrarAsync(
+                elementosAnulados.CuentasAfectadasIds,
+                elementosAnulados.DetallesAnuladosIds,
+                cancellationToken);
+
+            await RegistrarAuditoriaAsync(lote, motivo, userId, cancellationToken);
+            await _context.SaveChangesAsync(cancellationToken);
+            await NotificarActualizacionesAsync(arsActualizadas, userId, cancellationToken);
+
+            return true;
+        }
+
+        private static void ValidarSolicitud(AnularLiquidacionLoteCxCCommand request)
         {
             if (request.LiquidacionLoteId == Guid.Empty)
+            {
                 throw new InvalidOperationException("El identificador del lote de liquidación es obligatorio.");
+            }
 
             if (string.IsNullOrWhiteSpace(request.Motivo))
+            {
                 throw new InvalidOperationException("Debe indicar el motivo de anulación del lote.");
+            }
+        }
 
+        private async Task<LiquidacionLoteCxC> ObtenerLoteAsync(
+            Guid liquidacionLoteId,
+            CancellationToken cancellationToken)
+        {
             var lote = await _context.LiquidacionesLoteCxC
-                .FirstOrDefaultAsync(l => l.Id == request.LiquidacionLoteId, cancellationToken);
+                .FirstOrDefaultAsync(l => l.Id == liquidacionLoteId, cancellationToken);
 
-            if (lote == null)
-                throw new KeyNotFoundException("El lote de liquidación solicitado no existe.");
+            return lote ?? throw new KeyNotFoundException(
+                "El lote de liquidación solicitado no existe.");
+        }
 
-            if (lote.Anulado)
-                throw new InvalidOperationException("El lote de liquidación ya se encuentra anulado.");
-
-            var detallesLote = await _context.DetallesPago
+        private async Task<List<DetallePago>> ObtenerDetallesActivosAsync(
+            Guid loteId,
+            CancellationToken cancellationToken)
+        {
+            return await _context.DetallesPago
                 .IgnoreQueryFilters()
                 .Include(d => d.ReciboFactura)
-                .Where(d => d.LiquidacionLoteId == lote.Id && !d.Anulado)
+                .Where(d => d.LiquidacionLoteId == loteId && !d.Anulado)
                 .ToListAsync(cancellationToken);
+        }
 
+        private static void ValidarFacturasFiscales(IEnumerable<DetallePago> detallesLote)
+        {
             if (detallesLote.Any(d => d.ReciboFactura != null && d.ReciboFactura.EsFacturaFiscalSeniat))
             {
                 throw new InvalidOperationException(
                     "No se puede anular el lote porque al menos uno de sus pagos pertenece a una factura fiscal ya emitida ante el SENIAT.");
             }
+        }
 
-            var userId = (_currentUserService.UserId.HasValue && _currentUserService.UserId.Value != Guid.Empty)
-                ? _currentUserService.UserId
-                : null;
-            var motivoClean = request.Motivo.Trim();
+        private Guid? ObtenerUsuarioId()
+        {
+            var userId = _currentUserService.UserId;
+            return userId.HasValue && userId.Value != Guid.Empty ? userId : null;
+        }
 
-            lote.Anular(userId, motivoClean);
-
+        private static (HashSet<Guid> DetallesAnuladosIds, HashSet<Guid> CuentasAfectadasIds) AnularDetallesLote(
+            LiquidacionLoteCxC lote,
+            IEnumerable<DetallePago> detallesLote,
+            Guid? userId,
+            string motivo)
+        {
             var detallesAnuladosIds = new HashSet<Guid>();
             var cuentasAfectadasIds = new HashSet<Guid>();
 
-            foreach (var dp in detallesLote)
+            foreach (var detallePago in detallesLote)
             {
-                dp.Anular(userId, $"Anulación de Lote {lote.CodigoLote}: {motivoClean}");
-                detallesAnuladosIds.Add(dp.Id);
-                if (dp.ReciboFactura != null)
+                detallePago.Anular(userId, $"Anulación de Lote {lote.CodigoLote}: {motivo}");
+                detallesAnuladosIds.Add(detallePago.Id);
+
+                if (detallePago.ReciboFactura != null)
                 {
-                    cuentasAfectadasIds.Add(dp.ReciboFactura.CuentaServicioId);
+                    cuentasAfectadasIds.Add(detallePago.ReciboFactura.CuentaServicioId);
                 }
             }
 
+            return (detallesAnuladosIds, cuentasAfectadasIds);
+        }
+
+        private async Task<List<CuentaPorCobrar>> ActualizarCuentasPorCobrarAsync(
+            IEnumerable<Guid> cuentasAfectadasIds,
+            HashSet<Guid> detallesAnuladosIds,
+            CancellationToken cancellationToken)
+        {
             var arsActualizadas = new List<CuentaPorCobrar>();
 
             foreach (var cuentaId in cuentasAfectadasIds)
             {
-                var ar = await _context.CuentasPorCobrar
+                var cuentaPorCobrar = await _context.CuentasPorCobrar
                     .FirstOrDefaultAsync(a => a.CuentaServicioId == cuentaId, cancellationToken);
 
-                if (ar == null) continue;
+                if (cuentaPorCobrar == null)
+                {
+                    continue;
+                }
 
                 var totalPagadoRestante = await _context.RecibosFactura
                     .AsNoTracking()
-                    .Where(r => r.CuentaServicioId == cuentaId && r.EstadoFiscalId != EstadoFiscalConstants.AnuladaId)
+                    .Where(r => r.CuentaServicioId == cuentaId
+                        && r.EstadoFiscalId != EstadoFiscalConstants.AnuladaId)
                     .SelectMany(r => r.DetallesPago)
-                    .Where(dp => !dp.Anulado && !detallesAnuladosIds.Contains(dp.Id))
-                    .SumAsync(dp => (decimal?)dp.EquivalenteAbonadoBase, cancellationToken) ?? 0m;
+                    .Where(detallePago => !detallePago.Anulado
+                        && !detallesAnuladosIds.Contains(detallePago.Id))
+                    .SumAsync(detallePago => (decimal?)detallePago.EquivalenteAbonadoBase, cancellationToken) ?? 0m;
 
-                ar.SincronizarMontos(ar.MontoTotalBase, totalPagadoRestante);
-                arsActualizadas.Add(ar);
+                cuentaPorCobrar.SincronizarMontos(cuentaPorCobrar.MontoTotalBase, totalPagadoRestante);
+                arsActualizadas.Add(cuentaPorCobrar);
             }
 
+            return arsActualizadas;
+        }
+
+        private async Task RegistrarAuditoriaAsync(
+            LiquidacionLoteCxC lote,
+            string motivo,
+            Guid? userId,
+            CancellationToken cancellationToken)
+        {
             var usuarioActor = _currentUserService.UserName ?? userId?.ToString() ?? "Administrador";
+
             await AnulacionAuditLogHelper.RegistrarEventoAsync(
                 _context,
                 _auditLogger,
@@ -116,33 +187,35 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 "ANULACION_LOTE_CXC",
                 lote.Id,
                 $"Lote: {lote.CodigoLote}, Cuentas: {lote.CantidadCuentas}, MontoUSD: ${lote.MontoTotalAplicadoUSD:F2}",
-                $"Lote de liquidación CxC '{lote.CodigoLote}' anulado (${lote.MontoTotalAplicadoUSD:F2} USD). Motivo: {motivoClean}.",
+                $"Lote de liquidación CxC '{lote.CodigoLote}' anulado (${lote.MontoTotalAplicadoUSD:F2} USD). Motivo: {motivo}.",
                 cancellationToken);
+        }
 
-            await _context.SaveChangesAsync(cancellationToken);
-
-            foreach (var ar in arsActualizadas)
+        private async Task NotificarActualizacionesAsync(
+            IEnumerable<CuentaPorCobrar> cuentasPorCobrar,
+            Guid? userId,
+            CancellationToken cancellationToken)
+        {
+            foreach (var cuentaPorCobrar in cuentasPorCobrar)
             {
                 try
                 {
                     await _notificationService.BroadcastARBalanceUpdateAsync(
                         new ARBalanceUpdateNotificationDto(
-                            ar.Id,
-                            ar.CuentaServicioId,
-                            ar.MontoTotalBase,
-                            ar.MontoPagadoBase,
-                            ar.SaldoPendienteBase,
-                            ar.Estado,
+                            cuentaPorCobrar.Id,
+                            cuentaPorCobrar.CuentaServicioId,
+                            cuentaPorCobrar.MontoTotalBase,
+                            cuentaPorCobrar.MontoPagadoBase,
+                            cuentaPorCobrar.SaldoPendienteBase,
+                            cuentaPorCobrar.Estado,
                             userId),
                         cancellationToken);
                 }
                 catch
                 {
-                    // Notificación SignalR protegida
+                    // Notificación SignalR protegida: no revierte la anulación ya persistida.
                 }
             }
-
-            return true;
         }
     }
 }
