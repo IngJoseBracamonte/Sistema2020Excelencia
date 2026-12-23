@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -109,6 +110,23 @@ public sealed class ChatAssistantController : ControllerBase
             "additionalProperties": false
           }
         }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "get_module_overview",
+          "description": "Obtiene indicadores agregados y no identificables de pacientes, inventario, enfermería o CxC. Nunca consulta ni devuelve historias clínicas, nombres de pacientes, documentos, teléfonos, triages individuales ni cuentas individuales.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "module": { "type": "string", "enum": ["pacientes", "inventario", "enfermeria", "cxc"] },
+              "fromDate": { "type": "string", "description": "Fecha inicial YYYY-MM-DD. Se usa en pacientes y enfermería; por defecto últimos 30 días." },
+              "toDate": { "type": "string", "description": "Fecha final YYYY-MM-DD. Se usa en pacientes y enfermería; por defecto hoy." }
+            },
+            "required": ["module"],
+            "additionalProperties": false
+          }
+        }
       }
     ]
     """;
@@ -131,6 +149,10 @@ public sealed class ChatAssistantController : ControllerBase
         "datos medicos"
     };
 
+    private static readonly Regex SafePatientAggregateRequest = new(
+        @"^\s*[¿?]?\s*(?:(?:dame|muestra|mu[eé]strame|consulta|indica|quiero|necesito)\s+)?(?:(?:el|la)\s+)?(?:cu[aá]nt[oa]s?\s+pacientes?(?:\s+(?:hay|registrados?|atendidos?))?|(?:total|cantidad|conteo)\s+de\s+(?:los\s+)?pacientes?|(?:resumen|estad[ií]sticas|indicadores)\s+(?:de\s+)?(?:los\s+)?pacientes?)\s*[?!.]*\s*$",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
     private static readonly HashSet<string> AllowedToolNames = new(StringComparer.Ordinal)
     {
         "list_beds",
@@ -138,7 +160,8 @@ public sealed class ChatAssistantController : ControllerBase
         "reactivate_bed",
         "list_specialties",
         "list_doctors",
-        "create_doctor"
+        "create_doctor",
+        "get_module_overview"
     };
 
     // Breaker local al proceso: evita insistir con Groq después de agotar su cuota.
@@ -289,9 +312,10 @@ public sealed class ChatAssistantController : ControllerBase
             return "El contenido del mensaje debe ser texto.";
 
         if (role == "user" && ReadString(content) is string userText &&
-            PatientDataIndicators.Any(indicator => userText.Contains(indicator, StringComparison.OrdinalIgnoreCase)))
+            PatientDataIndicators.Any(indicator => userText.Contains(indicator, StringComparison.OrdinalIgnoreCase)) &&
+            !SafePatientAggregateRequest.IsMatch(userText))
         {
-            return "Este asistente no procesa datos clínicos ni de pacientes. Reenvía la consulta usando únicamente datos administrativos, como código de cama, sede o especialidad.";
+            return "Este asistente solo puede consultar indicadores agregados de pacientes. No envíes nombres, cédulas, teléfonos, diagnósticos ni historias clínicas.";
         }
 
         if (role == "tool")
@@ -302,6 +326,12 @@ public sealed class ChatAssistantController : ControllerBase
 
             if (ReadString(message["tool_call_id"]) is null)
                 return "El resultado de la función no contiene su identificador.";
+
+            if (toolName == "get_module_overview" &&
+                (ReadString(content) is not string summaryJson || !IsSafeModuleSummary(summaryJson)))
+            {
+                return "El resumen del módulo contiene campos no permitidos o datos no agregados.";
+            }
         }
 
         if (role == "assistant" && message["tool_calls"] is JsonArray calls)
@@ -486,6 +516,71 @@ public sealed class ChatAssistantController : ControllerBase
         Interlocked.Exchange(
             ref _cloudflareUnavailableUntilUnixSeconds,
             DateTimeOffset.UtcNow.AddSeconds(45).ToUnixTimeSeconds());
+    }
+
+    private static bool IsSafeModuleSummary(string content)
+    {
+        try
+        {
+            if (JsonNode.Parse(content) is not JsonObject summary)
+                return false;
+
+            var module = ReadString(summary["module"]);
+            var allowedFields = module switch
+            {
+                "pacientes" => new HashSet<string>(StringComparer.Ordinal)
+                {
+                    "module", "fechaDesdeUtc", "fechaHastaUtc", "totalPacientesRegistrados",
+                    "cuentasCreadasEnPeriodo", "alcance"
+                },
+                "enfermeria" => new HashSet<string>(StringComparer.Ordinal)
+                {
+                    "module", "fechaDesdeUtc", "fechaHastaUtc", "triagesRegistradosEnPeriodo",
+                    "cuentasCreadasEnPeriodo", "cuentasAbiertasActuales", "alcance"
+                },
+                "inventario" => new HashSet<string>(StringComparer.Ordinal)
+                {
+                    "module", "totalInsumosActivos", "insumosSinExistencia", "insumosBajoMinimo",
+                    "itemsBajoMinimo", "limiteListado"
+                },
+                "cxc" => new HashSet<string>(StringComparer.Ordinal)
+                {
+                    "module", "fechaConsultaUtc", "cuentasRegistradas", "cuentasConSaldoPendiente",
+                    "saldoPendienteBase", "cuentasVencidas", "saldoVencidoBase", "alcance"
+                },
+                _ => null
+            };
+
+            if (allowedFields is null || summary.Any(property => !allowedFields.Contains(property.Key)))
+                return false;
+
+            if (module == "inventario")
+            {
+                if (summary["itemsBajoMinimo"] is not JsonArray items || items.Count > 20)
+                    return false;
+
+                var itemFields = new HashSet<string>(StringComparer.Ordinal)
+                {
+                    "codigo", "nombre", "stockActual", "stockMinimo"
+                };
+
+                foreach (var item in items)
+                {
+                    if (item is not JsonObject itemObject ||
+                        itemObject.Any(property => !itemFields.Contains(property.Key)) ||
+                        itemFields.Any(field => itemObject[field] is null))
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            return true;
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return false;
+        }
     }
 
     private static string? ReadString(JsonNode? node) =>
