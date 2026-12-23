@@ -18,7 +18,7 @@ export class ModalAnularOrdenCompraComponent {
   @Input() errorMessage: string | null = null;
 
   @Output() confirm = new EventEmitter<string>();
-  @Output() close = new EventEmitter<void>();
+  @Output() dismissRequested = new EventEmitter<void>();
 
   public readonly motivo = signal<string>('');
 
@@ -34,7 +34,7 @@ export class ModalAnularOrdenCompraComponent {
 
   onClose(): void {
     this.motivo.set('');
-    this.close.emit();
+    this.dismissRequested.emit();
   }
 }
 

@@ -589,5 +589,5 @@
   [isDeleting]="isDeletingModal()"
   [errorMessage]="modalErrorMessage()"
   (confirm)="confirmarAnulacionModal($event)"
-  (close)="cerrarModalAnular()">
+  (dismissRequested)="cerrarModalAnular()">
 </app-modal-anular-pago>

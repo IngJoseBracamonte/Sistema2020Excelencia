@@ -1346,7 +1346,7 @@
         [visible]="showAltaModal()"
         [pacienteNombre]="selectedAccount()?.pacienteNombre || 'Paciente'"
         [isProcessing]="isProcessingAlta()"
-        (close)="showAltaModal.set(false)"
+        (dismissRequested)="showAltaModal.set(false)"
         (confirm)="onConfirmarAltaPaciente($event)">
     </app-modal-alta-medica>
 
