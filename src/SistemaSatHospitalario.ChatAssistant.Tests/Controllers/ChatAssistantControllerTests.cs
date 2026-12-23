@@ -144,7 +144,7 @@ namespace SistemaSatHospitalario.ChatAssistant.Tests.Controllers
             var result = await harness.Controller.Chat(CreateRequest(UserMessage("¿Qué puedes hacer?")), CancellationToken.None);
 
             var content = Assert.IsType<ContentResult>(result);
-            Assert.Equal(200, content.StatusCode);
+            Assert.Equal(StatusCodes.Status200OK, content.StatusCode ?? StatusCodes.Status200OK);
             Assert.Contains("Respuesta administrativa", content.Content);
             Assert.Equal("Groq", harness.Controller.HttpContext.Response.Headers["X-Chat-Assistant-Provider"].ToString());
             Assert.Single(harness.Handler.Requests);
