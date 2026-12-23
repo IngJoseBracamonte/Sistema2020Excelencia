@@ -136,7 +136,7 @@ namespace SistemaSatHospitalario.Infrastructure.Common.Helpers
                 throw new FormatException("La URI MySQL debe incluir el nombre de la base de datos.");
             }
 
-            if (database.Contains(';', StringComparison.Ordinal))
+            if (database.Contains(';'))
             {
                 throw new FormatException("La ruta de la URI MySQL contiene ';'. Usa únicamente el nombre de la base de datos en la ruta y coloca las opciones en la query string.");
             }
