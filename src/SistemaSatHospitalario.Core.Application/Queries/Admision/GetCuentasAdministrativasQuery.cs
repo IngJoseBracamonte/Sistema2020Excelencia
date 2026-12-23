@@ -112,18 +112,30 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     .OrderByDescending(r => r.FechaEmision)
                     .FirstOrDefaultAsync(cancellationToken);
 
-                var pagosPrevios = await _context.RecibosFactura
-                    .AsNoTracking()
-                    .Where(r => r.CuentaServicioId == c.Id && (r.EstadoFiscalNav == null || r.EstadoFiscalNav.Nombre != EstadoConstants.Anulada))
-                    .SelectMany(r => r.DetallesPago.Select(dp => new PaymentHistoryDto
+                // JOIN explícito en lugar de SelectMany correlacionado: evita que EF Core
+                // genere JOIN LATERAL, no compatible con determinadas versiones/configuraciones de TiDB.
+                var pagosPrevios = await (
+                    from reciboPago in _context.RecibosFactura.AsNoTracking()
+                    join detallePago in _context.DetallesPago.AsNoTracking()
+                        on reciboPago.Id equals detallePago.ReciboFacturaId
+                    where reciboPago.CuentaServicioId == c.Id
+                          && (reciboPago.EstadoFiscalNav == null
+                              || reciboPago.EstadoFiscalNav.Nombre != EstadoConstants.Anulada)
+                    orderby (detallePago.FechaPago != default
+                        ? detallePago.FechaPago
+                        : reciboPago.FechaEmision) descending
+                    select new PaymentHistoryDto
                     {
-                        Fecha = dp.FechaPago != default ? dp.FechaPago : r.FechaEmision,
-                        Metodo = dp.MetodoPagoNav != null ? dp.MetodoPagoNav.Nombre : "Pago",
-                        Referencia = dp.ReferenciaBancaria ?? string.Empty,
-                        MontoBase = dp.EquivalenteAbonadoBase,
-                        MontoCambiario = dp.MontoAbonadoMoneda
-                    }))
-                    .OrderByDescending(p => p.Fecha)
+                        Fecha = detallePago.FechaPago != default
+                            ? detallePago.FechaPago
+                            : reciboPago.FechaEmision,
+                        Metodo = detallePago.MetodoPagoNav != null
+                            ? detallePago.MetodoPagoNav.Nombre
+                            : "Pago",
+                        Referencia = detallePago.ReferenciaBancaria ?? string.Empty,
+                        MontoBase = detallePago.EquivalenteAbonadoBase,
+                        MontoCambiario = detallePago.MontoAbonadoMoneda
+                    })
                     .ToListAsync(cancellationToken);
 
                 var totalPagadoRecibos = pagosPrevios.Sum(p => p.MontoBase);
