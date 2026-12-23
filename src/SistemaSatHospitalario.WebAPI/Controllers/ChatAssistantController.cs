@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
@@ -577,7 +578,7 @@ public sealed class ChatAssistantController : ControllerBase
 
             return true;
         }
-        catch (System.Text.Json.JsonException)
+        catch (global::System.Text.Json.JsonException)
         {
             return false;
         }
