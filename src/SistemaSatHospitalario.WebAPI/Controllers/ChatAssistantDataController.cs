@@ -185,34 +185,58 @@ public sealed class ChatAssistantDataController : ControllerBase
     private async Task<IActionResult> GetReceivablesSummaryAsync(CancellationToken cancellationToken)
     {
         var todayUtc = DateTime.UtcNow.Date;
-        var receivables = _context.CuentasPorCobrar.AsNoTracking();
 
-        var totalAccounts = await receivables.CountAsync(cancellationToken);
-        var pendingReceivables = receivables
-            .Where(account => account.MontoTotalBase - account.MontoPagadoBase > 0.005m);
+        // Alinear el consolidado con CxC: excluir cuentas de servicio anuladas y
+        // deduplicar por CuentaServicioId antes de sumar saldos.
+        var rawReceivables = await (
+            from receivable in _context.CuentasPorCobrar.AsNoTracking()
+            join serviceAccount in _context.CuentasServicios.AsNoTracking()
+                on receivable.CuentaServicioId equals serviceAccount.Id
+            where serviceAccount.EstadoId != EstadoCuentaConstants.AnuladaId
+            select new
+            {
+                receivable.CuentaServicioId,
+                receivable.FechaCreacion,
+                receivable.MontoTotalBase,
+                receivable.MontoPagadoBase,
+                receivable.FechaVencimiento
+            })
+            .ToListAsync(cancellationToken);
 
-        var pendingCount = await pendingReceivables.CountAsync(cancellationToken);
-        var pendingBalance = await pendingReceivables
-            .SumAsync(account => account.MontoTotalBase - account.MontoPagadoBase, cancellationToken);
+        var consolidatedReceivables = rawReceivables
+            .GroupBy(item => item.CuentaServicioId)
+            .Select(group =>
+            {
+                var latest = group.OrderByDescending(item => item.FechaCreacion).First();
+                var paid = group.Max(item => item.MontoPagadoBase);
+                return new
+                {
+                    Balance = Math.Max(0m, latest.MontoTotalBase - paid),
+                    DueDate = group
+                        .OrderByDescending(item => item.FechaCreacion)
+                        .Select(item => item.FechaVencimiento)
+                        .FirstOrDefault(date => date.HasValue)
+                };
+            })
+            .ToList();
 
+        var pendingReceivables = consolidatedReceivables
+            .Where(item => item.Balance > 0.005m)
+            .ToList();
         var overdueReceivables = pendingReceivables
-            .Where(account => account.FechaVencimiento.HasValue &&
-                              account.FechaVencimiento.Value < todayUtc);
-
-        var overdueCount = await overdueReceivables.CountAsync(cancellationToken);
-        var overdueBalance = await overdueReceivables
-            .SumAsync(account => account.MontoTotalBase - account.MontoPagadoBase, cancellationToken);
+            .Where(item => item.DueDate.HasValue && item.DueDate.Value.Date < todayUtc)
+            .ToList();
 
         return Ok(new
         {
             module = "cxc",
             fechaConsultaUtc = todayUtc.ToString("yyyy-MM-dd"),
-            cuentasRegistradas = totalAccounts,
-            cuentasConSaldoPendiente = pendingCount,
-            saldoPendienteBase = Math.Round(pendingBalance, 2),
-            cuentasVencidas = overdueCount,
-            saldoVencidoBase = Math.Round(overdueBalance, 2),
-            alcance = "Cartera consolidada; no se devuelven pacientes, responsables, documentos ni movimientos individuales."
+            cuentasRegistradas = consolidatedReceivables.Count,
+            cuentasConSaldoPendiente = pendingReceivables.Count,
+            saldoPendienteBase = Math.Round(pendingReceivables.Sum(item => item.Balance), 2),
+            cuentasVencidas = overdueReceivables.Count,
+            saldoVencidoBase = Math.Round(overdueReceivables.Sum(item => item.Balance), 2),
+            alcance = "Cartera consolidada y deduplicada por cuenta de servicio; no se devuelven pacientes, responsables, documentos ni movimientos individuales."
         });
     }
 }
