@@ -106,6 +106,77 @@ namespace SistemaSatHospitalario.ChatAssistant.Tests.Controllers
         }
 
         [Fact]
+        public async Task Chat_WhenUserAsksForAggregatePatientCount_IsAllowed()
+        {
+            using var harness = CreateHarness(enabled: true, groq: true);
+
+            var result = await harness.Controller.Chat(
+                CreateRequest(UserMessage("¿Cuántos pacientes hay?")),
+                CancellationToken.None);
+
+            Assert.IsType<ContentResult>(result);
+            Assert.Single(harness.Handler.Requests);
+        }
+
+        [Fact]
+        public async Task Chat_WhenModuleSummaryContainsPatientIdentity_IsRejectedBeforeCallingProvider()
+        {
+            using var harness = CreateHarness(enabled: true, groq: true);
+            var unsafeSummary = new JsonObject
+            {
+                ["module"] = "pacientes",
+                ["fechaDesdeUtc"] = "2026-12-01",
+                ["fechaHastaUtc"] = "2026-12-23",
+                ["totalPacientesRegistrados"] = 12,
+                ["cuentasCreadasEnPeriodo"] = 3,
+                ["pacienteNombre"] = "Nombre privado"
+            };
+            var toolMessage = new JsonObject
+            {
+                ["role"] = "tool",
+                ["name"] = "get_module_overview",
+                ["tool_call_id"] = "call-1",
+                ["content"] = unsafeSummary.ToJsonString()
+            };
+
+            var result = await harness.Controller.Chat(
+                CreateRequest(UserMessage("Resumen agregado"), toolMessage),
+                CancellationToken.None);
+
+            Assert.IsType<BadRequestObjectResult>(result);
+            Assert.Empty(harness.Handler.Requests);
+        }
+
+        [Fact]
+        public async Task Chat_WhenModuleSummaryContainsOnlyApprovedAggregateFields_IsAllowed()
+        {
+            using var harness = CreateHarness(enabled: true, groq: true);
+            var safeSummary = new JsonObject
+            {
+                ["module"] = "pacientes",
+                ["fechaDesdeUtc"] = "2026-12-01",
+                ["fechaHastaUtc"] = "2026-12-23",
+                ["totalPacientesRegistrados"] = 12,
+                ["cuentasCreadasEnPeriodo"] = 3,
+                ["alcance"] = "Indicadores agregados."
+            };
+            var toolMessage = new JsonObject
+            {
+                ["role"] = "tool",
+                ["name"] = "get_module_overview",
+                ["tool_call_id"] = "call-1",
+                ["content"] = safeSummary.ToJsonString()
+            };
+
+            var result = await harness.Controller.Chat(
+                CreateRequest(UserMessage("Resumen agregado"), toolMessage),
+                CancellationToken.None);
+
+            Assert.IsType<ContentResult>(result);
+            Assert.Single(harness.Handler.Requests);
+        }
+
+        [Fact]
         public async Task Chat_WhenAssistantRequestsUnregisteredTool_IsRejected()
         {
             using var harness = CreateHarness(enabled: true, groq: true);
