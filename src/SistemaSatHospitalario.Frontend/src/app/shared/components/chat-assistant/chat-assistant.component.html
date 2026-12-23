@@ -20,8 +20,8 @@
           @if (displayItems().length === 0) {
             <div class="chat-assistant-welcome">
               <div class="chat-assistant-avatar">IA</div>
-              <p>Hola. Puedo ayudarte con tareas administrativas disponibles en el sistema.</p>
-              <p class="chat-assistant-hint">Ejemplos: “¿Qué camas están activas?” o “Quiero registrar un médico”.</p>
+              <p>Hola. Puedo consultar indicadores de pacientes, inventario, enfermería y CxC, además de camas y médicos.</p>
+              <p class="chat-assistant-hint">Ejemplos: “¿Cuántos pacientes hay?”, “¿Qué insumos están bajo mínimo?” o “¿Cuál es el saldo total de CxC?”.</p>
             </div>
           }
           @for (item of displayItems(); track item.id) {
@@ -52,12 +52,12 @@
             [disabled]="loading() || !!pendingAction()"
             maxlength="2000"
             rows="2"
-            placeholder="Escribe una consulta administrativa…"
+            placeholder="Consulta indicadores agregados de un módulo…"
             aria-label="Escribe una consulta administrativa"
             (keydown.enter)="onEnterKey($event)"></textarea>
           <button type="submit" [disabled]="loading() || !!pendingAction() || !draft.trim()" aria-label="Enviar mensaje">Enviar</button>
         </form>
-        <div class="chat-assistant-footer">No ingreses datos de pacientes. Las acciones de escritura requieren tu confirmación.</div>
+        <div class="chat-assistant-footer">Solo se consultan indicadores agregados; no ingreses datos identificables ni clínicos. Las modificaciones requieren confirmación.</div>
       </section>
     }
     <button type="button" class="chat-assistant-launcher" (click)="toggle()"
