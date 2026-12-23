@@ -1,22 +1,22 @@
-# Sitio comercial de Sistema2020 Excelencia
+# Sitio comercial de SAT Hospitalario
 
-Sitio estático de presentación y captación de consultas para SAT Hospitalario.
+Landing page estática para presentar SAT Hospitalario a clínicas, hospitales y centros de salud.
 
-## Publicación en Cloudflare Pages
-- Carpeta raíz: `sitio-comercial`
-- Comando de compilación: dejar vacío (sitio estático).
-- Directorio de salida: `public`
-- Rama de producción: `marketing/cloudflare-pages`
+## Publicación
+- Cloudflare Pages: `sat-hospitalario`
+- URL: https://sat-hospitalario.pages.dev
+- Carpeta del sitio en el repositorio: `sitio-comercial/public`
+- Rama del repositorio: `marketing/cloudflare-pages`
+- Tipo de publicación: Direct Upload (HTML estático)
+- Estado de la última publicación: production / success
+
+## Marca y recursos
+El sitio muestra el nombre comercial SAT Hospitalario y utiliza el logo incluido en:
+`src/SistemaSatHospitalario.Frontend/public/logo_premium.png`
+El archivo original tiene contenido JPEG aunque su extensión en el repositorio es `.png`; por eso está integrado en el HTML como una imagen JPEG embebida.
 
 ## Contacto
-El formulario de demostración valida los campos, prepara el texto de la solicitud y lo copia al portapapeles; después abre el perfil público de GitHub del desarrollador. No envía ni almacena datos por sí solo. Antes de una campaña comercial, conviene reemplazar ese destino por el WhatsApp o correo comercial que se defina y conectar un endpoint real si se desea recibir leads automáticamente.
+El formulario de demostración valida los campos, prepara el texto de la solicitud y lo copia al portapapeles; después abre el perfil público de GitHub del desarrollador. No envía ni almacena datos por sí solo. Antes de una campaña comercial, reemplaza ese destino por el WhatsApp o correo comercial y conecta un endpoint si necesitas recibir solicitudes automáticamente.
 
-## Contenido
-Las funcionalidades se describen a partir de la estructura y rutas del repositorio. La tarjeta de panel es una ilustración, no datos reales de una institución.
-
-## Deployment realizado
-- Proyecto Cloudflare Pages: `sistema2020-excelencia`
-- URL estable: https://sistema2020-excelencia.pages.dev
-- Deployment publicado: https://4cca2c2a.sistema2020-excelencia.pages.dev
-- Método: Direct Upload mediante API de Cloudflare Pages (sin Git integration).
-- Estado del deployment: `production / success`.
+## Alcance
+Las funcionalidades descritas proceden de la estructura y rutas del repositorio. El panel mostrado es ilustrativo, no contiene datos reales de una institución.
