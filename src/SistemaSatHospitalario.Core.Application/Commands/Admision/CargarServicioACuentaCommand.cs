@@ -260,6 +260,41 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 cancellationToken);
         }
 
+        private static string ResolveTipoServicioEfectivo(
+            ServicioClinico? servicio,
+            string tipoSolicitado)
+        {
+            if (servicio != null && (servicio.EsServicioInforme
+                || servicio.TipoServicioId == TipoServicioConstants.Informe
+                || string.Equals(
+                    servicio.TipoServicio,
+                    TipoServicioConstants.InformeString,
+                    StringComparison.OrdinalIgnoreCase)
+                || string.Equals(
+                    servicio.Codigo,
+                    "S006",
+                    StringComparison.OrdinalIgnoreCase)))
+            {
+                return TipoServicioConstants.InformeString;
+            }
+
+            if (servicio == null || servicio.TipoServicioId <= 0)
+            {
+                return tipoSolicitado;
+            }
+
+            return servicio.TipoServicioId switch
+            {
+                TipoServicioConstants.Medico => EstadoConstants.Medico,
+                TipoServicioConstants.Laboratorio => EstadoConstants.Laboratorio,
+                TipoServicioConstants.RX => EstadoConstants.RX,
+                TipoServicioConstants.Tomo => EstadoConstants.TOMO,
+                TipoServicioConstants.Insumo => TipoServicioConstants.TipoInsumoMedicamento,
+                TipoServicioConstants.Informe => TipoServicioConstants.InformeString,
+                _ => servicio.TipoServicio
+            };
+        }
+
         private static bool EsConsulta(ServicioClinico? servicio, string tipoServicioEfectivo)
         {
             return servicio?.TipoServicioId == TipoServicioConstants.Medico
