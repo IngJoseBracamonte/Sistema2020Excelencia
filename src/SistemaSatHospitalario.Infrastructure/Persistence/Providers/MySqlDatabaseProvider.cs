@@ -42,8 +42,7 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Providers
                          ?? configuration["ConnectionStrings:mysql-system"]
                          ?? throw new InvalidOperationException("mysql-system (or DefaultConnection) connection string not found.");
             
-            var conStr = ConnectionStringHelper.NormalizeMySqlConnectionString(rawConStr, forceLowercase: false);
-            conStr = ConnectionStringHelper.EnhanceForCloud(conStr);
+            var conStr = ConnectionStringHelper.ConvertToMySqlConnectorConnectionString(rawConStr, forceLowercase: false);
 
             services.AddDbContext<SatHospitalarioDbContext>(options =>
                 options.UseMySql(conStr, new MySqlServerVersion(new Version(8, 0, 21)), 
