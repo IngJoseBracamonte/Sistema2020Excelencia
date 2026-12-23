@@ -1,7 +1,7 @@
 name: master_deploy_orchestration
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, feature/chatbot-admin-groq-cloudflare ]
   pull_request:
     branches: [ main, master ]
 
@@ -45,7 +45,7 @@ jobs:
       - name: Run .NET unit tests
         run: dotnet test src/SistemaSatHospitalario.UnitTests/SistemaSatHospitalario.UnitTests.csproj --no-restore -c Release --logger "console;verbosity=normal"
       - name: Trigger Render Deploy
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
         env:
           RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
         run: |
