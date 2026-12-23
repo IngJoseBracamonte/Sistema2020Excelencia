@@ -76,416 +76,130 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
         private readonly IAreaClinicaValidationService _areaClinicaValidationService;
 
         public CargarServicioACuentaCommandHandler(
-     IBillingRepository repository,
-     IOrdenExternaService externaService,
-     IApplicationDbContext context,
-     IHonorariumMapperService mapperService,
-     IInventoryService inventoryService,
-     ILegacyLabRepository legacyRepository,
-     ILogger<CargarServicioACuentaCommandHandler> logger,
-     ICurrentUserService currentUserService,
-     IAreaClinicaValidationService areaClinicaValidationService,
-     Common.Strategies.IServiceLoadingStrategyFactory? strategyFactory = null,
-     IMediator? mediator = null)
+            IBillingRepository repository,
+            IOrdenExternaService externaService,
+            IApplicationDbContext context,
+            IHonorariumMapperService mapperService,
+            IInventoryService inventoryService,
+            ILegacyLabRepository legacyRepository,
+            ILogger<CargarServicioACuentaCommandHandler> logger,
+            ICurrentUserService currentUserService,
+            IAreaClinicaValidationService areaClinicaValidationService,
+            Common.Strategies.IServiceLoadingStrategyFactory? strategyFactory = null,
+            IMediator? mediator = null)
         {
-            _repository = repository;
-            _externaService = externaService;
-            _context = context;
-            _mapperService = mapperService;
-            _inventoryService = inventoryService;
-            _logger = logger;
-            _currentUserService = currentUserService;
-            _areaClinicaValidationService = areaClinicaValidationService ?? throw new ArgumentNullException(nameof(areaClinicaValidationService));
+            _repository = repository ?? throw new ArgumentNullException(nameof(repository));
+            _externaService = externaService ?? throw new ArgumentNullException(nameof(externaService));
+            _context = context ?? throw new ArgumentNullException(nameof(context));
+            _mapperService = mapperService ?? throw new ArgumentNullException(nameof(mapperService));
+            _inventoryService = inventoryService ?? throw new ArgumentNullException(nameof(inventoryService));
+            _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+            _currentUserService = currentUserService ?? throw new ArgumentNullException(nameof(currentUserService));
+            _areaClinicaValidationService = areaClinicaValidationService
+                ?? throw new ArgumentNullException(nameof(areaClinicaValidationService));
 
             if (strategyFactory != null)
             {
                 _strategyFactory = strategyFactory;
+                return;
             }
-            else
+
+            var med = mediator ?? new NullMediator();
+            var strategies = new global::System.Collections.Generic.List<Common.Strategies.IServiceLoadingStrategy>
             {
-                var med = mediator ?? new NullMediator();
-                var list = new global::System.Collections.Generic.List<Common.Strategies.IServiceLoadingStrategy>
-        {
-            new Common.Strategies.ConsultationLoadingStrategy(repository, context, med),
-            new Common.Strategies.LegacyLabLoadingStrategy(legacyRepository, context, new Microsoft.Extensions.Logging.Abstractions.NullLogger<Common.Strategies.LegacyLabLoadingStrategy>(), med),
-            new Common.Strategies.ImagingLoadingStrategy(externaService, context, med, _currentUserService),
-            new Common.Strategies.InventoryLoadingStrategy(),   
-            new Common.Strategies.OperatingRoomLoadingStrategy(),
-            new Common.Strategies.FallbackLoadingStrategy()
-        };
-                _strategyFactory = new Common.Strategies.ServiceLoadingStrategyFactory(list);
-            }
+                new Common.Strategies.ConsultationLoadingStrategy(repository, context, med),
+                new Common.Strategies.LegacyLabLoadingStrategy(
+                    legacyRepository,
+                    context,
+                    new Microsoft.Extensions.Logging.Abstractions.NullLogger<Common.Strategies.LegacyLabLoadingStrategy>(),
+                    med),
+                new Common.Strategies.ImagingLoadingStrategy(externaService, context, med, _currentUserService),
+                new Common.Strategies.InventoryLoadingStrategy(),
+                new Common.Strategies.OperatingRoomLoadingStrategy(),
+                new Common.Strategies.FallbackLoadingStrategy()
+            };
+            _strategyFactory = new Common.Strategies.ServiceLoadingStrategyFactory(strategies);
         }
 
-        public async Task<CargarServicioResult> Handle(CargarServicioACuentaCommand request, CancellationToken cancellationToken)
+        public async Task<CargarServicioResult> Handle(
+            CargarServicioACuentaCommand request,
+            CancellationToken cancellationToken)
         {
-            _logger.LogInformation("Iniciando CargarServicioACuenta para Paciente {PacienteId}, Servicio {ServicioId}", request.PacienteId, request.ServicioId);
+            _logger.LogInformation(
+                "Iniciando CargarServicioACuenta para Paciente {PacienteId}, Servicio {ServicioId}",
+                request.PacienteId,
+                request.ServicioId);
 
-            // 1. Obtención Directa del Paciente (V11.1 Identity Alignment)
-            var paciente = await _context.PacientesAdmision.FirstOrDefaultAsync(
-                p => p.Id == request.PacienteId, cancellationToken);
-
-            if (paciente == null)
-            {
-                throw new InvalidOperationException($"No se encontró un paciente con el ID: {request.PacienteId}. Asegúrese de registrarlo primero.");
-            }
-
-            // 2. Validación de Seguridad de Precios (Fase 1 - Matrix)
-            ServicioClinico? baseService = null;
-            if (Guid.TryParse(request.ServicioId, out var svcId))
-            {
-                baseService = await _context.ServiciosClinicos.FirstOrDefaultAsync(s => s.Id == svcId, cancellationToken);
-            }
-
+            var paciente = await ObtenerPacienteAsync(request.PacienteId, cancellationToken);
+            var baseService = await ObtenerServicioBaseAsync(request.ServicioId, cancellationToken);
             var tipoServicioEfectivo = ResolveTipoServicioEfectivo(baseService, request.TipoServicio);
-            bool esConsulta = baseService?.TipoServicioId == TipoServicioConstants.Medico
-                              || baseService?.Category == SistemaSatHospitalario.Core.Domain.Enums.ServiceCategoryConstants.Consultation
-                              || EstadoConstants.EsConsulta(tipoServicioEfectivo);
+            var esConsulta = EsConsulta(baseService, tipoServicioEfectivo);
 
             await ValidarPrecioYClaveSupervisorAsync(request, baseService, esConsulta, cancellationToken);
 
-            // 3. Asegurar cuenta activa usando el GUID local
             var cuenta = await GetOrCreateCuentaAsync(paciente.Id, request, cancellationToken);
+            await ValidarAreaSolicitadaAsync(request.AreaClinicaId, cancellationToken);
 
-            // 3.1. Validar que el AreaClinicaId existe en la base de datos si se proporciona
-            if (request.AreaClinicaId.HasValue)
-            {
-                await _areaClinicaValidationService.ValidateAreaClinicaExistsOrThrowAsync(request.AreaClinicaId, cancellationToken);
-            }
+            var clasificacion = await ObtenerClasificacionServicioAsync(
+                request,
+                baseService,
+                tipoServicioEfectivo,
+                esConsulta,
+                cancellationToken);
 
-            // Senior Enrichment: Capturar LegacyMappingId del catálogo (V12.2)
-            string? legacyId = null;
-            bool esLab = baseService?.TipoServicioId == TipoServicioConstants.Laboratorio
-                         || baseService?.Category == SistemaSatHospitalario.Core.Domain.Enums.ServiceCategoryConstants.Laboratory
-                         || EstadoConstants.EsLaboratorio(tipoServicioEfectivo);
-            bool esRx = baseService?.TipoServicioId is TipoServicioConstants.RX or TipoServicioConstants.Tomo
-                        || baseService?.Category is SistemaSatHospitalario.Core.Domain.Enums.ServiceCategoryConstants.Radiology or SistemaSatHospitalario.Core.Domain.Enums.ServiceCategoryConstants.Tomography
-                        || tipoServicioEfectivo == EstadoConstants.RX
-                        || tipoServicioEfectivo == EstadoConstants.TOMO;
+            var precios = await ResolverPreciosServicioAsync(
+                request,
+                baseService,
+                clasificacion,
+                cancellationToken);
 
-            // Regla Polimórfica de Cantidad: Consulta, Laboratorio y RX son unidades unitarias estrictas (1)
-            decimal finalCantidad = (esConsulta || esLab || esRx) ? 1m : Math.Max(0.01m, request.Cantidad);
+            var areaClinicaId = await ResolverAreaClinicaEfectivaAsync(
+                request.AreaClinicaId,
+                cuenta.AreaClinicaId,
+                cancellationToken);
 
-            bool esUnidadEntera = false;
-            if (baseService != null)
-            {
-                esUnidadEntera = !baseService.PermiteFraccionamiento || UnidadMedidaConstants.EsUnidadEntera(baseService.UnidadMedida);
-            }
-            else if (Guid.TryParse(request.ServicioId, out var parsedGuid))
-            {
-                var insumoDirecto = await _context.Insumos.AsNoTracking().FirstOrDefaultAsync(i => i.Id == parsedGuid, cancellationToken);
-                if (insumoDirecto != null)
-                {
-                    esUnidadEntera = !insumoDirecto.PermiteFraccionamiento || insumoDirecto.UnidadMedidaId == UnidadMedidaConstants.UnidadId;
-                }
-            }
-
-            if (esUnidadEntera && !esConsulta && !esLab && !esRx)
-            {
-                if (request.Cantidad % 1m != 0)
-                {
-                    throw new InvalidOperationException($"El ítem '{request.Descripcion}' se dispensa por unidad entera y no permite cantidades decimales ({request.Cantidad}). Ingrese un número entero.");
-                }
-                finalCantidad = Math.Max(1m, Math.Round(finalCantidad));
-            }
-
-            if (esLab)
-            {
-                // Para Laboratorio, el ServicioId ES el ID de Perfil (Mapeo Legado)
-                legacyId = request.ServicioId;
-                if (string.IsNullOrEmpty(legacyId)) throw new InvalidOperationException("Se requiere un ID de perfil para servicios de Laboratorio.");
-            }
-            else if (baseService != null)
-            {
-                // Para servicios nativos, buscamos en el catálogo el mapeo si existe
-                legacyId = baseService.LegacyMappingId;
-            }
-
-            decimal finalPrecio = request.PrecioModificado ?? request.Precio;
-            decimal finalHonorario = request.HonorarioModificado ?? request.Honorario;
-
-            if (!request.PrecioModificado.HasValue && !request.HonorarioModificado.HasValue)
-            {
-                decimal basePrice = baseService?.PrecioBase ?? 0;
-                if (request.ConvenioId.HasValue)
-                {
-                    if (esLab)
-                    {
-                        if (int.TryParse(request.ServicioId, out int perfilId))
-                        {
-                            var exc = await _context.ConvenioPerfilPrecios
-                                .FirstOrDefaultAsync(x => x.SeguroConvenioId == request.ConvenioId.Value && x.PerfilId == perfilId, cancellationToken);
-                            if (exc != null && exc.PrecioUSD > 0)
-                            {
-                                basePrice = exc.PrecioUSD;
-                            }
-                        }
-                    }
-                    else if (baseService != null)
-                    {
-                        var priceConv = await _context.PreciosServicioConvenio
-                             .FirstOrDefaultAsync(p => p.SeguroConvenioId == request.ConvenioId.Value && p.ServicioClinicoId == baseService.Id, cancellationToken);
-                        if (priceConv != null)
-                        {
-                            basePrice = priceConv.PrecioDiferencial;
-                        }
-                    }
-                }
-
-                bool esEstudioImagenBase = esRx && !(baseService != null && (baseService.EsServicioInforme
-                    || baseService.TipoServicioId == TipoServicioConstants.Informe
-                    || string.Equals(baseService.TipoServicio, TipoServicioConstants.InformeString, StringComparison.OrdinalIgnoreCase)
-                    || string.Equals(baseService.Codigo, "S006", StringComparison.OrdinalIgnoreCase)));
-
-                decimal doctorHonorary = 0;
-                if (baseService != null && !esEstudioImagenBase)
-                {
-                    if (esConsulta)
-                    {
-                        if (request.MedicoId.HasValue)
-                        {
-                            var medico = await _context.Medicos.FirstOrDefaultAsync(m => m.Id == request.MedicoId.Value, cancellationToken);
-                            if (medico != null)
-                            {
-                                doctorHonorary = medico.HonorarioBase;
-                            }
-                        }
-                        else
-                        {
-                            doctorHonorary = baseService.HonorarioBase;
-                        }
-                    }
-                    else
-                    {
-                        if (request.MedicoId.HasValue)
-                        {
-                            var serviceGuid = Guid.TryParse(request.ServicioId, out var parsedGuid) ? parsedGuid : Guid.Empty;
-                            var customHonorarium = await _context.HonorariosMedicosServicios
-                                 .FirstOrDefaultAsync(h => h.ServicioId == serviceGuid && h.MedicoId == request.MedicoId.Value, cancellationToken);
-                            doctorHonorary = customHonorarium?.MontoHonorario ?? baseService.HonorarioBase;
-                        }
-                        else
-                        {
-                            doctorHonorary = baseService.HonorarioBase;
-                        }
-                    }
-                }
-
-                if (baseService != null || esLab)
-                {
-                    if (esEstudioImagenBase && doctorHonorary <= 0 && baseService != null)
-                    {
-                        doctorHonorary = baseService.HonorarioBase;
-                    }
-
-                    if (request.Precio == basePrice && (request.Honorario == 0 || (baseService != null && request.Honorario == baseService.HonorarioBase)))
-                    {
-                        finalPrecio = basePrice + doctorHonorary;
-                    }
-
-                    if (request.Honorario == 0)
-                    {
-                        finalHonorario = doctorHonorary;
-                    }
-                    else if (request.Honorario == doctorHonorary + basePrice)
-                    {
-                        finalHonorario = doctorHonorary;
-                    }
-                    else
-                    {
-                        finalHonorario = request.Honorario;
-                    }
-                }
-            }
-
-            Guid? effectiveAreaClinicaId = null;
-            if (request.AreaClinicaId.HasValue && request.AreaClinicaId.Value != Guid.Empty)
-            {
-                var existsInAreas = await _context.AreasClinicas.AsNoTracking().AnyAsync(a => a.Id == request.AreaClinicaId.Value, cancellationToken);
-                if (existsInAreas)
-                {
-                    effectiveAreaClinicaId = request.AreaClinicaId.Value;
-                }
-                else
-                {
-                    var areaDeSede = await _context.AreasClinicas.AsNoTracking().FirstOrDefaultAsync(a => a.SedeId == request.AreaClinicaId.Value, cancellationToken);
-                    if (areaDeSede != null)
-                    {
-                        effectiveAreaClinicaId = areaDeSede.Id;
-                    }
-                    else if (cuenta.AreaClinicaId.HasValue && await _context.AreasClinicas.AsNoTracking().AnyAsync(a => a.Id == cuenta.AreaClinicaId.Value, cancellationToken))
-                    {
-                        effectiveAreaClinicaId = cuenta.AreaClinicaId;
-                    }
-                    else
-                    {
-                        effectiveAreaClinicaId = null;
-                    }
-                }
-            }
-            else if (cuenta.AreaClinicaId.HasValue && await _context.AreasClinicas.AsNoTracking().AnyAsync(a => a.Id == cuenta.AreaClinicaId.Value, cancellationToken))
-            {
-                effectiveAreaClinicaId = cuenta.AreaClinicaId;
-            }
-
-            Guid servicioGuid = Guid.Empty;
-            if (!esLab && Guid.TryParse(request.ServicioId, out var parsedServicioGuid))
-            {
-                servicioGuid = parsedServicioGuid;
-            }
-
-            bool esInforme = string.Equals(tipoServicioEfectivo, TipoServicioConstants.InformeString, StringComparison.OrdinalIgnoreCase)
-                             || (baseService != null && (baseService.EsServicioInforme
-                                 || baseService.TipoServicioId == TipoServicioConstants.Informe
-                                 || string.Equals(baseService.TipoServicio, TipoServicioConstants.InformeString, StringComparison.OrdinalIgnoreCase)
-                                 || string.Equals(baseService.Codigo, "S006", StringComparison.OrdinalIgnoreCase)));
-
-            int? resolvedTipoServicioId = esInforme
-                ? TipoServicioConstants.Informe
-                : (baseService?.TipoServicioId > 0 ? baseService.TipoServicioId : null);
-
-            var detalle = cuenta.AgregarServicio(
-                servicioGuid, 
-                request.Descripcion, 
-                new ServicioItemPrecios(finalPrecio, finalHonorario, finalCantidad),
-                new DetalleServicioConfig(
-                    TipoServicioId: resolvedTipoServicioId,
-                    AreaClinicaId: effectiveAreaClinicaId,
-                    DetallePadreId: request.DetallePadreId,
-                    UsuarioCargaId: _currentUserService.UserId,
-                    LegacyMappingId: legacyId,
-                    TipoServicioTexto: esInforme ? TipoServicioConstants.InformeString : tipoServicioEfectivo,
-                    MostrarEnCompromiso: baseService?.MostrarEnCompromiso ?? false
-                ));
+            var esInforme = EsInforme(baseService, tipoServicioEfectivo);
+            var detalle = CrearDetalleServicio(
+                request,
+                cuenta,
+                baseService,
+                clasificacion,
+                precios,
+                areaClinicaId,
+                esInforme);
 
             if (_context.DetallesServicioCuenta != null)
             {
                 _context.DetallesServicioCuenta.Add(detalle);
             }
 
-            // Auto-asignación de Médico Responsable y honorarios
-            await AsignarMedicosYHonorariosAsync(request, detalle, tipoServicioEfectivo, esConsulta, cancellationToken);
+            await AsignarMedicosYHonorariosAsync(
+                request,
+                detalle,
+                tipoServicioEfectivo,
+                esConsulta,
+                cancellationToken);
 
-            // 5. Notificaciones e Integraciones Externas
             await NotificarSistemasExternosAsync(request, cancellationToken);
 
-            // Invocar la estrategia correspondiente mediante la Factory (GoF Pattern)
             var strategy = _strategyFactory.GetStrategy(tipoServicioEfectivo, baseService);
-            await strategy.ExecuteAsync(request, cuenta, paciente, detalle, baseService, cancellationToken);
+            await strategy.ExecuteAsync(
+                request,
+                cuenta,
+                paciente,
+                detalle,
+                baseService,
+                cancellationToken);
 
-            // Si se acaba de cargar el Informe Médico Especializado (con DetallePadreId explícito o al último estudio RX/TOMO sin informe),
-            // enlazar 1-a-1 y actualizar exactamente esa OrdenImagen en la estación de RX / Tomografía.
-            if (esInforme)
-            {
-                DetalleServicioCuenta? estudioVinculado = null;
-                if (detalle.DetallePadreId.HasValue)
-                {
-                    estudioVinculado = cuenta.Detalles.FirstOrDefault(d => d.Id == detalle.DetallePadreId.Value);
-                }
-                else
-                {
-                    estudioVinculado = cuenta.Detalles.LastOrDefault(d =>
-                        d.Id != detalle.Id
-                        && (d.TipoServicioId == TipoServicioConstants.RX || d.TipoServicioId == TipoServicioConstants.Tomo)
-                        && !cuenta.Detalles.Any(h => h.Id != detalle.Id && h.DetallePadreId == d.Id));
+            await VincularInformeConEstudioAsync(
+                request,
+                cuenta,
+                paciente,
+                detalle,
+                esInforme,
+                cancellationToken);
 
-                    if (estudioVinculado != null)
-                    {
-                        detalle.AsignarDetallePadre(estudioVinculado.Id);
-                    }
-                }
-
-                if (estudioVinculado != null)
-                {
-                    var medicoInterprete = detalle.MedicoResponsableId ?? request.MedicoInterpreteId ?? request.MedicoId;
-                    string nombrePaciente = paciente.NombreCompleto ?? paciente.NombreCorto ?? "Paciente Desconocido";
-
-                    if (estudioVinculado.TipoServicioId == TipoServicioConstants.RX)
-                    {
-                        await _externaService.EnviarOrdenRXAsync(
-                            cuenta.Id,
-                            paciente.Id,
-                            estudioVinculado.Descripcion,
-                            nombrePaciente,
-                            cancellationToken,
-                            true,
-                            medicoInterprete,
-                            estudioVinculado.Id);
-                    }
-                    else
-                    {
-                        await _externaService.EnviarOrdenTomoAsync(
-                            cuenta.Id,
-                            paciente.Id,
-                            estudioVinculado.Descripcion,
-                            nombrePaciente,
-                            cancellationToken,
-                            true,
-                            medicoInterprete,
-                            estudioVinculado.Id);
-                    }
-
-                    if (_context.OrdenesImagenes != null)
-                    {
-                        var ordenPendiente = await _context.OrdenesImagenes
-                            .Where(o => o.DetalleServicioId == estudioVinculado.Id)
-                            .OrderByDescending(o => o.FechaCreacion)
-                            .FirstOrDefaultAsync(cancellationToken);
-
-                        ordenPendiente ??= await _context.OrdenesImagenes
-                            .Where(o => o.CuentaId == cuenta.Id
-                                     && o.Estudio == estudioVinculado.Descripcion
-                                     && o.DetalleServicioId == null)
-                            .OrderByDescending(o => o.FechaCreacion)
-                            .FirstOrDefaultAsync(cancellationToken);
-
-                        if (ordenPendiente != null)
-                        {
-                            ordenPendiente.DetalleServicioId ??= estudioVinculado.Id;
-                            ordenPendiente.RequiereInforme = true;
-                            if (medicoInterprete.HasValue)
-                            {
-                                ordenPendiente.MedicoInterpreteId = medicoInterprete;
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Deducir stock del almacén de la zona de origen para cualquier servicio cargado (BOM/Receta)
-            Guid? targetSedeId = request.SedeId;
-            if (!targetSedeId.HasValue && !string.IsNullOrEmpty(request.OrigenCarga))
-            {
-                string zonaLimpia = request.OrigenCarga;
-                if (zonaLimpia.StartsWith("Enfermeria_", StringComparison.OrdinalIgnoreCase))
-                {
-                    zonaLimpia = zonaLimpia.Substring("Enfermeria_".Length);
-                }
-
-                targetSedeId = zonaLimpia.ToUpperInvariant() switch
-                {
-                    "EMERGENCIA" => SeedConstants.SedeId_Emergencia,
-                    "HOSPITALIZACION" or "HOSPITALIZACIÓN" => SeedConstants.SedeId_Hospitalizacion,
-                    "UCI" => SeedConstants.SedeId_UCI,
-                    "CIRUGIA" or "CIRUGÍA" or "QUIROFANO" or "QUIRÓFANO" => SeedConstants.SedeId_Cirugia,
-                    _ => null
-                };
-
-                if (targetSedeId == null && (zonaLimpia.Equals("ENFERMERIA", StringComparison.OrdinalIgnoreCase) || zonaLimpia.Equals("ENFERMERÍA", StringComparison.OrdinalIgnoreCase)))
-                {
-                    var sedeEnf = await _context.Sedes.FirstOrDefaultAsync(s => s.Codigo == "ENFERMERIA" || s.Nombre.Contains("Enfermer"), cancellationToken);
-                    targetSedeId = sedeEnf?.Id ?? SeedConstants.SedeId_Hospitalizacion;
-                }
-            }
-
-            if (targetSedeId == null)
-            {
-                var effectiveAreaId = request.AreaClinicaId ?? cuenta.AreaClinicaId;
-                targetSedeId = effectiveAreaId.HasValue
-                    ? (await _context.AreasClinicas.FirstOrDefaultAsync(a => a.Id == effectiveAreaId.Value, cancellationToken))?.SedeId
-                    : SeedConstants.ResolveSedeInventario(cuenta.TipoIngresoNav?.Nombre ?? request.TipoIngreso, cuenta.SubAreaClinica);
-            }
-
+            var targetSedeId = await ResolverSedeDestinoAsync(request, cuenta, cancellationToken);
             var deductContext = new DeductServiceContext(
                 detalle.Id,
                 detalle.ServicioId,
@@ -494,68 +208,677 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 detalle.Cantidad,
                 cuenta.Id,
                 targetSedeId,
-                _currentUserService.UserId
-            );
+                _currentUserService.UserId);
 
-            // Sincronización reactiva con CuentasPorCobrar (Upsert idempotente si total > 0.005 USD)
-            if (_context?.CuentasPorCobrar != null)
-            {
-                var totalActual = cuenta.CalcularTotal();
-                var arExistente = await _context.CuentasPorCobrar
-                    .FirstOrDefaultAsync(a => a.CuentaServicioId == cuenta.Id, cancellationToken);
-                if (arExistente != null)
-                {
-                    if (cuenta.EstaAbierta && arExistente.Estado == EstadoConstants.Cobrada)
-                    {
-                        arExistente.SincronizarMontos(totalActual, arExistente.MontoPagadoBase);
-                    }
-                    else
-                    {
-                        arExistente.ActualizarMontoTotalAdministrativo(totalActual);
-                    }
-                }
-                else if (totalActual > 0.005m)
-                {
-                    var convenioTasaFijaId = await ConvenioTasaFijaHelper.ResolverIdVigenteAsync(_context, cuenta.ConvenioId, cancellationToken);
-                    var nuevaAr = new CuentaPorCobrar(cuenta.Id, cuenta.PacienteId, totalActual, 0m, convenioTasaFijaId);
-                    _context.CuentasPorCobrar.Add(nuevaAr);
-                }
-            }
-
+            await SincronizarCuentaPorCobrarAsync(cuenta, cancellationToken);
             await _inventoryService.DeductInventoryForServiceDetailAsync(deductContext, cancellationToken);
-
             await _repository.GuardarCambiosAsync(cancellationToken);
 
-            _logger.LogInformation("Servicio cargado exitosamente en cuenta {CuentaId}. Detalle: {DetalleId}", cuenta.Id, detalle.Id);
+            _logger.LogInformation(
+                "Servicio cargado exitosamente en cuenta {CuentaId}. Detalle: {DetalleId}",
+                cuenta.Id,
+                detalle.Id);
 
             return new CargarServicioResult(cuenta.Id, detalle.Id);
         }
 
-        private static string ResolveTipoServicioEfectivo(ServicioClinico? servicio, string tipoSolicitado)
+        private async Task<PacienteAdmision> ObtenerPacienteAsync(
+            Guid pacienteId,
+            CancellationToken cancellationToken)
         {
-            if (servicio != null && (servicio.EsServicioInforme
-                || servicio.TipoServicioId == TipoServicioConstants.Informe
-                || string.Equals(servicio.TipoServicio, TipoServicioConstants.InformeString, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(servicio.Codigo, "S006", StringComparison.OrdinalIgnoreCase)))
+            var paciente = await _context.PacientesAdmision
+                .FirstOrDefaultAsync(p => p.Id == pacienteId, cancellationToken);
+
+            return paciente ?? throw new InvalidOperationException(
+                $"No se encontró un paciente con el ID: {pacienteId}. Asegúrese de registrarlo primero.");
+        }
+
+        private async Task<ServicioClinico?> ObtenerServicioBaseAsync(
+            string servicioId,
+            CancellationToken cancellationToken)
+        {
+            if (!Guid.TryParse(servicioId, out var serviceGuid))
             {
-                return TipoServicioConstants.InformeString;
+                return null;
             }
 
-            if (servicio == null || servicio.TipoServicioId <= 0)
+            return await _context.ServiciosClinicos
+                .FirstOrDefaultAsync(s => s.Id == serviceGuid, cancellationToken);
+        }
+
+        private async Task ValidarAreaSolicitadaAsync(
+            Guid? areaClinicaId,
+            CancellationToken cancellationToken)
+        {
+            if (!areaClinicaId.HasValue)
             {
-                return tipoSolicitado;
+                return;
             }
 
-            return servicio.TipoServicioId switch
+            await _areaClinicaValidationService.ValidateAreaClinicaExistsOrThrowAsync(
+                areaClinicaId,
+                cancellationToken);
+        }
+
+        private static bool EsConsulta(ServicioClinico? servicio, string tipoServicioEfectivo)
+        {
+            return servicio?.TipoServicioId == TipoServicioConstants.Medico
+                || servicio?.Category == SistemaSatHospitalario.Core.Domain.Enums.ServiceCategoryConstants.Consultation
+                || EstadoConstants.EsConsulta(tipoServicioEfectivo);
+        }
+
+        private async Task<ClasificacionServicioCarga> ObtenerClasificacionServicioAsync(
+            CargarServicioACuentaCommand request,
+            ServicioClinico? baseService,
+            string tipoServicioEfectivo,
+            bool esConsulta,
+            CancellationToken cancellationToken)
+        {
+            var esLaboratorio = baseService?.TipoServicioId == TipoServicioConstants.Laboratorio
+                || baseService?.Category == SistemaSatHospitalario.Core.Domain.Enums.ServiceCategoryConstants.Laboratory
+                || EstadoConstants.EsLaboratorio(tipoServicioEfectivo);
+
+            var esRadiologia = baseService?.TipoServicioId is TipoServicioConstants.RX or TipoServicioConstants.Tomo
+                || baseService?.Category is SistemaSatHospitalario.Core.Domain.Enums.ServiceCategoryConstants.Radiology
+                    or SistemaSatHospitalario.Core.Domain.Enums.ServiceCategoryConstants.Tomography
+                || tipoServicioEfectivo == EstadoConstants.RX
+                || tipoServicioEfectivo == EstadoConstants.TOMO;
+
+            var cantidad = await ResolverCantidadServicioAsync(
+                request,
+                baseService,
+                esConsulta,
+                esLaboratorio,
+                esRadiologia,
+                cancellationToken);
+
+            var legacyMappingId = ResolverLegacyMappingId(request.ServicioId, baseService, esLaboratorio);
+
+            return new ClasificacionServicioCarga(
+                esConsulta,
+                esLaboratorio,
+                esRadiologia,
+                cantidad,
+                legacyMappingId);
+        }
+
+        private async Task<decimal> ResolverCantidadServicioAsync(
+            CargarServicioACuentaCommand request,
+            ServicioClinico? baseService,
+            bool esConsulta,
+            bool esLaboratorio,
+            bool esRadiologia,
+            CancellationToken cancellationToken)
+        {
+            var cantidad = esConsulta || esLaboratorio || esRadiologia
+                ? 1m
+                : Math.Max(0.01m, request.Cantidad);
+
+            if (!await EsUnidadEnteraAsync(request.ServicioId, baseService, cancellationToken)
+                || esConsulta || esLaboratorio || esRadiologia)
             {
-                TipoServicioConstants.Medico => EstadoConstants.Medico,
-                TipoServicioConstants.Laboratorio => EstadoConstants.Laboratorio,
-                TipoServicioConstants.RX => EstadoConstants.RX,
-                TipoServicioConstants.Tomo => EstadoConstants.TOMO,
-                TipoServicioConstants.Insumo => TipoServicioConstants.TipoInsumoMedicamento,
-                TipoServicioConstants.Informe => TipoServicioConstants.InformeString,
-                _ => servicio.TipoServicio
+                return cantidad;
+            }
+
+            if (request.Cantidad % 1m != 0)
+            {
+                throw new InvalidOperationException(
+                    $"El ítem '{request.Descripcion}' se dispensa por unidad entera y no permite cantidades decimales ({request.Cantidad}). Ingrese un número entero.");
+            }
+
+            return Math.Max(1m, Math.Round(cantidad));
+        }
+
+        private async Task<bool> EsUnidadEnteraAsync(
+            string servicioId,
+            ServicioClinico? baseService,
+            CancellationToken cancellationToken)
+        {
+            if (baseService != null)
+            {
+                return !baseService.PermiteFraccionamiento
+                    || UnidadMedidaConstants.EsUnidadEntera(baseService.UnidadMedida);
+            }
+
+            if (!Guid.TryParse(servicioId, out var serviceGuid))
+            {
+                return false;
+            }
+
+            var insumo = await _context.Insumos
+                .AsNoTracking()
+                .FirstOrDefaultAsync(i => i.Id == serviceGuid, cancellationToken);
+
+            return insumo != null
+                && (!insumo.PermiteFraccionamiento
+                    || insumo.UnidadMedidaId == UnidadMedidaConstants.UnidadId);
+        }
+
+        private static string? ResolverLegacyMappingId(
+            string servicioId,
+            ServicioClinico? baseService,
+            bool esLaboratorio)
+        {
+            if (esLaboratorio)
+            {
+                if (string.IsNullOrEmpty(servicioId))
+                {
+                    throw new InvalidOperationException(
+                        "Se requiere un ID de perfil para servicios de Laboratorio.");
+                }
+
+                return servicioId;
+            }
+
+            return baseService?.LegacyMappingId;
+        }
+
+        private async Task<PreciosServicioCarga> ResolverPreciosServicioAsync(
+            CargarServicioACuentaCommand request,
+            ServicioClinico? baseService,
+            ClasificacionServicioCarga clasificacion,
+            CancellationToken cancellationToken)
+        {
+            var precioFinal = request.PrecioModificado ?? request.Precio;
+            var honorarioFinal = request.HonorarioModificado ?? request.Honorario;
+
+            if (request.PrecioModificado.HasValue || request.HonorarioModificado.HasValue)
+            {
+                return new PreciosServicioCarga(precioFinal, honorarioFinal);
+            }
+
+            var precioBase = await ResolverPrecioBaseAsync(
+                request,
+                baseService,
+                clasificacion.EsLaboratorio,
+                cancellationToken);
+
+            var esEstudioImagenBase = EsEstudioImagenBase(baseService, clasificacion.EsRadiologia);
+            var honorarioMedico = await ResolverHonorarioMedicoAsync(
+                request,
+                baseService,
+                clasificacion.EsConsulta,
+                esEstudioImagenBase,
+                cancellationToken);
+
+            if (esEstudioImagenBase && honorarioMedico <= 0 && baseService != null)
+            {
+                honorarioMedico = baseService.HonorarioBase;
+            }
+
+            if (baseService != null || clasificacion.EsLaboratorio)
+            {
+                if (request.Precio == precioBase
+                    && (request.Honorario == 0
+                        || (baseService != null && request.Honorario == baseService.HonorarioBase)))
+                {
+                    precioFinal = precioBase + honorarioMedico;
+                }
+
+                honorarioFinal = ResolverHonorarioFinal(request.Honorario, honorarioMedico, precioBase);
+            }
+
+            return new PreciosServicioCarga(precioFinal, honorarioFinal);
+        }
+
+        private async Task<decimal> ResolverPrecioBaseAsync(
+            CargarServicioACuentaCommand request,
+            ServicioClinico? baseService,
+            bool esLaboratorio,
+            CancellationToken cancellationToken)
+        {
+            var precioBase = baseService?.PrecioBase ?? 0m;
+            if (!request.ConvenioId.HasValue)
+            {
+                return precioBase;
+            }
+
+            if (esLaboratorio)
+            {
+                return await ResolverPrecioConvenioLaboratorioAsync(
+                    request.ServicioId,
+                    request.ConvenioId.Value,
+                    precioBase,
+                    cancellationToken);
+            }
+
+            if (baseService == null)
+            {
+                return precioBase;
+            }
+
+            var precioConvenio = await _context.PreciosServicioConvenio
+                .FirstOrDefaultAsync(
+                    p => p.SeguroConvenioId == request.ConvenioId.Value
+                        && p.ServicioClinicoId == baseService.Id,
+                    cancellationToken);
+
+            return precioConvenio?.PrecioDiferencial ?? precioBase;
+        }
+
+        private async Task<decimal> ResolverPrecioConvenioLaboratorioAsync(
+            string servicioId,
+            int convenioId,
+            decimal precioBase,
+            CancellationToken cancellationToken)
+        {
+            if (!int.TryParse(servicioId, out var perfilId))
+            {
+                return precioBase;
+            }
+
+            var precioConvenio = await _context.ConvenioPerfilPrecios
+                .FirstOrDefaultAsync(
+                    x => x.SeguroConvenioId == convenioId && x.PerfilId == perfilId,
+                    cancellationToken);
+
+            return precioConvenio != null && precioConvenio.PrecioUSD > 0
+                ? precioConvenio.PrecioUSD
+                : precioBase;
+        }
+
+        private async Task<decimal> ResolverHonorarioMedicoAsync(
+            CargarServicioACuentaCommand request,
+            ServicioClinico? baseService,
+            bool esConsulta,
+            bool esEstudioImagenBase,
+            CancellationToken cancellationToken)
+        {
+            if (baseService == null || esEstudioImagenBase)
+            {
+                return 0m;
+            }
+
+            if (esConsulta)
+            {
+                if (!request.MedicoId.HasValue)
+                {
+                    return baseService.HonorarioBase;
+                }
+
+                var medico = await _context.Medicos.FirstOrDefaultAsync(
+                    m => m.Id == request.MedicoId.Value,
+                    cancellationToken);
+
+                return medico?.HonorarioBase ?? 0m;
+            }
+
+            if (!request.MedicoId.HasValue)
+            {
+                return baseService.HonorarioBase;
+            }
+
+            var serviceGuid = Guid.TryParse(request.ServicioId, out var parsedGuid)
+                ? parsedGuid
+                : Guid.Empty;
+
+            var honorarioPersonalizado = await _context.HonorariosMedicosServicios
+                .FirstOrDefaultAsync(
+                    h => h.ServicioId == serviceGuid && h.MedicoId == request.MedicoId.Value,
+                    cancellationToken);
+
+            return honorarioPersonalizado?.MontoHonorario ?? baseService.HonorarioBase;
+        }
+
+        private static bool EsEstudioImagenBase(
+            ServicioClinico? baseService,
+            bool esRadiologia)
+        {
+            return esRadiologia && !EsInforme(baseService, baseService?.TipoServicio ?? string.Empty);
+        }
+
+        private static decimal ResolverHonorarioFinal(
+            decimal honorarioSolicitado,
+            decimal honorarioMedico,
+            decimal precioBase)
+        {
+            if (honorarioSolicitado == 0 || honorarioSolicitado == honorarioMedico + precioBase)
+            {
+                return honorarioMedico;
+            }
+
+            return honorarioSolicitado;
+        }
+
+        private async Task<Guid?> ResolverAreaClinicaEfectivaAsync(
+            Guid? areaSolicitadaId,
+            Guid? areaCuentaId,
+            CancellationToken cancellationToken)
+        {
+            if (areaSolicitadaId.HasValue && areaSolicitadaId.Value != Guid.Empty)
+            {
+                if (await ExisteAreaClinicaAsync(areaSolicitadaId.Value, cancellationToken))
+                {
+                    return areaSolicitadaId.Value;
+                }
+
+                var areaDeSede = await _context.AreasClinicas
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(a => a.SedeId == areaSolicitadaId.Value, cancellationToken);
+
+                if (areaDeSede != null)
+                {
+                    return areaDeSede.Id;
+                }
+            }
+
+            return areaCuentaId.HasValue
+                && await ExisteAreaClinicaAsync(areaCuentaId.Value, cancellationToken)
+                    ? areaCuentaId
+                    : null;
+        }
+
+        private Task<bool> ExisteAreaClinicaAsync(
+            Guid areaClinicaId,
+            CancellationToken cancellationToken)
+        {
+            return _context.AreasClinicas
+                .AsNoTracking()
+                .AnyAsync(a => a.Id == areaClinicaId, cancellationToken);
+        }
+
+        private DetalleServicioCuenta CrearDetalleServicio(
+            CargarServicioACuentaCommand request,
+            CuentaServicios cuenta,
+            ServicioClinico? baseService,
+            ClasificacionServicioCarga clasificacion,
+            PreciosServicioCarga precios,
+            Guid? areaClinicaId,
+            bool esInforme)
+        {
+            var servicioGuid = !clasificacion.EsLaboratorio
+                && Guid.TryParse(request.ServicioId, out var parsedServicioGuid)
+                    ? parsedServicioGuid
+                    : Guid.Empty;
+
+            var tipoServicioId = esInforme
+                ? TipoServicioConstants.Informe
+                : (baseService?.TipoServicioId > 0 ? baseService.TipoServicioId : null);
+
+            return cuenta.AgregarServicio(
+                servicioGuid,
+                request.Descripcion,
+                new ServicioItemPrecios(precios.Precio, precios.Honorario, clasificacion.Cantidad),
+                new DetalleServicioConfig(
+                    TipoServicioId: tipoServicioId,
+                    AreaClinicaId: areaClinicaId,
+                    DetallePadreId: request.DetallePadreId,
+                    UsuarioCargaId: _currentUserService.UserId,
+                    LegacyMappingId: clasificacion.LegacyMappingId,
+                    TipoServicioTexto: esInforme
+                        ? TipoServicioConstants.InformeString
+                        : ResolveTipoServicioEfectivo(baseService, request.TipoServicio),
+                    MostrarEnCompromiso: baseService?.MostrarEnCompromiso ?? false));
+        }
+
+        private static bool EsInforme(
+            ServicioClinico? baseService,
+            string tipoServicioEfectivo)
+        {
+            return string.Equals(
+                    tipoServicioEfectivo,
+                    TipoServicioConstants.InformeString,
+                    StringComparison.OrdinalIgnoreCase)
+                || (baseService != null
+                    && (baseService.EsServicioInforme
+                        || baseService.TipoServicioId == TipoServicioConstants.Informe
+                        || string.Equals(
+                            baseService.TipoServicio,
+                            TipoServicioConstants.InformeString,
+                            StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(
+                            baseService.Codigo,
+                            "S006",
+                            StringComparison.OrdinalIgnoreCase)));
+        }
+
+        private async Task VincularInformeConEstudioAsync(
+            CargarServicioACuentaCommand request,
+            CuentaServicios cuenta,
+            PacienteAdmision paciente,
+            DetalleServicioCuenta detalle,
+            bool esInforme,
+            CancellationToken cancellationToken)
+        {
+            if (!esInforme)
+            {
+                return;
+            }
+
+            var estudioVinculado = ResolverEstudioVinculado(cuenta, detalle);
+            if (estudioVinculado == null)
+            {
+                return;
+            }
+
+            var medicoInterprete = detalle.MedicoResponsableId
+                ?? request.MedicoInterpreteId
+                ?? request.MedicoId;
+            var nombrePaciente = paciente.NombreCompleto ?? paciente.NombreCorto ?? "Paciente Desconocido";
+
+            await EnviarOrdenImagenEstudioAsync(
+                cuenta,
+                paciente,
+                estudioVinculado,
+                nombrePaciente,
+                medicoInterprete,
+                cancellationToken);
+
+            await ActualizarOrdenImagenAsync(
+                cuenta,
+                estudioVinculado,
+                medicoInterprete,
+                cancellationToken);
+        }
+
+        private static DetalleServicioCuenta? ResolverEstudioVinculado(
+            CuentaServicios cuenta,
+            DetalleServicioCuenta detalle)
+        {
+            if (detalle.DetallePadreId.HasValue)
+            {
+                return cuenta.Detalles.FirstOrDefault(d => d.Id == detalle.DetallePadreId.Value);
+            }
+
+            var estudio = cuenta.Detalles.LastOrDefault(d =>
+                d.Id != detalle.Id
+                && (d.TipoServicioId == TipoServicioConstants.RX
+                    || d.TipoServicioId == TipoServicioConstants.Tomo)
+                && !cuenta.Detalles.Any(h =>
+                    h.Id != detalle.Id && h.DetallePadreId == d.Id));
+
+            if (estudio != null)
+            {
+                detalle.AsignarDetallePadre(estudio.Id);
+            }
+
+            return estudio;
+        }
+
+        private async Task EnviarOrdenImagenEstudioAsync(
+            CuentaServicios cuenta,
+            PacienteAdmision paciente,
+            DetalleServicioCuenta estudio,
+            string nombrePaciente,
+            Guid? medicoInterprete,
+            CancellationToken cancellationToken)
+        {
+            if (estudio.TipoServicioId == TipoServicioConstants.RX)
+            {
+                await _externaService.EnviarOrdenRXAsync(
+                    cuenta.Id,
+                    paciente.Id,
+                    estudio.Descripcion,
+                    nombrePaciente,
+                    cancellationToken,
+                    true,
+                    medicoInterprete,
+                    estudio.Id);
+                return;
+            }
+
+            await _externaService.EnviarOrdenTomoAsync(
+                cuenta.Id,
+                paciente.Id,
+                estudio.Descripcion,
+                nombrePaciente,
+                cancellationToken,
+                true,
+                medicoInterprete,
+                estudio.Id);
+        }
+
+        private async Task ActualizarOrdenImagenAsync(
+            CuentaServicios cuenta,
+            DetalleServicioCuenta estudio,
+            Guid? medicoInterprete,
+            CancellationToken cancellationToken)
+        {
+            if (_context.OrdenesImagenes == null)
+            {
+                return;
+            }
+
+            var ordenPendiente = await _context.OrdenesImagenes
+                .Where(o => o.DetalleServicioId == estudio.Id)
+                .OrderByDescending(o => o.FechaCreacion)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            ordenPendiente ??= await _context.OrdenesImagenes
+                .Where(o => o.CuentaId == cuenta.Id
+                    && o.Estudio == estudio.Descripcion
+                    && o.DetalleServicioId == null)
+                .OrderByDescending(o => o.FechaCreacion)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (ordenPendiente == null)
+            {
+                return;
+            }
+
+            ordenPendiente.DetalleServicioId ??= estudio.Id;
+            ordenPendiente.RequiereInforme = true;
+            if (medicoInterprete.HasValue)
+            {
+                ordenPendiente.MedicoInterpreteId = medicoInterprete;
+            }
+        }
+
+        private async Task<Guid?> ResolverSedeDestinoAsync(
+            CargarServicioACuentaCommand request,
+            CuentaServicios cuenta,
+            CancellationToken cancellationToken)
+        {
+            var targetSedeId = request.SedeId;
+            if (!targetSedeId.HasValue && !string.IsNullOrEmpty(request.OrigenCarga))
+            {
+                targetSedeId = await ResolverSedePorOrigenAsync(request.OrigenCarga, cancellationToken);
+            }
+
+            if (targetSedeId.HasValue)
+            {
+                return targetSedeId;
+            }
+
+            var areaEfectivaId = request.AreaClinicaId ?? cuenta.AreaClinicaId;
+            if (areaEfectivaId.HasValue)
+            {
+                return (await _context.AreasClinicas.FirstOrDefaultAsync(
+                    a => a.Id == areaEfectivaId.Value,
+                    cancellationToken))?.SedeId;
+            }
+
+            return SeedConstants.ResolveSedeInventario(
+                cuenta.TipoIngresoNav?.Nombre ?? request.TipoIngreso,
+                cuenta.SubAreaClinica);
+        }
+
+        private async Task<Guid?> ResolverSedePorOrigenAsync(
+            string origenCarga,
+            CancellationToken cancellationToken)
+        {
+            var zona = origenCarga;
+            const string prefijoEnfermeria = "Enfermeria_";
+            if (zona.StartsWith(prefijoEnfermeria, StringComparison.OrdinalIgnoreCase))
+            {
+                zona = zona.Substring(prefijoEnfermeria.Length);
+            }
+
+            var sede = zona.ToUpperInvariant() switch
+            {
+                "EMERGENCIA" => SeedConstants.SedeId_Emergencia,
+                "HOSPITALIZACION" or "HOSPITALIZACIÓN" => SeedConstants.SedeId_Hospitalizacion,
+                "UCI" => SeedConstants.SedeId_UCI,
+                "CIRUGIA" or "CIRUGÍA" or "QUIROFANO" or "QUIRÓFANO" => SeedConstants.SedeId_Cirugia,
+                _ => (Guid?)null
             };
+
+            if (sede.HasValue || !EsOrigenEnfermeria(zona))
+            {
+                return sede;
+            }
+
+            var sedeEnfermeria = await _context.Sedes.FirstOrDefaultAsync(
+                s => s.Codigo == "ENFERMERIA" || s.Nombre.Contains("Enfermer"),
+                cancellationToken);
+
+            return sedeEnfermeria?.Id ?? SeedConstants.SedeId_Hospitalizacion;
+        }
+
+        private static bool EsOrigenEnfermeria(string zona)
+        {
+            return zona.Equals("ENFERMERIA", StringComparison.OrdinalIgnoreCase)
+                || zona.Equals("ENFERMERÍA", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private async Task SincronizarCuentaPorCobrarAsync(
+            CuentaServicios cuenta,
+            CancellationToken cancellationToken)
+        {
+            if (_context.CuentasPorCobrar == null)
+            {
+                return;
+            }
+
+            var totalActual = cuenta.CalcularTotal();
+            var cuentaPorCobrar = await _context.CuentasPorCobrar
+                .FirstOrDefaultAsync(a => a.CuentaServicioId == cuenta.Id, cancellationToken);
+
+            if (cuentaPorCobrar != null)
+            {
+                ActualizarCuentaPorCobrarExistente(cuenta, cuentaPorCobrar, totalActual);
+                return;
+            }
+
+            if (totalActual <= 0.005m)
+            {
+                return;
+            }
+
+            var convenioTasaFijaId = await ConvenioTasaFijaHelper.ResolverIdVigenteAsync(
+                _context,
+                cuenta.ConvenioId,
+                cancellationToken);
+            _context.CuentasPorCobrar.Add(new CuentaPorCobrar(
+                cuenta.Id,
+                cuenta.PacienteId,
+                totalActual,
+                0m,
+                convenioTasaFijaId));
+        }
+
+        private static void ActualizarCuentaPorCobrarExistente(
+            CuentaServicios cuenta,
+            CuentaPorCobrar cuentaPorCobrar,
+            decimal totalActual)
+        {
+            if (cuenta.EstaAbierta && cuentaPorCobrar.Estado == EstadoConstants.Cobrada)
+            {
+                cuentaPorCobrar.SincronizarMontos(totalActual, cuentaPorCobrar.MontoPagadoBase);
+                return;
+            }
+
+            cuentaPorCobrar.ActualizarMontoTotalAdministrativo(totalActual);
         }
 
         private async Task ValidarPrecioYClaveSupervisorAsync(
@@ -564,76 +887,65 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             bool esConsulta,
             CancellationToken cancellationToken)
         {
-            if (request.IsPrivilegedUser || baseService == null) return;
-
-            bool esLab = EstadoConstants.EsLaboratorio(request.TipoServicio) || (baseService != null && baseService.Category == SistemaSatHospitalario.Core.Domain.Enums.ServiceCategoryConstants.Laboratory);
-
-            decimal basePrice = baseService.PrecioBase;
-            if (request.ConvenioId.HasValue)
+            if (request.IsPrivilegedUser || baseService == null)
             {
-                if (esLab)
-                {
-                    if (int.TryParse(request.ServicioId, out int perfilId))
-                    {
-                        var exc = await _context.ConvenioPerfilPrecios
-                            .FirstOrDefaultAsync(x => x.SeguroConvenioId == request.ConvenioId.Value && x.PerfilId == perfilId, cancellationToken);
-                        if (exc != null && exc.PrecioUSD > 0)
-                        {
-                            basePrice = exc.PrecioUSD;
-                        }
-                    }
-                }
-                else
-                {
-                    var priceConv = await _context.PreciosServicioConvenio
-                        .FirstOrDefaultAsync(p => p.SeguroConvenioId == request.ConvenioId.Value && p.ServicioClinicoId == baseService.Id, cancellationToken);
-                    if (priceConv != null)
-                    {
-                        basePrice = priceConv.PrecioDiferencial;
-                    }
-                }
+                return;
             }
 
-            decimal expectedPrecio;
-            decimal doctorHonorary = 0;
+            var esLaboratorio = EstadoConstants.EsLaboratorio(request.TipoServicio)
+                || baseService.Category == SistemaSatHospitalario.Core.Domain.Enums.ServiceCategoryConstants.Laboratory;
+            var precioBase = await ResolverPrecioBaseAsync(
+                request,
+                baseService,
+                esLaboratorio,
+                cancellationToken);
+            var honorarioMedico = await ResolverHonorarioParaValidacionAsync(
+                request,
+                baseService,
+                esConsulta,
+                cancellationToken);
+            var precioEsperado = precioBase + honorarioMedico;
+            var precioEnviado = request.PrecioModificado ?? request.Precio;
+
+            if (precioEnviado != precioEsperado && precioEnviado != precioBase)
+            {
+                _logger.LogInformation(
+                    "[AUDIT] Precio modificado por {Usuario}. Esperado: {Orig}, Enviado: {New}",
+                    _currentUserService.UserId,
+                    precioEsperado,
+                    request.Precio);
+            }
+        }
+
+        private async Task<decimal> ResolverHonorarioParaValidacionAsync(
+            CargarServicioACuentaCommand request,
+            ServicioClinico baseService,
+            bool esConsulta,
+            CancellationToken cancellationToken)
+        {
+            if (!request.MedicoId.HasValue)
+            {
+                return baseService.HonorarioBase;
+            }
+
             if (esConsulta)
             {
-                if (request.MedicoId.HasValue)
-                {
-                    var medico = await _context.Medicos.AsNoTracking().FirstOrDefaultAsync(m => m.Id == request.MedicoId.Value, cancellationToken);
-                    if (medico != null)
-                    {
-                        doctorHonorary = medico.HonorarioBase;
-                    }
-                }
-                else
-                {
-                    doctorHonorary = baseService.HonorarioBase;
-                }
-                expectedPrecio = basePrice + doctorHonorary;
-            }
-            else
-            {
-                if (request.MedicoId.HasValue)
-                {
-                    var serviceGuid = Guid.TryParse(request.ServicioId, out var parsedGuid) ? parsedGuid : Guid.Empty;
-                    var customHonorarium = await _context.HonorariosMedicosServicios
-                        .FirstOrDefaultAsync(h => h.ServicioId == serviceGuid && h.MedicoId == request.MedicoId.Value, cancellationToken);
-                    doctorHonorary = customHonorarium?.MontoHonorario ?? baseService.HonorarioBase;
-                }
-                else
-                {
-                    doctorHonorary = baseService.HonorarioBase;
-                }
-                expectedPrecio = basePrice + doctorHonorary;
+                var medico = await _context.Medicos.AsNoTracking()
+                    .FirstOrDefaultAsync(
+                        m => m.Id == request.MedicoId.Value,
+                        cancellationToken);
+                return medico?.HonorarioBase ?? 0m;
             }
 
-            decimal checkPrecio = request.PrecioModificado ?? request.Precio;
-            if (checkPrecio != expectedPrecio && checkPrecio != basePrice)
-            {
-                _logger.LogInformation("[AUDIT] Precio modificado por {Usuario}. Esperado: {Orig}, Enviado: {New}", 
-                    _currentUserService.UserId, expectedPrecio, request.Precio);
-            }
+            var serviceGuid = Guid.TryParse(request.ServicioId, out var parsedGuid)
+                ? parsedGuid
+                : Guid.Empty;
+            var honorarioPersonalizado = await _context.HonorariosMedicosServicios
+                .FirstOrDefaultAsync(
+                    h => h.ServicioId == serviceGuid && h.MedicoId == request.MedicoId.Value,
+                    cancellationToken);
+
+            return honorarioPersonalizado?.MontoHonorario ?? baseService.HonorarioBase;
         }
 
         private async Task AsignarMedicosYHonorariosAsync(
@@ -645,134 +957,284 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
         {
             if (request.MedicosRoles != null && request.MedicosRoles.Any())
             {
-                decimal totalHonorarios = 0;
-                foreach (var mr in request.MedicosRoles)
-                {
-                    detalle.AgregarMedicoResponsable(mr.MedicoId, mr.Rol, mr.MontoHonorario);
-                    totalHonorarios += mr.MontoHonorario;
-
-                    var medicoNombre = (await _context.Medicos.FindAsync(new object[] { mr.MedicoId }, cancellationToken))?.Nombre;
-                    _context.LogsAsignacionHonorario.Add(new LogAsignacionHonorario(
-                        detalle.Id, request.Descripcion, HonorarioConstants.AccionAsignacionManual,
-                        new MedicoCambioAuditInfo(null, null, mr.MedicoId, medicoNombre),
-                        _currentUserService.UserId, $"Asignado rol {mr.Rol} en cirugía compleja"));
-                }
-                
-                // Actualizar el honorario acumulado del detalle del servicio
-                detalle.ModificarPreciosAdministrativos(detalle.Precio, totalHonorarios);
-                _logger.LogInformation("Asignados múltiples médicos para cirugía compleja en detalle {DetalleId}. Total Honorarios: {Total}", detalle.Id, totalHonorarios);
+                await AsignarMultiplesMedicosAsync(request, detalle, cancellationToken);
+                return;
             }
-            else if (esConsulta && request.MedicoId.HasValue && request.MedicoId.Value != Guid.Empty)
+
+            if (esConsulta && request.MedicoId.HasValue && request.MedicoId.Value != Guid.Empty)
             {
                 detalle.AsignarMedicoResponsable(request.MedicoId.Value, detalle.Honorario);
+                return;
             }
-            else if (detalle.Honorario > 0 && !esConsulta)
+
+            if (detalle.Honorario > 0 && !esConsulta)
             {
-                Guid? serviceId = Guid.TryParse(request.ServicioId, out var sid) ? sid : null;
-                string? categoriaMapeada = await _mapperService.MapToCategoryAsync(tipoServicioEfectivo, serviceId);
-                Guid? finalMedicoId = request.MedicoId;
-                string sourceAccion = HonorarioConstants.AccionAsignacionManual;
-
-                if ((!finalMedicoId.HasValue || finalMedicoId.Value == Guid.Empty) && categoriaMapeada != HonorarioConstants.CategoriaOtros)
-                {
-                    var config = await _context.HonorariosConfig
-                        .FirstOrDefaultAsync(h => h.CategoriaServicio == categoriaMapeada, cancellationToken);
-                    if (config?.MedicoDefaultId != null)
-                    {
-                        finalMedicoId = config.MedicoDefaultId;
-                        sourceAccion = HonorarioConstants.AccionAsignacionDefault;
-                    }
-                }
-
-                if (finalMedicoId.HasValue && finalMedicoId.Value != Guid.Empty && serviceId.HasValue)
-                {
-                    // Buscar si este médico tiene un honorario específico para este servicio
-                    var customHonorarium = await _context.HonorariosMedicosServicios
-                        .FirstOrDefaultAsync(h => h.ServicioId == serviceId.Value && h.MedicoId == finalMedicoId.Value, cancellationToken);
-
-                    decimal honorarioAsignado = customHonorarium?.MontoHonorario ?? detalle.Honorario;
-
-                    detalle.AsignarMedicoResponsable(finalMedicoId.Value, honorarioAsignado);
-                    
-                    // También agregarlo a la lista de múltiples médicos con rol default para consistencia
-                    detalle.AgregarMedicoResponsable(finalMedicoId.Value, HonorarioConstants.RolMedicoResponsable, honorarioAsignado);
-
-                    var medicoNombre = (await _context.Medicos.FindAsync(new object[] { finalMedicoId.Value }, cancellationToken))?.Nombre;
-                    _context.LogsAsignacionHonorario.Add(new LogAsignacionHonorario(
-                        detalle.Id, request.Descripcion, sourceAccion,
-                        new MedicoCambioAuditInfo(null, null, finalMedicoId.Value, medicoNombre),
-                        request.UsuarioOperadorId, sourceAccion == HonorarioConstants.AccionAsignacionDefault ? "Auto-asignado por configuración" : "Asignado durante carga directa"));
-                    
-                    _logger.LogInformation("Asignado médico responsable {MedicoId} ({Accion}) para detalle {DetalleId}. Honorario: {Honorario}",
-                        finalMedicoId.Value, sourceAccion, detalle.Id, honorarioAsignado);
-                }
+                await AsignarMedicoIndividualAsync(
+                    request,
+                    detalle,
+                    tipoServicioEfectivo,
+                    cancellationToken);
             }
         }
 
-        private async Task<CuentaServicios> GetOrCreateCuentaAsync(Guid pacienteId, CargarServicioACuentaCommand request, CancellationToken ct)
+        private async Task AsignarMultiplesMedicosAsync(
+            CargarServicioACuentaCommand request,
+            DetalleServicioCuenta detalle,
+            CancellationToken cancellationToken)
+        {
+            decimal totalHonorarios = 0m;
+
+            foreach (var medicoRol in request.MedicosRoles!)
+            {
+                detalle.AgregarMedicoResponsable(
+                    medicoRol.MedicoId,
+                    medicoRol.Rol,
+                    medicoRol.MontoHonorario);
+                totalHonorarios += medicoRol.MontoHonorario;
+
+                var medicoNombre = (await _context.Medicos.FindAsync(
+                    new object[] { medicoRol.MedicoId },
+                    cancellationToken))?.Nombre;
+
+                _context.LogsAsignacionHonorario.Add(new LogAsignacionHonorario(
+                    detalle.Id,
+                    request.Descripcion,
+                    HonorarioConstants.AccionAsignacionManual,
+                    new MedicoCambioAuditInfo(null, null, medicoRol.MedicoId, medicoNombre),
+                    _currentUserService.UserId,
+                    $"Asignado rol {medicoRol.Rol} en cirugía compleja"));
+            }
+
+            detalle.ModificarPreciosAdministrativos(detalle.Precio, totalHonorarios);
+            _logger.LogInformation(
+                "Asignados múltiples médicos para cirugía compleja en detalle {DetalleId}. Total Honorarios: {Total}",
+                detalle.Id,
+                totalHonorarios);
+        }
+
+        private async Task AsignarMedicoIndividualAsync(
+            CargarServicioACuentaCommand request,
+            DetalleServicioCuenta detalle,
+            string tipoServicioEfectivo,
+            CancellationToken cancellationToken)
+        {
+            var serviceId = Guid.TryParse(request.ServicioId, out var parsedServiceId)
+                ? parsedServiceId
+                : (Guid?)null;
+            var categoria = await _mapperService.MapToCategoryAsync(tipoServicioEfectivo, serviceId);
+            var medicoId = await ResolverMedicoAsignadoAsync(
+                request.MedicoId,
+                categoria,
+                cancellationToken);
+
+            if (!medicoId.HasValue || medicoId.Value == Guid.Empty || !serviceId.HasValue)
+            {
+                return;
+            }
+
+            var honorario = await ResolverHonorarioAsignadoAsync(
+                serviceId.Value,
+                medicoId.Value,
+                detalle.Honorario,
+                cancellationToken);
+
+            detalle.AsignarMedicoResponsable(medicoId.Value, honorario);
+            detalle.AgregarMedicoResponsable(
+                medicoId.Value,
+                HonorarioConstants.RolMedicoResponsable,
+                honorario);
+
+            var medicoNombre = (await _context.Medicos.FindAsync(
+                new object[] { medicoId.Value },
+                cancellationToken))?.Nombre;
+            var accion = ResolverAccionAsignacion(request.MedicoId, categoria);
+            var comentario = accion == HonorarioConstants.AccionAsignacionDefault
+                ? "Auto-asignado por configuración"
+                : "Asignado durante carga directa";
+
+            _context.LogsAsignacionHonorario.Add(new LogAsignacionHonorario(
+                detalle.Id,
+                request.Descripcion,
+                accion,
+                new MedicoCambioAuditInfo(null, null, medicoId.Value, medicoNombre),
+                request.UsuarioOperadorId,
+                comentario));
+
+            _logger.LogInformation(
+                "Asignado médico responsable {MedicoId} ({Accion}) para detalle {DetalleId}. Honorario: {Honorario}",
+                medicoId.Value,
+                accion,
+                detalle.Id,
+                honorario);
+        }
+
+        private async Task<Guid?> ResolverMedicoAsignadoAsync(
+            Guid? medicoSolicitadoId,
+            string? categoria,
+            CancellationToken cancellationToken)
+        {
+            if (medicoSolicitadoId.HasValue && medicoSolicitadoId.Value != Guid.Empty)
+            {
+                return medicoSolicitadoId;
+            }
+
+            if (categoria == HonorarioConstants.CategoriaOtros)
+            {
+                return null;
+            }
+
+            var configuracion = await _context.HonorariosConfig
+                .FirstOrDefaultAsync(
+                    h => h.CategoriaServicio == categoria,
+                    cancellationToken);
+
+            return configuracion?.MedicoDefaultId;
+        }
+
+        private async Task<decimal> ResolverHonorarioAsignadoAsync(
+            Guid servicioId,
+            Guid medicoId,
+            decimal honorarioPredeterminado,
+            CancellationToken cancellationToken)
+        {
+            var honorarioPersonalizado = await _context.HonorariosMedicosServicios
+                .FirstOrDefaultAsync(
+                    h => h.ServicioId == servicioId && h.MedicoId == medicoId,
+                    cancellationToken);
+
+            return honorarioPersonalizado?.MontoHonorario ?? honorarioPredeterminado;
+        }
+
+        private static string ResolverAccionAsignacion(
+            Guid? medicoSolicitadoId,
+            string? categoria)
+        {
+            return (!medicoSolicitadoId.HasValue || medicoSolicitadoId.Value == Guid.Empty)
+                && categoria != HonorarioConstants.CategoriaOtros
+                    ? HonorarioConstants.AccionAsignacionDefault
+                    : HonorarioConstants.AccionAsignacionManual;
+        }
+
+        private async Task<CuentaServicios> GetOrCreateCuentaAsync(
+            Guid pacienteId,
+            CargarServicioACuentaCommand request,
+            CancellationToken cancellationToken)
         {
             CuentaServicios? cuenta = null;
             if (request.CuentaId.HasValue && request.CuentaId.Value != Guid.Empty)
             {
-                cuenta = await _repository.ObtenerCuentaPorIdAsync(request.CuentaId.Value, ct);
+                cuenta = await _repository.ObtenerCuentaPorIdAsync(
+                    request.CuentaId.Value,
+                    cancellationToken);
             }
 
-            if (cuenta == null)
+            cuenta ??= await _repository.ObtenerCuentaAbiertaPorPacienteAsync(
+                pacienteId,
+                cancellationToken);
+
+            if (cuenta != null)
             {
-                cuenta = await _repository.ObtenerCuentaAbiertaPorPacienteAsync(pacienteId, ct);
+                return cuenta;
             }
 
-            if (cuenta == null)
-            {
-                cuenta = new CuentaServicios(pacienteId, request.TipoIngreso, request.ConvenioId, request.AreaClinicaId, null, request.MedicoId, _currentUserService.UserId);
-                await _repository.AgregarCuentaAsync(cuenta, ct);
-            }
+            cuenta = new CuentaServicios(
+                pacienteId,
+                request.TipoIngreso,
+                request.ConvenioId,
+                request.AreaClinicaId,
+                null,
+                request.MedicoId,
+                _currentUserService.UserId);
+            await _repository.AgregarCuentaAsync(cuenta, cancellationToken);
             return cuenta;
         }
 
-        private async Task ProcesarCitaMedicaAsync(CargarServicioACuentaCommand request, Guid pacienteId, Guid cuentaId, CancellationToken ct)
+        private async Task ProcesarCitaMedicaAsync(
+            CargarServicioACuentaCommand request,
+            Guid pacienteId,
+            Guid cuentaId,
+            CancellationToken cancellationToken)
         {
             if (!request.MedicoId.HasValue || !request.HoraCita.HasValue)
-                throw new InvalidOperationException("Los servicios de consulta requieren Médico y Hora de Cita.");
+            {
+                throw new InvalidOperationException(
+                    "Los servicios de consulta requieren Médico y Hora de Cita.");
+            }
 
             var horaNormalizada = new DateTime(
-                request.HoraCita.Value.Year, request.HoraCita.Value.Month, request.HoraCita.Value.Day,
-                request.HoraCita.Value.Hour, request.HoraCita.Value.Minute, 0, 
+                request.HoraCita.Value.Year,
+                request.HoraCita.Value.Month,
+                request.HoraCita.Value.Day,
+                request.HoraCita.Value.Hour,
+                request.HoraCita.Value.Minute,
+                0,
                 DateTimeKind.Unspecified);
 
-            while (await _repository.ExisteCitaSimultaneaAsync(request.MedicoId.Value, horaNormalizada, ct))
+            while (await _repository.ExisteCitaSimultaneaAsync(
+                request.MedicoId.Value,
+                horaNormalizada,
+                cancellationToken))
             {
                 horaNormalizada = horaNormalizada.AddMinutes(1);
             }
 
-            Guid? safeAreaId = null;
-            if (request.AreaClinicaId.HasValue && request.AreaClinicaId.Value != Guid.Empty)
+            var safeAreaId = await ResolverAreaCitaAsync(
+                request.AreaClinicaId,
+                cancellationToken);
+            var cita = new CitaMedica(
+                request.MedicoId.Value,
+                pacienteId,
+                cuentaId,
+                horaNormalizada,
+                null,
+                safeAreaId);
+            await _repository.AgregarCitaMedicaAsync(cita, cancellationToken);
+        }
+
+        private async Task<Guid?> ResolverAreaCitaAsync(
+            Guid? areaClinicaId,
+            CancellationToken cancellationToken)
+        {
+            if (!areaClinicaId.HasValue || areaClinicaId.Value == Guid.Empty)
             {
-                var isArea = await _context.AreasClinicas.AnyAsync(a => a.Id == request.AreaClinicaId.Value, ct);
-                if (isArea)
-                {
-                    safeAreaId = request.AreaClinicaId.Value;
-                }
-                else
-                {
-                    var areaSede = await _context.AreasClinicas.FirstOrDefaultAsync(a => a.SedeId == request.AreaClinicaId.Value, ct);
-                    safeAreaId = areaSede?.Id;
-                }
+                return null;
             }
 
-            var cita = new CitaMedica(request.MedicoId.Value, pacienteId, cuentaId, horaNormalizada, null, safeAreaId);
-            await _repository.AgregarCitaMedicaAsync(cita, ct);
+            if (await _context.AreasClinicas.AnyAsync(
+                a => a.Id == areaClinicaId.Value,
+                cancellationToken))
+            {
+                return areaClinicaId.Value;
+            }
+
+            var areaSede = await _context.AreasClinicas.FirstOrDefaultAsync(
+                a => a.SedeId == areaClinicaId.Value,
+                cancellationToken);
+            return areaSede?.Id;
         }
 
-        private async Task NotificarSistemasExternosAsync(CargarServicioACuentaCommand request, CancellationToken ct)
+        private async Task NotificarSistemasExternosAsync(
+            CargarServicioACuentaCommand request,
+            CancellationToken cancellationToken)
         {
-            // Senior Logic (V16.2): Las órdenes de imágenes ahora se disparan al CERRAR la cuenta
-            // para evitar órdenes huérfanas de servicios no pagados.
-            // Se mantiene la notificación de legado para trazabilidad financiera.
-            await _externaService.EnviarOrdenLegacyAsync(request.Precio * request.Cantidad, 0, ct);
+            // Las órdenes de imágenes se disparan al cerrar la cuenta para evitar órdenes huérfanas.
+            // Se mantiene la notificación legacy para trazabilidad financiera.
+            await _externaService.EnviarOrdenLegacyAsync(
+                request.Precio * request.Cantidad,
+                0,
+                cancellationToken);
         }
-    }
 
+        private sealed record ClasificacionServicioCarga(
+            bool EsConsulta,
+            bool EsLaboratorio,
+            bool EsRadiologia,
+            decimal Cantidad,
+            string? LegacyMappingId);
+
+        private sealed record PreciosServicioCarga(decimal Precio, decimal Honorario);
+    }
+    
     internal class NullMediator : IMediator
     {
         public Task Publish(object notification, CancellationToken cancellationToken = default) => Task.CompletedTask;
