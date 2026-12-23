@@ -299,7 +299,7 @@
     [isDeleting]="isAnulandoOrden()"
     [errorMessage]="anularOrdenErrorMessage()"
     (confirm)="confirmarAnularOrden($event)"
-    (close)="closeAnularOrdenModal()">
+    (dismissRequested)="closeAnularOrdenModal()">
   </app-modal-anular-orden-compra>
 
   <!-- MODAL: Cambiar Proveedor de Factura de Compra (Reutilizable) -->
@@ -310,7 +310,7 @@
     [isSaving]="isModificandoProveedor()"
     [errorMessage]="modificarProveedorErrorMessage()"
     (confirm)="confirmarModificarProveedor($event)"
-    (close)="closeModificarProveedorModal()">
+    (dismissRequested)="closeModificarProveedorModal()">
   </app-modal-modificar-proveedor>
 
   <!-- MODAL: Entradas de Inventario Asociadas (Trazabilidad Compras -> CxP -> Inventario) -->
