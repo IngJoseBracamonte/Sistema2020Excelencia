@@ -33,6 +33,7 @@ import { ACCIONES_CIERRE, AccionCierreType } from '../../../core/constants/billi
 import { resolveItemPriceBs, resolveItemPriceUsd } from '../../../core/utils/currency.util';
 import { openBlobInNewTab } from '../../../core/utils/file-download.util';
 import { buildCompromisoDto, formatTelefonoVenezolano } from '../../../core/utils/compromiso-pdf.util';
+import { extractErrorMessage } from '../../../core/utils/error-handler.util';
 import { SupervisorAuthDialogComponent } from '../../../shared/components/supervisor-auth-dialog/supervisor-auth-dialog.component';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -296,11 +297,40 @@ export class FacturacionComponent {
   }
 
   // --- Handlers de Interfaz (Angular Pro) ---
-  // Motor de Búsqueda Dinámica: Especialidades recortando las últimas 5 letras
-  private getSearchKey(text: string | null | undefined): string {
+  // Motor de Búsqueda Dinámica: normaliza acentos y recorta sufijo para tolerar variantes (ej. TRAUMATOLOGÍA / TRAUMATOLOGIA)
+  private normalizeSearchText(text: string | null | undefined): string {
     if (!text) return '';
-    const cleanText = text.trim().toUpperCase();
+    return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase();
+  }
+
+  private getSearchKey(text: string | null | undefined): string {
+    const cleanText = this.normalizeSearchText(text);
+    if (!cleanText) return '';
     return cleanText.length > 5 ? cleanText.substring(0, cleanText.length - 5) : cleanText;
+  }
+
+  private resolveConsultationsForSpecialty(esp: string | null | undefined): CatalogItem[] {
+    if (!esp) return [];
+    const catalog = this.billingFacade.servicesCatalog().filter((s: CatalogItem) => s.isConsultation && s.activo !== false);
+    const normalizedEsp = this.normalizeSearchText(esp);
+    const espObj = this.billingFacade.especialidadesFull()?.find(
+      e => this.normalizeSearchText(e.nombre) === normalizedEsp
+    );
+
+    if (espObj?.id) {
+      const byId = catalog.filter(s => s.especialidadId && String(s.especialidadId).toLowerCase() === String(espObj.id).toLowerCase());
+      if (byId.length > 0) return byId;
+    }
+
+    const searchTerm = this.getSearchKey(esp);
+    const firstWord = normalizedEsp.split(/\s+/)[0] || searchTerm;
+    const byText = catalog.filter((s: CatalogItem) => {
+      const desc = this.normalizeSearchText(s.descripcion);
+      return desc.includes(normalizedEsp) || desc.includes(searchTerm) || (firstWord.length >= 4 && desc.includes(firstWord));
+    });
+    if (byText.length > 0) return byText;
+
+    return catalog.filter((s: CatalogItem) => s.id === 'S001' || s.codigo === 'S001');
   }
 
 
@@ -313,24 +343,12 @@ export class FacturacionComponent {
   private _specialtyEffect = effect(() => {
     const esp = this.selectedEspecialidad();
     if (!esp) {
+      this.suggestedServices.set([]);
       return;
     }
 
-    const searchTerm = this.getSearchKey(esp);
-    const matches = this.billingFacade.servicesCatalog().filter((s: CatalogItem) =>
-      s.isConsultation &&
-      (s.descripcion || '').toUpperCase().includes(searchTerm)
-    );
-
-    if (matches.length > 0) {
-      this.suggestedServices.set(matches);
-    } else {
-      // Fallback a General si no hay específico (por ID canónico)
-      const general = this.billingFacade.servicesCatalog().filter((s: CatalogItem) => 
-        s.id === 'S001' || s.codigo === 'S001'
-      );
-      this.suggestedServices.set(general);
-    }
+    const matches = this.resolveConsultationsForSpecialty(esp);
+    this.suggestedServices.set(matches);
   });
 
   // Consulta pendiente cuando el usuario pulsó '+' antes de seleccionar médico
@@ -1176,7 +1194,9 @@ export class FacturacionComponent {
       return;
     }
 
+    const esp = this.selectedEspecialidad();
     const matchingConsultation =
+      this.resolveConsultationsForSpecialty(esp)[0] ??
       this.suggestedServices().find(s => s.isConsultation) ??
       this.billingFacade.servicesCatalog().find(s => s.isConsultation && s.activo !== false);
 
@@ -1242,7 +1262,10 @@ export class FacturacionComponent {
 
     const esEstudioImagen = !esConsulta && !esServicioInforme(s) && esEstudioTecnico(s.tipoServicioId, s.servicioInformeId);
     const catalogHonorary = Number(s.honorarioUsd ?? s.honorarioBase ?? 0);
-    const selectedDoctor = (esConsulta || (!esEstudioImagen && catalogHonorary > 0)) ? this.medicosFiltrados().find(m => (m.id || (m as any).Id) === this.selectedMedicoId()) : null;
+    const medId = this.selectedMedicoId();
+    const selectedDoctor = (esConsulta || (!esEstudioImagen && catalogHonorary > 0)) && medId
+      ? this.medicosFiltrados().find(m => String(m.id || (m as any).Id || '').toLowerCase() === String(medId).toLowerCase())
+      : null;
     const doctorHonorary = selectedDoctor ? (selectedDoctor.honorarioBase ?? (selectedDoctor as any).HonorarioBase ?? 0) : 0;
     const precioBase = s.precioUsd ?? 0;
     const finalHonorary = esConsulta
@@ -1378,11 +1401,17 @@ export class FacturacionComponent {
     // Si hay paciente, cargar directamente al backend (el servidor registra la hora de llegada)
     this.isLoading.set(true);
 
+    const rawConvenio = this.convenioId();
+    const parsedConvenio = rawConvenio !== null && rawConvenio !== undefined && String(rawConvenio) !== 'null'
+      ? Number(rawConvenio)
+      : NaN;
+    const safeConvenioId = Number.isFinite(parsedConvenio) && parsedConvenio > 0 ? parsedConvenio : undefined;
+
     const payload: CargarServicioACuentaRequest = {
       cuentaId: this.cuentaId() || undefined,
       pacienteId: pId,
       tipoIngreso: this.tipoIngreso(),
-      convenioId: this.convenioId() || undefined,
+      convenioId: safeConvenioId,
       servicioId: s.id,
       descripcion: finalDescripcion,
       precio: finalPrecio,
@@ -1435,7 +1464,7 @@ export class FacturacionComponent {
       this.errorMessage.set(null);
       return res.detalleId;
     } catch (err: any) {
-      this.errorMessage.set(err.error?.error || "Error al cargar servicio.");
+      this.errorMessage.set(extractErrorMessage(err, 'Error al cargar servicio.'));
       throw err;
     } finally {
       this.isLoading.set(false);
