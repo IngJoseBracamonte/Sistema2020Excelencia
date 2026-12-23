@@ -5,6 +5,7 @@ using SistemaSatHospitalario.Infrastructure.Persistence.Contexts;
 using SistemaSatHospitalario.Infrastructure.Identity.Contexts;
 using SistemaSatHospitalario.Infrastructure.Persistence.Seeds;
 using SistemaSatHospitalario.Infrastructure.Hubs;
+using SistemaSatHospitalario.Infrastructure.Common.Helpers;
 using System.Diagnostics;
 
 namespace SistemaSatHospitalario.WebAPI.Extensions
@@ -78,9 +79,11 @@ namespace SistemaSatHospitalario.WebAPI.Extensions
             {
                 try
                 {
-                    if (!string.IsNullOrWhiteSpace(rawConStr) && rawConStr.Contains('='))
+                    if (!string.IsNullOrWhiteSpace(rawConStr))
                     {
-                        var serverBuilder = new MySqlConnectionStringBuilder(rawConStr) { Database = "" };
+                        var normalizedConnectionString =
+                            ConnectionStringHelper.ConvertToMySqlConnectorConnectionString(rawConStr);
+                        var serverBuilder = new MySqlConnectionStringBuilder(normalizedConnectionString) { Database = "" };
                         logger.LogDebug("Intento {Attempt}/{Total}: Probando conexión al servidor MySQL {Server}:{Port}...", attempt, retries, serverBuilder.Server, serverBuilder.Port);
                         using var serverConn = new MySqlConnection(serverBuilder.ConnectionString);
                         await serverConn.OpenAsync();
@@ -114,12 +117,16 @@ namespace SistemaSatHospitalario.WebAPI.Extensions
             foreach (var connKey in connStrings)
             {
                 var fullConStr = configuration.GetConnectionString(connKey);
-                if (string.IsNullOrEmpty(fullConStr) || !fullConStr.Contains('='))
+                if (string.IsNullOrWhiteSpace(fullConStr))
                 {
                     continue;
                 }
 
-                var builder = new MySqlConnectionStringBuilder(fullConStr);
+                // Accept mysql:// URIs and conventional key/value strings uniformly.
+                // Conversion errors are redacted by the helper to avoid logging credentials.
+                var normalizedConnectionString =
+                    ConnectionStringHelper.ConvertToMySqlConnectorConnectionString(fullConStr);
+                var builder = new MySqlConnectionStringBuilder(normalizedConnectionString);
                 var dbName = builder.Database;
                 if (string.IsNullOrWhiteSpace(dbName) || !System.Text.RegularExpressions.Regex.IsMatch(dbName, @"^[a-zA-Z0-9_]+$", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromMilliseconds(250)))
                 {
