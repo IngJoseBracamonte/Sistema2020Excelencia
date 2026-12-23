@@ -26,7 +26,14 @@ jobs:
         run: node scripts/generate-version.mjs
       - name: Build Angular
         run: npm run build
+      - name: Setup Chrome for Karma
+        id: setup-chrome
+        uses: browser-actions/setup-chrome@v2
+        with:
+          install-dependencies: true
       - name: Run chatbot Angular unit tests
+        env:
+          CHROME_BIN: ${{ steps.setup-chrome.outputs.chrome-path }}
         run: npm test -- --watch=false --browsers=ChromeHeadless --include=src/app/core/services/chat-assistant-tools.service.spec.ts
 
   build_backend:
