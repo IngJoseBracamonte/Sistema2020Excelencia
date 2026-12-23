@@ -29,6 +29,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Update="Prompts\ChatAssistant.SystemPrompt.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\SistemaSatHospitalario.Core.Application\SistemaSatHospitalario.Core.Application.csproj" />
     <ProjectReference Include="..\SistemaSatHospitalario.Infrastructure\SistemaSatHospitalario.Infrastructure.csproj" />
     <ProjectReference Include="..\SistemaSatHospitalario.ServiceDefaults\SistemaSatHospitalario.ServiceDefaults.csproj" />

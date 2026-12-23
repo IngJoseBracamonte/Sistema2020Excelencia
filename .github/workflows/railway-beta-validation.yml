@@ -4,9 +4,11 @@ on:
   push:
     branches:
       - infra/railway-free-beta
+      - feature/chatbot-admin-railway-beta
   pull_request:
     branches:
       - main
+      - infra/railway-free-beta
     paths:
       - "src/**"
       - "tests/**"
@@ -46,6 +48,12 @@ jobs:
       - name: Run integration tests
         run: dotnet test tests/SistemaSatHospitalario.IntegrationTests/SistemaSatHospitalario.IntegrationTests.csproj --configuration Release
 
+      - name: Restore chatbot gateway tests
+        run: dotnet restore src/SistemaSatHospitalario.ChatAssistant.Tests/SistemaSatHospitalario.ChatAssistant.Tests.csproj
+
+      - name: Run chatbot gateway tests
+        run: dotnet test src/SistemaSatHospitalario.ChatAssistant.Tests/SistemaSatHospitalario.ChatAssistant.Tests.csproj --configuration Release --no-restore
+
   frontend:
     name: Angular production build
     runs-on: ubuntu-latest
@@ -69,6 +77,24 @@ jobs:
 
       - name: Build Angular frontend
         run: npm run build:prod
+
+      - name: Setup Chrome for Karma
+        id: setup-chrome
+        uses: browser-actions/setup-chrome@v2
+        with:
+          install-dependencies: true
+
+      - name: Run chatbot Angular tests
+        env:
+          CHROME_BIN_REAL: ${{ steps.setup-chrome.outputs.chrome-path }}
+        run: |
+          cat > "$RUNNER_TEMP/chrome-no-sandbox" <<'EOF'
+          #!/usr/bin/env bash
+          exec "$CHROME_BIN_REAL" --no-sandbox --disable-dev-shm-usage "$@"
+          EOF
+          chmod +x "$RUNNER_TEMP/chrome-no-sandbox"
+          export CHROME_BIN="$RUNNER_TEMP/chrome-no-sandbox"
+          npm test -- --watch=false --browsers=ChromeHeadless --include=src/app/core/services/chat-assistant-tools.service.spec.ts
 
 # This workflow intentionally does not:
 # - publish container images,
