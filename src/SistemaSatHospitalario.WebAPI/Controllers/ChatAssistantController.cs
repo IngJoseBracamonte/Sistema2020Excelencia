@@ -31,27 +31,12 @@ public sealed class ChatAssistantController : ControllerBase
         "type": "function",
         "function": {
           "name": "list_beds",
-          "description": "Lista las camas y habitaciones, con sede, código y estado. Úsala antes de identificar una cama para activarla o desactivarla.",
+          "description": "Lista las camas y habitaciones, con sede, código y estado.",
           "parameters": {
             "type": "object",
             "properties": {
               "includeInactive": { "type": "boolean", "description": "Incluir camas desactivadas. Por defecto false." }
             },
-            "additionalProperties": false
-          }
-        }
-      },
-      {
-        "type": "function",
-        "function": {
-          "name": "deactivate_bed",
-          "description": "Prepara la desactivación de una cama existente. Requiere el ID obtenido de list_beds. La interfaz pedirá confirmación antes de ejecutar la API.",
-          "parameters": {
-            "type": "object",
-            "properties": {
-              "areaId": { "type": "string", "description": "ID exacto de la cama obtenido desde list_beds." }
-            },
-            "required": ["areaId"],
             "additionalProperties": false
           }
         }
@@ -116,7 +101,7 @@ public sealed class ChatAssistantController : ControllerBase
         "type": "function",
         "function": {
           "name": "get_module_overview",
-          "description": "Obtiene indicadores agregados y no identificables de pacientes, inventario, enfermería o CxC. Nunca consulta ni devuelve historias clínicas, nombres de pacientes, documentos, teléfonos, triages individuales ni cuentas individuales.",
+          "description": "Obtiene indicadores agregados de pacientes, inventario, enfermería o CxC.",
           "parameters": {
             "type": "object",
             "properties": {
@@ -125,6 +110,25 @@ public sealed class ChatAssistantController : ControllerBase
               "toDate": { "type": "string", "description": "Fecha final YYYY-MM-DD. Se usa en pacientes y enfermería; por defecto hoy." }
             },
             "required": ["module"],
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "execute_api_request",
+          "description": "Ejecuta una operación contra cualquier API interna /api/... del sistema usando los permisos del administrador autenticado. Permite GET (lectura inmediata) y POST/PUT/PATCH (con confirmación explícita en la interfaz). NO permite DELETE ni endpoints de soft-delete (anular, desactivar, eliminar, soft-delete, baja, remove, purge).",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "method": { "type": "string", "enum": ["GET", "POST", "PUT", "PATCH"] },
+              "path": { "type": "string", "description": "Ruta relativa que empieza por /api/ (sin host ni query string)." },
+              "query": { "type": "object", "description": "Parámetros query opcionales." },
+              "body": { "type": "object", "description": "Cuerpo JSON opcional para POST, PUT o PATCH." },
+              "summary": { "type": "string", "description": "Descripción breve para la tarjeta de confirmación cuando sea POST, PUT o PATCH." }
+            },
+            "required": ["method", "path"],
             "additionalProperties": false
           }
         }
@@ -157,13 +161,17 @@ public sealed class ChatAssistantController : ControllerBase
     private static readonly HashSet<string> AllowedToolNames = new(StringComparer.Ordinal)
     {
         "list_beds",
-        "deactivate_bed",
         "reactivate_bed",
         "list_specialties",
         "list_doctors",
         "create_doctor",
-        "get_module_overview"
+        "get_module_overview",
+        "execute_api_request"
     };
+
+    private static readonly Regex ForbiddenSoftDeletePathPattern = new(
+        @"(?:/|^)(?:delete|soft-?delete|eliminar|desactivar|anular|baja|remove|purge)(?:/|$|\?|-|_)",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     // Breaker local al proceso: evita insistir con Groq después de agotar su cuota.
     private static long _groqFallbackUntilUnixSeconds;
@@ -342,10 +350,67 @@ public sealed class ChatAssistantController : ControllerBase
                 var name = ReadString(call?["function"]?["name"]);
                 if (name is null || !AllowedToolNames.Contains(name))
                     return "El historial solicita una función que no está habilitada.";
+
+                if (name == "execute_api_request")
+                {
+                    var argsRaw = ReadString(call?["function"]?["arguments"]);
+                    if (!IsSafeApiRequestArguments(argsRaw, out var apiError))
+                        return apiError ?? "La solicitud de API contiene una operación o ruta no permitida.";
+                }
             }
         }
 
         return null;
+    }
+
+    private static bool IsSafeApiRequestArguments(string? argumentsJson, out string? error)
+    {
+        error = null;
+        if (string.IsNullOrWhiteSpace(argumentsJson))
+        {
+            error = "La solicitud de API no incluye argumentos.";
+            return false;
+        }
+
+        try
+        {
+            if (JsonNode.Parse(argumentsJson) is not JsonObject args)
+            {
+                error = "Los argumentos de la solicitud de API son inválidos.";
+                return false;
+            }
+
+            var method = ReadString(args["method"])?.Trim().ToUpperInvariant();
+            if (method is not ("GET" or "POST" or "PUT" or "PATCH"))
+            {
+                error = "Solo se permiten los métodos GET, POST, PUT y PATCH. DELETE y soft-delete están bloqueados.";
+                return false;
+            }
+
+            var path = ReadString(args["path"])?.Trim();
+            if (string.IsNullOrWhiteSpace(path) ||
+                !path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase) ||
+                path.Contains("..", StringComparison.Ordinal) ||
+                path.Contains("//", StringComparison.Ordinal) ||
+                path.StartsWith("/api/ChatAssistant", StringComparison.OrdinalIgnoreCase))
+            {
+                error = "La ruta solicitada no es válida para el asistente.";
+                return false;
+            }
+
+            if (ForbiddenSoftDeletePathPattern.IsMatch(path))
+            {
+                error = "Las operaciones de eliminación o soft-delete están bloqueadas en el asistente.";
+                return false;
+            }
+
+            return true;
+        }
+        catch (global::System.Text.Json.JsonException)
+        {
+            error = "Los argumentos JSON de la solicitud de API no son válidos.";
+            return false;
+        }
     }
 
     private async Task<ProviderResult?> GetCompletionAsync(

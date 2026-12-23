@@ -1,5 +1,7 @@
 import { Injectable, inject } from '@angular/core';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
+import { environment } from '../../../environments/environment';
 import { MultiSedeService, AreaClinica } from './multi-sede.service';
 import { MedicoService } from './medico.service';
 import { SpecialtyService } from './specialty.service';
@@ -7,9 +9,10 @@ import { ChatAssistantApiService, ChatAssistantModule } from './chat-assistant-a
 
 const BED_CLASSIFICATION_ID = '60000000-0000-0000-0000-000000000001';
 const GUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const FORBIDDEN_SOFT_DELETE_PATTERN = /(?:\/|^)(?:delete|soft-?delete|eliminar|desactivar|anular|baja|remove|purge)(?:\/|$|\?|-|_)/i;
 
 export interface PendingAssistantAction {
-  kind: 'deactivateBed' | 'reactivateBed' | 'createDoctor';
+  kind: 'reactivateBed' | 'createDoctor' | 'apiRequest';
   title: string;
   description: string;
   payload: Record<string, unknown>;
@@ -21,6 +24,7 @@ export type ToolPreparation =
 
 @Injectable({ providedIn: 'root' })
 export class ChatAssistantToolsService {
+  private readonly http = inject(HttpClient);
   private readonly multiSede = inject(MultiSedeService);
   private readonly medicoService = inject(MedicoService);
   private readonly specialtyService = inject(SpecialtyService);
@@ -36,25 +40,6 @@ export class ChatAssistantToolsService {
           data: beds
             .filter(bed => includeInactive || bed.activo !== false)
             .map(bed => this.toBedSummary(bed))
-        };
-      }
-
-      case 'deactivate_bed': {
-        const bed = await this.findBed(args['areaId']);
-        if (!bed) {
-          return { kind: 'result', data: { success: false, message: 'No se encontró esa cama. Vuelve a listar las camas y selecciona una existente.' } };
-        }
-        if (bed.activo === false) {
-          return { kind: 'result', data: { success: false, message: 'La cama ya está desactivada.' } };
-        }
-        return {
-          kind: 'confirmation',
-          action: {
-            kind: 'deactivateBed',
-            title: 'Desactivar cama',
-            description: bed.codigo + ' — ' + bed.nombre + ' | Sede: ' + (bed.sedeNombre || 'No especificada') + '. La API verificará que esté libre y sin cuenta abierta ni reserva activa.',
-            payload: { areaId: bed.id }
-          }
         };
       }
 
@@ -125,6 +110,9 @@ export class ChatAssistantToolsService {
         return { kind: 'result', data };
       }
 
+      case 'execute_api_request':
+        return await this.prepareApiRequest(args);
+
       default:
         return { kind: 'result', data: { success: false, message: 'La función solicitada no está habilitada.' } };
     }
@@ -132,13 +120,19 @@ export class ChatAssistantToolsService {
 
   async executeConfirmedAction(action: PendingAssistantAction): Promise<unknown> {
     switch (action.kind) {
-      case 'deactivateBed': {
-        const areaId = String(action.payload['areaId'] || '');
-        if (!GUID_PATTERN.test(areaId)) throw new Error('El identificador de cama no es válido.');
-        const currentBed = await this.findBed(areaId);
-        if (!currentBed || currentBed.activo === false) throw new Error('La cama ya no está disponible para desactivación. Actualiza la lista e inténtalo nuevamente.');
-        await firstValueFrom(this.multiSede.deleteAreaClinica(areaId));
-        return { success: true, message: 'La solicitud de desactivación fue aceptada por la API.' };
+      case 'apiRequest': {
+        const method = String(action.payload['method'] || '').toUpperCase();
+        const path = String(action.payload['path'] || '').trim();
+        const query = action.payload['query'] as Record<string, unknown> | undefined;
+        const body = action.payload['body'];
+        const validationError = this.validateApiRequest(method, path);
+        if (validationError) throw new Error(validationError);
+        const url = `${environment.apiUrl}${path}`;
+        const params = this.buildHttpParams(query);
+        if (method === 'POST') return await firstValueFrom(this.http.post(url, body ?? {}, { params }));
+        if (method === 'PUT') return await firstValueFrom(this.http.put(url, body ?? {}, { params }));
+        if (method === 'PATCH') return await firstValueFrom(this.http.patch(url, body ?? {}, { params }));
+        throw new Error('Método HTTP no permitido.');
       }
 
       case 'reactivateBed': {
@@ -204,6 +198,62 @@ export class ChatAssistantToolsService {
         payload: { nombre, especialidadId: specialty.id, honorarioBase }
       }
     };
+  }
+
+  private async prepareApiRequest(args: Record<string, unknown>): Promise<ToolPreparation> {
+    const method = String(args['method'] || '').trim().toUpperCase();
+    const path = String(args['path'] || '').trim();
+    const query = args['query'] && typeof args['query'] === 'object'
+      ? (args['query'] as Record<string, unknown>)
+      : undefined;
+    const body = args['body'];
+    const summary = String(args['summary'] || '').trim();
+
+    const validationError = this.validateApiRequest(method, path);
+    if (validationError) {
+      return { kind: 'result', data: { success: false, message: validationError } };
+    }
+
+    if (method === 'GET') {
+      const url = `${environment.apiUrl}${path}`;
+      const params = this.buildHttpParams(query);
+      const data = await firstValueFrom(this.http.get(url, { params }));
+      return { kind: 'result', data };
+    }
+
+    return {
+      kind: 'confirmation',
+      action: {
+        kind: 'apiRequest',
+        title: `${method} ${path}`,
+        description: summary || `Ejecutar ${method} sobre ${path}${body ? ' con los datos indicados.' : '.'}`,
+        payload: { method, path, query, body }
+      }
+    };
+  }
+
+  private validateApiRequest(method: string, path: string): string | null {
+    if (!['GET', 'POST', 'PUT', 'PATCH'].includes(method)) {
+      return 'Solo se permiten GET, POST, PUT y PATCH. DELETE y soft-delete están bloqueados.';
+    }
+    if (!path.startsWith('/api/') || path.includes('..') || path.includes('//') || path.toLowerCase().startsWith('/api/chatassistant')) {
+      return 'La ruta de API debe ser relativa y comenzar por /api/.';
+    }
+    if (FORBIDDEN_SOFT_DELETE_PATTERN.test(path)) {
+      return 'Las operaciones de eliminación o soft-delete están bloqueadas en el asistente.';
+    }
+    return null;
+  }
+
+  private buildHttpParams(query?: Record<string, unknown>): HttpParams {
+    let params = new HttpParams();
+    if (!query) return params;
+    for (const [key, value] of Object.entries(query)) {
+      if (value !== undefined && value !== null && value !== '') {
+        params = params.set(key, String(value));
+      }
+    }
+    return params;
   }
 
   private async findBed(rawId: unknown): Promise<AreaClinica | undefined> {
