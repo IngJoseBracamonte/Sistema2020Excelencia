@@ -46,15 +46,17 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
 
             // Clasificar procedimientos quirúrgicos por cuenta, sin consultas N+1.
             // Solo se consideran órdenes activas; las canceladas/finalizadas no deben aparecer como pendientes.
-            var cuentasConCirugiaActiva = await _context.OrdenesCirugia
-                .AsNoTracking()
-                .Where(o => cuentaIds.Contains(o.CuentaServicioId) &&
-                    (o.Estado == EstadoCirugiaConstants.Programada ||
-                     o.Estado == EstadoCirugiaConstants.EnEspera ||
-                     o.Estado == EstadoCirugiaConstants.EnCirugia))
-                .Select(o => o.CuentaServicioId)
-                .Distinct()
-                .ToHashSetAsync(cancellationToken);
+            var cuentasConCirugiaActiva = _context.OrdenesCirugia != null && cuentaIds.Count > 0
+                ? await _context.OrdenesCirugia
+                    .AsNoTracking()
+                    .Where(o => cuentaIds.Contains(o.CuentaServicioId) &&
+                        (o.Estado == EstadoCirugiaConstants.Programada ||
+                         o.Estado == EstadoCirugiaConstants.EnEspera ||
+                         o.Estado == EstadoCirugiaConstants.EnCirugia))
+                    .Select(o => o.CuentaServicioId)
+                    .Distinct()
+                    .ToHashSetAsync(cancellationToken)
+                : new HashSet<Guid>();
 
             var pacientes = await _context.PacientesAdmision
                 .Where(p => pacienteIds.Contains(p.Id))
