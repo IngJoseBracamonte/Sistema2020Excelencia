@@ -39,7 +39,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
         {
             var result = await _mediator.Send(new GetControlCitasQuery 
             { 
-                Date = date ?? DateTime.Today 
+                Date = date 
             });
             return Ok(result);
         }

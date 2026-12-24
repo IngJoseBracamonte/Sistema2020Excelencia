@@ -3,48 +3,40 @@ using System;
 namespace SistemaSatHospitalario.Core.Domain.Common
 {
     /// <summary>
-    /// Utilidad de dominio para normalizar fechas y horas al huso horario operativo del hospital
-    /// en Venezuela (America/Caracas, UTC-4 fijo sin horario de verano).
+    /// Normaliza las fechas de pared usando la zona horaria local configurada en el host/contenedor.
+    /// La zona horaria se establece mediante TZ en Docker; no se aplica un offset fijo.
     /// </summary>
     public static class VenezuelaTimeHelper
     {
+        // Se conservan por compatibilidad con consumidores antiguos. No se utilizan para conversiones.
         public const int OffsetHours = -4;
         public static readonly TimeSpan VenezuelaOffset = TimeSpan.FromHours(OffsetHours);
 
-        /// <summary>
-        /// Retorna la fecha y hora actual de Venezuela (UTC-4) con DateTimeKind.Unspecified (reloj de pared local).
-        /// </summary>
+        /// <summary>Hora local del servidor como reloj de pared (sin sufijo UTC en la serialización).</summary>
         public static DateTime Now()
         {
-            return DateTime.SpecifyKind(DateTime.UtcNow.AddHours(OffsetHours), DateTimeKind.Unspecified);
+            return DateTime.SpecifyKind(DateTime.Now, DateTimeKind.Unspecified);
         }
 
-        /// <summary>
-        /// Retorna la fecha actual (00:00:00) de Venezuela (UTC-4).
-        /// </summary>
+        /// <summary>Fecha local actual del servidor.</summary>
         public static DateTime Today()
         {
             return Now().Date;
         }
 
         /// <summary>
-        /// Convierte un DateTime a la hora local de Venezuela (UTC-4) si su Kind es Utc.
-        /// Si ya es Local o Unspecified, preserva su valor de reloj de pared.
+        /// Convierte marcas UTC a la zona horaria local configurada en el servidor.
+        /// Los valores Local o Unspecified se conservan porque ya representan hora de pared.
         /// </summary>
         public static DateTime ToVenezuelaTime(DateTime value)
         {
             if (value == DateTime.MinValue || value == DateTime.MaxValue)
-            {
                 return value;
-            }
 
             if (value.Kind == DateTimeKind.Utc)
-            {
-                return DateTime.SpecifyKind(value.AddHours(OffsetHours), DateTimeKind.Unspecified);
-            }
+                return TimeZoneInfo.ConvertTimeFromUtc(value, TimeZoneInfo.Local);
 
             return value;
         }
     }
 }
-

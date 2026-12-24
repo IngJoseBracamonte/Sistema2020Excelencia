@@ -56,6 +56,11 @@ namespace SistemaSatHospitalario.UnitTests.Application
             var servicioId = Guid.NewGuid();
             var horaCita = new DateTime(2026, 9, 19, 8, 30, 0);
 
+            var serverTimeProvider = new Mock<IServerTimeProvider>();
+            serverTimeProvider
+                .Setup(provider => provider.GetNowAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync(DateTime.SpecifyKind(horaCita, DateTimeKind.Unspecified));
+
             var paciente = new PacienteAdmision("V-24556681", "JOSE BRACAMONTE", "04141234567");
             typeof(PacienteAdmision).GetProperty("Id")!.SetValue(paciente, pacienteId);
 
@@ -98,7 +103,8 @@ namespace SistemaSatHospitalario.UnitTests.Application
                 _mockMapperService.Object,
                 _mockInventoryService.Object,
                 _mockLogger.Object,
-                _mockUserService.Object);
+                _mockUserService.Object,
+                serverTimeProvider: serverTimeProvider.Object);
 
             var command = new SyncCarritoCommand
             {
@@ -116,7 +122,7 @@ namespace SistemaSatHospitalario.UnitTests.Application
                         Cantidad = 1,
                         TipoServicio = "Consulta",
                         MedicoId = medicoId,
-                        HoraCita = horaCita
+                        HoraCita = null
                     }
                 }
             };
@@ -130,6 +136,7 @@ namespace SistemaSatHospitalario.UnitTests.Application
             _mockBillingRepo.Verify(r => r.AgregarCitaMedicaAsync(
                 It.Is<CitaMedica>(c => c.HoraPautada.Minute == 31 && c.MedicoId == medicoId),
                 It.IsAny<CancellationToken>()), Times.Once);
+            serverTimeProvider.Verify(provider => provider.GetNowAsync(It.IsAny<CancellationToken>()), Times.Once);
         }
 
         [Fact]

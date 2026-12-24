@@ -74,6 +74,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
         private readonly Common.Strategies.IServiceLoadingStrategyFactory _strategyFactory;
         private readonly ICurrentUserService _currentUserService;
         private readonly IAreaClinicaValidationService _areaClinicaValidationService;
+        private readonly IServerTimeProvider? _serverTimeProvider;
 
         public CargarServicioACuentaCommandHandler(
      IBillingRepository repository,
@@ -86,7 +87,8 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
      ICurrentUserService currentUserService,
      IAreaClinicaValidationService areaClinicaValidationService,
      Common.Strategies.IServiceLoadingStrategyFactory? strategyFactory = null,
-     IMediator? mediator = null)
+     IMediator? mediator = null,
+     IServerTimeProvider? serverTimeProvider = null)
         {
             _repository = repository;
             _externaService = externaService;
@@ -96,6 +98,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             _logger = logger;
             _currentUserService = currentUserService;
             _areaClinicaValidationService = areaClinicaValidationService ?? throw new ArgumentNullException(nameof(areaClinicaValidationService));
+            _serverTimeProvider = serverTimeProvider;
 
             if (strategyFactory != null)
             {
@@ -106,7 +109,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 var med = mediator ?? new NullMediator();
                 var list = new global::System.Collections.Generic.List<Common.Strategies.IServiceLoadingStrategy>
         {
-            new Common.Strategies.ConsultationLoadingStrategy(repository, context, med),
+            new Common.Strategies.ConsultationLoadingStrategy(repository, context, med, _serverTimeProvider),
             new Common.Strategies.LegacyLabLoadingStrategy(legacyRepository, context, new Microsoft.Extensions.Logging.Abstractions.NullLogger<Common.Strategies.LegacyLabLoadingStrategy>(), med),
             new Common.Strategies.ImagingLoadingStrategy(externaService, context, med, _currentUserService),
             new Common.Strategies.InventoryLoadingStrategy(),   

@@ -14,17 +14,17 @@ namespace SistemaSatHospitalario.Core.Application.Common.Interfaces
         DateTime UtcNow { get; }
 
         /// <summary>
-        /// Local Time of the Hospital (Fixed at UTC-4 for current deployment).
+        /// Local wall-clock time configured on the server/container (TZ).
         /// </summary>
         DateTime HospitalNow { get; }
 
         /// <summary>
-        /// Start of the current operational day in UTC.
+        /// Start of the current server-local day converted to UTC.
         /// </summary>
         DateTime TodayUtc { get; }
 
         /// <summary>
-        /// Start of the next operational day in UTC.
+        /// Start of the next server-local day converted to UTC.
         /// </summary>
         DateTime TomorrowUtc { get; }
     }

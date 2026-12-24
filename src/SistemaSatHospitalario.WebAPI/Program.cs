@@ -1,6 +1,8 @@
 using Serilog;
+using System.Globalization;
 using Serilog.Events;
 using SistemaSatHospitalario.Core.Application;
+using SistemaSatHospitalario.Core.Application.Common.Interfaces;
 using SistemaSatHospitalario.Infrastructure;
 using SistemaSatHospitalario.WebAPI;
 using SistemaSatHospitalario.WebAPI.Extensions;
@@ -153,6 +155,23 @@ try
     app.UseCors("AngularPolicy");
     app.UseAuthentication();
     app.UseAuthorization();
+
+    // Hora del servidor para fechas operativas del Frontend. No depende del reloj del dispositivo cliente.
+    app.MapGet("/api/system/server-time", async (
+        IServerTimeProvider serverTimeProvider,
+        CancellationToken cancellationToken) =>
+    {
+        var now = await serverTimeProvider.GetNowAsync(cancellationToken);
+        var timeZone = TimeZoneInfo.Local;
+
+        return Results.Ok(new
+        {
+            date = now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            dateTime = now.ToString("yyyy-MM-dd'T'HH:mm:ss.fff", CultureInfo.InvariantCulture),
+            timeZoneId = timeZone.Id,
+            utcOffset = timeZone.GetUtcOffset(now).ToString()
+        });
+    }).AllowAnonymous();
 
     app.MapControllers();
     app.MapCustomHubs();

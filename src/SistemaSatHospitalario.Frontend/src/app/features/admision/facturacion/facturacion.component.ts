@@ -23,6 +23,7 @@ import { PaymentModuleComponent } from './components/payment-module/payment-modu
 import { PatientService, PatientRecord } from '../../../core/services/patient.service';
 import { CajaService } from '../../../core/services/caja.service';
 import { PrintService } from '../../../core/services/print.service';
+import { ServerTimeService, toLocalDateInputValue } from '../../../core/services/server-time.service';
 import { ConveniosService } from '../../../core/services/convenios.service';
 import { SettingsService } from '../../../core/services/settings.service';
 import { generateSecureUuid } from '../../../core/utils/secure-id';
@@ -125,6 +126,7 @@ export class FacturacionComponent {
   public readonly billingFacade = inject(BillingFacadeService);
   public readonly permissionService = inject(PermissionService);
   private readonly route = inject(ActivatedRoute);
+  private readonly serverTimeService = inject(ServerTimeService);
 
   @ViewChild('supervisorDialog') supervisorDialog!: SupervisorAuthDialogComponent;
   @ViewChild('billingCart') billingCart!: BillingCartComponent;
@@ -197,6 +199,17 @@ export class FacturacionComponent {
   public pendingImagingZona = signal<string>('');
 
   constructor() {
+    const localFallbackDate = toLocalDateInputValue();
+    this.serverTimeService.getServerDate().subscribe(serverDate => {
+      this.serverToday.set(serverDate);
+      if (this.fechaCita() === localFallbackDate) {
+        this.fechaCita.set(serverDate);
+      }
+      if (this.newPatientData.fechaNacimiento === localFallbackDate) {
+        this.newPatientData = { ...this.newPatientData, fechaNacimiento: serverDate };
+      }
+    });
+
     // 1. Sincronización Real-time de Tasa via SignalR
     this.settingsService.tasa$.pipe(takeUntilDestroyed()).subscribe(monto => {
       this.tasaCambioDia.set(monto);
@@ -347,7 +360,8 @@ export class FacturacionComponent {
   });
 
   public comentarioCita = signal<string | null>(null);
-  public fechaCita = signal<string>(new Date().toISOString().split('T')[0]);
+  public serverToday = signal<string>(toLocalDateInputValue());
+  public fechaCita = signal<string>(toLocalDateInputValue());
 
   public nombreMedicoSeleccionado = computed(() => {
     const id = this.selectedMedicoId();
@@ -586,8 +600,8 @@ export class FacturacionComponent {
   }
 
   private getTodayLocalDate(): Date {
-    const now = new Date();
-    return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const today = this.parseLocalDate(this.serverToday()) ?? new Date();
+    return new Date(today.getFullYear(), today.getMonth(), today.getDate());
   }
 
   private formatDateLocalYYYYMMDD(date: Date): string {
@@ -748,7 +762,7 @@ export class FacturacionComponent {
     celular: '',
     telefono: '',
     direccion: '', // V12.1 Premium Requirement
-    fechaNacimiento: new Date().toISOString().split('T')[0],
+    fechaNacimiento: toLocalDateInputValue(),
     sexo: 'ND',
     tipoCorreo: '@gmail.com',
     codigoCelular: '0414',
@@ -1026,7 +1040,7 @@ export class FacturacionComponent {
       nombre: '',
       apellidos: '',
       sexo: 'M',
-      fechaNacimiento: new Date().toISOString().split('T')[0],
+      fechaNacimiento: this.serverToday(),
       correo: '',
       tipoCorreo: '@gmail.com',
       celular: '',
@@ -1939,8 +1953,8 @@ export class FacturacionComponent {
   // --- Lógica de Gestión de Documentos Post-Facturación (V12.1) ---
   private calcularEdad(fechaNacimiento: string): number {
     if (!fechaNacimiento) return 0;
-    const today = new Date();
-    const birth = new Date(fechaNacimiento);
+    const today = this.parseLocalDate(this.serverToday()) ?? new Date();
+    const birth = this.parseLocalDate(fechaNacimiento) ?? new Date(fechaNacimiento);
     let age = today.getFullYear() - birth.getFullYear();
     const m = today.getMonth() - birth.getMonth();
     if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) {

@@ -69,6 +69,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
         private readonly ILogger<SyncCarritoCommandHandler> _logger;
         private readonly ICurrentUserService? _currentUserService;
         private readonly Common.Strategies.IServiceLoadingStrategyFactory? _strategyFactory;
+        private readonly IServerTimeProvider? _serverTimeProvider;
 
         public SyncCarritoCommandHandler(
             IBillingRepository repository, 
@@ -77,7 +78,8 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             IHonorariumMapperService mapperService,
             IInventoryService inventoryService,
             ILogger<SyncCarritoCommandHandler> logger,
-            Common.Strategies.IServiceLoadingStrategyFactory? strategyFactory = null)
+            Common.Strategies.IServiceLoadingStrategyFactory? strategyFactory = null,
+            IServerTimeProvider? serverTimeProvider = null)
         {
             _repository = repository;
             _context = context;
@@ -86,6 +88,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             _inventoryService = inventoryService;
             _logger = logger;
             _strategyFactory = strategyFactory;
+            _serverTimeProvider = serverTimeProvider;
         }
 
         public SyncCarritoCommandHandler(
@@ -96,7 +99,8 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             IInventoryService inventoryService,
             ILogger<SyncCarritoCommandHandler> logger,
             ICurrentUserService currentUserService,
-            Common.Strategies.IServiceLoadingStrategyFactory? strategyFactory = null)
+            Common.Strategies.IServiceLoadingStrategyFactory? strategyFactory = null,
+            IServerTimeProvider? serverTimeProvider = null)
         {
             _repository = repository;
             _context = context;
@@ -106,6 +110,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             _logger = logger;
             _currentUserService = currentUserService;
             _strategyFactory = strategyFactory;
+            _serverTimeProvider = serverTimeProvider;
         }
 
         public async Task<SyncCarritoResult> Handle(SyncCarritoCommand request, CancellationToken cancellationToken)
@@ -740,7 +745,9 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             }
             else
             {
-                var ahora = VenezuelaTimeHelper.Now();
+                var ahora = _serverTimeProvider == null
+                    ? VenezuelaTimeHelper.Now()
+                    : await _serverTimeProvider.GetNowAsync(ct);
                 horaRegistro = new DateTime(
                     ahora.Year, ahora.Month, ahora.Day,
                     ahora.Hour, ahora.Minute, ahora.Second, DateTimeKind.Unspecified);

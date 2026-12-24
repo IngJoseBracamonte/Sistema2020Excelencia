@@ -11,7 +11,8 @@ WORKDIR /app/SistemaSatHospitalario.WebAPI
 RUN apt-get update && apt-get install -y --no-install-recommends curl tzdata libfontconfig1 \
     && rm -rf /var/lib/apt/lists/*
 
-ENV TZ=America/Caracas
+ARG TZ=America/Caracas
+ENV TZ=${TZ}
 ARG APP_ENVIRONMENT=Production
 ENV ASPNETCORE_ENVIRONMENT=${APP_ENVIRONMENT}
 ENV ASPNETCORE_HTTP_PORTS=8080
