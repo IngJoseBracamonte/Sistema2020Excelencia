@@ -2,6 +2,7 @@ import { Component, inject, signal, OnInit, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { InventoryService } from '../../../core/services/inventory.service';
+import { ServerTimeService, toLocalDateInputValue } from '../../../core/services/server-time.service';
 import { MultiSedeService, Sede } from '../../../core/services/multi-sede.service';
 import { CategoriaInsumo } from '../../../core/models/inventory.model';
 import { openBlobInNewTab, triggerFileDownload } from '../../../core/utils/file-download.util';
@@ -46,6 +47,8 @@ export interface StockSedeItem {
 export class StockMultisedeComponent implements OnInit {
   private readonly inventoryService = inject(InventoryService);
   private readonly multiSedeService = inject(MultiSedeService);
+  private readonly serverTimeService = inject(ServerTimeService);
+  private readonly initialBrowserDate = toLocalDateInputValue();
 
   public activeTab = signal<'stock' | 'kardex'>('stock');
 
@@ -66,8 +69,8 @@ export class StockMultisedeComponent implements OnInit {
   // Signals para Kárdex con Rango de Fechas
   public kardexSedeId = signal<string>('TODAS');
   public kardexInsumoId = signal<string>('TODOS');
-  public kardexFechaDesde = signal<string>(new Date().toISOString().split('T')[0]);
-  public kardexFechaHasta = signal<string>(new Date().toISOString().split('T')[0]);
+  public kardexFechaDesde = signal<string>(toLocalDateInputValue());
+  public kardexFechaHasta = signal<string>(toLocalDateInputValue());
   public kardexResult = signal<any>(null);
   public isKardexLoading = signal<boolean>(false);
   public isKardexExporting = signal<boolean>(false);
@@ -128,6 +131,16 @@ export class StockMultisedeComponent implements OnInit {
   public insumosAgotados = computed(() => this.filteredStock().filter(i => i.stockActual <= 0).length);
 
   ngOnInit(): void {
+    this.serverTimeService.getServerDate().subscribe(serverDate => {
+      // Honor the server calendar date, but do not overwrite a filter already changed by the user.
+      if (this.kardexFechaDesde() === this.initialBrowserDate) {
+        this.kardexFechaDesde.set(serverDate);
+      }
+      if (this.kardexFechaHasta() === this.initialBrowserDate) {
+        this.kardexFechaHasta.set(serverDate);
+      }
+    });
+
     this.cargarSedes();
     this.cargarCategorias();
     this.cargarInsumosCatalog();
