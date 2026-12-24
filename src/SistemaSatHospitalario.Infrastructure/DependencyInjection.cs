@@ -94,6 +94,7 @@ namespace SistemaSatHospitalario.Infrastructure
 
             // [PHASE-6] Standardized Time Infrastructure
             services.AddSingleton<IDateTimeProvider, SistemaSatHospitalario.Infrastructure.Services.MachineDateTimeProvider>();
+            services.AddScoped<IServerTimeProvider, ServerTimeProvider>();
 
             // Registro del Servicio de Auditoria de Logs por Usuario
             services.AddSingleton<IUserAuditLogger, UserAuditLogger>();
