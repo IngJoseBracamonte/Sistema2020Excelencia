@@ -133,11 +133,15 @@ namespace SistemaSatHospitalario.UnitTests.Application
             var consumptions = new List<ConsumoServicioRealizado> { consumo };
             var stockRows = new List<StockSede> { stock };
             var movementRows = new List<MovimientoInsumo>();
+            var movementSet = movementRows.BuildMockDbSet();
+            movementSet
+                .Setup(x => x.Add(It.IsAny<MovimientoInsumo>()))
+                .Callback<MovimientoInsumo>(movementRows.Add);
 
             var db = new Mock<IApplicationDbContext>();
             db.Setup(x => x.ConsumosServiciosRealizados).Returns(consumptions.BuildMockDbSet().Object);
             db.Setup(x => x.StocksSedes).Returns(stockRows.BuildMockDbSet().Object);
-            db.Setup(x => x.MovimientosInsumo).Returns(movementRows.BuildMockDbSet().Object);
+            db.Setup(x => x.MovimientosInsumo).Returns(movementSet.Object);
 
             var inventory = new InventoryService(db.Object, NullLogger<InventoryService>.Instance);
 
