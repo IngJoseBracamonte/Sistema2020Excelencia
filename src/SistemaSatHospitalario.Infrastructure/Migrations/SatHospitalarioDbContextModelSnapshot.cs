@@ -859,7 +859,8 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
 
                     b.HasIndex("SedeId");
 
-                    b.HasIndex("DetalleServicioCuentaId", "FechaReversion");
+                    b.HasIndex("DetalleServicioCuentaId", "FechaReversion")
+                        .HasDatabaseName("IX_ConsumosServ_Detalle_FechaRev");
 
                     b.ToTable("ConsumosServiciosRealizados", (string)null);
                 });
