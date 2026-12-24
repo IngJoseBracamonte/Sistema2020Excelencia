@@ -110,16 +110,15 @@ export class ServiceCatalogComponent {
   }
 
   public seleccionarTipoConsulta(s: CatalogItem) {
-    if (s.especialidadId) {
-      const match = this.billingFacade.especialidadesFull()?.find(e => e.id === s.especialidadId);
-      if (match) {
-        this.selectedEsp = match.nombre;
-        return;
-      }
-    }
-    const exactMatch = this.especialidades().find((e: string) => e.toUpperCase() === (s?.descripcion || '').toUpperCase());
-    if (exactMatch) {
-      this.selectedEsp = exactMatch;
+    if (!s.isConsultation || !s.especialidadId) return;
+
+    const specialtyId = String(s.especialidadId).toLowerCase();
+    const match = this.billingFacade.especialidadesFull()?.find(
+      (e: any) => String(e.id || '').toLowerCase() === specialtyId
+    );
+
+    if (match) {
+      this.selectedEsp = match.nombre;
     }
   }
 
