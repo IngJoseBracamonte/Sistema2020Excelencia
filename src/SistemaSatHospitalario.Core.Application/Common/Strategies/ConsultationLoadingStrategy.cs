@@ -21,12 +21,18 @@ namespace SistemaSatHospitalario.Core.Application.Common.Strategies
         private readonly IBillingRepository _repository;
         private readonly IApplicationDbContext _context;
         private readonly IMediator _mediator;
+        private readonly IServerTimeProvider? _serverTimeProvider;
 
-        public ConsultationLoadingStrategy(IBillingRepository repository, IApplicationDbContext context, IMediator mediator)
+        public ConsultationLoadingStrategy(
+            IBillingRepository repository,
+            IApplicationDbContext context,
+            IMediator mediator,
+            IServerTimeProvider? serverTimeProvider = null)
         {
             _repository = repository;
             _context = context;
             _mediator = mediator;
+            _serverTimeProvider = serverTimeProvider;
         }
 
         public bool CanHandle(string tipoServicio, ServicioClinico? baseService)
@@ -134,7 +140,9 @@ namespace SistemaSatHospitalario.Core.Application.Common.Strategies
                 return horaNormalizada;
             }
 
-            var ahora = VenezuelaTimeHelper.Now();
+            var ahora = _serverTimeProvider == null
+                ? VenezuelaTimeHelper.Now()
+                : await _serverTimeProvider.GetNowAsync(cancellationToken);
             var horaLlegada = new DateTime(
                 ahora.Year, ahora.Month, ahora.Day,
                 ahora.Hour, ahora.Minute, ahora.Second,
