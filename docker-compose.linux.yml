@@ -1,0 +1,20 @@
+# Overlay opcional solo para hosts Linux.
+# No usar con Docker Desktop en Windows/WSL2: los bind mounts de /etc/localtime y /etc/timezone
+# pertenecen al filesystem del host Linux y no son rutas del host Windows.
+services:
+  api:
+    volumes:
+      - /etc/localtime:/etc/localtime:ro
+      - /etc/timezone:/etc/timezone:ro
+  frontend:
+    volumes:
+      - /etc/localtime:/etc/localtime:ro
+      - /etc/timezone:/etc/timezone:ro
+  redis:
+    volumes:
+      - /etc/localtime:/etc/localtime:ro
+      - /etc/timezone:/etc/timezone:ro
+  watchtower:
+    volumes:
+      - /etc/localtime:/etc/localtime:ro
+      - /etc/timezone:/etc/timezone:ro
