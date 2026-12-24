@@ -1937,7 +1937,8 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Contexts
                 entity.Property(c => c.FechaReversion).IsConcurrencyToken();
 
                 entity.HasIndex(c => c.SedeId);
-                entity.HasIndex(c => new { c.DetalleServicioCuentaId, c.FechaReversion });
+                entity.HasIndex(c => new { c.DetalleServicioCuentaId, c.FechaReversion })
+                    .HasDatabaseName("IX_ConsumosServ_Detalle_FechaRev");
 
                 entity.HasOne(c => c.DetalleServicioCuenta)
                     .WithMany()
