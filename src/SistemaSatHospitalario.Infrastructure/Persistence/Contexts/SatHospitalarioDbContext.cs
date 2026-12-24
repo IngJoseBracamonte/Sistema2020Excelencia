@@ -1933,6 +1933,11 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Contexts
                 entity.Property(c => c.CantidadConsumidaBase).HasPrecision(18, 4).IsRequired();
                 entity.Property(c => c.CostoTotalUSD).HasPrecision(18, 2).IsRequired();
                 entity.Property(c => c.FechaConsumo).IsRequired();
+                entity.Property(c => c.SedeId).HasColumnType("char(36)");
+                entity.Property(c => c.FechaReversion);
+
+                entity.HasIndex(c => c.SedeId);
+                entity.HasIndex(c => new { c.DetalleServicioCuentaId, c.FechaReversion });
 
                 entity.HasOne(c => c.DetalleServicioCuenta)
                     .WithMany()
