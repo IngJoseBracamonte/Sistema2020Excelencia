@@ -24,6 +24,7 @@ import {
 import { ExpedienteService, ControlCitaRow } from '../../../core/services/expediente.service';
 import { CatalogLookupService } from '../../../core/services/catalog-lookup.service';
 import { triggerFileDownload } from '../../../core/utils/file-download.util';
+import { ServerTimeService, toLocalDateInputValue } from '../../../core/services/server-time.service';
 
 @Component({
   selector: 'app-control-citas',
@@ -55,10 +56,11 @@ export class ControlCitasComponent implements OnInit {
   private readonly expedienteService = inject(ExpedienteService);
   private readonly catalogLookup = inject(CatalogLookupService);
   private readonly router = inject(Router);
+  private readonly serverTimeService = inject(ServerTimeService);
 
   // Signals
   public records = signal<ControlCitaRow[]>([]);
-  public dateFilter = signal<string>(new Date().toLocaleDateString('sv-SE'));
+  public dateFilter = signal<string>(toLocalDateInputValue());
   public searchTerm = signal<string>('');
   public isLoading = signal<boolean>(false);
   public isExporting = signal<boolean>(false);
@@ -109,7 +111,10 @@ export class ControlCitasComponent implements OnInit {
   });
 
   ngOnInit() {
-    this.refresh();
+    this.serverTimeService.getServerDate().subscribe(serverDate => {
+      this.dateFilter.set(serverDate);
+      this.refresh();
+    });
     // 3FN: cargar catálogo de estados de cita para filtros
     this.catalogLookup.loadEstadosCita().subscribe();
   }
@@ -128,6 +133,30 @@ export class ControlCitasComponent implements OnInit {
       }
     });
   }
+
+  getDisplayDateFilter(): string {
+    const parts = this.dateFilter().split('-');
+    return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : this.dateFilter();
+  }
+
+  /**
+   * CitaMedica.HoraPautada es una hora de pared del servidor y viaja sin conversión.
+   * Leer HH:mm desde el texto evita que DatePipe aplique la zona horaria del navegador.
+   */
+  formatServerWallClockTime(value: string | Date | null | undefined): string {
+    if (!value) return '--:--';
+
+    if (typeof value === 'string') {
+      const match = value.match(/(?:T|\\s)(\\d{2}):(\\d{2})/) ?? value.match(/^(\\d{2}):(\\d{2})$/);
+      return match ? `${match[1]}:${match[2]}` : '--:--';
+    }
+
+    const hours = String(value.getHours()).padStart(2, '0');
+    const minutes = String(value.getMinutes()).padStart(2, '0');
+    return `${hours}:${minutes}`;
+  }
+
+
 
   exportarExcel() {
     this.errorMessage.set(null);
