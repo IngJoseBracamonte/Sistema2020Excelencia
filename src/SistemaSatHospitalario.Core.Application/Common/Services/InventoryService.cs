@@ -39,19 +39,22 @@ namespace SistemaSatHospitalario.Core.Application.Common.Services
 
             if (cantidadServicio <= 0) return;
 
-            // Check if the service requires inventory deduction
-            var baseService = await _context.ServiciosClinicos
-                .FirstOrDefaultAsync(s => s.Id == serviceId || (!string.IsNullOrEmpty(serviceCodigo) && s.Codigo == serviceCodigo), cancellationToken);
-            if (baseService != null && !baseService.RequiereInventario)
-            {
-                return; // Omit inventory deduction as requested
-            }
-
-            // Fetch recipes through the normalized service relationship.
+            // Fetch recipes before evaluating RequiereInventario. A BOM is itself an explicit
+            // declaration that the service consumes inventory, including legacy catalog items
+            // whose RequiereInventario flag was never synchronized.
             var recipes = await _context.ServiciosInsumoRecetas
                 .Include(r => r.Insumo.UnidadMedidaNav)
                 .Where(r => serviceId != Guid.Empty && r.ServicioClinicoId == serviceId)
                 .ToListAsync(cancellationToken);
+
+            // Keep the opt-out behavior for services without a BOM. If one or more BOM lines
+            // exist, all their components must be deducted regardless of the legacy flag.
+            var baseService = await _context.ServiciosClinicos
+                .FirstOrDefaultAsync(s => s.Id == serviceId || (!string.IsNullOrEmpty(serviceCodigo) && s.Codigo == serviceCodigo), cancellationToken);
+            if ((recipes == null || recipes.Count == 0) && baseService != null && !baseService.RequiereInventario)
+            {
+                return;
+            }
 
             if (recipes == null || !recipes.Any())
             {
