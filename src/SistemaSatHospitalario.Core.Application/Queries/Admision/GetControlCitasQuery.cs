@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using SistemaSatHospitalario.Core.Application.Common.Interfaces;
 using SistemaSatHospitalario.Core.Application.DTOs.Admision;
 using SistemaSatHospitalario.Core.Domain.Constants;
+using SistemaSatHospitalario.Core.Domain.Common;
 using SistemaSatHospitalario.Core.Domain.Entities.Admision;
 using System;
 using System.Collections.Generic;
@@ -14,22 +15,30 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
 {
     public class GetControlCitasQuery : IRequest<List<ControlCitasDto>>
     {
-        public DateTime Date { get; set; } = DateTime.Today;
+        public DateTime? Date { get; set; }
         public string? SectorName { get; set; } // Opcional: Filtrar por Especialidad o Medico
     }
 
     public class GetControlCitasQueryHandler : IRequestHandler<GetControlCitasQuery, List<ControlCitasDto>>
     {
         private readonly IApplicationDbContext _context;
+        private readonly IServerTimeProvider? _serverTimeProvider;
 
-        public GetControlCitasQueryHandler(IApplicationDbContext context)
+        public GetControlCitasQueryHandler(
+            IApplicationDbContext context,
+            IServerTimeProvider? serverTimeProvider = null)
         {
             _context = context;
+            _serverTimeProvider = serverTimeProvider;
         }
 
         public async Task<List<ControlCitasDto>> Handle(GetControlCitasQuery request, CancellationToken cancellationToken)
         {
-            var date = request.Date.Date;
+            var serverNow = _serverTimeProvider == null
+                ? VenezuelaTimeHelper.Now()
+                : await _serverTimeProvider.GetNowAsync(cancellationToken);
+            var date = (request.Date ?? serverNow).Date;
+            var today = serverNow.Date;
             
             // 1. Obtener todas las citas del día con sus relaciones base
             var citas = await _context.CitasMedicas
@@ -87,8 +96,8 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 int? edad = null;
                 if (paciente.FechaNacimiento.HasValue)
                 {
-                    edad = DateTime.Today.Year - paciente.FechaNacimiento.Value.Year;
-                    if (paciente.FechaNacimiento.Value.Date > DateTime.Today.AddYears(-edad.Value)) edad--;
+                    edad = today.Year - paciente.FechaNacimiento.Value.Year;
+                    if (paciente.FechaNacimiento.Value.Date > today.AddYears(-edad.Value)) edad--;
                 }
 
                 // Filtrar los detalles de servicio que correspondan específicamente a este médico en esta cuenta
