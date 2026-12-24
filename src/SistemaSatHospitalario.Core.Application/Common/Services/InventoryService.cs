@@ -56,6 +56,14 @@ namespace SistemaSatHospitalario.Core.Application.Common.Services
                 return;
             }
 
+            if (recipes != null && recipes.Count > 0 && baseService != null && !baseService.RequiereInventario)
+            {
+                _logger.LogWarning(
+                    "El servicio {ServicioCodigo} tiene {ComponentesBom} componentes BOM pero RequiereInventario=false. Se priorizará la receta y se descontarán sus componentes.",
+                    baseService.Codigo,
+                    recipes.Count);
+            }
+
             if (recipes == null || !recipes.Any())
             {
                 Insumo? directInsumo = null;
