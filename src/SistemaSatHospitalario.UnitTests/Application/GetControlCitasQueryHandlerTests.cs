@@ -86,6 +86,80 @@ namespace SistemaSatHospitalario.UnitTests.Application
             Assert.Equal(60.00m, item.MontoUSD);
             Assert.Equal(60.00m, item.MontoHonorario);
         }
+ 
+        [Theory]
+        [InlineData("Particular", null, true, "PARTICULAR")]
+        [InlineData("Hospitalización", null, true, "HOSPITALIZACIÓN")]
+        [InlineData("Emergencia", null, true, "EMERGENCIA")]
+        [InlineData("Seguro", 77, true, "CONVENIO PRUEBA")]
+        [InlineData("Seguro", null, true, "SEGURO")]
+        [InlineData("Hospitalización", 77, true, "HOSPITALIZACIÓN / CONVENIO PRUEBA")]
+        [InlineData("Emergencia", 77, true, "EMERGENCIA / CONVENIO PRUEBA")]
+        [InlineData("Hospitalizacion", null, false, "HOSPITALIZACIÓN")]
+        [InlineData("Emergencia", null, false, "EMERGENCIA")]
+        [InlineData("Seguro", 77, false, "CONVENIO PRUEBA")]
+        [InlineData("Seguro", null, false, "SEGURO")]
+        [InlineData("UCI", null, true, "UCI")]
+        public async Task Handle_Should_Build_FormaPago_From_TipoIngreso_And_Convenio(
+            string tipoIngreso,
+            int? convenioId,
+            bool cargarTipoIngresoNav,
+            string formaPagoEsperada)
+        {
+            // Arrange
+            var especialidad = new Especialidad("Medicina General");
+            var medico = new Medico("DR. PRUEBA", especialidad.Id, honorarioBase: 50m);
+            typeof(Medico).GetProperty(nameof(Medico.Especialidad))?.SetValue(medico, especialidad);
+
+            var paciente = new PacienteAdmision("12345678", "PACIENTE PRUEBA", "04140000000");
+            var cuenta = new CuentaServicios(paciente.Id, tipoIngreso, convenioId);
+
+            if (cargarTipoIngresoNav)
+            {
+                var tipoIngresoNav = new TipoIngreso(
+                    cuenta.TipoIngresoId,
+                    tipoIngreso.ToUpperInvariant(),
+                    tipoIngreso);
+                typeof(CuentaServicios).GetProperty(nameof(CuentaServicios.TipoIngresoNav))?.SetValue(cuenta, tipoIngresoNav);
+            }
+
+            var cita = new CitaMedica(
+                medico.Id,
+                paciente.Id,
+                cuenta.Id,
+                new DateTime(2026, 11, 2, 9, 0, 0, DateTimeKind.Unspecified));
+            typeof(CitaMedica).GetProperty(nameof(CitaMedica.Medico))?.SetValue(cita, medico);
+            typeof(CitaMedica).GetProperty(nameof(CitaMedica.CuentaServicio))?.SetValue(cita, cuenta);
+
+            var convenios = new List<SeguroConvenio>();
+            if (convenioId.HasValue)
+            {
+                var convenio = new SeguroConvenio("CONVENIO PRUEBA", null, null, null, null);
+                typeof(SeguroConvenio).GetProperty(nameof(SeguroConvenio.Id))?.SetValue(convenio, convenioId.Value);
+                convenios.Add(convenio);
+            }
+
+            var mockContext = new Mock<IApplicationDbContext>();
+            mockContext.Setup(c => c.CitasMedicas)
+                .Returns(new List<CitaMedica> { cita }.BuildMockDbSet().Object);
+            mockContext.Setup(c => c.PacientesAdmision)
+                .Returns(new List<PacienteAdmision> { paciente }.BuildMockDbSet().Object);
+            mockContext.Setup(c => c.DetallesServicioCuenta)
+                .Returns(new List<DetalleServicioCuenta>().BuildMockDbSet().Object);
+            mockContext.Setup(c => c.SegurosConvenios)
+                .Returns(convenios.BuildMockDbSet().Object);
+
+            var handler = new GetControlCitasQueryHandler(mockContext.Object);
+
+            // Act
+            var result = await handler.Handle(
+                new GetControlCitasQuery { Date = new DateTime(2026, 11, 2) },
+                CancellationToken.None);
+
+            // Assert
+            Assert.Equal(formaPagoEsperada, Assert.Single(result).FormaPago);
+        }
+
     }
 }
 
