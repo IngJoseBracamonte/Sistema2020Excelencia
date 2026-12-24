@@ -8,6 +8,7 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using SistemaSatHospitalario.Core.Application.Common.Helpers;
 using SistemaSatHospitalario.Core.Application.Common.Interfaces;
+using SistemaSatHospitalario.Core.Application.Common.Services;
 using SistemaSatHospitalario.Core.Domain.Constants;
 using SistemaSatHospitalario.Core.Domain.Entities.Admision;
 
@@ -36,12 +37,18 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
         private readonly IApplicationDbContext _context;
         private readonly IUserAuditLogger _auditLogger;
         private readonly ICurrentUserService _currentUserService;
+        private readonly IInventoryService? _inventoryService;
 
-        public UpdateCuentaAdministrativaCommandHandler(IApplicationDbContext context, IUserAuditLogger auditLogger, ICurrentUserService currentUserService)
+        public UpdateCuentaAdministrativaCommandHandler(
+            IApplicationDbContext context,
+            IUserAuditLogger auditLogger,
+            ICurrentUserService currentUserService,
+            IInventoryService? inventoryService = null)
         {
             _context = context;
             _auditLogger = auditLogger;
             _currentUserService = currentUserService;
+            _inventoryService = inventoryService;
         }
 
         public async Task<bool> Handle(UpdateCuentaAdministrativaCommand request, CancellationToken cancellationToken)
@@ -229,6 +236,18 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                                 }
 
                                 bool esAnulado = (corr.NuevaCantidad.HasValue && corr.NuevaCantidad.Value == 0) || corr.NuevoPrecio == 0;
+                                if (esAnulado)
+                                {
+                                    if (_inventoryService == null)
+                                        throw new InvalidOperationException("No está disponible el servicio de reversión de inventario para anular este detalle.");
+
+                                    await _inventoryService.RestoreInventoryForServiceDetailAsync(
+                                        detalle.Id,
+                                        cuenta.Id,
+                                        _currentUserService.UserId,
+                                        cancellationToken);
+                                }
+
                                 string accion = esAnulado ? "ANULACION_SERVICIO" : "MODIFICACION_SERVICIO";
                                 string descripcionLog = esAnulado
                                     ? $"Servicio '{detalle.Descripcion}' (ID: {detalle.Id}) ANULADO administrativamente. Detalles anteriores: Cantidad={cantidadAnterior}, Precio={precioAnterior}, Honorario={honorarioAnterior}."
