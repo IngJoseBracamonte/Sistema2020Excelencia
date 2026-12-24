@@ -40,7 +40,7 @@ LABEL maintainer="SistemaSatHospitalario" \
       version="4.0.0"
 
 # Instalar curl, openssl y libcap para healthcheck, generación de certs SSL y bind de puertos no-root
-RUN apk add --no-cache curl openssl libcap \
+RUN apk add --no-cache curl openssl libcap tzdata \
     && setcap 'cap_net_bind_service=+ep' /usr/sbin/nginx
 
 ENV TZ=${TZ}
