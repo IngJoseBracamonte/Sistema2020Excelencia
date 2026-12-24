@@ -147,7 +147,7 @@ export class ControlCitasComponent implements OnInit {
     if (!value) return '--:--';
 
     if (typeof value === 'string') {
-      const match = value.match(/(?:T|\\s)(\\d{2}):(\\d{2})/) ?? value.match(/^(\\d{2}):(\\d{2})$/);
+      const match = value.match(/(?:T|\s)(\d{2}):(\d{2})/) ?? value.match(/^(\d{2}):(\d{2})$/);
       return match ? `${match[1]}:${match[2]}` : '--:--';
     }
 
