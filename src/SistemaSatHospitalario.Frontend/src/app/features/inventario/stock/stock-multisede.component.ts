@@ -140,6 +140,10 @@ export class StockMultisedeComponent implements OnInit {
       if (this.kardexFechaHasta() === this.initialBrowserDate) {
         this.kardexFechaHasta.set(serverDate);
       }
+
+      if (this.activeTab() === 'kardex' && !this.kardexResult()) {
+        this.cargarKardex();
+      }
     });
 
     this.cargarSedes();
