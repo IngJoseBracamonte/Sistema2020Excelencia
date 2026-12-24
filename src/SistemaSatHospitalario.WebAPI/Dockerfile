@@ -52,7 +52,7 @@ WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends curl tzdata libfontconfig1 fonts-dejavu-core fonts-liberation \
     && rm -rf /var/lib/apt/lists/*
 
-ENV TZ=America/Caracas
+ENV TZ=${TZ}
 ENV ASPNETCORE_HTTP_PORTS=8080
 ENV ASPNETCORE_ENVIRONMENT=Production
 ENV SYSTEM_LAST_PR="${LAST_PR}"
