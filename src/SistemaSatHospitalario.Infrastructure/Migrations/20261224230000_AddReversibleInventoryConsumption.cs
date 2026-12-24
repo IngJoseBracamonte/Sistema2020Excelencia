@@ -33,7 +33,7 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
                 column: "SedeId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_ConsumosServiciosRealizados_DetalleServicioCuentaId_FechaReversion",
+                name: "IX_ConsumosServ_Detalle_FechaRev",
                 table: "ConsumosServiciosRealizados",
                 columns: new[] { "DetalleServicioCuentaId", "FechaReversion" });
         }
@@ -45,7 +45,7 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
                 table: "ConsumosServiciosRealizados");
 
             migrationBuilder.DropIndex(
-                name: "IX_ConsumosServiciosRealizados_DetalleServicioCuentaId_FechaReversion",
+                name: "IX_ConsumosServ_Detalle_FechaRev",
                 table: "ConsumosServiciosRealizados");
 
             migrationBuilder.DropColumn(
