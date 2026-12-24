@@ -131,10 +131,11 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 }
             }
 
-            // Guardar receta BOM de insumos
+            // Guardar receta BOM de insumos. La existencia de componentes implica consumo de inventario.
             var recetaItems = (request.RecetaInsumos != null && request.RecetaInsumos.Any()) ? request.RecetaInsumos : request.Receta;
             if (recetaItems != null && recetaItems.Any())
             {
+                item.RequiereInventario = true;
                 foreach (var r in recetaItems)
                 {
                     var uom = UnidadMedidaConstants.ParseToEnum(r.UnidadMedidaConsumo);
