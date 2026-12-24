@@ -8,8 +8,6 @@ using SistemaSatHospitalario.Infrastructure.Persistence.Contexts;
 
 namespace SistemaSatHospitalario.Infrastructure.Migrations
 {
-    [DbContext(typeof(SatHospitalarioDbContext))]
-    [Migration("20261224230000_AddReversibleInventoryConsumption")]
     public partial class AddReversibleInventoryConsumption : Migration
     {
         protected override void Up(MigrationBuilder migrationBuilder)
