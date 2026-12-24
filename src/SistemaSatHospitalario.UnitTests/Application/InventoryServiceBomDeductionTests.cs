@@ -155,13 +155,13 @@ namespace SistemaSatHospitalario.UnitTests.Application
             var restoredFirstTime = await inventory.RestoreInventoryForServiceDetailAsync(
                 detalleId,
                 cuentaId,
-                usuarioId: null,
+                null,
                 CancellationToken.None);
 
             var restoredSecondTime = await inventory.RestoreInventoryForServiceDetailAsync(
                 detalleId,
                 cuentaId,
-                usuarioId: null,
+                null,
                 CancellationToken.None);
 
             // Assert
