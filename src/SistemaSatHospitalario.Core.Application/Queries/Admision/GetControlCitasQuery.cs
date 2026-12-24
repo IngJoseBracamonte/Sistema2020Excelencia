@@ -132,11 +132,8 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     })
                     : medicoBase;
                 
-                string formaPago = "PARTICULAR";
-                if (cita.CuentaServicio?.ConvenioId.HasValue == true && conveniosMap.TryGetValue(cita.CuentaServicio.ConvenioId.Value, out var convenioNombre))
-                {
-                    formaPago = convenioNombre;
-                }
+                string tipoIngreso = ObtenerTipoIngresoNombre(cita.CuentaServicio);
+                string formaPago = ObtenerFormaPago(tipoIngreso, cita.CuentaServicio?.ConvenioId, conveniosMap);
 
                 result.Add(new ControlCitasDto
                 {
@@ -156,12 +153,64 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     Observaciones = cita.Comentario ?? "",
                     Turno = turnosContador[cita.MedicoId],
                     CuentaServicioId = cita.CuentaServicioId,
-                    TipoIngreso = cita.CuentaServicio?.TipoIngresoNav?.Nombre ?? "Particular",
+                    TipoIngreso = tipoIngreso,
                     EsProcedimientoQuirurgico = cuentasConCirugiaActiva.Contains(cita.CuentaServicioId)
                 });
             }
 
             return result;
+        }
+
+        private static string ObtenerTipoIngresoNombre(CuentaServicios? cuenta)
+        {
+            if (!string.IsNullOrWhiteSpace(cuenta?.TipoIngresoNav?.Nombre))
+                return cuenta.TipoIngresoNav.Nombre.Trim();
+
+            int tipoIngresoId = cuenta?.TipoIngresoId ?? TipoIngresoConstants.ParticularId;
+            return TipoIngresoConstants.ToLegacyString(tipoIngresoId);
+        }
+
+        private static string ObtenerFormaPago(
+            string tipoIngreso,
+            int? convenioId,
+            IReadOnlyDictionary<int, string> conveniosMap)
+        {
+            string? convenioNombre = null;
+            if (convenioId.HasValue &&
+                conveniosMap.TryGetValue(convenioId.Value, out var nombreConvenio) &&
+                !string.IsNullOrWhiteSpace(nombreConvenio))
+            {
+                convenioNombre = nombreConvenio.Trim();
+            }
+
+            if (string.Equals(tipoIngreso, EstadoConstants.Seguro, StringComparison.OrdinalIgnoreCase))
+                return convenioNombre ?? "SEGURO";
+
+            if (string.Equals(tipoIngreso, EstadoConstants.Hospitalizacion, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(tipoIngreso, "Hospitalización", StringComparison.OrdinalIgnoreCase))
+            {
+                return AgregarConvenio("HOSPITALIZACIÓN", convenioNombre);
+            }
+
+            if (string.Equals(tipoIngreso, EstadoConstants.Emergencia, StringComparison.OrdinalIgnoreCase))
+                return AgregarConvenio("EMERGENCIA", convenioNombre);
+
+            if (string.Equals(tipoIngreso, EstadoConstants.UCI, StringComparison.OrdinalIgnoreCase))
+                return AgregarConvenio("UCI", convenioNombre);
+
+            if (string.Equals(tipoIngreso, EstadoConstants.Particular, StringComparison.OrdinalIgnoreCase))
+                return "PARTICULAR";
+
+            return string.IsNullOrWhiteSpace(tipoIngreso)
+                ? "PARTICULAR"
+                : tipoIngreso.Trim().ToUpperInvariant();
+        }
+
+        private static string AgregarConvenio(string tipoIngreso, string? convenioNombre)
+        {
+            return string.IsNullOrWhiteSpace(convenioNombre)
+                ? tipoIngreso
+                : $"{tipoIngreso} / {convenioNombre}";
         }
     }
 }
