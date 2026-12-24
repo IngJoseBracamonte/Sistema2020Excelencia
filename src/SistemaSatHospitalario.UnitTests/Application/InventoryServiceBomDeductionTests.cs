@@ -81,7 +81,7 @@ namespace SistemaSatHospitalario.UnitTests.Application
                 service.Id,
                 service.Codigo,
                 service.Descripcion,
-                1m,
+                2m,
                 cuentaId,
                 sedeId);
 
