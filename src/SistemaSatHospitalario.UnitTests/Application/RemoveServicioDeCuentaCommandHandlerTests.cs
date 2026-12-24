@@ -50,8 +50,8 @@ namespace SistemaSatHospitalario.UnitTests.Application
 
             var handler = new RemoveServicioDeCuentaCommandHandler(
                 repository.Object,
-                context: null,
-                inventoryService: inventory.Object);
+                inventory.Object,
+                context: null);
 
             // Act
             var result = await handler.Handle(
