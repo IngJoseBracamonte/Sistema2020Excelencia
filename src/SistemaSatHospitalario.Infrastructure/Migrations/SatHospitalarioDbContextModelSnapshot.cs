@@ -848,7 +848,6 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
 
                     b.Property<Guid?>("SedeId")
                         .HasColumnType("char(36)");
-                        .HasColumnType("char(36)");
 
                     b.HasKey("Id");
 
