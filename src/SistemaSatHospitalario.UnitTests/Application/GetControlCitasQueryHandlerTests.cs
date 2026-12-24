@@ -66,8 +66,13 @@ namespace SistemaSatHospitalario.UnitTests.Application
             mockContext.Setup(c => c.DetallesServicioCuenta).Returns(detallesDb.BuildMockDbSet().Object);
             mockContext.Setup(c => c.SegurosConvenios).Returns(conveniosDb.BuildMockDbSet().Object);
 
-            var handler = new GetControlCitasQueryHandler(mockContext.Object);
-            var query = new GetControlCitasQuery { Date = new DateTime(2026, 11, 2) };
+            var serverTimeProvider = new Mock<IServerTimeProvider>();
+            serverTimeProvider
+                .Setup(provider => provider.GetNowAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new DateTime(2026, 11, 2, 8, 0, 0, DateTimeKind.Unspecified));
+
+            var handler = new GetControlCitasQueryHandler(mockContext.Object, serverTimeProvider.Object);
+            var query = new GetControlCitasQuery();
 
             // ACT
             var result = await handler.Handle(query, CancellationToken.None);
