@@ -3,6 +3,7 @@ using System.Data;
 using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using SistemaSatHospitalario.Core.Application.Common.Interfaces;
@@ -51,9 +52,9 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                 var result = await command.ExecuteScalarAsync(cancellationToken);
                 var databaseTime = result switch
                 {
-                    DateTime value => value,
-                    DateTimeOffset value => value.DateTime,
-                    string value => DateTime.Parse(value, CultureInfo.InvariantCulture),
+                    DateTime dateTime => dateTime,
+                    DateTimeOffset dateTimeOffset => dateTimeOffset.DateTime,
+                    string dateText => DateTime.Parse(dateText, CultureInfo.InvariantCulture),
                     _ => throw new InvalidOperationException("MySQL no devolvió una fecha/hora válida.")
                 };
 
