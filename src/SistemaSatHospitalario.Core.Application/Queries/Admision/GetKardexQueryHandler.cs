@@ -29,6 +29,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 .AsNoTracking()
                 .IgnoreQueryFilters()
                 .Include(m => m.Insumo)
+                    .ThenInclude(i => i.UnidadMedidaNav)
                 .Include(m => m.Sede)
                 .AsQueryable();
 
@@ -46,9 +47,9 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
 
             if (request.FechaDesde.HasValue)
             {
-                var desde = request.FechaDesde.Value.Date;
+                var desdeUtc = ToUtcServerDayBoundary(request.FechaDesde.Value);
                 var priorMovements = await baseQuery
-                    .Where(m => m.Fecha < desde)
+                    .Where(m => m.Fecha < desdeUtc)
                     .ToListAsync(cancellationToken);
 
                 if (priorMovements.Any())
@@ -63,14 +64,14 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
 
             if (request.FechaDesde.HasValue)
             {
-                var desde = request.FechaDesde.Value.Date;
-                currentQuery = currentQuery.Where(m => m.Fecha >= desde);
+                var desdeUtc = ToUtcServerDayBoundary(request.FechaDesde.Value);
+                currentQuery = currentQuery.Where(m => m.Fecha >= desdeUtc);
             }
 
             if (request.FechaHasta.HasValue)
             {
-                var hastaExclusive = request.FechaHasta.Value.Date.AddDays(1);
-                currentQuery = currentQuery.Where(m => m.Fecha < hastaExclusive);
+                var hastaExclusiveUtc = ToUtcServerDayBoundary(request.FechaHasta.Value.Date.AddDays(1));
+                currentQuery = currentQuery.Where(m => m.Fecha < hastaExclusiveUtc);
             }
 
             var movimientosList = await currentQuery
@@ -127,7 +128,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     var esEntrada = IsEntrada(m.TipoMovimiento);
                     var cantAbs = Math.Abs(m.CantidadOriginal > 0 ? m.CantidadOriginal : m.CantidadBase);
                     var cantFinal = esEntrada ? cantAbs : -cantAbs;
-                    var unidadTxt = m.Insumo.UnidadMedidaNav.Nombre.ToString();
+                    var unidadTxt = m.Insumo?.UnidadMedidaNav?.Nombre ?? "Unidad";
 
                     return new KardexMovimientoDto
                     {
@@ -152,10 +153,22 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
             return result;
         }
 
+        /// <summary>
+        /// Los movimientos se guardan en UTC. Los filtros de fecha del Kárdex representan
+        /// días calendario de la zona horaria configurada en el servidor/contenedor.
+        /// Convertimos cada medianoche local a UTC antes de filtrar MySQL.
+        /// </summary>
+        private static DateTime ToUtcServerDayBoundary(DateTime date)
+        {
+            var localBoundary = DateTime.SpecifyKind(date.Date, DateTimeKind.Unspecified);
+            return TimeZoneInfo.ConvertTimeToUtc(localBoundary, TimeZoneInfo.Local);
+        }
+
         private static bool IsEntrada(TipoMovimientoInsumo tipo)
         {
             return tipo == TipoMovimientoInsumo.Ingreso ||
-                   tipo == TipoMovimientoInsumo.TransferenciaEntrada;
+                   tipo == TipoMovimientoInsumo.TransferenciaEntrada ||
+                   tipo == TipoMovimientoInsumo.Devolucion;
         }
 
         private static bool IsEntrada(string tipoMovimiento)
