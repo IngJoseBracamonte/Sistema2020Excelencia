@@ -1305,7 +1305,9 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Contexts
 
                 entity.Property(e => e.Nombre).IsRequired().HasMaxLength(100);
                 entity.Property(e => e.Activo).IsRequired().HasDefaultValue(true);
-
+                entity.Property(e => e.ServicioConsultaDefaultId).HasColumnType("char(36)").IsRequired(false);
+                entity.HasOne(e => e.ServicioConsultaDefault).WithMany().HasForeignKey(e => e.ServicioConsultaDefaultId).OnDelete(DeleteBehavior.SetNull);
+                entity.HasIndex(e => e.ServicioConsultaDefaultId);
                 entity.HasIndex(e => e.Nombre).IsUnique();
                 entity.HasIndex(e => e.Activo);
             });

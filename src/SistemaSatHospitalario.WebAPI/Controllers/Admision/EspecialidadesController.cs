@@ -42,11 +42,34 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
             return NoContent();
         }
 
+        [HttpPatch("{id:guid}/consulta-default")]
+        public async Task<IActionResult> SetConsultaDefault(Guid id, [FromBody] SetEspecialidadConsultaDefaultRequest request)
+        {
+            if (request == null || request.ServicioId == Guid.Empty)
+                return BadRequest(new { message = "Debe indicar el servicio de consulta que desea vincular." });
+            var result = await _mediator.Send(new SetEspecialidadConsultaDefaultCommand { EspecialidadId = id, ServicioId = request.ServicioId });
+            if (result.Success) return NoContent();
+            var response = new { code = result.ErrorCode.ToString(), message = result.Message };
+            return result.ErrorCode switch
+            {
+                SetEspecialidadConsultaDefaultErrorCode.EspecialidadNotFound or
+                SetEspecialidadConsultaDefaultErrorCode.ServicioNotFound => NotFound(response),
+                SetEspecialidadConsultaDefaultErrorCode.ServicioAssignedToAnotherEspecialidad or
+                SetEspecialidadConsultaDefaultErrorCode.ServicioAlreadyDefaultForAnotherEspecialidad => Conflict(response),
+                _ => BadRequest(response)
+            };
+        }
+
         [HttpDelete("{id}")]
         public async Task<IActionResult> Delete(Guid id)
         {
             await _mediator.Send(new DeleteEspecialidadCommand { Id = id });
             return NoContent();
         }
+    }
+
+    public sealed class SetEspecialidadConsultaDefaultRequest
+    {
+        public Guid ServicioId { get; set; }
     }
 }
