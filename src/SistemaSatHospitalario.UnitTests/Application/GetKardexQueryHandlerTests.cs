@@ -22,7 +22,7 @@ namespace SistemaSatHospitalario.UnitTests.Application
             var movimiento = CrearMovimiento(TipoMovimientoInsumo.Devolucion, 4m);
             var context = new Mock<IApplicationDbContext>();
             context.Setup(x => x.MovimientosInsumo)
-                .Returns(new[] { movimiento }.BuildMockDbSet().Object);
+                .Returns(new List<MovimientoInsumo> { movimiento }.BuildMockDbSet().Object);
 
             var userResolver = new Mock<IUserResolverService>();
             userResolver
@@ -60,7 +60,7 @@ namespace SistemaSatHospitalario.UnitTests.Application
 
             var context = new Mock<IApplicationDbContext>();
             context.Setup(x => x.MovimientosInsumo)
-                .Returns(new[] { movimiento }.BuildMockDbSet().Object);
+                .Returns(new List<MovimientoInsumo> { movimiento }.BuildMockDbSet().Object);
 
             var userResolver = new Mock<IUserResolverService>();
             userResolver
