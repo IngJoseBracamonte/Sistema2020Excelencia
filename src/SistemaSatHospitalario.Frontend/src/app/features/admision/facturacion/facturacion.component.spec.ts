@@ -16,6 +16,7 @@ import { BillingFacadeService } from '../../../core/services/billing-facade.serv
 import { PermissionService } from '../../../core/services/permission.service';
 import { ActivatedRoute } from '@angular/router';
 import { CatalogItem } from '../../../core/models/priced-item.model';
+import { ServerTimeService } from '../../../core/services/server-time.service';
 
 describe('FacturacionComponent - Gestión de Órdenes y Facturación', () => {
   let component: FacturacionComponent;
@@ -132,7 +133,8 @@ describe('FacturacionComponent - Gestión de Órdenes y Facturación', () => {
         { provide: SettingsService, useValue: settingsServiceSpy },
         { provide: BillingFacadeService, useValue: mockBillingFacade },
         { provide: PermissionService, useValue: permissionServiceSpy },
-        { provide: ActivatedRoute, useValue: { queryParams: of({ type: 'Particular' }) } }
+        { provide: ActivatedRoute, useValue: { queryParams: of({ type: 'Particular' }) } },
+        { provide: ServerTimeService, useValue: { getServerDate: () => of('2026-12-24') } }
       ]
     }).compileComponents();
 
