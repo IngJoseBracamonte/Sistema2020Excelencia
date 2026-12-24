@@ -83,7 +83,6 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             item.TipoServicioId = request.TipoServicioId ?? ServicioClinico.MapearTipoServicioAId(safeTipo);
             item.Activo = request.Activo;
             item.HonorariumCategory = request.HonorariumCategory;
-            item.RequiereInventario = request.RequiereInventario;
             item.ServicioInformeId = request.ServicioInformeId;
             item.EsServicioInforme = request.EsServicioInforme || (request.TipoServicioId == TipoServicioConstants.Informe) || string.Equals(safeTipo, "INFORME", StringComparison.OrdinalIgnoreCase);
             item.MostrarEnCompromiso = request.MostrarEnCompromiso;
@@ -133,12 +132,14 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 }
             }
 
-            // Actualizar receta BOM de insumos condicionalmente
+            // La BOM es la fuente explícita de consumo: nunca dejar el servicio desmarcado
+            // cuando conserva o recibe componentes de inventario.
+            var existingRecetas = await _context.ServiciosInsumoRecetas
+                .Where(r => r.ServicioClinicoId == item.Id)
+                .ToListAsync(cancellationToken);
+
             if (request.RecetaInsumos != null)
             {
-                var existingRecetas = await _context.ServiciosInsumoRecetas
-                    .Where(r => r.ServicioClinicoId == item.Id)
-                    .ToListAsync(cancellationToken);
                 _context.ServiciosInsumoRecetas.RemoveRange(existingRecetas);
 
                 foreach (var r in request.RecetaInsumos)
@@ -148,6 +149,11 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                     _context.ServiciosInsumoRecetas.Add(receta);
                 }
             }
+
+            item.RequiereInventario = request.RequiereInventario ||
+                (request.RecetaInsumos != null
+                    ? request.RecetaInsumos.Count > 0
+                    : existingRecetas.Count > 0);
 
             await _context.SaveChangesAsync(cancellationToken);
             return true;
