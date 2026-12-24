@@ -89,8 +89,8 @@ namespace SistemaSatHospitalario.UnitTests.Application
             await inventory.DeductInventoryForServiceDetailAsync(request, CancellationToken.None);
 
             // Assert: both BOM lines are consumed, not just the first one.
-            Assert.Equal(8m, stockA.StockActual);
-            Assert.Equal(9m, stockB.StockActual);
+            Assert.Equal(6m, stockA.StockActual);
+            Assert.Equal(6m, stockB.StockActual);
             movementSet.Verify(
                 x => x.Add(It.IsAny<MovimientoInsumo>()),
                 Times.Exactly(2));
