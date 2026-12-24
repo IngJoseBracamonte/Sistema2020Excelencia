@@ -96,6 +96,9 @@ namespace SistemaSatHospitalario.UnitTests.Application
         [InlineData("Hospitalización", 77, true, "HOSPITALIZACIÓN / CONVENIO PRUEBA")]
         [InlineData("Emergencia", 77, true, "EMERGENCIA / CONVENIO PRUEBA")]
         [InlineData("Hospitalizacion", null, false, "HOSPITALIZACIÓN")]
+        [InlineData("Emergencia", null, false, "EMERGENCIA")]
+        [InlineData("Seguro", 77, false, "CONVENIO PRUEBA")]
+        [InlineData("Seguro", null, false, "SEGURO")]
         [InlineData("UCI", null, true, "UCI")]
         public async Task Handle_Should_Build_FormaPago_From_TipoIngreso_And_Convenio(
             string tipoIngreso,
