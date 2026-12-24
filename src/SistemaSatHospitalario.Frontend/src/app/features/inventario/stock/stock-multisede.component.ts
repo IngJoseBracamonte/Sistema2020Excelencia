@@ -73,6 +73,7 @@ export class StockMultisedeComponent implements OnInit {
   public kardexFechaHasta = signal<string>(toLocalDateInputValue());
   public kardexResult = signal<any>(null);
   public isKardexLoading = signal<boolean>(false);
+  public kardexLoadError = signal<string | null>(null);
   public isKardexExporting = signal<boolean>(false);
   public kardexExportError = signal<string | null>(null);
 
@@ -217,6 +218,7 @@ export class StockMultisedeComponent implements OnInit {
   }
 
   public cargarKardex(): void {
+    this.kardexLoadError.set(null);
     this.isKardexLoading.set(true);
 
     // Transformar los valores centinela 'TODAS' y 'TODOS' a null para no romper el binding de Guid? en el backend
@@ -235,6 +237,7 @@ export class StockMultisedeComponent implements OnInit {
       },
       error: (err: any) => {
         console.error('Error al cargar Kárdex:', err);
+        this.kardexLoadError.set('No se pudo consultar el Kárdex. Verifique el periodo y los permisos, e intente nuevamente.');
         this.isKardexLoading.set(false);
       }
     });
