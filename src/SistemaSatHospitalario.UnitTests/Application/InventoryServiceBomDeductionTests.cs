@@ -65,6 +65,10 @@ namespace SistemaSatHospitalario.UnitTests.Application
             var stockSet = new List<StockSede> { stockA, stockB }.BuildMockDbSet();
             var movementSet = new List<MovimientoInsumo>().BuildMockDbSet();
             var consumptionSet = new List<ConsumoServicioRealizado>().BuildMockDbSet();
+            var addedConsumptions = new List<ConsumoServicioRealizado>();
+            consumptionSet
+                .Setup(x => x.Add(It.IsAny<ConsumoServicioRealizado>()))
+                .Callback<ConsumoServicioRealizado>(addedConsumptions.Add);
 
             var db = new Mock<IApplicationDbContext>();
             db.Setup(x => x.ServiciosClinicos).Returns(serviceSet.Object);
@@ -97,6 +101,8 @@ namespace SistemaSatHospitalario.UnitTests.Application
             consumptionSet.Verify(
                 x => x.Add(It.IsAny<ConsumoServicioRealizado>()),
                 Times.Exactly(2));
+            Assert.Equal(2, addedConsumptions.Count);
+            Assert.All(addedConsumptions, consumo => Assert.Equal(sedeId, consumo.SedeId));
             db.Verify(
                 x => x.SaveChangesAsync(It.IsAny<CancellationToken>()),
                 Times.Once);
