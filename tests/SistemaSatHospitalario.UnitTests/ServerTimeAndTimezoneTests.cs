@@ -80,7 +80,19 @@ namespace SistemaSatHospitalario.UnitTests
         }
 
         [Fact]
-        public void VenezuelaTimeHelper_ToVenezuelaTime_Should_Convert_Utc_To_UtcMinus4_And_Preserve_Unspecified()
+        public void VenezuelaTimeHelper_Now_Should_Use_Local_Server_Clock_And_Unspecified_Kind()
+        {
+            var before = DateTime.SpecifyKind(DateTime.Now, DateTimeKind.Unspecified);
+
+            var now = VenezuelaTimeHelper.Now();
+
+            var after = DateTime.SpecifyKind(DateTime.Now, DateTimeKind.Unspecified);
+            Assert.Equal(DateTimeKind.Unspecified, now.Kind);
+            Assert.InRange(now, before, after);
+        }
+
+        [Fact]
+        public void VenezuelaTimeHelper_ToVenezuelaTime_Should_Convert_Utc_To_Local_Server_Time_And_Preserve_Unspecified()
         {
             // Arrange
             var utcTimestamp = new DateTime(2026, 11, 6, 17, 53, 0, DateTimeKind.Utc);
@@ -91,8 +103,8 @@ namespace SistemaSatHospitalario.UnitTests
             var preservedLocal = VenezuelaTimeHelper.ToVenezuelaTime(localWallClock);
 
             // Assert
-            Assert.Equal(new DateTime(2026, 11, 6, 13, 53, 0), convertedFromUtc);
-            Assert.Equal(DateTimeKind.Unspecified, convertedFromUtc.Kind);
+            Assert.Equal(TimeZoneInfo.ConvertTimeFromUtc(utcTimestamp, TimeZoneInfo.Local), convertedFromUtc);
+            Assert.Equal(DateTimeKind.Local, convertedFromUtc.Kind);
             Assert.Equal(new DateTime(2026, 11, 6, 8, 30, 0), preservedLocal);
         }
 
@@ -102,7 +114,7 @@ namespace SistemaSatHospitalario.UnitTests
             // Arrange
             var paciente = new PacienteAdmision("6684269", "ELICIA GODOY", "04141234567");
             var cuenta = new CuentaServicios(paciente.Id, "Emergencia");
-            var utcAdmission = new DateTime(2026, 11, 6, 17, 53, 0, DateTimeKind.Utc); // 01:53 PM VET
+            var utcAdmission = new DateTime(2026, 11, 6, 17, 53, 0, DateTimeKind.Utc);
             typeof(CuentaServicios).GetProperty(nameof(CuentaServicios.FechaCarga))?.SetValue(cuenta, utcAdmission);
             typeof(CuentaServicios).GetProperty(nameof(CuentaServicios.Paciente))?.SetValue(cuenta, paciente);
 
@@ -122,9 +134,9 @@ namespace SistemaSatHospitalario.UnitTests
             // Act
             var dto = await handler.Handle(new GetCorteCuentaPdfQuery { CuentaId = cuenta.Id }, CancellationToken.None);
 
-            // Assert: 17:53 UTC must be converted to 13:53 (01:53 PM) Venezuela time
+            // Assert: UTC is converted using the timezone configured on the executing server.
             Assert.NotNull(dto);
-            Assert.Equal(new DateTime(2026, 11, 6, 13, 53, 0), dto.FechaIngreso);
+            Assert.Equal(TimeZoneInfo.ConvertTimeFromUtc(utcAdmission, TimeZoneInfo.Local), dto.FechaIngreso);
         }
     }
 }
