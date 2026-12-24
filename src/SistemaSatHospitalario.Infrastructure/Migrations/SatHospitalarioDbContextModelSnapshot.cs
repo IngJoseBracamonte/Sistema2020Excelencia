@@ -1379,9 +1379,10 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("varchar(100)");
 
+                    b.Property<Guid?>("ServicioConsultaDefaultId").HasColumnType("char(36)");
                     b.HasKey("Id");
-
                     b.HasIndex("Activo");
+                    b.HasIndex("ServicioConsultaDefaultId");
 
                     b.HasIndex("Nombre")
                         .IsUnique();
@@ -5550,6 +5551,12 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("TipoIngresoNav");
+                });
+
+            modelBuilder.Entity("SistemaSatHospitalario.Core.Domain.Entities.Admision.Especialidad", b =>
+                {
+                    b.HasOne("SistemaSatHospitalario.Core.Domain.Entities.Admision.ServicioClinico", "ServicioConsultaDefault").WithMany().HasForeignKey("ServicioConsultaDefaultId").OnDelete(DeleteBehavior.SetNull);
+                    b.Navigation("ServicioConsultaDefault");
                 });
 
             modelBuilder.Entity("SistemaSatHospitalario.Core.Domain.Entities.Admision.ServicioClinico", b =>

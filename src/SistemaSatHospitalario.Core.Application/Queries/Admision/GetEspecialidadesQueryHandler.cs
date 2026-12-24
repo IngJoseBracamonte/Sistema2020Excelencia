@@ -25,7 +25,8 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 {
                     Id = e.Id,
                     Nombre = e.Nombre,
-                    Activo = e.Activo
+                    Activo = e.Activo,
+                    ServicioConsultaDefaultId = e.ServicioConsultaDefaultId
                 })
                 .ToListAsync(cancellationToken);
         }

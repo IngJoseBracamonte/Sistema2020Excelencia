@@ -7,6 +7,7 @@ export interface Especialidad {
   id: string;
   nombre: string;
   activo: boolean;
+  servicioConsultaDefaultId?: string | null;
 }
 
 @Injectable({
@@ -26,6 +27,10 @@ export class SpecialtyService {
 
   update(id: string, especialidad: Partial<Especialidad>): Observable<void> {
     return this.http.put<void>(`${this.baseUrl}/${id}`, especialidad);
+  }
+
+  setConsultaDefault(especialidadId: string, servicioId: string): Observable<void> {
+    return this.http.patch<void>(`${this.baseUrl}/${especialidadId}/consulta-default`, { servicioId });
   }
 
   delete(id: string): Observable<void> {

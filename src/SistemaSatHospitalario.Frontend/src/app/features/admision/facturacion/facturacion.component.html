@@ -134,7 +134,7 @@
                 <app-service-catalog [isRxAssistant]="isRxAssistant()" [suggestedServices]="suggestedServices()"
                     [isLoading]="isLoading()" [consultaComentario]="comentarioCita() || ''"
                     (consultaComentarioUpdated)="comentarioCita.set($event)"
-                    (next)="nextStep()" (agregarConsulta)="agregarConsultaSeleccionada()"
+                    (next)="nextStep()" (agregarConsulta)="agregarConsultaSeleccionada($event)"
                     (cargar)="cargarServicio($event)">
                 </app-service-catalog>
             </div>

@@ -296,45 +296,16 @@ export class FacturacionComponent {
     });
   }
 
-  // --- Handlers de Interfaz (Angular Pro) ---
-  // Motor de Búsqueda Dinámica: normaliza acentos y recorta sufijo para tolerar variantes (ej. TRAUMATOLOGÍA / TRAUMATOLOGIA)
-  private normalizeSearchText(text: string | null | undefined): string {
-    if (!text) return '';
-    return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase();
-  }
-
-  private getSearchKey(text: string | null | undefined): string {
-    const cleanText = this.normalizeSearchText(text);
-    if (!cleanText) return '';
-    return cleanText.length > 5 ? cleanText.substring(0, cleanText.length - 5) : cleanText;
-  }
-
+  // Resolución de consulta únicamente mediante el vínculo explícito persistido.
   private resolveConsultationsForSpecialty(esp: string | null | undefined): CatalogItem[] {
     if (!esp) return [];
-    const catalog = this.billingFacade.servicesCatalog().filter((s: CatalogItem) => s.isConsultation && s.activo !== false);
-    const normalizedEsp = this.normalizeSearchText(esp);
-    const espObj = this.billingFacade.especialidadesFull()?.find(
-      e => this.normalizeSearchText(e.nombre) === normalizedEsp
-    );
-
-    if (espObj?.id) {
-      const byId = catalog.filter(s => s.especialidadId && String(s.especialidadId).toLowerCase() === String(espObj.id).toLowerCase());
-      if (byId.length > 0) return byId;
-    }
-
-    const searchTerm = this.getSearchKey(esp);
-    const firstWord = normalizedEsp.split(/\s+/)[0] || searchTerm;
-    const byText = catalog.filter((s: CatalogItem) => {
-      const desc = this.normalizeSearchText(s.descripcion);
-      return desc.includes(normalizedEsp) || desc.includes(searchTerm) || (firstWord.length >= 4 && desc.includes(firstWord));
-    });
-    if (byText.length > 0) return byText;
-
-    return catalog.filter((s: CatalogItem) => s.id === 'S001' || s.codigo === 'S001');
+    const specialty = this.billingFacade.especialidadesFull()?.find((e: any) => e.nombre === esp);
+    const defaultId = specialty?.servicioConsultaDefaultId ?? specialty?.ServicioConsultaDefaultId;
+    if (!defaultId) return [];
+    const service = this.billingFacade.servicesCatalog().find((s: CatalogItem) =>
+      s.id.toLowerCase() === String(defaultId).toLowerCase() && s.isConsultation && s.activo !== false);
+    return service ? [service] : [];
   }
-
-
-
 
   // Efectos de Negocio
   // (Sin duplicados de señales)
@@ -1188,56 +1159,71 @@ export class FacturacionComponent {
   public showAdminAppointmentsModal = signal(false); // Fase 10 Panel
   public activeAppointments = signal<any[]>([]); // Fase 10 Info
 
-  agregarConsultaSeleccionada(): void {
+  agregarConsultaSeleccionada(selection: { servicioId: string; guardarComoDefault: boolean }): void {
     if (!this.selectedMedicoId()) {
       this.errorMessage.set('Seleccione un médico especialista para agregar la consulta.');
       return;
     }
-
-    const esp = this.selectedEspecialidad();
-    const matchingConsultation =
-      this.resolveConsultationsForSpecialty(esp)[0] ??
-      this.suggestedServices().find(s => s.isConsultation) ??
-      this.billingFacade.servicesCatalog().find(s => s.isConsultation && s.activo !== false);
-
-    if (!matchingConsultation) {
-      this.errorMessage.set('No se encontró una consulta médica activa en el catálogo para la especialidad seleccionada.');
+    const specialty = this.billingFacade.especialidadesFull()?.find((e: any) => e.nombre === this.selectedEspecialidad());
+    if (!specialty?.id) {
+      this.errorMessage.set('Seleccione una especialidad válida antes de agregar la consulta.');
       return;
     }
-
-    this.cargarServicio(matchingConsultation.id);
+    const selectedId = (selection?.servicioId || '').trim();
+    const consultation = this.billingFacade.servicesCatalog().find((s: CatalogItem) =>
+      s.id.toLowerCase() === selectedId.toLowerCase() && s.isConsultation && s.activo !== false);
+    if (!consultation) {
+      this.errorMessage.set('Seleccione una consulta médica activa del catálogo.');
+      return;
+    }
+    const add = () => this.cargarServicio(consultation.id);
+    if (!selection.guardarComoDefault) {
+      add();
+      return;
+    }
+    this.specialtyService.setConsultaDefault(specialty.id, consultation.id).subscribe({
+      next: () => {
+        this.billingFacade.especialidadesFull.update(items => items.map(item =>
+          item.id === specialty.id ? { ...item, servicioConsultaDefaultId: consultation.id } : item));
+        this.billingFacade.servicesCatalog.update(items => items.map(item =>
+          item.id === consultation.id && !item.especialidadId
+            ? new CatalogItem({ ...item, especialidadId: specialty.id }) : item));
+        this.suggestedServices.set([consultation]);
+        this.actionMessage.set('La consulta ' + consultation.descripcion + ' quedó vinculada a ' + specialty.nombre + '.');
+        add();
+      },
+      error: (err: any) => {
+        console.error('[Facturacion] No se pudo guardar la consulta predeterminada:', err);
+        this.errorMessage.set('No se pudo guardar el vínculo de consulta. Puede desmarcar la opción de guardar y agregarla solo a esta factura.');
+      }
+    });
   }
 
-  // Método para Filtrado Inverso (Servicio -> Especialidad)
+  // La consulta se asocia a una especialidad solo mediante identificadores explícitos.
   seleccionarTipoConsulta(s: CatalogItem) {
     if (!s.isConsultation) return;
-
-    // Detección Dinámica de Especialidad (Pachón Pro V5.0)
-    const match = this.especialidades().find(esp => {
-      const espKey = this.getSearchKey(esp);
-      return (s.descripcion || '').toUpperCase().includes(espKey) || (s.tipo || '').toUpperCase().includes(espKey);
-    });
-
-    if (match) {
-      this.selectedEspecialidad.set(match);
-      this.selectedMedicoId.set(null); // Reset para forzar selección
-      this.actionMessage.set(`Especialidad ${match} detectada. Seleccione su médico.`);
-
-      // Feedback visual y automatización de selección (V2.1)
-      setTimeout(() => {
-        const el = document.getElementById('seccion-medica');
-        el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-
-        const medicos = this.medicosFiltrados();
-        if (medicos.length === 1) {
-          const m = medicos[0];
-          const mId = m.id || (m as any).Id;
-          const mNombre = m.nombre || (m as any).Nombre;
-          this.selectedMedicoId.set(mId);
-          this.actionMessage.set(`Especialidad ${match} detectada. Médico sugerido: ${mNombre}`);
-        }
-      }, 300); // Un poco más de tiempo para que medicosFiltrados reaccione al cambio de especialidad
+    const serviceId = String(s.id || '').toLowerCase();
+    const specialtyId = String(s.especialidadId || '').toLowerCase();
+    const match = this.billingFacade.especialidadesFull()?.find((esp: any) =>
+      (specialtyId && String(esp.id || '').toLowerCase() === specialtyId) ||
+      String(esp.servicioConsultaDefaultId || esp.ServicioConsultaDefaultId || '').toLowerCase() === serviceId);
+    if (!match) {
+      this.actionMessage.set('Esta consulta no tiene una especialidad vinculada. Seleccione la especialidad manualmente.');
+      return;
     }
+    this.selectedEspecialidad.set(match.nombre);
+    this.selectedMedicoId.set(null);
+    this.actionMessage.set('Especialidad ' + match.nombre + ' seleccionada. Elija el médico.');
+    setTimeout(() => {
+      const el = document.getElementById('seccion-medica');
+      el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const medicos = this.medicosFiltrados();
+      if (medicos.length === 1) {
+        const m = medicos[0], mId = m.id || (m as any).Id, mNombre = m.nombre || (m as any).Nombre;
+        this.selectedMedicoId.set(mId);
+        this.actionMessage.set('Especialidad ' + match.nombre + ' seleccionada. Médico sugerido: ' + mNombre);
+      }
+    }, 300);
   }
 
   cargarServicio(servId: string) {
@@ -1255,11 +1241,6 @@ export class FacturacionComponent {
 
   private calculateServicePricing(s: CatalogItem, esConsulta: boolean) {
     let finalDescripcion = s.descripcion;
-    if (s.id === 'S001' && this.selectedEspecialidad()) {
-      const esp = this.selectedEspecialidad()!;
-      finalDescripcion = `${finalDescripcion} (${esp})`;
-    }
-
     const esEstudioImagen = !esConsulta && !esServicioInforme(s) && esEstudioTecnico(s.tipoServicioId, s.servicioInformeId);
     const catalogHonorary = Number(s.honorarioUsd ?? s.honorarioBase ?? 0);
     const medId = this.selectedMedicoId();

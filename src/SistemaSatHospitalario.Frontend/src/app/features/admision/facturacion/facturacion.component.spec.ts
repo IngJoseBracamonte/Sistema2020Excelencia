@@ -41,6 +41,7 @@ describe('FacturacionComponent - Gestión de Órdenes y Facturación', () => {
   let mockTasaCambioDia: ReturnType<typeof signal<number>>;
   let mockServicesCatalog: ReturnType<typeof signal<CatalogItem[]>>;
   let mockEspecialidades: ReturnType<typeof signal<string[]>>;
+  let mockEspecialidadesFull: ReturnType<typeof signal<any[]>>;
   let mockSelectedEspecialidad: ReturnType<typeof signal<string | null>>;
   let mockSelectedMedicoId: ReturnType<typeof signal<string | null>>;
   let mockBillingFacade: any;
@@ -62,8 +63,8 @@ describe('FacturacionComponent - Gestión de Órdenes y Facturación', () => {
       isEmergencyAssistant: signal(false)
     });
     appointmentsServiceSpy = jasmine.createSpyObj('AppointmentsService', ['getDoctorsBySpecialty']);
-    specialtyServiceSpy = jasmine.createSpyObj('SpecialtyService', ['getSpecialties']);
-    catalogServiceSpy = jasmine.createSpyObj('CatalogService', ['getCatalog']);
+    specialtyServiceSpy = jasmine.createSpyObj('SpecialtyService', ['getAll', 'setConsultaDefault']);
+    catalogServiceSpy = jasmine.createSpyObj('CatalogService', ['getUnifiedCatalog']);
     patientServiceSpy = jasmine.createSpyObj('PatientService', ['searchPatients', 'createPatient']);
     cajaServiceSpy = jasmine.createSpyObj('CajaService', ['getPersonalReport', 'obtenerResumenDiario']);
     printServiceSpy = jasmine.createSpyObj('PrintService', ['printReceipt']);
@@ -81,6 +82,7 @@ describe('FacturacionComponent - Gestión de Órdenes y Facturación', () => {
     mockTasaCambioDia = signal<number>(100.00);
     mockServicesCatalog = signal<CatalogItem[]>([]);
     mockEspecialidades = signal<string[]>(['Medicina General']);
+    mockEspecialidadesFull = signal<any[]>([]);
     mockSelectedEspecialidad = signal<string | null>(null);
     mockSelectedMedicoId = signal<string | null>(null);
 
@@ -92,7 +94,7 @@ describe('FacturacionComponent - Gestión de Órdenes y Facturación', () => {
       tasaCambioDia: mockTasaCambioDia,
       servicesCatalog: mockServicesCatalog,
       especialidades: mockEspecialidades,
-      especialidadesFull: signal([]),
+      especialidadesFull: mockEspecialidadesFull,
       selectedEspecialidad: mockSelectedEspecialidad,
       selectedMedicoId: mockSelectedMedicoId,
       medicosFiltrados: signal([]),
@@ -111,6 +113,9 @@ describe('FacturacionComponent - Gestión de Órdenes y Facturación', () => {
     cajaServiceSpy.getPersonalReport.and.returnValue(of({ isCajaAbierta: true } as any));
     conveniosServiceSpy.getAll.and.returnValue(of([]));
     appointmentsServiceSpy.getDoctorsBySpecialty.and.returnValue(of([]));
+    specialtyServiceSpy.getAll.and.returnValue(of([]));
+    specialtyServiceSpy.setConsultaDefault.and.returnValue(of(void 0));
+    catalogServiceSpy.getUnifiedCatalog.and.returnValue(of([]));
 
     await TestBed.configureTestingModule({
       imports: [FacturacionComponent],
@@ -302,31 +307,44 @@ describe('FacturacionComponent - Gestión de Órdenes y Facturación', () => {
     }).not.toThrow();
   });
 
-  it('debe agregar consulta directamente por orden de llegada sin horaCita al usar agregarConsultaSeleccionada', () => {
-    const consultaItem = new CatalogItem({
-      id: 'cons-gin',
-      codigo: 'CONS-GIN',
-      descripcion: 'CONSULTA GINECOLOGIA',
-      tipo: 'CONSULTA',
-      categoryId: 1,
-      tipoServicioId: 1,
-      precioUsd: 20,
-      honorarioBase: 20,
-      isConsultation: true
-    });
-
-    (mockBillingFacade.medicosFiltrados as ReturnType<typeof signal<any[]>>).set([
-      { id: 'med-1', nombre: 'DRA. KARELIS RAMIREZ', honorarioBase: 20 }
-    ]);
-    mockServicesCatalog.set([consultaItem]);
-    component.suggestedServices.set([consultaItem]);
+  it('agrega solo la consulta elegida cuando no se guarda el vínculo', () => {
+    const consultation = new CatalogItem({ id: 'cons-gin', codigo: 'CONS-GIN', descripcion: 'CONSULTA GINECOLOGIA',
+      tipo: 'CONSULTA', categoryId: 1, tipoServicioId: 1, precioUsd: 20, honorarioBase: 20, isConsultation: true });
+    mockEspecialidadesFull.set([{ id: 'esp-gin', nombre: 'Ginecología', activo: true, servicioConsultaDefaultId: null }]);
+    mockServicesCatalog.set([consultation]);
+    mockSelectedEspecialidad.set('Ginecología');
     mockSelectedMedicoId.set('med-1');
+    spyOn(component, 'cargarServicio');
+    component.agregarConsultaSeleccionada({ servicioId: 'cons-gin', guardarComoDefault: false });
+    expect(component.cargarServicio).toHaveBeenCalledWith('cons-gin');
+    expect(component.cargarServicio).toHaveBeenCalledTimes(1);
+    expect(specialtyServiceSpy.setConsultaDefault).not.toHaveBeenCalled();
+  });
 
-    component.agregarConsultaSeleccionada();
+  it('persiste el vínculo predeterminado y la especialidad del servicio', () => {
+    const consultation = new CatalogItem({ id: 'cons-gin', codigo: 'CONS-GIN', descripcion: 'CONSULTA GINECOLOGIA',
+      tipo: 'CONSULTA', categoryId: 1, tipoServicioId: 1, precioUsd: 20, honorarioBase: 20, isConsultation: true });
+    mockEspecialidadesFull.set([{ id: 'esp-gin', nombre: 'Ginecología', activo: true, servicioConsultaDefaultId: null }]);
+    mockServicesCatalog.set([consultation]);
+    mockSelectedEspecialidad.set('Ginecología');
+    mockSelectedMedicoId.set('med-1');
+    spyOn(component, 'cargarServicio');
+    component.agregarConsultaSeleccionada({ servicioId: 'cons-gin', guardarComoDefault: true });
+    expect(specialtyServiceSpy.setConsultaDefault).toHaveBeenCalledWith('esp-gin', 'cons-gin');
+    expect(mockEspecialidadesFull()[0].servicioConsultaDefaultId).toBe('cons-gin');
+    expect(mockServicesCatalog()[0].especialidadId).toBe('esp-gin');
+    expect(component.cargarServicio).toHaveBeenCalledWith('cons-gin');
+  });
 
-    expect(mockCarritoLocal()).toHaveSize(1);
-    expect(mockCarritoLocal()[0].medicoId).toBe('med-1');
-    expect(mockCarritoLocal()[0].horaCita).toBeUndefined();
+  it('no selecciona automáticamente un servicio ajeno al catálogo activo', () => {
+    mockEspecialidadesFull.set([{ id: 'esp-gin', nombre: 'Ginecología', activo: true, servicioConsultaDefaultId: null }]);
+    mockServicesCatalog.set([]);
+    mockSelectedEspecialidad.set('Ginecología');
+    mockSelectedMedicoId.set('med-1');
+    spyOn(component, 'cargarServicio');
+    component.agregarConsultaSeleccionada({ servicioId: 'S001', guardarComoDefault: false });
+    expect(component.cargarServicio).not.toHaveBeenCalled();
+    expect(component.errorMessage()).toContain('Seleccione una consulta médica activa');
   });
 
   it('debe rechazar agregar servicio duplicado si ya existe en serviciosEnBackend en flujo particular', async () => {

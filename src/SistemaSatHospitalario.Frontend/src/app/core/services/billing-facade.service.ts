@@ -89,16 +89,7 @@ export class BillingFacadeService {
   public serviciosFiltrados = computed(() => {
     let filtered = this.servicesCatalog().filter(s => s.activo !== false);
     const term = (this.searchTermServicio() || '').toLowerCase().trim();
-    const esp = this.selectedEspecialidad();
-
-    if (!term && esp) {
-      const searchKey = this.getSearchKey(esp);
-      filtered = filtered.filter(s =>
-        (s.descripcion || '').toUpperCase().includes(searchKey) ||
-        (s.tipo || '').toUpperCase().includes(searchKey)
-      );
-    }
-
+    // La especialidad no restringe el catálogo mediante coincidencias parciales de texto.
     if (term) {
       filtered = filtered.filter(s =>
         (s.descripcion || '').toLowerCase().includes(term) ||
@@ -109,11 +100,6 @@ export class BillingFacadeService {
 
     return filtered;
   });
-
-  private getSearchKey(esp: string): string {
-    const cleanEsp = esp.trim().toUpperCase();
-    return cleanEsp.length > 5 ? cleanEsp.substring(0, cleanEsp.length - 5) : cleanEsp;
-  }
 
   public saldoPendienteUSD = computed(() => {
     const diff = this.totalCargadoUSD() - this.totalFacturadoUSD();

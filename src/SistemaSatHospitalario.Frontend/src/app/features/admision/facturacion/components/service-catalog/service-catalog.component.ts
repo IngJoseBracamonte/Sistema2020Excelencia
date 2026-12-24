@@ -10,6 +10,11 @@ import { CatalogItem } from '../../../../../core/models/priced-item.model';
  * ServiceCatalogComponent (Pachón Pro V7.0 - SOLID SRP)
  * Encapsula la búsqueda de servicios, selección de especialistas y catálogo.
  */
+export interface ConsultaSelectionEvent {
+  servicioId: string;
+  guardarComoDefault: boolean;
+}
+
 @Component({
   selector: 'app-service-catalog',
   standalone: true,
@@ -27,7 +32,7 @@ export class ServiceCatalogComponent {
 
   // --- Outputs de Orquestación ---
   @Output() next = new EventEmitter<void>();
-  @Output() agregarConsulta = new EventEmitter<void>();
+  @Output() agregarConsulta = new EventEmitter<ConsultaSelectionEvent>();
   @Output() consultaComentarioUpdated = new EventEmitter<string>();
   @Output() cargar = new EventEmitter<string>();
 
@@ -42,10 +47,53 @@ export class ServiceCatalogComponent {
   public get searchTerm(): string { return this.billingFacade.searchTermServicio(); }
   public set searchTerm(val: string) { this.billingFacade.searchTermServicio.set(val); }
 
+  private _consultaServicioSeleccionadoId = '';
+  public guardarConsultaComoDefault = true;
+
   public get selectedEsp(): string { return this.billingFacade.selectedEspecialidad() || ''; }
-  public set selectedEsp(val: string) { 
-    this.billingFacade.selectedEspecialidad.set(val || null); 
+  public set selectedEsp(val: string) {
+    this.billingFacade.selectedEspecialidad.set(val || null);
     this.billingFacade.selectedMedicoId.set(null);
+    this._consultaServicioSeleccionadoId = '';
+    this.guardarConsultaComoDefault = true;
+  }
+
+  public get selectedEspecialidadInfo(): any | undefined {
+    return this.billingFacade.especialidadesFull()?.find((e: any) => e.nombre === this.selectedEsp);
+  }
+
+  public get servicioConsultaDefaultId(): string | null {
+    return this.selectedEspecialidadInfo?.servicioConsultaDefaultId ?? this.selectedEspecialidadInfo?.ServicioConsultaDefaultId ?? null;
+  }
+
+  public get consultasActivas(): CatalogItem[] {
+    return this.billingFacade.servicesCatalog().filter((s: CatalogItem) => s.isConsultation && s.activo !== false);
+  }
+
+  public get servicioConsultaDefault(): CatalogItem | undefined {
+    const id = this.servicioConsultaDefaultId;
+    return id ? this.consultasActivas.find(s => s.id.toLowerCase() === id.toLowerCase()) : undefined;
+  }
+
+  public get tieneConsultaDefault(): boolean { return !!this.servicioConsultaDefault; }
+
+  public get consultaServicioSeleccionadoId(): string {
+    if (this._consultaServicioSeleccionadoId) return this._consultaServicioSeleccionadoId;
+    return this.servicioConsultaDefault?.id || '';
+  }
+
+  public set consultaServicioSeleccionadoId(value: string) { this._consultaServicioSeleccionadoId = value || ''; }
+
+  public get consultaSeleccionada(): CatalogItem | undefined {
+    return this.consultasActivas.find(s => s.id === this.consultaServicioSeleccionadoId);
+  }
+
+  public agregarConsultaSeleccionada(): void {
+    if (!this.consultaServicioSeleccionadoId) return;
+    this.agregarConsulta.emit({
+      servicioId: this.consultaServicioSeleccionadoId,
+      guardarComoDefault: !this.tieneConsultaDefault && this.guardarConsultaComoDefault
+    });
   }
 
   public get selectedMedId(): string { return this.billingFacade.selectedMedicoId() || ''; }
