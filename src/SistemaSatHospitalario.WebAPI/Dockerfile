@@ -38,6 +38,7 @@ RUN dotnet publish "SistemaSatHospitalario.WebAPI.csproj" -c Release -o /app/pub
 # Stage 3: Runtime
 FROM mcr.microsoft.com/dotnet/aspnet:9.0 AS final
 
+ARG TZ=America/Caracas
 ARG LAST_PR=""
 ARG LAST_PR_TITLE=""
 
