@@ -31,6 +31,16 @@ namespace SistemaSatHospitalario.Core.Application.Common.Services
             DeductServiceContext context,
             CancellationToken cancellationToken);
 
+        /// <summary>
+        /// Returns the components consumed by one service detail to their original warehouse.
+        /// Changes are tracked but not saved; the caller persists the cancellation atomically.
+        /// </summary>
+        Task<int> RestoreInventoryForServiceDetailAsync(
+            Guid detalleId,
+            Guid cuentaId,
+            Guid? usuarioId,
+            CancellationToken cancellationToken);
+
         Task RecordMovementAsync(
             RecordMovementParams movementParams,
             CancellationToken cancellationToken);

@@ -839,7 +839,14 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
                     b.Property<DateTime>("FechaConsumo")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<DateTime?>("FechaReversion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("datetime(6)");
+
                     b.Property<Guid>("InsumoId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid?>("SedeId")
                         .HasColumnType("char(36)");
 
                     b.HasKey("Id");
@@ -849,6 +856,11 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
                     b.HasIndex("FechaConsumo");
 
                     b.HasIndex("InsumoId");
+
+                    b.HasIndex("SedeId");
+
+                    b.HasIndex("DetalleServicioCuentaId", "FechaReversion")
+                        .HasDatabaseName("IX_ConsumosServ_Detalle_FechaRev");
 
                     b.ToTable("ConsumosServiciosRealizados", (string)null);
                 });

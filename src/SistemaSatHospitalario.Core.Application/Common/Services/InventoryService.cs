@@ -159,7 +159,8 @@ namespace SistemaSatHospitalario.Core.Application.Common.Services
                             detalleId,
                             recipe.InsumoId,
                             qtyBaseNeeded,
-                            costTotalUSD
+                            costTotalUSD,
+                            stockDeductionSedeId
                         );
                         _context.ConsumosServiciosRealizados.Add(consumo);
 
@@ -192,6 +193,114 @@ namespace SistemaSatHospitalario.Core.Application.Common.Services
                     throw;
                 }
             }
+        }
+
+        public async Task<int> RestoreInventoryForServiceDetailAsync(
+            Guid detalleId,
+            Guid cuentaId,
+            Guid? usuarioId,
+            CancellationToken cancellationToken)
+        {
+            if (detalleId == Guid.Empty)
+                throw new ArgumentException("El detalle de cuenta es obligatorio.", nameof(detalleId));
+
+            var consumos = await _context.ConsumosServiciosRealizados
+                .Include(c => c.Insumo)
+                .Where(c => c.DetalleServicioCuentaId == detalleId && c.FechaReversion == null)
+                .ToListAsync(cancellationToken);
+
+            if (consumos.Count == 0)
+                return 0;
+
+            Guid? sedeFallback = null;
+            if (consumos.Any(c => !c.SedeId.HasValue || c.SedeId.Value == Guid.Empty))
+            {
+                // Legacy rows did not store the warehouse. Resolve from the account's current
+                // clinical area/type and persist the result on the consumption for auditability.
+                var cuenta = await _context.CuentasServicios
+                    .Include(c => c.AreaClinica)
+                    .Include(c => c.TipoIngresoNav)
+                    .FirstOrDefaultAsync(c => c.Id == cuentaId, cancellationToken);
+
+                if (cuenta == null)
+                    throw new InvalidOperationException(
+                        $"No se puede devolver el inventario del detalle {detalleId}: no se encontró la cuenta {cuentaId} para resolver la sede de consumos históricos.");
+
+                sedeFallback = cuenta.AreaClinica?.SedeId
+                    ?? SeedConstants.ResolveSedeInventario(
+                        cuenta.TipoIngresoNav?.Nombre ?? "General",
+                        cuenta.SubAreaClinica);
+
+                if (sedeFallback == Guid.Empty)
+                    sedeFallback = SeedConstants.SedeId_Principal;
+
+                _logger.LogWarning(
+                    "Se devolverán {CantidadConsumos} consumos históricos del detalle {DetalleId} a la sede {SedeId}, resuelta desde la cuenta porque esos consumos no guardaban la sede original.",
+                    consumos.Count(c => !c.SedeId.HasValue || c.SedeId == Guid.Empty),
+                    detalleId,
+                    sedeFallback);
+            }
+
+            var fechaReversion = DateTime.UtcNow;
+            foreach (var consumo in consumos)
+            {
+                var insumo = consumo.Insumo
+                    ?? await _context.Insumos.FirstOrDefaultAsync(i => i.Id == consumo.InsumoId, cancellationToken);
+
+                if (insumo == null)
+                    throw new InvalidOperationException(
+                        $"No se puede devolver el inventario: no se encontró el insumo {consumo.InsumoId} del detalle {detalleId}.");
+
+                var sedeId = consumo.SedeId ?? sedeFallback;
+                if (!sedeId.HasValue || sedeId.Value == Guid.Empty)
+                    throw new InvalidOperationException(
+                        $"No se pudo determinar la sede donde se descontó el insumo {insumo.Nombre} ({insumo.Codigo}). No se modificó el inventario.");
+
+                consumo.AsignarSedeReversion(sedeId.Value);
+
+                var stockSede = await _context.StocksSedes
+                    .FirstOrDefaultAsync(
+                        s => s.InsumoId == consumo.InsumoId && s.SedeId == sedeId.Value,
+                        cancellationToken);
+
+                if (stockSede == null)
+                {
+                    stockSede = _context.StocksSedes.Local.FirstOrDefault(
+                        s => s.InsumoId == consumo.InsumoId && s.SedeId == sedeId.Value);
+                }
+
+                if (stockSede == null)
+                {
+                    stockSede = new StockSede(consumo.InsumoId, sedeId.Value, 0m);
+                    _context.StocksSedes.Add(stockSede);
+                }
+
+                stockSede.RegistrarEntrada(consumo.CantidadConsumidaBase, insumo.PermiteFraccionamiento);
+
+                var movimientoDevolucion = new MovimientoInsumo(
+                    consumo.InsumoId,
+                    sedeId.Value,
+                    TipoMovimientoInsumo.Devolucion,
+                    new MovimientoCantidades(
+                        consumo.CantidadConsumidaBase,
+                        consumo.CantidadConsumidaBase,
+                        (UnidadMedidaEnum)insumo.UnidadMedidaId),
+                    $"Reversión de consumo por anulación del detalle {detalleId} (Cuenta: {cuentaId})",
+                    usuarioId);
+
+                _context.MovimientosInsumo.Add(movimientoDevolucion);
+                consumo.MarcarComoRevertido(fechaReversion);
+            }
+
+            _logger.LogInformation(
+                "Inventario restaurado para el detalle {DetalleId} de la cuenta {CuentaId}: {CantidadConsumos} componentes devueltos.",
+                detalleId,
+                cuentaId,
+                consumos.Count);
+
+            // Deliberately do not call SaveChanges: stock, movements, consumption markers and
+            // detail/account changes must commit together in the caller's unit of work.
+            return consumos.Count;
         }
 
         public async Task RecordMovementAsync(
