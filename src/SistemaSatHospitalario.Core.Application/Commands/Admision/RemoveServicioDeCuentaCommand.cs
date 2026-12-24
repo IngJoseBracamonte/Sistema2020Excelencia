@@ -25,16 +25,16 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
     {
         private readonly IBillingRepository _repository;
         private readonly IApplicationDbContext? _context;
-        private readonly IInventoryService? _inventoryService;
+        private readonly IInventoryService _inventoryService;
 
         public RemoveServicioDeCuentaCommandHandler(
             IBillingRepository repository,
-            IApplicationDbContext? context = null,
-            IInventoryService? inventoryService = null)
+            IInventoryService inventoryService,
+            IApplicationDbContext? context = null)
         {
             _repository = repository;
             _context = context;
-            _inventoryService = inventoryService;
+            _inventoryService = inventoryService ?? throw new ArgumentNullException(nameof(inventoryService));
         }
 
         public async Task<bool> Handle(RemoveServicioDeCuentaCommand request, CancellationToken cancellationToken)
@@ -72,22 +72,11 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
 
             foreach (var detalleAEliminar in detallesAEliminar)
             {
-                if (_inventoryService != null)
-                {
-                    await _inventoryService.RestoreInventoryForServiceDetailAsync(
-                        detalleAEliminar.Id,
-                        cuenta.Id,
-                        usuarioId: null,
-                        cancellationToken);
-                }
-                else if (_context?.ConsumosServiciosRealizados != null &&
-                         await _context.ConsumosServiciosRealizados.AnyAsync(
-                             c => c.DetalleServicioCuentaId == detalleAEliminar.Id && c.FechaReversion == null,
-                             cancellationToken))
-                {
-                    throw new InvalidOperationException(
-                        "No se puede anular este servicio porque el servicio de reversión de inventario no está disponible.");
-                }
+                await _inventoryService.RestoreInventoryForServiceDetailAsync(
+                    detalleAEliminar.Id,
+                    cuenta.Id,
+                    usuarioId: null,
+                    cancellationToken);
             }
 
             RemoverDetalleYDependencias(cuenta, request.DetalleId);
