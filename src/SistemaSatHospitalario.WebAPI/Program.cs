@@ -2,6 +2,7 @@ using Serilog;
 using System.Globalization;
 using Serilog.Events;
 using SistemaSatHospitalario.Core.Application;
+using SistemaSatHospitalario.Core.Application.Common.Interfaces;
 using SistemaSatHospitalario.Infrastructure;
 using SistemaSatHospitalario.WebAPI;
 using SistemaSatHospitalario.WebAPI.Extensions;
