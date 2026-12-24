@@ -33,6 +33,8 @@ ENTRYPOINT ["npm", "start", "--", "--host", "0.0.0.0", "--port", "80", "--poll",
 # Stage 2: Serve con Nginx (Production Default)
 FROM nginx:alpine AS final
 
+ARG TZ=America/Caracas
+
 LABEL maintainer="SistemaSatHospitalario" \
       description="Hospital System Frontend PWA" \
       version="4.0.0"
@@ -40,6 +42,8 @@ LABEL maintainer="SistemaSatHospitalario" \
 # Instalar curl, openssl y libcap para healthcheck, generación de certs SSL y bind de puertos no-root
 RUN apk add --no-cache curl openssl libcap \
     && setcap 'cap_net_bind_service=+ep' /usr/sbin/nginx
+
+ENV TZ=${TZ}
 
 # Copiar el build de Angular al directorio de Nginx
 COPY --from=build /app/dist/sistema-sat-hospitalario.frontend/browser /usr/share/nginx/html
