@@ -130,10 +130,7 @@ namespace SistemaSatHospitalario.UnitTests.Application
                 insumo.Id,
                 4m,
                 1m,
-                sedeOriginalId)
-            {
-                Insumo = insumo
-            };
+                sedeOriginalId);
 
             var stock = new StockSede(insumo.Id, sedeOriginalId, 3m);
             var consumptions = new List<ConsumoServicioRealizado> { consumo };
@@ -146,6 +143,7 @@ namespace SistemaSatHospitalario.UnitTests.Application
 
             var db = new Mock<IApplicationDbContext>();
             db.Setup(x => x.ConsumosServiciosRealizados).Returns(consumptions.BuildMockDbSet().Object);
+            db.Setup(x => x.Insumos).Returns(new List<Insumo> { insumo }.BuildMockDbSet().Object);
             db.Setup(x => x.StocksSedes).Returns(stockRows.BuildMockDbSet().Object);
             db.Setup(x => x.MovimientosInsumo).Returns(movementSet.Object);
 
