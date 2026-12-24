@@ -103,6 +103,73 @@ namespace SistemaSatHospitalario.UnitTests.Application
         }
 
         [Fact]
+        public async Task RestoreInventoryForServiceDetailAsync_Should_ReturnComponentsToOriginalWarehouse_And_BeIdempotent()
+        {
+            // Arrange
+            var detalleId = Guid.NewGuid();
+            var cuentaId = Guid.NewGuid();
+            var sedeOriginalId = Guid.NewGuid();
+
+            var insumo = new Insumo(
+                "INS-RETURN-01",
+                "GUANTES ESTERILES",
+                0m,
+                UnidadMedidaEnum.UNIDAD,
+                0.25m,
+                permiteFraccionamiento: false,
+                targetSedeId: sedeOriginalId);
+
+            var consumo = new ConsumoServicioRealizado(
+                detalleId,
+                insumo.Id,
+                4m,
+                1m,
+                sedeOriginalId)
+            {
+                Insumo = insumo
+            };
+
+            var stock = new StockSede(insumo.Id, sedeOriginalId, 3m);
+            var consumptions = new List<ConsumoServicioRealizado> { consumo };
+            var stockRows = new List<StockSede> { stock };
+            var movementRows = new List<MovimientoInsumo>();
+
+            var db = new Mock<IApplicationDbContext>();
+            db.Setup(x => x.ConsumosServiciosRealizados).Returns(consumptions.BuildMockDbSet().Object);
+            db.Setup(x => x.StocksSedes).Returns(stockRows.BuildMockDbSet().Object);
+            db.Setup(x => x.MovimientosInsumo).Returns(movementRows.BuildMockDbSet().Object);
+
+            var inventory = new InventoryService(db.Object, NullLogger<InventoryService>.Instance);
+
+            // Act: first cancellation restores stock; a retry must not return it a second time.
+            var restoredFirstTime = await inventory.RestoreInventoryForServiceDetailAsync(
+                detalleId,
+                cuentaId,
+                usuarioId: null,
+                CancellationToken.None);
+
+            var restoredSecondTime = await inventory.RestoreInventoryForServiceDetailAsync(
+                detalleId,
+                cuentaId,
+                usuarioId: null,
+                CancellationToken.None);
+
+            // Assert
+            Assert.Equal(1, restoredFirstTime);
+            Assert.Equal(0, restoredSecondTime);
+            Assert.Equal(7m, stock.StockActual);
+            Assert.True(consumo.EstaRevertido);
+            Assert.NotNull(consumo.FechaReversion);
+            Assert.Single(movementRows);
+            Assert.Equal(TipoMovimientoInsumo.Devolucion, movementRows[0].TipoMovimiento);
+            Assert.Equal(4m, movementRows[0].CantidadBase);
+            Assert.Equal(sedeOriginalId, movementRows[0].SedeId);
+
+            // The caller owns SaveChanges so stock, ledger and service cancellation persist together.
+            db.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        [Fact]
         public async Task DeductInventoryForServiceDetailAsync_Should_KeepOptOut_When_FlagIsFalseAndNoBomExists()
         {
             // Arrange: an explicit inventory opt-out remains valid for services without a BOM.
