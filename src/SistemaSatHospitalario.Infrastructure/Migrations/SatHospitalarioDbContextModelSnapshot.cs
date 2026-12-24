@@ -840,6 +840,7 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
                         .HasColumnType("datetime(6)");
 
                     b.Property<DateTime?>("FechaReversion")
+                        .IsConcurrencyToken()
                         .HasColumnType("datetime(6)");
 
                     b.Property<Guid>("InsumoId")
