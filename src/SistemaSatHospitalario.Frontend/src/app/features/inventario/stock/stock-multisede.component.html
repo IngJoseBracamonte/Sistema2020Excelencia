@@ -299,6 +299,11 @@
             </div>
         </div>
 
+        <div *ngIf="kardexLoadError()" role="alert"
+             class="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm font-semibold text-rose-300">
+            {{ kardexLoadError() }}
+        </div>
+
         <!-- TARJETAS DE RESUMEN DE KÁRDEX -->
         <div *ngIf="kardexResult()" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 animate-fade-in">
             <!-- Balance Inicial -->
