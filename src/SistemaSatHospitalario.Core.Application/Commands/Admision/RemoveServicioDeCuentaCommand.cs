@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using SistemaSatHospitalario.Core.Application.Common.Interfaces;
+using SistemaSatHospitalario.Core.Application.Common.Services;
 using SistemaSatHospitalario.Core.Domain.Constants;
 using SistemaSatHospitalario.Core.Domain.Entities.Admision;
 using SistemaSatHospitalario.Core.Domain.Enums;
@@ -24,11 +25,16 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
     {
         private readonly IBillingRepository _repository;
         private readonly IApplicationDbContext? _context;
+        private readonly IInventoryService _inventoryService;
 
-        public RemoveServicioDeCuentaCommandHandler(IBillingRepository repository, IApplicationDbContext? context = null)
+        public RemoveServicioDeCuentaCommandHandler(
+            IBillingRepository repository,
+            IInventoryService inventoryService,
+            IApplicationDbContext? context = null)
         {
             _repository = repository;
             _context = context;
+            _inventoryService = inventoryService ?? throw new ArgumentNullException(nameof(inventoryService));
         }
 
         public async Task<bool> Handle(RemoveServicioDeCuentaCommand request, CancellationToken cancellationToken)
@@ -56,6 +62,22 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             var padreDescripcion = padreId.HasValue
                 ? cuenta.Detalles.FirstOrDefault(d => d.Id == padreId.Value)?.Descripcion
                 : null;
+
+            // Return BOM/direct-insumo consumption for the detail and any dependent details
+            // before removing them. The inventory service only tracks changes; this handler's
+            // SaveChanges persists the stock, return movements and detail removal together.
+            var detallesAEliminar = cuenta.Detalles
+                .Where(d => d.Id == request.DetalleId || d.DetallePadreId == request.DetalleId)
+                .ToList();
+
+            foreach (var detalleAEliminar in detallesAEliminar)
+            {
+                await _inventoryService.RestoreInventoryForServiceDetailAsync(
+                    detalleAEliminar.Id,
+                    cuenta.Id,
+                    usuarioId: null,
+                    cancellationToken);
+            }
 
             RemoverDetalleYDependencias(cuenta, request.DetalleId);
 
