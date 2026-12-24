@@ -4,12 +4,15 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using MockQueryable.Moq;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using SistemaSatHospitalario.Core.Application.Common.Interfaces;
 using SistemaSatHospitalario.Core.Application.Queries.Admision;
 using SistemaSatHospitalario.Core.Domain.Common;
 using SistemaSatHospitalario.Core.Domain.Entities.Admision;
 using SistemaSatHospitalario.Infrastructure.Persistence.Conventions;
+using SistemaSatHospitalario.Infrastructure.Services;
 using SistemaSatHospitalario.WebAPI.Infrastructure.Json;
 using Xunit;
 
@@ -24,6 +27,24 @@ namespace SistemaSatHospitalario.UnitTests
             _jsonOptions = new JsonSerializerOptions();
             _jsonOptions.Converters.Add(new DateTimeJsonConverter());
             _jsonOptions.Converters.Add(new NullableDateTimeJsonConverter());
+        }
+
+        [Fact]
+        public async Task ServerTimeProvider_Should_Use_Local_Server_Clock_When_Database_Fallback_Is_Disabled()
+        {
+            var context = new Mock<IApplicationDbContext>();
+            var configuration = new ConfigurationBuilder().Build();
+            var provider = new ServerTimeProvider(
+                context.Object,
+                configuration,
+                NullLogger<ServerTimeProvider>.Instance);
+
+            var before = DateTime.SpecifyKind(DateTime.Now, DateTimeKind.Unspecified);
+            var now = await provider.GetNowAsync();
+            var after = DateTime.SpecifyKind(DateTime.Now, DateTimeKind.Unspecified);
+
+            Assert.Equal(DateTimeKind.Unspecified, now.Kind);
+            Assert.InRange(now, before, after);
         }
 
         [Fact]
