@@ -1,6 +1,6 @@
 # Matriz de roles y permisos
 
-Esta matriz resume los permisos predeterminados definidos en IdentityDbInitializer.BuildRoleDefaultPermissions() para los usuarios semilla. El JWT reúne permisos provenientes de los claims del rol y de claims directos del usuario. Por eso el acceso efectivo depende de ambas fuentes y puede ser personalizado.
+Esta matriz resume los permisos iniciales que IdentityDbInitializer.BuildRoleDefaultPermissions() asigna a los usuarios semilla identificados por cada rol. El inicializador crea los roles, pero agrega esos permisos como claims directos de los usuarios semilla. En tiempo de inicio de sesión, JwtAuthService reúne tanto los claims del rol como los claims directos del usuario. Por eso el acceso efectivo depende de ambas fuentes y puede ser personalizado.
 
 ## Permisos funcionales
 
@@ -26,7 +26,7 @@ Esta matriz resume los permisos predeterminados definidos en IdentityDbInitializ
 | Permissions.Admin.ManageMedicos | Administrar médicos y opciones relacionadas. |
 | Permissions.Admin.ManageTasa | Administrar tasa de cambio. |
 
-## Permisos predeterminados por rol
+## Permisos iniciales de los usuarios semilla según su rol
 
 | Rol base | Permisos predeterminados |
 |---|---|
@@ -47,7 +47,7 @@ Los nombres de los permisos anteriores son los códigos de autorización; los no
 
 - No equivale a una lista universal de botones. Hay condiciones adicionales por rol, área, sede y estado del registro.
 - Un permiso de lectura no autoriza a modificar, anular, liquidar o aprobar.
-- No se debe asumir que todo usuario nuevo hereda automáticamente los permisos del usuario de ejemplo. El administrador debe validar los claims del rol y los permisos específicos del usuario.
+- Un usuario nuevo creado desde Configuración recibe el rol seleccionado, pero el flujo de creación no copia por sí solo los claims directos que el inicializador asignó a cada usuario semilla. El administrador debe validar los claims del rol y los permisos específicos del usuario antes de habilitar el trabajo.
 - Inventario utiliza además reglas de rol en el Frontend (por ejemplo, perfil administrador/supervisor o nombre de rol relacionado con inventario); no existe un grupo completo de permisos de inventario en PermissionConstants.
 - Los endpoints pueden exigir roles específicos adicionales. Un botón visible no garantiza que una llamada sea aceptada por el Backend.
 - Los administradores y supervisores tienen diferencias importantes: por ejemplo, las operaciones de apertura, consolidación, forzar cierre y consulta administrativa de cajas están protegidas para Admin/Administrador en el controlador de caja.
