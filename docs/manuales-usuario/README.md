@@ -20,6 +20,7 @@ Esta carpeta contiene instrucciones operativas separadas por el rol con el que s
 | Asistente de Tomografía | [08 — Tomografía](08-asistente-tomografia.md) |
 | Asistente Hospitalario | [09 — Hospitalización](09-asistente-hospitalario.md) |
 | Asistente de Emergencia | [10 — Emergencia](10-asistente-emergencia.md) |
+| Farmacia / roles heredados | [11 — Farmacia y equivalencias heredadas](11-farmacia-y-roles-heredados.md) |
 
 Documentos transversales:
 
