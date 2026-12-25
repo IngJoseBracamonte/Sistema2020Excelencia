@@ -3,6 +3,7 @@ import { StockMultisedeComponent } from './stock-multisede.component';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
 import { InventoryService } from '../../../core/services/inventory.service';
 import { MultiSedeService } from '../../../core/services/multi-sede.service';
+import { ServerTimeService } from '../../../core/services/server-time.service';
 import { of } from 'rxjs';
 
 describe('StockMultisedeComponent', () => {
@@ -58,7 +59,8 @@ describe('StockMultisedeComponent', () => {
       imports: [StockMultisedeComponent, HttpClientTestingModule],
       providers: [
         { provide: InventoryService, useValue: inventoryServiceMock },
-        { provide: MultiSedeService, useValue: multiSedeServiceMock }
+        { provide: MultiSedeService, useValue: multiSedeServiceMock },
+        { provide: ServerTimeService, useValue: { getServerDate: () => of('2026-12-24') } }
       ]
     }).compileComponents();
 
@@ -69,6 +71,11 @@ describe('StockMultisedeComponent', () => {
 
   it('debe crearse correctamente', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('debe inicializar el rango del Kárdex con la fecha calendario del servidor', () => {
+    expect(component.kardexFechaDesde()).toBe('2026-12-24');
+    expect(component.kardexFechaHasta()).toBe('2026-12-24');
   });
 
   it('debe cargar stock consolidado global al seleccionar TODAS', () => {
