@@ -138,7 +138,7 @@ Use **Expediente de Facturación**, **Cuentas por Cobrar** y **Cuentas por Audit
 
 ## 9. Inventario
 
-El menú Inventario puede incluir:
+Para el procedimiento detallado de Cuentas por Pagar, factura y entregas parciales, consulte también la [Guía de trazabilidad de compras y entradas](../GUIA_USUARIO_TRAZABILIDAD_COMPRAS.md).\n\nEl menú Inventario puede incluir:
 
 | Opción | Uso |
 |---|---|
