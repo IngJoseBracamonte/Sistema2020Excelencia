@@ -107,6 +107,7 @@ namespace SistemaSatHospitalario.ChatAssistant.Tests.Controllers
 
         [Theory]
         [InlineData("Buscar registro 12345678")]
+        [InlineData("Documento 12345")]
         [InlineData("Enviar resultado a persona@example.com")]
         [InlineData("Llamar al 04141234567")]
         public async Task Chat_WhenUserMessageContainsPersonalIdentifier_IsRejected(string userText)
@@ -117,6 +118,21 @@ namespace SistemaSatHospitalario.ChatAssistant.Tests.Controllers
 
             var badRequest = Assert.IsType<BadRequestObjectResult>(result);
             Assert.Contains("identificadores personales", badRequest.Value!.ToString(), StringComparison.OrdinalIgnoreCase);
+            Assert.Empty(harness.Handler.Requests);
+        }
+
+        [Theory]
+        [InlineData("Consultar ítems de la factura 00452")]
+        [InlineData("Ver recibo Nro. 00891")]
+        [InlineData("Detalle de factura FAC-2026-00123")]
+        public async Task Chat_WhenUserMessageContainsInvoiceReference_IsRejected(string userText)
+        {
+            using var harness = CreateHarness(enabled: true, groq: true);
+
+            var result = await harness.Controller.Chat(CreateRequest(UserMessage(userText)), CancellationToken.None);
+
+            var badRequest = Assert.IsType<BadRequestObjectResult>(result);
+            Assert.Contains("número de factura", badRequest.Value!.ToString(), StringComparison.OrdinalIgnoreCase);
             Assert.Empty(harness.Handler.Requests);
         }
 

@@ -61,7 +61,7 @@ jobs:
           EOF
           chmod +x "$RUNNER_TEMP/chrome-no-sandbox"
           export CHROME_BIN="$RUNNER_TEMP/chrome-no-sandbox"
-          npm test -- --watch=false --browsers=ChromeHeadless --include=src/app/core/services/chat-assistant-tools.service.spec.ts --include=src/app/core/services/chat-assistant-api-capability-registry.spec.ts
+          npm test -- --watch=false --browsers=ChromeHeadless --include=src/app/core/services/chat-assistant-tools.service.spec.ts --include=src/app/core/services/chat-assistant-api-capability-registry.spec.ts --include=src/app/core/services/chat-assistant-local-intent.interceptor.spec.ts
 
   build_backend:
     name: Build & Test .NET API

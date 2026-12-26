@@ -93,6 +93,7 @@ try
     // Business & Data Layers
     builder.Services.AddApplicationServices();
     builder.Services.AddInfrastructureServices(builder.Configuration);
+    builder.Services.AddScoped<SistemaSatHospitalario.WebAPI.Infrastructure.ChatAssistantAuditService>();
 
     // Abstractions
     builder.Services.AddCustomRateLimiting();

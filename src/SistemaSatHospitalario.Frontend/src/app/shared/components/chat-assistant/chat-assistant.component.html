@@ -16,11 +16,18 @@
           </div>
         </header>
 
+        <nav class="chat-assistant-specific-shortcuts" aria-label="Consultas específicas">
+          <button type="button" (click)="openSpecificStepper('patientBilling')" [disabled]="loading() || activeStepper() !== null">Facturación paciente</button>
+          <button type="button" (click)="openSpecificStepper('productDay')" [disabled]="loading() || activeStepper() !== null">Producto por día</button>
+          <button type="button" (click)="openSpecificStepper('invoiceItems')" [disabled]="loading() || activeStepper() !== null">Ítems de factura</button>
+          <button type="button" (click)="openSpecificStepper('doctorConsultations')" [disabled]="loading() || activeStepper() !== null">Consultas por médico</button>
+        </nav>
+
         <div class="chat-assistant-messages" aria-live="polite">
           @if (displayItems().length === 0) {
             <div class="chat-assistant-welcome">
               <div class="chat-assistant-avatar">IA</div>
-              <p>Hola. Puedo consultar módulos autorizados y guiar operaciones tipadas sin que tengas que redactar rutas o parámetros.</p>
+              <p>Hola. Consulta información operativa y financiera con formularios locales. Los datos personales y los resultados de estas consultas no se envían al proveedor de IA.</p>
               <div class="chat-assistant-quick-actions">
                 <button type="button" (click)="runQuickTool('list_beds', {}, 'Camas y habitaciones')" [disabled]="loading()">Camas</button>
                 <button type="button" (click)="runQuickTool('list_doctors', {}, 'Médicos')" [disabled]="loading()">Médicos</button>
@@ -30,11 +37,220 @@
                 <button type="button" (click)="runQuickTool('get_module_overview', { module: 'cxc' }, 'Resumen de CxC')" [disabled]="loading()">CxC</button>
                 <button type="button" class="primary" (click)="startDoctorStepper()" [disabled]="loading()">Registrar médico</button>
               </div>
-              <p class="chat-assistant-hint">Las consultas rápidas cargan los datos reales desde la API. Los procesos guiados se validan antes de confirmar.</p>
+              <p class="chat-assistant-hint">También puedes escribir “facturación de un paciente”, “movimientos de un producto”, “ítems de factura” o “consultas de un médico” para abrir el formulario correspondiente.</p>
             </div>
           }
+
           @for (item of displayItems(); track item.id) {
-            @if (item.data !== undefined) {
+            @if (item.data !== undefined && item.dataType === 'patientBilling') {
+              <section class="chat-assistant-result-card" aria-label="Facturación de paciente">
+                <div class="chat-assistant-data-title">{{ item.content }}</div>
+                @if ($any(item.data).encontrado) {
+                  <div class="chat-assistant-result-person">
+                    <strong>{{ $any(item.data).paciente.nombreCompleto }}</strong>
+                    <span>Cédula: {{ $any(item.data).paciente.cedula }}</span>
+                    <span>Teléfono: {{ $any(item.data).paciente.telefono || 'No registrado' }}</span>
+                    <span>Fecha consultada: {{ $any(item.data).fecha }}</span>
+                  </div>
+                  @for (account of $any(item.data).cuentas; track account.cuentaServicioId) {
+                    <article class="chat-assistant-result-section">
+                      <div class="chat-assistant-result-heading">
+                        <strong>{{ account.tipoIngreso }} · {{ account.ubicacion }}</strong>
+                        <span class="chat-assistant-status" [class.active]="account.estaActivo">{{ account.estado }}</span>
+                      </div>
+                      <div class="chat-assistant-result-meta">
+                        <span>Ingreso: {{ account.fechaIngreso }}</span>
+                        <span>Alta: {{ account.fechaAlta || 'En curso' }}</span>
+                        <span>Estancia: {{ account.diasEstancia }} día(s)</span>
+                        <span>{{ account.modalidadPago }}</span>
+                      </div>
+                      @if (account.titularResponsable) {
+                        <div class="chat-assistant-result-meta">
+                          Responsable: {{ account.titularResponsable.nombre }} · {{ account.titularResponsable.cedula }} ({{ account.titularResponsable.parentesco }})
+                        </div>
+                      }
+                      <div class="chat-assistant-kpis">
+                        <div><span>Facturado del día</span><strong>{{ account.totalFacturadoDiaUsd | number:'1.2-2' }} USD</strong></div>
+                        <div><span>Acumulado</span><strong>{{ account.totalAcumuladoCuentaUsd | number:'1.2-2' }} USD</strong></div>
+                        <div><span>Pagado</span><strong>{{ account.totalPagadoCuentaUsd | number:'1.2-2' }} USD</strong></div>
+                        <div><span>Saldo</span><strong>{{ account.saldoPendienteUsd | number:'1.2-2' }} USD</strong></div>
+                      </div>
+                      <h4>Ítems cargados ese día</h4>
+                      @if (account.itemsDelDia?.length) {
+                        <div class="chat-assistant-result-list">
+                          @for (itemDetail of account.itemsDelDia; track $index) {
+                            <div class="chat-assistant-result-row">
+                              <div><strong>{{ itemDetail.descripcion }}</strong><small>{{ itemDetail.hora }} · {{ itemDetail.tipoServicio }} · Cantidad: {{ itemDetail.cantidad }} · Precio: {{ itemDetail.precioUnitarioUsd | number:'1.2-2' }} USD · Honorario: {{ itemDetail.honorarioUsd | number:'1.2-2' }} USD</small>
+                                @if (itemDetail.medicoResponsable) { <small>Médico: {{ itemDetail.medicoResponsable }}</small> }</div>
+                              <strong>{{ itemDetail.subtotalUsd | number:'1.2-2' }} USD</strong>
+                            </div>
+                          }
+                        </div>
+                      } @else {
+                        <p class="chat-assistant-empty">No se cargaron servicios ese día.</p>
+                      }
+                      @if (account.recibosDelDia?.length) {
+                        <h4>Recibos emitidos</h4>
+                        @for (receipt of account.recibosDelDia; track receipt.numeroRecibo) {
+                          <div class="chat-assistant-result-row">
+                            <div><strong>{{ receipt.numeroRecibo }}</strong><small>{{ receipt.numeroComprobante || 'Sin comprobante' }} · {{ receipt.fechaEmision }}</small></div>
+                            <strong>{{ receipt.totalFacturadoUsd | number:'1.2-2' }} USD</strong>
+                          </div>
+                        }
+                      }
+                      <div class="chat-assistant-result-links">
+                        <a [routerLink]="['/facturacion']">Ver cuenta</a>
+                        <a [routerLink]="['/expedientes']">Ver expediente</a>
+                      </div>
+                    </article>
+                  } @empty {
+                    <p class="chat-assistant-empty">No existen cuentas para la fecha indicada.</p>
+                  }
+                } @else {
+                  <p class="chat-assistant-empty">{{ $any(item.data).mensaje }}</p>
+                }
+              </section>
+            } @else if (item.data !== undefined && item.dataType === 'productDay') {
+              <section class="chat-assistant-result-card" aria-label="Kardex y consumos de producto">
+                <div class="chat-assistant-data-title">{{ item.content }}</div>
+                <div class="chat-assistant-result-person">
+                  <strong>{{ $any(item.data).insumo.codigo }} · {{ $any(item.data).insumo.nombre }}</strong>
+                  <span>Fecha: {{ $any(item.data).fecha }} · Unidad: {{ $any(item.data).insumo.unidadMedida }}</span>
+                </div>
+                <div class="chat-assistant-kpis">
+                  <div><span>Stock inicial</span><strong>{{ $any(item.data).saldoInicialDia | number:'1.2-3' }}</strong></div>
+                  <div><span>Entradas (+)</span><strong>{{ $any(item.data).totalEntradasDia | number:'1.2-3' }}</strong></div>
+                  <div><span>Salidas (-)</span><strong>{{ $any(item.data).totalSalidasDia | number:'1.2-3' }}</strong></div>
+                  <div><span>Stock final</span><strong>{{ $any(item.data).saldoFinalDia | number:'1.2-3' }}</strong></div>
+                  <div><span>Unidades facturadas</span><strong>{{ $any(item.data).totalUnidadesFacturadas | number:'1.2-3' }}</strong></div>
+                  <div><span>Costo facturado</span><strong>{{ $any(item.data).costoTotalFacturadoUsd | number:'1.2-2' }} USD</strong></div>
+                </div>
+                <h4>Entradas del día</h4>
+                @if ($any(item.data).entradas?.length) {
+                  @for (movement of $any(item.data).entradas; track movement.movimientoId) {
+                    <div class="chat-assistant-result-row">
+                      <div><strong>{{ movement.tipoMovimiento }} · {{ movement.motivo }}</strong><small>{{ movement.hora }} · {{ movement.sede }} · {{ movement.usuario }} · {{ movement.numeroFactura || 'Sin factura' }} {{ movement.proveedor || '' }}</small></div>
+                      <strong class="positive">+{{ movement.cantidad | number:'1.2-3' }} {{ movement.unidadMedida }}</strong>
+                    </div>
+                  }
+                } @else {
+                  <p class="chat-assistant-empty">No hubo entradas.</p>
+                }
+                <h4>Salidas del día</h4>
+                @if ($any(item.data).salidas?.length) {
+                  @for (movement of $any(item.data).salidas; track movement.movimientoId) {
+                    <div class="chat-assistant-result-row">
+                      <div><strong>{{ movement.tipoMovimiento }} · {{ movement.motivo }}</strong><small>{{ movement.hora }} · {{ movement.sede }}</small></div>
+                      <strong class="negative">-{{ movement.cantidad | number:'1.2-3' }} {{ movement.unidadMedida }}</strong>
+                    </div>
+                  }
+                } @else {
+                  <p class="chat-assistant-empty">No hubo salidas.</p>
+                }
+                <h4>Facturaciones y consumos de pacientes</h4>
+                @if ($any(item.data).facturacionesProducto?.length) {
+                  @for (usage of $any(item.data).facturacionesProducto; track $index) {
+                    <div class="chat-assistant-result-row">
+                      <div><strong>{{ usage.pacienteNombre }} · {{ usage.pacienteCedula }}</strong><small>{{ usage.hora }} · {{ usage.tipoIngreso }} · {{ usage.sede || 'Sede no especificada' }} · {{ usage.servicioDescripcion }}</small></div>
+                      <strong>{{ usage.cantidadConsumidaBase | number:'1.2-3' }} {{ usage.unidadMedida }}</strong>
+                    </div>
+                  }
+                } @else {
+                  <p class="chat-assistant-empty">No hay consumos facturados en esa fecha.</p>
+                }
+                <p class="chat-assistant-result-note">{{ $any(item.data).notaSaldo }}</p>
+                <div class="chat-assistant-result-links">
+                  <a [routerLink]="['/inventario/historiales']">Ver Kardex</a>
+                  <a [routerLink]="['/inventario/stock']">Ver stock</a>
+                </div>
+              </section>
+            } @else if (item.data !== undefined && item.dataType === 'invoiceItems') {
+              <section class="chat-assistant-result-card" aria-label="Detalle de factura">
+                <div class="chat-assistant-data-title">{{ item.content }}</div>
+                @if ($any(item.data).documento; as document) {
+                  <div class="chat-assistant-result-person">
+                    <strong>{{ document.origen }} · {{ document.numeroFactura || document.numeroRecibo }}</strong>
+                    <span>Fecha: {{ document.fechaEmision }}</span>
+                    <span>Paciente/proveedor: {{ document.paciente || document.proveedor }}</span>
+                    <span>Estado: {{ document.estadoFiscal || document.estado }}</span>
+                    @if (document.cedula || document.rifProveedor) {
+                      <span>Documento: {{ document.cedula || document.rifProveedor }}</span>
+                    }
+                  </div>
+                  <div class="chat-assistant-kpis">
+                    <div><span>Total factura</span><strong>{{ (document.totalFacturaUsd || document.totalFacturadoUsd) | number:'1.2-2' }} USD</strong></div>
+                    @if (document.totalAbonadoUsd !== undefined) {
+                      <div><span>Abonado</span><strong>{{ document.totalAbonadoUsd | number:'1.2-2' }} USD</strong></div>
+                    }
+                    @if (document.saldoPendienteUsd !== undefined) {
+                      <div><span>Saldo pendiente</span><strong>{{ document.saldoPendienteUsd | number:'1.2-2' }} USD</strong></div>
+                    }
+                    @if (document.totalNetoPagarUsd !== undefined) {
+                      <div><span>Neto por pagar</span><strong>{{ document.totalNetoPagarUsd | number:'1.2-2' }} USD</strong></div>
+                    }
+                  </div>
+                  <h4>Ítems</h4>
+                  @for (line of document.items; track $index) {
+                    <div class="chat-assistant-result-row">
+                      <div><strong>{{ line.descripcion || line.producto }}</strong><small>
+                        @if (line.tipoServicio) { {{ line.tipoServicio }} · }
+                        Cantidad: {{ line.cantidad || line.cantidadRecibida }} {{ line.unidad || '' }}
+                        @if (line.fechaRecepcion) { · Recibido: {{ line.fechaRecepcion }} }
+                      </small></div>
+                      @if (line.subtotalUsd !== undefined) {
+                        <strong>{{ line.subtotalUsd | number:'1.2-2' }} USD</strong>
+                      } @else if (line.costoUnitarioReferenciaUsd !== undefined) {
+                        <span class="chat-assistant-cost-reference">Costo unitario de referencia: {{ line.costoUnitarioReferenciaUsd | number:'1.2-2' }} USD</span>
+                      }
+                    </div>
+                  }
+                } @else {
+                  <p class="chat-assistant-empty">{{ $any(item.data).mensaje || 'No se encontró información del documento.' }}</p>
+                }
+                @if (document.notaCostos) {
+                  <p class="chat-assistant-result-note">{{ document.notaCostos }}</p>
+                }
+                <div class="chat-assistant-result-links">
+                  <a [routerLink]="['/inventario/cuentas-por-pagar']">Abrir CxP</a>
+                  <a [routerLink]="['/admin/audit/cuentas']">Abrir auditoría</a>
+                </div>
+              </section>
+            } @else if (item.data !== undefined && item.dataType === 'doctorConsultations') {
+              <section class="chat-assistant-result-card" aria-label="Consultas y honorarios del médico">
+                <div class="chat-assistant-data-title">{{ item.content }}</div>
+                <div class="chat-assistant-result-person">
+                  <strong>{{ $any(item.data).medico.nombre }}</strong>
+                  <span>{{ $any(item.data).medico.especialidad }} · Honorario base: {{ $any(item.data).medico.honorarioBaseUsd | number:'1.2-2' }} USD</span>
+                  <span>Período: {{ $any(item.data).fechaDesde }} a {{ $any(item.data).fechaHasta }}</span>
+                </div>
+                <div class="chat-assistant-kpis">
+                  <div><span>Total consultas</span><strong>{{ $any(item.data).totalConsultas }}</strong></div>
+                  <div><span>Atendidas</span><strong>{{ $any(item.data).atendidas }}</strong></div>
+                  <div><span>Pendientes</span><strong>{{ $any(item.data).pendientes }}</strong></div>
+                  <div><span>Canceladas</span><strong>{{ $any(item.data).canceladas }}</strong></div>
+                  <div><span>Honorarios atendidas</span><strong>{{ $any(item.data).totalHonorariosAtendidasUsd | number:'1.2-2' }} USD</strong></div>
+                  <div><span>Honorarios pendientes</span><strong>{{ $any(item.data).totalHonorariosPendientesUsd | number:'1.2-2' }} USD</strong></div>
+                  <div><span>Facturado clínica</span><strong>{{ $any(item.data).totalFacturadoClinicaUsd | number:'1.2-2' }} USD</strong></div>
+                </div>
+                <h4>Detalle cronológico</h4>
+                @for (consultation of $any(item.data).consultas; track consultation.id) {
+                  <div class="chat-assistant-result-row">
+                    <div>
+                      <strong>{{ consultation.pacienteNombre }} · {{ consultation.pacienteCedula }}</strong>
+                      <small>{{ consultation.hora }} · {{ consultation.servicioDescripcion }} · {{ consultation.modalidadPago }} · {{ consultation.estadoCita }}</small>
+                      <small>Honorario: {{ consultation.honorarioColocadoUsd | number:'1.2-2' }} USD · {{ consultation.origenHonorario }}</small>
+                    </div>
+                    <strong>{{ consultation.montoCobradoUsd | number:'1.2-2' }} USD</strong>
+                  </div>
+                } @empty {
+                  <p class="chat-assistant-empty">No se encontraron consultas o servicios en el período indicado.</p>
+                }
+                <div class="chat-assistant-result-links">
+                  <a [routerLink]="['/control-citas']">Control Citas</a>
+                  <a [routerLink]="['/admin/reportes/calculo-honorarios']">Ver honorarios</a>
+                </div>
+              </section>
+            } @else if (item.data !== undefined) {
               <section class="chat-assistant-data-card" aria-label="Datos devueltos por la API">
                 <div class="chat-assistant-data-title">{{ item.content }}</div>
                 <pre>{{ item.data | json }}</pre>
@@ -45,7 +261,124 @@
               </div>
             }
           }
-          @if (doctorStepperOpen()) {
+
+          @if (activeStepper() === 'patientBilling') {
+            <section class="chat-assistant-stepper" aria-label="Facturación de paciente">
+              <div class="chat-assistant-stepper-heading"><strong>Facturación de paciente</strong><span>Consulta local</span></div>
+              <label for="patient-cedula">Cédula o pasaporte</label>
+              <input id="patient-cedula" name="patient-cedula" type="text" maxlength="20" autocomplete="off" [(ngModel)]="patientCedula" placeholder="V-12345678">
+              <label for="patient-date">Día de la estancia/facturación</label>
+              <input id="patient-date" name="patient-date" type="date" [(ngModel)]="patientFecha" [max]="serverDate()">
+              <div class="chat-assistant-shortcut-row">
+                <button type="button" (click)="setPatientDateShortcut(0)">Hoy</button>
+                <button type="button" (click)="setPatientDateShortcut(1)">Ayer</button>
+              </div>
+              <div class="chat-assistant-stepper-actions">
+                <button type="button" class="cancel" (click)="closeSpecificStepper()" [disabled]="loading()">Cancelar</button>
+                <button type="button" class="confirm" (click)="submitPatientBilling()" [disabled]="loading() || !patientCedula.trim() || !patientFecha">Consultar</button>
+              </div>
+              <p class="chat-assistant-stepper-note">La identificación se envía directamente a la API autenticada y no al proveedor de IA.</p>
+            </section>
+          }
+
+          @if (activeStepper() === 'productDay') {
+            <section class="chat-assistant-stepper" aria-label="Movimientos de producto por día">
+              <div class="chat-assistant-stepper-heading"><strong>Producto por día (Entradas / Salidas)</strong><span>Consulta local</span></div>
+              <label for="product-search">Producto o insumo</label>
+              <div class="chat-assistant-search-row">
+                <input id="product-search" name="product-search" type="search" maxlength="80" [(ngModel)]="productSearchTerm" placeholder="Código o nombre">
+                <button type="button" (click)="searchProductOptions(productSearchTerm)" [disabled]="loading() || productSearchLoading() || productSearchTerm.trim().length < 2">Buscar</button>
+              </div>
+              @if (productSearchLoading()) { <p class="chat-assistant-stepper-note">Buscando insumos…</p> }
+              @if (productOptions().length) {
+                <label for="product-choice">Selecciona el insumo</label>
+                <select id="product-choice" name="product-choice" [(ngModel)]="selectedProductId">
+                  <option value="">Seleccionar…</option>
+                  @for (product of productOptions(); track product.id) {
+                    <option [value]="product.id">{{ product.codigo }} · {{ product.nombre }} ({{ product.unidadMedida }})</option>
+                  }
+                </select>
+              }
+              <label for="product-date">Fecha</label>
+              <input id="product-date" name="product-date" type="date" [(ngModel)]="productFecha" [max]="serverDate()">
+              <div class="chat-assistant-shortcut-row">
+                <button type="button" (click)="setProductDateShortcut(0)">Hoy</button>
+                <button type="button" (click)="setProductDateShortcut(1)">Ayer</button>
+              </div>
+              <label for="product-site">Sede</label>
+              <select id="product-site" name="product-site" [(ngModel)]="productSedeId">
+                <option value="">Todas las sedes</option>
+                @for (site of activeSedes(); track site.id) {
+                  <option [value]="site.id">{{ site.nombre }}</option>
+                }
+              </select>
+              <div class="chat-assistant-stepper-actions">
+                <button type="button" class="cancel" (click)="closeSpecificStepper()" [disabled]="loading()">Cancelar</button>
+                <button type="button" class="confirm" (click)="submitProductDay()" [disabled]="loading() || !selectedProductId || !productFecha">Consultar</button>
+              </div>
+              <p class="chat-assistant-stepper-note">El nombre/código del insumo y los movimientos se consultan directamente en la API local.</p>
+            </section>
+          }
+
+          @if (activeStepper() === 'invoiceItems') {
+            <section class="chat-assistant-stepper" aria-label="Ítems de factura">
+              <div class="chat-assistant-stepper-heading"><strong>Ítems de factura o recibo</strong><span>Consulta local</span></div>
+              <label for="invoice-kind">Tipo de documento</label>
+              <select id="invoice-kind" name="invoice-kind" [(ngModel)]="invoiceType">
+                <option value="auto">Automático</option>
+                <option value="paciente">Factura / Recibo de paciente</option>
+                <option value="compra">Factura de compra / CxP</option>
+              </select>
+              <label for="invoice-number">Número de factura o recibo</label>
+              <input id="invoice-number" name="invoice-number" type="text" maxlength="80" autocomplete="off" [(ngModel)]="invoiceNumber" placeholder="Número del documento">
+              @if (invoiceResolution(); as resolution) {
+                <p class="chat-assistant-stepper-note">{{ resolution.mensaje }}</p>
+                <div class="chat-assistant-invoice-options">
+                  @for (option of invoiceOptions(); track option.id) {
+                    <button type="button" (click)="selectInvoiceOption(option)" [disabled]="loading()">
+                      <strong>{{ option.tipo === 'paciente' ? 'Paciente' : 'Compra' }} · {{ option.numero }}</strong>
+                      <span>{{ option.tercero }} · {{ option.fecha }} · {{ option.totalUsd | number:'1.2-2' }} USD</span>
+                      <small>{{ option.estado }}</small>
+                    </button>
+                  }
+                </div>
+              }
+              <div class="chat-assistant-stepper-actions">
+                <button type="button" class="cancel" (click)="closeSpecificStepper()" [disabled]="loading()">Cancelar</button>
+                <button type="button" class="confirm" (click)="submitInvoiceItems()" [disabled]="loading() || invoiceNumber.trim().length < 2">Consultar</button>
+              </div>
+              <p class="chat-assistant-stepper-note">El número del documento solo se envía a la API autenticada. Si hay varias coincidencias, elige el documento correcto.</p>
+            </section>
+          }
+
+          @if (activeStepper() === 'doctorConsultations') {
+            <section class="chat-assistant-stepper" aria-label="Consultas por médico">
+              <div class="chat-assistant-stepper-heading"><strong>Consultas y honorarios por médico</strong><span>Consulta local</span></div>
+              <label for="doctor-consultation">Médico</label>
+              <select id="doctor-consultation" name="doctor-consultation" [(ngModel)]="doctorId">
+                <option value="">Seleccionar médico…</option>
+                @for (doctor of activeDoctors(); track doctor.id) {
+                  <option [value]="doctor.id">{{ doctor.nombre }} · {{ doctor.especialidad }}</option>
+                }
+              </select>
+              <label for="doctor-from">Fecha desde</label>
+              <input id="doctor-from" name="doctor-from" type="date" [(ngModel)]="doctorFechaDesde" [max]="serverDate()">
+              <label for="doctor-to">Fecha hasta</label>
+              <input id="doctor-to" name="doctor-to" type="date" [(ngModel)]="doctorFechaHasta" [max]="serverDate()">
+              <div class="chat-assistant-shortcut-row">
+                <button type="button" (click)="setDoctorDateShortcut(0)">Hoy</button>
+                <button type="button" (click)="setDoctorDateShortcut(1)">Ayer</button>
+                <button type="button" (click)="setDoctorDateShortcut(7)">Últimos 7 días</button>
+              </div>
+              <div class="chat-assistant-stepper-actions">
+                <button type="button" class="cancel" (click)="closeSpecificStepper()" [disabled]="loading()">Cancelar</button>
+                <button type="button" class="confirm" (click)="submitDoctorConsultations()" [disabled]="loading() || !doctorId || !doctorFechaDesde || !doctorFechaHasta">Consultar</button>
+              </div>
+              <p class="chat-assistant-stepper-note">Pacientes, estados y honorarios se muestran desde el resultado local de la API; no se comparten con Groq ni Cloudflare.</p>
+            </section>
+          }
+
+          @if (activeStepper() === 'doctor') {
             <section class="chat-assistant-stepper" aria-label="Registro guiado de médico">
               <div class="chat-assistant-stepper-heading">
                 <strong>Registrar médico</strong>
@@ -94,6 +427,7 @@
               </div>
             </section>
           }
+
           @if (pendingAction(); as action) {
             <div class="chat-assistant-confirmation">
               <div class="chat-assistant-confirm-title">{{ action.title }}</div>
@@ -114,15 +448,15 @@
           <textarea
             name="message"
             [(ngModel)]="draft"
-            [disabled]="loading() || !!pendingAction()"
+            [disabled]="loading() || !!pendingAction() || activeStepper() !== null"
             maxlength="2000"
             rows="2"
-            placeholder="Consulta indicadores agregados de un módulo…"
+            placeholder="Escribe una consulta administrativa…"
             aria-label="Escribe una consulta administrativa"
             (keydown.enter)="onEnterKey($event)"></textarea>
-          <button type="submit" [disabled]="loading() || !!pendingAction() || !draft.trim()" aria-label="Enviar mensaje">Enviar</button>
+          <button type="submit" [disabled]="loading() || !!pendingAction() || activeStepper() !== null || !draft.trim()" aria-label="Enviar mensaje">Enviar</button>
         </form>
-        <div class="chat-assistant-footer">El proveedor de IA recibe solo contexto reducido y filtrado. No escribas cédulas, teléfonos, diagnósticos ni datos identificables. Las escrituras genéricas están bloqueadas.</div>
+        <div class="chat-assistant-footer">Las consultas específicas se ejecutan directamente contra la API autenticada. Sus datos personales y resultados no se envían al proveedor de IA. No escribas información clínica en mensajes generales.</div>
       </section>
     }
     <button type="button" class="chat-assistant-launcher" (click)="toggle()"

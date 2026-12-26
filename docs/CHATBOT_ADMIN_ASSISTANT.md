@@ -50,7 +50,7 @@ La existencia de un controlador no significa que el asistente pueda adivinar su 
 5. Las respuestas de herramientas se envuelven como <untrusted_api_data> y se instruye al modelo a tratarlas exclusivamente como datos.
 6. execute_api_request valida prefijo, controlador, ruta y parámetros; bloquea traversal, rutas destructivas, Auth y endpoints clínicos identificables.
 7. Las mutaciones genéricas están deshabilitadas. Los cambios tipados vuelven a validar datos de catálogo antes de ejecutarse.
-8. El gateway rechaza patrones evidentes de documentos numéricos, teléfonos venezolanos y correos en el texto de usuario antes de contactar al proveedor. Este control es heurístico: no identifica de forma fiable nombres aislados, por lo que no se deben escribir nombres ni datos personales en el chat.
+8. El gateway rechaza patrones evidentes de documentos numéricos, números de factura/recibo, teléfonos venezolanos y correos en el texto de usuario antes de contactar al proveedor. Este control es heurístico y no identifica de forma fiable nombres aislados; para consultas personales se deben usar únicamente los flujos locales tipados.
 9. BodyGuard detecta recursivamente flags de desactivación/anulación, EstadoId y variantes equivalentes como defensa adicional.
 10. El resultado enviado al LLM elimina identificadores personales, historia clínica, diagnósticos, texto libre y secretos. Las tarjetas de respuesta se construyen con la respuesta HTTP original en el cliente.
 11. La pasarela limita historial, longitud de mensajes y uso de proveedores, y no guarda conversaciones.
@@ -67,7 +67,7 @@ El Stepper no consulta al proveedor de IA al avanzar o retroceder. La API revali
 
 ## Límites conocidos / trabajo pendiente
 
-- No se habilitan todavía búsquedas de pacientes por nombre/cédula, consultas clínicas individuales ni datos de expediente desde el LLM. Requieren un flujo local tipado separado.
+- No se habilitan búsquedas genéricas de pacientes ni consultas clínicas/expedientes desde el LLM. La consulta de facturación por cédula solo está disponible mediante el endpoint administrativo local descrito abajo; no se entrega su resultado al modelo.
 - No existe todavía un Stepper de escritura para cada uno de los 11 dominios del plan. Cada capacidad debe incorporarse una a una después de verificar ruta, DTO, reglas de negocio y permisos del controlador.
 - La matriz completa de botones contextuales por endpoint depende de contratos API reales; no se deben construir con rutas o campos inferidos.
 - El acceso permanece limitado a Admin y Administrador. No se amplían roles a Caja o Enfermería hasta auditar explícitamente los Authorize y los campos que devuelve cada endpoint.
@@ -78,3 +78,43 @@ El Stepper no consulta al proveedor de IA al avanzar o retroceder. La API revali
 - .NET: dotnet test src/SistemaSatHospitalario.ChatAssistant.Tests/SistemaSatHospitalario.ChatAssistant.Tests.csproj
 - Frontend: ejecutar la spec de ApiCapabilityRegistry y chat-assistant-tools.service.spec.ts mediante el runner Angular configurado en CI.
 - Antes de habilitar en beta: validar que el workflow de GitHub Actions concluya correctamente y revisar en logs que ninguna respuesta íntegra con PII llegue a Groq/Cloudflare.
+
+
+## Consultas específicas Zero-PII — nueva fase
+
+Estas consultas se ejecutan directamente desde Angular hacia \`ChatAssistantDataController\` con el JWT del administrador. **La cédula, el número de factura, los datos de pacientes y las respuestas de estas cuatro consultas no se agregan a \`modelMessages\` ni se envían a Groq/Cloudflare.**
+
+| Consulta | Endpoint local | Resultado |
+|---|---|---|
+| Facturación de paciente por cédula y día | \`GET /api/ChatAssistantData/facturacion-paciente\` | Estancia/cuentas no anuladas, activo o facturada, días, ubicación, convenio/particular, ítems cargados ese día, recibos y totales de cuenta. |
+| Producto por día (entradas/salidas) | \`GET /api/ChatAssistantData/inventario-producto-dia\` | Saldo inicial/final reconstruido desde stock y Kardex, movimientos, responsable, sede y consumos/facturaciones de pacientes. |
+| Ítems de factura/recibo | \`GET /api/ChatAssistantData/items-factura\` | Busca recibos de pacientes y facturas de compra por separado; devuelve coincidencias para seleccionar cuando existe ambigüedad. |
+| Consultas y honorarios por médico | \`GET /api/ChatAssistantData/consultas-medico\` | Citas por estado, servicios técnicos asociados, modalidad, monto cobrado y honorario colocado. |
+
+Rutas auxiliares locales: \`GET /server-date\`, \`GET /buscar-insumos\` y \`GET /medicos\`. Todos estos endpoints heredan \`[Authorize(Roles = "Admin,Administrador")]\`, aplican \`Cache-Control: no-store\` y consultan con \`AsNoTracking()\`.
+
+### Detección previa al LLM
+
+\`ChatAssistantLocalIntentInterceptor\` se ejecuta en el compositor antes de escribir el mensaje en \`modelMessages\`. Cuando detecta una consulta específica abre el Stepper local; si el texto trae una cédula o referencia de factura, la extrae en el navegador y ejecuta la API interna. Si detecta un identificador personal sin una intención reconocida, bloquea el envío y pide usar la consulta local. Esta clase es un preflight del compositor, no un interceptor HTTP global.
+
+El gateway .NET mantiene una segunda barrera: rechaza documentos numéricos, facturas/recibos, teléfonos y correos en el texto del usuario antes de enviar mensajes a cualquiera de los proveedores.
+
+### Auditoría de acceso
+
+Cada consulta de las cuatro APIs específicas escribe un registro en la tabla existente \`AuditLogs\`, sin crear otra tabla ni migración. Se guardan el GUID del usuario autenticado, tipo de acción (\`CHAT_QUERY_*\`), GUID(s) del recurso, fecha/rango, número de resultados, indicador de encontrado e IP de la conexión. No se guardan cédulas, nombres, teléfonos, diagnósticos, texto de búsqueda ni montos. Si no se puede persistir la auditoría, la API responde 503 y no muestra el resultado sensible.
+
+La IP es un dato de trazabilidad de conexión y debe tratarse como dato potencialmente identificable; el compromiso de privacidad se refiere a no almacenar PII clínica/de pacientes en el payload de auditoría.
+
+### Límites de exactitud conocidos
+
+- El modelo actual de Kardex almacena cantidad, unidad de movimiento, sede, orden de compra y fecha, pero no conserva un costo unitario histórico por línea de compra. En factura de compra se muestra el costo vigente del catálogo como **referencia**, acompañado de una advertencia; no se presenta como costo exacto de la factura.
+- Los consumos de inventario se cruzan desde \`ConsumosServiciosRealizados\`. La sede del consumo se determina por la sede del área clínica de la cuenta; si se filtra una sede, los consumos sin área/sede asociada no se incluyen.
+- El saldo inicial diario se reconstruye desde stock actual y movimientos registrados desde la fecha seleccionada. Ajustes físicos no asentados en Kardex no pueden inferirse.
+- Los detalles de paciente se relacionan con la cuenta de servicios; el esquema no vincula una línea individual a cada recibo por separado. Por eso la consulta de recibo presenta los ítems registrados en la cuenta asociada, no una reconstrucción fiscal de líneas por recibo.
+- El clasificador de Kardex compartido trata \`Ingreso\`, \`TransferenciaEntrada\` y \`Devolucion\` como entradas, y usa el signo de \`CantidadBase\` para los ajustes de cierre. Este criterio se comparte entre el Kardex existente y el nuevo resumen diario.
+
+### Comprobación
+
+- Frontend: \`chat-assistant-local-intent.interceptor.spec.ts\` comprueba detección local, extracción de referencias y bloqueo de identificadores no reconocidos.
+- Backend: \`ChatAssistantControllerTests\` comprueba el rechazo previo al proveedor de identificadores personales y números de factura; \`ChatAssistantAuditServiceTests\` comprueba persistencia solo con GUIDs/metadatos y fallo cerrado.
+- Dominio: \`TipoMovimientoInsumoExtensionsTests\` cubre devoluciones y ajustes positivos/negativos.
