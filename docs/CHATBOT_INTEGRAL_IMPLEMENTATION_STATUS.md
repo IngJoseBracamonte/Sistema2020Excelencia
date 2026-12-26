@@ -24,6 +24,7 @@
 - Las únicas acciones de escritura del asistente en esta fase son herramientas tipadas existentes (registro de médico y reactivación de cama), ambas confirmadas desde la interfaz.
 - Los controladores Patient, Validation, Triage y Expediente no se consultan mediante el modelo. Se necesita un flujo local para evitar transmitir criterios personales o clínicos a los proveedores.
 - Las respuestas de API se guardan completas solo en el estado local de la UI. Al LLM se le envía una proyección reducida, sin campos personales, clínicos, texto libre ni secretos.
+- El gateway bloquea formatos evidentes de documentos numéricos, teléfonos venezolanos y correos en mensajes del usuario. Es un filtro heurístico y no puede reconocer con seguridad nombres aislados.
 - Los mensajes de assistant planos aportados por el navegador se omiten del historial enviado al modelo porque el gateway no puede verificar su autenticidad.
 
 ## Pendientes para completar el plan

@@ -158,6 +158,10 @@ public sealed class ChatAssistantController : ControllerBase
         @"^\s*[¿?]?\s*(?:(?:dame|muestra|mu[eé]strame|consulta|indica|quiero|necesito)\s+)?(?:(?:el|la)\s+)?(?:cu[aá]nt[oa]s?\s+pacientes?(?:\s+(?:hay|registrados?|atendidos?))?|(?:total|cantidad|conteo)\s+de\s+(?:los\s+)?pacientes?|(?:resumen|estad[ií]sticas|indicadores)\s+(?:de\s+)?(?:los\s+)?pacientes?)\s*[?!.]*\s*$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
+    private static readonly Regex PersonalIdentifierPattern = new(
+        @"(?<!\w)(?:[VEJPG]\s*[-.]?\s*\d{5,12}|\d{7,12})(?!\w)|\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b|(?:\+?58[\s().-]*|0)(?:4\d{2}|2\d{2})[\s().-]*\d{3}[\s().-]*\d{4}",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
     private static readonly HashSet<string> AllowedToolNames = new(StringComparer.Ordinal)
     {
         "list_beds",
@@ -341,6 +345,12 @@ public sealed class ChatAssistantController : ControllerBase
             !SafePatientAggregateRequest.IsMatch(userText))
         {
             return "Este asistente solo procesa indicadores agregados y no datos clínicos ni identificables de pacientes. No envíes nombres, cédulas, teléfonos, diagnósticos ni historias clínicas.";
+        }
+
+        if (role == "user" && ReadString(content) is string textWithIdentifiers &&
+            PersonalIdentifierPattern.IsMatch(textWithIdentifiers))
+        {
+            return "El mensaje contiene un posible documento, teléfono o correo personal. No se envían identificadores personales a los proveedores de IA; usa el módulo correspondiente para búsquedas locales.";
         }
 
         if (role == "tool")

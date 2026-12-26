@@ -25,6 +25,7 @@ public sealed class ChatAssistantPolicyGuardTests
     [InlineData("""{"method":"GET","path":"/api/Inventory/../../Auth/login"}""")]
     [InlineData("""{"method":"GET","path":"//example.com/api/Inventory"}""")]
     [InlineData("""{"method":"GET","path":"/api/Inventory/stock?cedula=123"}""")]
+    [InlineData("""{"method":"GET","path":"/api/Inventory/stock","query":{"searchTerm":"persona"}}""")]
     public void ApiRequest_RejectsUnregisteredSensitiveOrUnsafePaths(string arguments)
     {
         var allowed = ChatAssistantPolicyGuard.IsSafeApiRequestArguments(arguments, out var error);

@@ -105,6 +105,21 @@ namespace SistemaSatHospitalario.ChatAssistant.Tests.Controllers
             Assert.Empty(harness.Handler.Requests);
         }
 
+        [Theory]
+        [InlineData("Buscar registro 12345678")]
+        [InlineData("Enviar resultado a persona@example.com")]
+        [InlineData("Llamar al 04141234567")]
+        public async Task Chat_WhenUserMessageContainsPersonalIdentifier_IsRejected(string userText)
+        {
+            using var harness = CreateHarness(enabled: true, groq: true);
+
+            var result = await harness.Controller.Chat(CreateRequest(UserMessage(userText)), CancellationToken.None);
+
+            var badRequest = Assert.IsType<BadRequestObjectResult>(result);
+            Assert.Contains("identificadores personales", badRequest.Value!.ToString(), StringComparison.OrdinalIgnoreCase);
+            Assert.Empty(harness.Handler.Requests);
+        }
+
         [Fact]
         public async Task Chat_WhenUserAsksForAggregatePatientCount_IsAllowed()
         {

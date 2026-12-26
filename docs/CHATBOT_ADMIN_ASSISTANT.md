@@ -50,9 +50,10 @@ La existencia de un controlador no significa que el asistente pueda adivinar su 
 5. Las respuestas de herramientas se envuelven como <untrusted_api_data> y se instruye al modelo a tratarlas exclusivamente como datos.
 6. execute_api_request valida prefijo, controlador, ruta y parámetros; bloquea traversal, rutas destructivas, Auth y endpoints clínicos identificables.
 7. Las mutaciones genéricas están deshabilitadas. Los cambios tipados vuelven a validar datos de catálogo antes de ejecutarse.
-8. BodyGuard detecta recursivamente flags de desactivación/anulación, EstadoId y variantes equivalentes como defensa adicional.
-9. El resultado enviado al LLM elimina identificadores personales, historia clínica, diagnósticos, texto libre y secretos. Las tarjetas de respuesta se construyen con la respuesta HTTP original en el cliente.
-10. La pasarela limita historial, longitud de mensajes y uso de proveedores, y no guarda conversaciones.
+8. El gateway rechaza patrones evidentes de documentos numéricos, teléfonos venezolanos y correos en el texto de usuario antes de contactar al proveedor. Este control es heurístico: no identifica de forma fiable nombres aislados, por lo que no se deben escribir nombres ni datos personales en el chat.
+9. BodyGuard detecta recursivamente flags de desactivación/anulación, EstadoId y variantes equivalentes como defensa adicional.
+10. El resultado enviado al LLM elimina identificadores personales, historia clínica, diagnósticos, texto libre y secretos. Las tarjetas de respuesta se construyen con la respuesta HTTP original en el cliente.
+11. La pasarela limita historial, longitud de mensajes y uso de proveedores, y no guarda conversaciones.
 
 ## Interfaz
 
