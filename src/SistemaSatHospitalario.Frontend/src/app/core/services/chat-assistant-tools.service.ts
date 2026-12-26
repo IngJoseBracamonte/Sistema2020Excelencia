@@ -6,10 +6,11 @@ import { MultiSedeService, AreaClinica } from './multi-sede.service';
 import { MedicoService } from './medico.service';
 import { SpecialtyService } from './specialty.service';
 import { ChatAssistantApiService, ChatAssistantModule } from './chat-assistant-api.service';
+import { ApiCapabilityRegistry } from './chat-assistant-api-capability-registry';
 
 const BED_CLASSIFICATION_ID = '60000000-0000-0000-0000-000000000001';
 const GUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const FORBIDDEN_SOFT_DELETE_PATTERN = /(?:\/|^)(?:delete|soft-?delete|eliminar|desactivar|anular|baja|remove|purge)(?:\/|$|\?|-|_)/i;
+const MODEL_SENSITIVE_FIELD_PATTERN = /cedula|documento|patient|paciente|nombre|apellido|telefono|celular|direccion|historia|diagnostico|signosvitales|motivo|observacion|comentario|descripcion|password|token|secret|apikey|jwt|connectionstring|hash/i;
 
 export interface PendingAssistantAction {
   kind: 'reactivateBed' | 'createDoctor' | 'apiRequest';
@@ -19,7 +20,7 @@ export interface PendingAssistantAction {
 }
 
 export type ToolPreparation =
-  | { kind: 'result'; data: unknown }
+  | { kind: 'result'; data: unknown; displayData?: unknown; displayTitle?: string }
   | { kind: 'confirmation'; action: PendingAssistantAction };
 
 @Injectable({ providedIn: 'root' })
@@ -125,7 +126,7 @@ export class ChatAssistantToolsService {
         const path = String(action.payload['path'] || '').trim();
         const query = action.payload['query'] as Record<string, unknown> | undefined;
         const body = action.payload['body'];
-        const validationError = this.validateApiRequest(method, path);
+        const validationError = this.validateApiRequest(method, path, body, query);
         if (validationError) throw new Error(validationError);
         const url = `${environment.apiUrl}${path}`;
         const params = this.buildHttpParams(query);
@@ -209,7 +210,7 @@ export class ChatAssistantToolsService {
     const body = args['body'];
     const summary = String(args['summary'] || '').trim();
 
-    const validationError = this.validateApiRequest(method, path);
+    const validationError = this.validateApiRequest(method, path, body, query);
     if (validationError) {
       return { kind: 'result', data: { success: false, message: validationError } };
     }
@@ -218,7 +219,12 @@ export class ChatAssistantToolsService {
       const url = `${environment.apiUrl}${path}`;
       const params = this.buildHttpParams(query);
       const data = await firstValueFrom(this.http.get(url, { params }));
-      return { kind: 'result', data };
+      return {
+        kind: 'result',
+        data: this.sanitizeForModel(data),
+        displayData: data,
+        displayTitle: `${ApiCapabilityRegistry.getDomainLabel(path)} — ${path}`
+      };
     }
 
     return {
@@ -232,17 +238,47 @@ export class ChatAssistantToolsService {
     };
   }
 
-  private validateApiRequest(method: string, path: string): string | null {
-    if (!['GET', 'POST', 'PUT', 'PATCH'].includes(method)) {
-      return 'Solo se permiten GET, POST, PUT y PATCH. DELETE y soft-delete están bloqueados.';
+  private validateApiRequest(
+    method: string,
+    path: string,
+    body?: unknown,
+    query?: Record<string, unknown>
+  ): string | null {
+    return ApiCapabilityRegistry.validateRequest(method, path, body, query);
+  }
+
+  /**
+   * Mantiene la respuesta completa solo en memoria local para la tarjeta del chat.
+   * El contexto que vuelve a Groq/Cloudflare se limita y elimina campos identificables,
+   * clínicos, texto libre y secretos, evitando que el proveedor reciba el JSON original.
+   */
+  private sanitizeForModel(value: unknown, depth = 0): unknown {
+    if (depth >= 6) return '[contenido omitido por profundidad]';
+
+    if (Array.isArray(value)) {
+      return value.slice(0, 25).map(item => this.sanitizeForModel(item, depth + 1));
     }
-    if (!path.startsWith('/api/') || path.includes('..') || path.includes('//') || path.toLowerCase().startsWith('/api/chatassistant')) {
-      return 'La ruta de API debe ser relativa y comenzar por /api/.';
+
+    if (value !== null && typeof value === 'object') {
+      const safe: Record<string, unknown> = {};
+      for (const [key, nested] of Object.entries(value as Record<string, unknown>)) {
+        const normalizedKey = key
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .replace(/[^a-zA-Z0-9]/g, '')
+          .toLowerCase();
+        if (MODEL_SENSITIVE_FIELD_PATTERN.test(normalizedKey)) continue;
+        safe[key] = this.sanitizeForModel(nested, depth + 1);
+      }
+      return safe;
     }
-    if (FORBIDDEN_SOFT_DELETE_PATTERN.test(path)) {
-      return 'Las operaciones de eliminación o soft-delete están bloqueadas en el asistente.';
+
+    if (typeof value === 'string') {
+      const safeText = value.replace(/<untrusted_api_data/gi, '[untrusted_api_data');
+      return safeText.length > 500 ? safeText.slice(0, 500) + '…' : safeText;
     }
-    return null;
+
+    return value;
   }
 
   private buildHttpParams(query?: Record<string, unknown>): HttpParams {

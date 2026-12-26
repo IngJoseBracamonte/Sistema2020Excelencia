@@ -140,7 +140,7 @@ namespace SistemaSatHospitalario.ChatAssistant.Tests.Controllers
             };
 
             var result = await harness.Controller.Chat(
-                CreateRequest(UserMessage("Resumen agregado"), toolMessage),
+                CreateRequest(UserMessage("Resumen agregado"), ModuleOverviewToolCall(), toolMessage),
                 CancellationToken.None);
 
             Assert.IsType<BadRequestObjectResult>(result);
@@ -169,7 +169,7 @@ namespace SistemaSatHospitalario.ChatAssistant.Tests.Controllers
             };
 
             var result = await harness.Controller.Chat(
-                CreateRequest(UserMessage("Resumen agregado"), toolMessage),
+                CreateRequest(UserMessage("Resumen agregado"), ModuleOverviewToolCall(), toolMessage),
                 CancellationToken.None);
 
             Assert.IsType<ContentResult>(result);
@@ -280,6 +280,26 @@ namespace SistemaSatHospitalario.ChatAssistant.Tests.Controllers
 
         private static JsonObject UserMessage(string content) =>
             new() { ["role"] = "user", ["content"] = content };
+
+        private static JsonObject ModuleOverviewToolCall() =>
+            new()
+            {
+                ["role"] = "assistant",
+                ["content"] = null,
+                ["tool_calls"] = new JsonArray
+                {
+                    new JsonObject
+                    {
+                        ["id"] = "call-1",
+                        ["type"] = "function",
+                        ["function"] = new JsonObject
+                        {
+                            ["name"] = "get_module_overview",
+                            ["arguments"] = "{\"module\":\"pacientes\"}"
+                        }
+                    }
+                }
+            };
 
         private static string AssistantCompletion(string text) =>
             "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"" + text + "\"}}]}";

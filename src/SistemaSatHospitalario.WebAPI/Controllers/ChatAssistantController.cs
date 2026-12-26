@@ -7,6 +7,7 @@ using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using SistemaSatHospitalario.WebAPI.Infrastructure;
 
 namespace SistemaSatHospitalario.WebAPI.Controllers;
 
@@ -118,14 +119,13 @@ public sealed class ChatAssistantController : ControllerBase
         "type": "function",
         "function": {
           "name": "execute_api_request",
-          "description": "Ejecuta una operación contra cualquier API interna /api/... del sistema usando los permisos del administrador autenticado. Permite GET (lectura inmediata) y POST/PUT/PATCH (con confirmación explícita en la interfaz). NO permite DELETE ni endpoints de soft-delete (anular, desactivar, eliminar, soft-delete, baja, remove, purge).",
+          "description": "Consulta únicamente endpoints GET registrados en ApiCapabilityRegistry. Las escrituras genéricas están deshabilitadas; las modificaciones solo se ofrecen mediante herramientas tipadas con validación y confirmación.",
           "parameters": {
             "type": "object",
             "properties": {
-              "method": { "type": "string", "enum": ["GET", "POST", "PUT", "PATCH"] },
+              "method": { "type": "string", "enum": ["GET"] },
               "path": { "type": "string", "description": "Ruta relativa que empieza por /api/ (sin host ni query string)." },
               "query": { "type": "object", "description": "Parámetros query opcionales." },
-              "body": { "type": "object", "description": "Cuerpo JSON opcional para POST, PUT o PATCH." },
               "summary": { "type": "string", "description": "Descripción breve para la tarjeta de confirmación cuando sea POST, PUT o PATCH." }
             },
             "required": ["method", "path"],
@@ -259,9 +259,18 @@ public sealed class ChatAssistantController : ControllerBase
             var validationError = ValidateMessage(message);
             if (validationError is not null)
                 return BadRequest(new { message = validationError });
-
-            messages.Add(message.DeepClone());
         }
+
+        if (!ChatAssistantPolicyGuard.TrySanitizeConversationMessages(
+                request.Messages,
+                out var safeMessages,
+                out var policyError))
+        {
+            return BadRequest(new { message = policyError });
+        }
+
+        foreach (var message in safeMessages)
+            messages.Add(message);
 
         var payload = new JsonObject
         {
@@ -298,6 +307,13 @@ public sealed class ChatAssistantController : ControllerBase
 
             return StatusCode(StatusCodes.Status503ServiceUnavailable,
                 new { message = "Los proveedores de IA no están disponibles. Intenta nuevamente más tarde." });
+        }
+
+        if (!ChatAssistantPolicyGuard.IsSafeProviderCompletion(result.Body, out var completionError))
+        {
+            _logger.LogWarning("El proveedor devolvió una herramienta no permitida o un contrato inválido: {Reason}", completionError);
+            return StatusCode(StatusCodes.Status502BadGateway,
+                new { message = "El proveedor devolvió una respuesta que no cumple la política de seguridad del asistente." });
         }
 
         Response.Headers["X-Chat-Assistant-Provider"] = result.Provider;
@@ -363,55 +379,8 @@ public sealed class ChatAssistantController : ControllerBase
         return null;
     }
 
-    private static bool IsSafeApiRequestArguments(string? argumentsJson, out string? error)
-    {
-        error = null;
-        if (string.IsNullOrWhiteSpace(argumentsJson))
-        {
-            error = "La solicitud de API no incluye argumentos.";
-            return false;
-        }
-
-        try
-        {
-            if (JsonNode.Parse(argumentsJson) is not JsonObject args)
-            {
-                error = "Los argumentos de la solicitud de API son inválidos.";
-                return false;
-            }
-
-            var method = ReadString(args["method"])?.Trim().ToUpperInvariant();
-            if (method is not ("GET" or "POST" or "PUT" or "PATCH"))
-            {
-                error = "Solo se permiten los métodos GET, POST, PUT y PATCH. DELETE y soft-delete están bloqueados.";
-                return false;
-            }
-
-            var path = ReadString(args["path"])?.Trim();
-            if (string.IsNullOrWhiteSpace(path) ||
-                !path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase) ||
-                path.Contains("..", StringComparison.Ordinal) ||
-                path.Contains("//", StringComparison.Ordinal) ||
-                path.StartsWith("/api/ChatAssistant", StringComparison.OrdinalIgnoreCase))
-            {
-                error = "La ruta solicitada no es válida para el asistente.";
-                return false;
-            }
-
-            if (ForbiddenSoftDeletePathPattern.IsMatch(path))
-            {
-                error = "Las operaciones de eliminación o soft-delete están bloqueadas en el asistente.";
-                return false;
-            }
-
-            return true;
-        }
-        catch (global::System.Text.Json.JsonException)
-        {
-            error = "Los argumentos JSON de la solicitud de API no son válidos.";
-            return false;
-        }
-    }
+    private static bool IsSafeApiRequestArguments(string? argumentsJson, out string? error) =>
+        ChatAssistantPolicyGuard.IsSafeApiRequestArguments(argumentsJson, out error);
 
     private async Task<ProviderResult?> GetCompletionAsync(
         JsonObject basePayload,

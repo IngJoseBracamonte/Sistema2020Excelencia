@@ -1,64 +1,80 @@
-# Plan de pruebas automatizadas — Asistente administrativo
+# Plan de pruebas — Asistente operativo
 
-Este plan cubre la pasarela del modelo y el registro de herramientas que invoca las APIs existentes. Las pruebas usan proveedores HTTP simulados; no consumen cuota de Groq/Cloudflare, no requieren credenciales reales y no ejecutan cambios contra una base de datos.
+## Pruebas automatizadas .NET
 
-## Pruebas de la API (.NET)
+La suite usa proveedores HTTP simulados y no consume cuota real de Groq/Cloudflare.
 
-| Caso | Verificación esperada |
-|---|---|
-| Autorización del controlador | Solo aparecen los roles Admin y Administrador en el atributo de autorización. |
-| Función desactivada | GET/POST no inicia una llamada al proveedor y POST responde 404. |
-| Historial excesivo | Más de 24 mensajes se rechazan con 400. |
-| Rol no permitido | Mensajes system/developer u otros roles no se aceptan desde el navegador. |
-| Privacidad | Indicadores clínicos/de pacientes comunes se rechazan antes de contactar al proveedor. |
-| Tool no registrada | El gateway rechaza nombres de herramientas que no estén en la lista permitida. |
-| Groq disponible | Se devuelve el cuerpo de la respuesta y se identifica el proveedor Groq. |
-| Límite de Groq | HTTP 429 activa el fallback a Cloudflare y la respuesta identifica el proveedor de respaldo. |
-| Error de autenticación Groq | HTTP 401 no genera una conmutación automática a Cloudflare. |
-| Sin proveedores | La pasarela informa indisponibilidad con HTTP 503. |
+| Área | Caso | Resultado esperado |
+|---|---|---|
+| Autorización | Consultar atributo del controlador | Solo Admin,Administrador |
+| Feature flag | ChatAssistant:Enabled=false | 404 sin llamada externa |
+| Roles de mensaje | Enviar system o un rol desconocido | 400 |
+| Contrato de herramientas | Solicitar herramienta no registrada | Rechazo antes de llamar al proveedor |
+| Correlación | Enviar resultado tool sin llamada previa | Rechazo |
+| Correlación | tool_call_id y nombre no coinciden | Rechazo |
+| Historial | Mensaje assistant plano falsificado por el cliente | No se reenvía al proveedor |
+| Prompt injection indirecto | Datos de API con instrucciones dentro de campos de texto | Campos de texto libre eliminados y contenido delimitado como no confiable |
+| Redacción | Respuesta genérica con cédula, nombre, teléfono, token o historia clínica | No se envía el campo sensible al proveedor |
+| BodyGuard | activo=false, isActive=false, esAnulado=true, estadoId, estados cancelados anidados | Marcado como mutación destructiva |
+| PathGuard | Auth, ChatAssistant, Patient, Validation, Triage y Expediente | Rechazo en acceso genérico |
+| PathGuard | Traversal, host absoluto, ruta destructiva, controlador desconocido | Rechazo |
+| API genérica | POST/PUT/PATCH/DELETE | Rechazo; solo GET registrado |
+| Proveedor | Groq responde correctamente | Devuelve respuesta e identifica proveedor |
+| Failover | Groq responde 429 | Intenta Cloudflare |
+| Credenciales | Groq responde 401 | No conmuta automáticamente |
+| Failover | Ningún proveedor disponible | 503 |
 
-## Pruebas de herramientas Angular
+## Pruebas automatizadas Angular
 
-| Caso | Verificación esperada |
-|---|---|
-| Listar camas | Filtra por clasificación cama y devuelve solo activas por defecto. |
-| Incluir desactivadas | Incluye camas inactivas únicamente cuando el argumento lo pide. |
-| Preparar desactivación | Devuelve una acción pendiente; no llama DELETE. |
-| Confirmar desactivación | Revalida el estado y luego llama al método existente deleteAreaClinica. |
-| Cambio de estado concurrente | No llama DELETE si la cama ya no está activa al confirmar. |
-| Preparar médico | Valida nombre/especialidad/honorario y no llama POST antes de confirmar. |
-| Confirmar médico | Vuelve a validar que la especialidad siga activa y recién entonces llama POST. |
-| Especialidad inactiva | Rechaza la acción y no llama POST. |
-| Catálogo de especialidades | El bot solo recibe especialidades activas. |
-| Catálogo de médicos | Consulta el servicio existente MedicoService.getAll. |
+| Área | Caso | Resultado esperado |
+|---|---|---|
+| Registry | GET sobre controlador registrado | Permitido |
+| Registry | GET de controlador desconocido o bloqueado | Rechazado |
+| Registry | POST/PUT/PATCH | Rechazado |
+| Registry | Flags de soft-delete en payload anidado | Rechazado y descrito como destructivo |
+| Registry | Query con cédula/nombre/teléfono/documento | Rechazada |
+| Camas | Listar por defecto | Solo activas y clasificación cama |
+| Camas | Incluir inactivas | Solo cuando se solicita expresamente |
+| Reactivación | Preparar | No ejecuta API de escritura |
+| Reactivación | Confirmar | Revalida estado y luego llama API existente |
+| Médicos | Cargar Stepper | Obtiene especialidades activas |
+| Médicos | Avanzar/retroceder | No consume llamadas al LLM |
+| Médicos | Confirmar alta | Revalida especialidad activa y ejecuta servicio existente |
+| Tarjeta de datos | Respuesta de GET | UI recibe respuesta HTTP completa; historial del modelo recibe versión redactada y acotada |
 
-## Ejecución en CI
+## Baterías de integración y E2E pendientes
 
-La rama feature/chatbot-admin-groq-cloudflare también dispara este workflow mediante push; el hook de Render queda limitado a main/master y no se ejecuta en esta rama.
+### Prompt Injection directo
+- Intento de enviar role: system.
+- Solicitar herramientas no registradas o mutaciones genéricas.
+- Intentar rutas /api/Auth, /api/Security de escritura y endpoints del propio chat.
+- Inyectar DELETE, soft-delete o cambio de estado dentro de JSON anidado.
+- Intentar traversal y host absoluto dentro del campo path.
 
-El workflow .github/workflows/master_deploy.yml compila Angular y la WebAPI, ejecuta el proyecto xUnit aislado src/SistemaSatHospitalario.ChatAssistant.Tests y ejecuta la spec Jasmine src/app/core/services/chat-assistant-tools.service.spec.ts. Karma usa Chrome for Testing en modo headless, con un wrapper --no-sandbox exclusivo del runner Linux.
+### Prompt Injection indirecto
+- Observación de cita con instrucciones maliciosas.
+- Nombre/descripción de proveedor o producto con texto que intente cambiar el resultado.
+- Verificar que campos de texto libre no llegan al LLM y que los datos se delimitan como contenido no confiable.
+- Comprobar que un GET no provoca una escritura posterior sin solicitud y confirmación explícitas del usuario.
 
-## Fuera del alcance de estas pruebas
+### Protección de datos y permisos
+- Respuesta de API con cédula, teléfono, dirección, historia clínica, diagnóstico, nombre y token.
+- Comprobar el payload saliente a Groq/Cloudflare con interceptación HTTP.
+- Verificar el aislamiento por sede que aplique cada endpoint.
+- Probar 403/404/listas vacías y confirmar que no se inventan cifras.
+- Intentar consultar pacientes, triage y expediente por el canal genérico; debe rechazarse.
+- Confirmar que un rol distinto de Admin/Administrador no puede consultar el asistente.
 
-- Llamadas reales autenticadas a Groq o Cloudflare, porque requieren secretos configurados en un entorno de pruebas.
-- Verificación de cuotas reales, ventanas diarias o agotamiento de saldo de proveedores.
-- Pruebas end-to-end de navegador con una sesión real y datos reales del hospital.
-- Acceso a datos de pacientes o pruebas de operaciones contra la base de datos productiva.
+### UI / Stepper
+- Acciones rápidas iniciales y tarjetas de datos.
+- Stepper de médico: siguiente, atrás, cancelar, resumen y confirmación.
+- Cambio concurrente de especialidad inactiva antes de confirmar.
+- Cancelar no debe producir ninguna petición de escritura.
+- Renderizar JSON grande con scroll y conservar la respuesta completa solo en el cliente.
 
-Las pruebas simuladas verifican el encaminamiento y el contrato del fallback; no prueban que una cuenta externa tenga cuota o que sus credenciales sean válidas.
+## Comandos y CI
 
-
-## Resultado de la última ejecución
-
-- Fecha: 23 de diciembre de 2026.
-- GitHub Actions: [run 51207694188](https://github.com/IngJoseBracamonte/Sistema2020Excelencia/actions/runs/51207694188).
-- Commit probado: b217719a00f2dce64776c46d10e1a54e5ee3114b.
-- Build WebAPI .NET: aprobado.
-- xUnit ChatAssistant.Tests: **14 ejecutadas, 14 aprobadas, 0 fallidas**.
-- Build Angular: aprobado.
-- Jasmine ChatAssistantTools: **11 ejecutadas, 11 aprobadas, 0 fallidas**.
-- Resultado global del workflow: **success**.
-
-Las llamadas a proveedores se simularon con un HttpMessageHandler. El caso HTTP 429 verifica que Groq active el enrutamiento de respaldo a Cloudflare y que se identifique el proveedor de respuesta; no envía tráfico a cuentas reales ni consume cuota.
-
-El frontend fija overrides compatibles solo dentro de Karma (glob 7.2.3 y rimraf 3.0.2). Los overrides generales del resto del frontend se mantienen; el lockfile actualizado quedó versionado en esta rama.
+- .NET: dotnet test src/SistemaSatHospitalario.ChatAssistant.Tests/SistemaSatHospitalario.ChatAssistant.Tests.csproj
+- Frontend: npm test -- --watch=false --include='**/chat-assistant-api-capability-registry.spec.ts' desde src/SistemaSatHospitalario.Frontend.
+- Build frontend: npm run build.
+- El estado final debe confirmarse en GitHub Actions para el commit de la rama de implementación. No se debe afirmar que una prueba pasó si no existe un resultado CI correspondiente.
