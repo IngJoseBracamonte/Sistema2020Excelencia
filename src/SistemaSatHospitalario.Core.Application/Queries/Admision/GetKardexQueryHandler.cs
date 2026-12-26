@@ -53,7 +53,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
 
                 if (priorMovements.Any())
                 {
-                    initialBalance = priorMovements.Sum(m => IsEntrada(m.TipoMovimiento) 
+                    initialBalance = priorMovements.Sum(m => m.EsEntrada() 
                         ? Math.Abs(m.CantidadBase) 
                         : -Math.Abs(m.CantidadBase));
                 }
@@ -99,11 +99,11 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
             }
 
             decimal totalEntradas = movimientosList
-                .Where(m => IsEntrada(m.TipoMovimiento))
+                .Where(m => m.EsEntrada())
                 .Sum(m => Math.Abs(m.CantidadBase));
 
             decimal totalSalidas = movimientosList
-                .Where(m => !IsEntrada(m.TipoMovimiento))
+                .Where(m => !m.EsEntrada())
                 .Sum(m => Math.Abs(m.CantidadBase));
 
             decimal finalBalance = initialBalance + totalEntradas - totalSalidas;
@@ -124,7 +124,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 FinalBalance = finalBalance,
                 Movimientos = movimientosList.Select(m =>
                 {
-                    var esEntrada = IsEntrada(m.TipoMovimiento);
+                    var esEntrada = m.EsEntrada();
                     var cantAbs = Math.Abs(m.CantidadOriginal > 0 ? m.CantidadOriginal : m.CantidadBase);
                     var cantFinal = esEntrada ? cantAbs : -cantAbs;
                     var unidadTxt = m.Insumo.UnidadMedidaNav.Nombre.ToString();
@@ -152,22 +152,5 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
             return result;
         }
 
-        private static bool IsEntrada(TipoMovimientoInsumo tipo)
-        {
-            return tipo == TipoMovimientoInsumo.Ingreso ||
-                   tipo == TipoMovimientoInsumo.TransferenciaEntrada;
-        }
-
-        private static bool IsEntrada(string tipoMovimiento)
-        {
-            if (string.IsNullOrWhiteSpace(tipoMovimiento)) return false;
-            var t = tipoMovimiento.Trim().ToLowerInvariant();
-            return t.Contains("ingreso") ||
-                   t.Contains("entrada") ||
-                   t.Contains("devolucion") ||
-                   t.Contains("recepcion") ||
-                   t.Contains("compra") ||
-                   t.Contains("positivo");
-        }
     }
 }

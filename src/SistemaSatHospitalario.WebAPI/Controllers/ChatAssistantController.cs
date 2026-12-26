@@ -159,7 +159,11 @@ public sealed class ChatAssistantController : ControllerBase
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     private static readonly Regex PersonalIdentifierPattern = new(
-        @"(?<!\w)(?:[VEJPG]\s*[-.]?\s*\d{5,12}|\d{7,12})(?!\w)|\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b|(?:\+?58[\s().-]*|0)(?:4\d{2}|2\d{2})[\s().-]*\d{3}[\s().-]*\d{4}",
+        @"(?<!\w)(?:[VEJPG]\s*[-.]?\s*\d{5,12}|\d{5,12})(?!\w)|\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b|(?:\+?58[\s().-]*|0)(?:4\d{2}|2\d{2})[\s().-]*\d{3}[\s().-]*\d{4}",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    private static readonly Regex InvoiceReferencePattern = new(
+        @"\b(?:factura|recibo)\s*(?:n(?:ro|umero)?\.?|#)?\s*[:\-]?\s*(?:[A-Z]{1,8}[-/]?\d{3,}[A-Z0-9/\-]*|\d{4,})\b",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     private static readonly HashSet<string> AllowedToolNames = new(StringComparer.Ordinal)
@@ -345,6 +349,12 @@ public sealed class ChatAssistantController : ControllerBase
             !SafePatientAggregateRequest.IsMatch(userText))
         {
             return "Este asistente solo procesa indicadores agregados y no datos clínicos ni identificables de pacientes. No envíes nombres, cédulas, teléfonos, diagnósticos ni historias clínicas.";
+        }
+
+        if (role == "user" && ReadString(content) is string textWithInvoiceReference &&
+            InvoiceReferencePattern.IsMatch(textWithInvoiceReference))
+        {
+            return "El mensaje contiene un número de factura o recibo. Usa la consulta local de ítems de factura; ese número no se envía a los proveedores de IA.";
         }
 
         if (role == "user" && ReadString(content) is string textWithIdentifiers &&

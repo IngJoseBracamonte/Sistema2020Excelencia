@@ -17,6 +17,12 @@ La suite usa proveedores HTTP simulados y no consume cuota real de Groq/Cloudfla
 | Inventario | Nombre de insumo que contiene instrucciones maliciosas | El nombre no llega al LLM; el stock numérico permanece y el nombre se muestra solo en la tarjeta local |
 | Redacción | Respuesta genérica con cédula, patientName, phoneNumber, token o historia clínica | No se envía el campo sensible al proveedor |
 | Entrada del usuario | Documento numérico, teléfono venezolano o correo | 400 antes de contactar al proveedor |
+| Entrada del usuario | Número de factura/recibo aunque tenga solo 4–6 dígitos | 400 antes de contactar al proveedor; se debe usar el Stepper local |
+| Auditoría | Identidad Admin GUID válida y acción CHAT_QUERY permitida | Escribe AuditLog solo con GUIDs, fecha/rango, conteo y estado |
+| Auditoría | Identidad no GUID, acción desconocida o fallo de escritura | La consulta no devuelve datos sensibles (fallo cerrado) |
+| Auditoría | Revisar NewValue/OldValue | No aparecen cédula, nombre, teléfono, descripción, diagnóstico ni montos |
+| Auditoría | Verificar IPAddress | Se guarda la IP de conexión como dato de trazabilidad |
+| Kardex | Devolución y ajuste positivo/negativo | Devolución y ajuste positivo suman; ajuste negativo resta, igual en Kardex y consulta diaria |
 | BodyGuard | activo=false, isActive=false, esAnulado=true, estadoId, estados cancelados anidados | Marcado como mutación destructiva |
 | PathGuard | Auth, ChatAssistant, Patient, Validation, Triage y Expediente | Rechazo en acceso genérico |
 | PathGuard | Traversal, host absoluto, ruta destructiva, controlador desconocido | Rechazo |
@@ -80,3 +86,40 @@ La suite usa proveedores HTTP simulados y no consume cuota real de Groq/Cloudfla
 - Frontend: npm test -- --watch=false --include='**/chat-assistant-api-capability-registry.spec.ts' desde src/SistemaSatHospitalario.Frontend.
 - Build frontend: npm run build.
 - El estado final debe confirmarse en GitHub Actions para el commit de la rama de implementación. No se debe afirmar que una prueba pasó si no existe un resultado CI correspondiente.
+
+
+## Consultas específicas locales — pruebas adicionales
+
+| Área | Caso | Resultado esperado |
+|---|---|---|
+| Detección local | "Facturación de cédula V-12345678 hoy" | Identifica intención/cédula en el navegador, abre Facturación de paciente y no llama a \`/api/ChatAssistant/chat\` |
+| Detección local | "Consultar factura 00452" / "ítems recibo REC-2026-00125" | Extrae referencia, ejecuta la API local y no envía el número a Groq/Cloudflare |
+| Detección local | Documento sin intención reconocida | Bloquea el mensaje en el navegador; no lo agrega al historial LLM |
+| Detección local | Pregunta general sobre producto o médico | Abre el Stepper correspondiente localmente |
+| API 1 | Paciente sin coincidencia | \`encontrado=false\`, auditoría con cero recursos y sin PII |
+| API 1 | Paciente ambiguo | 409 sin elegir paciente automáticamente |
+| API 1 | Cuenta activa, facturada y anulada | Solo incluye las no anuladas y conserva estado/fechas correctos |
+| API 1 | Ítems cargados hoy vs cuenta acumulada | KPI del día solo suma detalles del día; acumulado suma la cuenta |
+| API 1 | Convenio, particular y responsable de ingreso | Devuelve modalidad correcta, solo al usuario Admin autenticado |
+| API 2 | Stock inicial + movimientos del día | Saldo inicial/final concuerda con los movimientos registrados y Kardex |
+| API 2 | Devolución, transferencia y ajuste positivo/negativo | Clasificación compartida entre Kardex y consulta diaria |
+| API 2 | Filtro por sede | Movimientos, stock y consumos se limitan a la sede seleccionada |
+| API 2 | Consumos BOM/directos | Los consumos registrados para el insumo aparecen con paciente, servicio y cantidad |
+| API 3 | Recibo de paciente | Presenta cabecera y detalles de la cuenta vinculada |
+| API 3 | Factura CxP | Presenta proveedor, estado, total, abonado, saldo y entradas trazadas por orden |
+| API 3 | Coincidencia paciente y compra | Lista opciones GUID/tipo para que el usuario elija; no selecciona por orden |
+| API 4 | Citas atendidas, pendientes y canceladas | Cuenta y separa cada estado; solo atendidas suman al total de honorarios atendidos |
+| API 4 | Asignación de varios médicos | Usa monto asignado al médico consultado, sin duplicar los detalles emparejados |
+| API 4 | Honorario detalle/base | Prioriza asignado, luego honorario del detalle, luego base del médico |
+| API 4 | Servicios técnicos adicionales | Incluye realizados con médico responsable sin duplicar citas ya relacionadas |
+| UI | Cuatro botones de consultas específicas | Siempre disponibles en el chat, con validación y fecha del servidor |
+| UI | Resultados específicos | Tarjetas multi-sección legibles, no JSON crudo |
+| UI | Factura ambigua | Cada coincidencia se puede abrir con una acción local |
+| UI | Botones de navegación | Abren cuenta, expediente, Kardex, stock, CxP, Control Citas y honorarios |
+
+## Limitaciones que deben verificarse en UAT
+
+- La factura de compra no conserva costo unitario histórico por línea en los movimientos actuales. La UI debe etiquetar el costo del catálogo como referencia, no como valor exacto de compra.
+- El esquema asocia las líneas de servicio a la cuenta, no a cada recibo individual. La consulta de recibo devuelve los detalles de la cuenta vinculada; no debe presentarse como una reconstrucción fiscal de las líneas históricas del recibo.
+- El saldo inicial depende de que el historial de movimientos esté completo. Los ajustes físicos que no se registraron en Kardex no se pueden reconstruir.
+- Auditoría guarda IP como trazabilidad de conexión. Aunque el payload de auditoría no incluye PII clínica del paciente, la IP puede considerarse dato identificable y debe tener acceso/retención protegidos.
