@@ -105,6 +105,21 @@ namespace SistemaSatHospitalario.ChatAssistant.Tests.Controllers
             Assert.Empty(harness.Handler.Requests);
         }
 
+        [Theory]
+        [InlineData("Buscar registro 12345678")]
+        [InlineData("Enviar resultado a persona@example.com")]
+        [InlineData("Llamar al 04141234567")]
+        public async Task Chat_WhenUserMessageContainsPersonalIdentifier_IsRejected(string userText)
+        {
+            using var harness = CreateHarness(enabled: true, groq: true);
+
+            var result = await harness.Controller.Chat(CreateRequest(UserMessage(userText)), CancellationToken.None);
+
+            var badRequest = Assert.IsType<BadRequestObjectResult>(result);
+            Assert.Contains("identificadores personales", badRequest.Value!.ToString(), StringComparison.OrdinalIgnoreCase);
+            Assert.Empty(harness.Handler.Requests);
+        }
+
         [Fact]
         public async Task Chat_WhenUserAsksForAggregatePatientCount_IsAllowed()
         {
@@ -140,7 +155,7 @@ namespace SistemaSatHospitalario.ChatAssistant.Tests.Controllers
             };
 
             var result = await harness.Controller.Chat(
-                CreateRequest(UserMessage("Resumen agregado"), toolMessage),
+                CreateRequest(UserMessage("Resumen agregado"), ModuleOverviewToolCall(), toolMessage),
                 CancellationToken.None);
 
             Assert.IsType<BadRequestObjectResult>(result);
@@ -169,7 +184,7 @@ namespace SistemaSatHospitalario.ChatAssistant.Tests.Controllers
             };
 
             var result = await harness.Controller.Chat(
-                CreateRequest(UserMessage("Resumen agregado"), toolMessage),
+                CreateRequest(UserMessage("Resumen agregado"), ModuleOverviewToolCall(), toolMessage),
                 CancellationToken.None);
 
             Assert.IsType<ContentResult>(result);
@@ -280,6 +295,26 @@ namespace SistemaSatHospitalario.ChatAssistant.Tests.Controllers
 
         private static JsonObject UserMessage(string content) =>
             new() { ["role"] = "user", ["content"] = content };
+
+        private static JsonObject ModuleOverviewToolCall() =>
+            new()
+            {
+                ["role"] = "assistant",
+                ["content"] = null,
+                ["tool_calls"] = new JsonArray
+                {
+                    new JsonObject
+                    {
+                        ["id"] = "call-1",
+                        ["type"] = "function",
+                        ["function"] = new JsonObject
+                        {
+                            ["name"] = "get_module_overview",
+                            ["arguments"] = "{\"module\":\"pacientes\"}"
+                        }
+                    }
+                }
+            };
 
         private static string AssistantCompletion(string text) =>
             "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"" + text + "\"}}]}";
