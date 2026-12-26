@@ -14,6 +14,7 @@ La suite usa proveedores HTTP simulados y no consume cuota real de Groq/Cloudfla
 | Correlación | tool_call_id y nombre no coinciden | Rechazo |
 | Historial | Mensaje assistant plano falsificado por el cliente | No se reenvía al proveedor |
 | Prompt injection indirecto | Datos de API con instrucciones dentro de campos de texto | Campos de texto libre eliminados y contenido delimitado como no confiable |
+| Inventario | Nombre de insumo que contiene instrucciones maliciosas | El nombre no llega al LLM; el stock numérico permanece y el nombre se muestra solo en la tarjeta local |
 | Redacción | Respuesta genérica con cédula, patientName, phoneNumber, token o historia clínica | No se envía el campo sensible al proveedor |
 | Entrada del usuario | Documento numérico, teléfono venezolano o correo | 400 antes de contactar al proveedor |
 | BodyGuard | activo=false, isActive=false, esAnulado=true, estadoId, estados cancelados anidados | Marcado como mutación destructiva |
