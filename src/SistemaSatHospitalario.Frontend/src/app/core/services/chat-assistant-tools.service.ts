@@ -10,7 +10,7 @@ import { ApiCapabilityRegistry } from './chat-assistant-api-capability-registry'
 
 const BED_CLASSIFICATION_ID = '60000000-0000-0000-0000-000000000001';
 const GUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const MODEL_SENSITIVE_FIELD_PATTERN = /cedula|documento|patient|paciente|nombre|apellido|telefono|celular|direccion|historia|diagnostico|signosvitales|motivo|observacion|comentario|descripcion|password|token|secret|apikey|jwt|connectionstring|hash/i;
+const MODEL_SENSITIVE_FIELD_PATTERN = /cedula|documento|patient|paciente|nombre|apellido|telefono|celular|phone|email|correo|direccion|historia|diagnostico|signosvitales|motivo|observacion|comentario|descripcion|password|token|secret|apikey|jwt|connectionstring|hash/i;
 
 export interface PendingAssistantAction {
   kind: 'reactivateBed' | 'createDoctor' | 'apiRequest';

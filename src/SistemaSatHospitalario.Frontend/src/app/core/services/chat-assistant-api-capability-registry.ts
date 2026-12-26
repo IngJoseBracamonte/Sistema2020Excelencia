@@ -67,7 +67,7 @@ const BLOCKED_ROUTE_SEGMENTS = new Set([
   'deactivate', 'annul'
 ]);
 
-const SENSITIVE_QUERY_KEYS = /(?:cedula|documento|nombre|apellido|telefono|celular|direccion|historia|diagnostico|paciente|token|secret|password|jwt)/i;
+const SENSITIVE_QUERY_KEYS = /(?:cedula|documento|nombre|apellido|telefono|celular|phone|email|correo|direccion|historia|diagnostico|paciente|patient|token|secret|password|jwt|^(?:q|filter|search|searchterm|query)$)/i;
 
 export class ApiCapabilityRegistry {
   static readonly capabilities = READ_CAPABILITIES;

@@ -57,8 +57,9 @@ public static class ChatAssistantPolicyGuard
     private static readonly HashSet<string> SensitiveFieldNames = new(StringComparer.Ordinal)
     {
         "cedula", "documento", "documentoid", "patientid", "pacienteid", "patient",
-        "paciente", "nombre", "nombres", "nombrecompleto", "nombrepaciente",
-        "apellido", "apellidos", "telefono", "telefonos", "celular", "email",
+        "paciente", "patientname", "patientfullname", "pacientenombre", "nombre",
+        "nombres", "nombrecompleto", "nombrepaciente", "apellido", "apellidos",
+        "telefono", "telefonos", "phonenumber", "phone", "celular", "email",
         "correo", "direccion", "historia", "historiaclinica", "numerohistoria",
         "diagnostico", "diagnosticos", "signosvitales", "motivo", "motivoingreso",
         "observacion", "observaciones", "comentario", "comentarios", "nota", "notas",
@@ -92,7 +93,7 @@ public static class ChatAssistantPolicyGuard
             {
                 if (ContainsForbiddenMutation(body))
                 {
-                    error = "El cuerpo intenta anular, desactivar o eliminar información. La operación fue bloqueada.";
+                    error = "Las mutaciones del cuerpo intentan anular, desactivar o eliminar información. La operación fue bloqueada.";
                     return false;
                 }
 
@@ -122,7 +123,12 @@ public static class ChatAssistantPolicyGuard
             }
 
             if (args["query"] is JsonObject query &&
-                query.Any(property => IsSensitiveField(NormalizeKey(property.Key))))
+                query.Any(property =>
+                {
+                    var key = NormalizeKey(property.Key);
+                    return IsSensitiveField(key) ||
+                           key is "q" or "filter" or "search" or "searchterm" or "query";
+                }))
             {
                 error = "La consulta contiene parámetros identificables o sensibles que no pueden enviarse al proveedor de IA.";
                 return false;
@@ -617,12 +623,22 @@ public static class ChatAssistantPolicyGuard
 
     private static bool IsSensitiveField(string normalizedKey) =>
         SensitiveFieldNames.Contains(normalizedKey) ||
+        normalizedKey.Contains("patient", StringComparison.Ordinal) ||
+        normalizedKey.Contains("paciente", StringComparison.Ordinal) ||
+        normalizedKey.Contains("cedula", StringComparison.Ordinal) ||
+        normalizedKey.Contains("documento", StringComparison.Ordinal) ||
+        normalizedKey.Contains("telefono", StringComparison.Ordinal) ||
+        normalizedKey.Contains("phone", StringComparison.Ordinal) ||
+        normalizedKey.Contains("celular", StringComparison.Ordinal) ||
+        normalizedKey.Contains("email", StringComparison.Ordinal) ||
+        normalizedKey.Contains("correo", StringComparison.Ordinal) ||
+        normalizedKey.Contains("direccion", StringComparison.Ordinal) ||
+        normalizedKey.Contains("historia", StringComparison.Ordinal) ||
+        normalizedKey.Contains("diagnostico", StringComparison.Ordinal) ||
         normalizedKey.Contains("password", StringComparison.Ordinal) ||
         normalizedKey.Contains("token", StringComparison.Ordinal) ||
         normalizedKey.Contains("secret", StringComparison.Ordinal) ||
-        normalizedKey.Contains("connectionstring", StringComparison.Ordinal) ||
-        normalizedKey.Contains("historiaclinica", StringComparison.Ordinal) ||
-        normalizedKey.Contains("diagnostico", StringComparison.Ordinal);
+        normalizedKey.Contains("connectionstring", StringComparison.Ordinal);
 
     private static string NormalizeKey(string value)
     {
