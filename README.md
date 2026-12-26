@@ -40,3 +40,7 @@ El sistema corre en contenedores Docker y se comunica con un servidor MySQL loca
 3.  Ejecuta **`MENU_ADMINISTRADOR.bat`** con privilegios administrativos para instalar, actualizar, depurar o iniciar los servicios Docker automáticamente.
 
 Para mayor información técnica, abre el documento interactivo **[`docs/guia_proyecto.html`](file:///c:/Src/src/Sistema2020Excelencia/docs/guia_proyecto.html)**.
+
+## Manuales de usuario por rol
+
+La documentación operativa del sistema se mantiene en [docs/manuales-usuario](docs/manuales-usuario/README.md). Incluye guías separadas para cada rol base, matriz de permisos, equivalencias de roles heredados y una plantilla para actualizar la guía cuando cambie una función.
