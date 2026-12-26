@@ -373,6 +373,121 @@ public static class ChatAssistantPolicyGuard
         return true;
     }
 
+    /// <summary>
+    /// Projects provider output onto the small OpenAI-compatible message contract used by
+    /// Angular. Provider-specific reasoning, channels, refusals and extra metadata never
+    /// cross the API boundary or enter the browser conversation history.
+    /// </summary>
+    public static bool TryNormalizeProviderCompletion(
+        string responseBody,
+        out string normalizedBody,
+        out string? error)
+    {
+        normalizedBody = string.Empty;
+        if (!IsSafeProviderCompletion(responseBody, out error))
+            return false;
+
+        try
+        {
+            if (JsonNode.Parse(responseBody) is not JsonObject response ||
+                response["choices"] is not JsonArray choices)
+            {
+                error = "El proveedor devolvió una respuesta sin opciones válidas.";
+                return false;
+            }
+
+            var normalizedChoices = new JsonArray();
+            foreach (var choiceNode in choices)
+            {
+                if (choiceNode is not JsonObject choice ||
+                    choice["message"] is not JsonObject sourceMessage)
+                {
+                    error = "El proveedor devolvió un mensaje de conversación inválido.";
+                    return false;
+                }
+
+                var normalizedMessage = new JsonObject
+                {
+                    ["role"] = "assistant"
+                };
+
+                var contentNode = sourceMessage["content"];
+                if (contentNode is null)
+                {
+                    normalizedMessage["content"] = null;
+                }
+                else if (contentNode is JsonValue contentValue &&
+                         contentValue.TryGetValue<string>(out var content))
+                {
+                    normalizedMessage["content"] = content;
+                }
+                else
+                {
+                    error = "El contenido del proveedor no tiene el formato de texto permitido.";
+                    return false;
+                }
+
+                if (sourceMessage["tool_calls"] is JsonArray sourceCalls)
+                {
+                    var normalizedCalls = new JsonArray();
+                    foreach (var sourceCallNode in sourceCalls)
+                    {
+                        if (sourceCallNode is not JsonObject sourceCall ||
+                            sourceCall["function"] is not JsonObject sourceFunction)
+                        {
+                            error = "El proveedor devolvió una llamada de herramienta inválida.";
+                            return false;
+                        }
+
+                        var callId = ReadString(sourceCall["id"]);
+                        var functionName = ReadString(sourceFunction["name"]);
+                        var arguments = ReadString(sourceFunction["arguments"]);
+                        if (callId is null || functionName is null || arguments is null)
+                        {
+                            error = "La llamada de herramienta no cumple el contrato permitido.";
+                            return false;
+                        }
+
+                        normalizedCalls.Add(new JsonObject
+                        {
+                            ["id"] = callId,
+                            ["type"] = "function",
+                            ["function"] = new JsonObject
+                            {
+                                ["name"] = functionName,
+                                ["arguments"] = arguments
+                            }
+                        });
+                    }
+
+                    normalizedMessage["tool_calls"] = normalizedCalls;
+                }
+                else if (sourceMessage["tool_calls"] is not null)
+                {
+                    error = "La lista de herramientas del proveedor tiene un formato inválido.";
+                    return false;
+                }
+
+                normalizedChoices.Add(new JsonObject
+                {
+                    ["message"] = normalizedMessage
+                });
+            }
+
+            normalizedBody = new JsonObject
+            {
+                ["choices"] = normalizedChoices
+            }.ToJsonString();
+            return true;
+        }
+        catch (JsonException)
+        {
+            error = "El proveedor devolvió JSON inválido.";
+            normalizedBody = string.Empty;
+            return false;
+        }
+    }
+
     public static bool IsSafeProviderCompletion(string responseBody, out string? error)
     {
         error = null;

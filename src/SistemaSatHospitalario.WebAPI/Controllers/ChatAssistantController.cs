@@ -317,7 +317,10 @@ public sealed class ChatAssistantController : ControllerBase
                 new { message = "Los proveedores de IA no están disponibles. Intenta nuevamente más tarde." });
         }
 
-        if (!ChatAssistantPolicyGuard.IsSafeProviderCompletion(result.Body, out var completionError))
+        if (!ChatAssistantPolicyGuard.TryNormalizeProviderCompletion(
+                result.Body,
+                out var normalizedBody,
+                out var completionError))
         {
             _logger.LogWarning("El proveedor devolvió una herramienta no permitida o un contrato inválido: {Reason}", completionError);
             return StatusCode(StatusCodes.Status502BadGateway,
@@ -325,7 +328,7 @@ public sealed class ChatAssistantController : ControllerBase
         }
 
         Response.Headers["X-Chat-Assistant-Provider"] = result.Provider;
-        return Content(result.Body, "application/json; charset=utf-8");
+        return Content(normalizedBody, "application/json; charset=utf-8");
     }
 
     private static string? ValidateMessage(JsonObject? message)

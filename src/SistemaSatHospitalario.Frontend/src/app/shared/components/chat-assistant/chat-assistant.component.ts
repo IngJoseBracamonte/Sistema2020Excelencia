@@ -100,6 +100,7 @@ export class ChatAssistantComponent implements OnInit {
   }
 
   private modelMessages: ChatAssistantMessage[] = [];
+  private pendingUserTurnSnapshot: ChatAssistantMessage[] | null = null;
   private pendingToolCall: ChatAssistantToolCall | null = null;
   private remainingToolCalls: ChatAssistantToolCall[] = [];
   private pendingTurnDepth = 0;
@@ -244,6 +245,7 @@ export class ChatAssistantComponent implements OnInit {
     // Cédulas, teléfonos, correos y números de documento jamás salen hacia la IA.
     if (await this.tryHandleLocalIntent(content)) return;
 
+    this.pendingUserTurnSnapshot = this.modelMessages.slice();
     this.modelMessages.push({ role: 'user', content });
     this.loading.set(true);
     await this.runAssistantTurn(0);
@@ -291,6 +293,7 @@ export class ChatAssistantComponent implements OnInit {
   clearConversation(): void {
     if (this.loading() || this.pendingAction()) return;
     this.modelMessages = [];
+    this.pendingUserTurnSnapshot = null;
     this.displayItems.set([]);
     this.provider.set('');
     this.activeStepper.set(null);
@@ -535,6 +538,7 @@ export class ChatAssistantComponent implements OnInit {
 
   private async runAssistantTurn(depth: number): Promise<void> {
     if (depth > 4) {
+      this.rollbackPendingUserTurn();
       this.addDisplayItem('assistant', 'La conversación alcanzó el límite de pasos para una sola solicitud. Puedes continuar con otra pregunta.');
       this.loading.set(false);
       return;
@@ -543,9 +547,10 @@ export class ChatAssistantComponent implements OnInit {
     try {
       const response = await firstValueFrom(this.api.send(this.modelMessages.slice(-24)));
       this.provider.set(response.headers.get('X-Chat-Assistant-Provider') || '');
-      const assistantMessage = response.body?.choices?.[0]?.message;
-      if (!assistantMessage) throw new Error('El proveedor no devolvió una respuesta válida.');
+      const providerMessage = response.body?.choices?.[0]?.message;
+      if (!providerMessage) throw new Error('El proveedor no devolvió una respuesta válida.');
 
+      const assistantMessage = this.normalizeAssistantMessage(providerMessage);
       this.modelMessages.push(assistantMessage);
       const calls = assistantMessage.tool_calls || [];
       if (calls.length > 0) {
@@ -554,8 +559,10 @@ export class ChatAssistantComponent implements OnInit {
       }
 
       this.addDisplayItem('assistant', assistantMessage.content || 'No recibí contenido en la respuesta.');
+      this.pendingUserTurnSnapshot = null;
       this.loading.set(false);
     } catch (error) {
+      this.rollbackPendingUserTurn();
       this.addDisplayItem('assistant', this.getErrorMessage(error));
       this.loading.set(false);
     }
@@ -588,6 +595,42 @@ export class ChatAssistantComponent implements OnInit {
     }
 
     await this.runAssistantTurn(depth + 1);
+  }
+
+  private normalizeAssistantMessage(message: ChatAssistantMessage): ChatAssistantMessage {
+    const normalized: ChatAssistantMessage = {
+      role: 'assistant',
+      content: typeof message.content === 'string' ? message.content : null
+    };
+
+    if (Array.isArray(message.tool_calls)) {
+      const toolCalls = message.tool_calls
+        .filter(call =>
+          typeof call?.id === 'string' &&
+          call.type === 'function' &&
+          typeof call.function?.name === 'string' &&
+          typeof call.function?.arguments === 'string'
+        )
+        .map(call => ({
+          id: call.id,
+          type: 'function' as const,
+          function: {
+            name: call.function.name,
+            arguments: call.function.arguments
+          }
+        }));
+
+      if (toolCalls.length > 0) normalized.tool_calls = toolCalls;
+    }
+
+    return normalized;
+  }
+
+  private rollbackPendingUserTurn(): void {
+    if (this.pendingUserTurnSnapshot !== null) {
+      this.modelMessages = this.pendingUserTurnSnapshot;
+      this.pendingUserTurnSnapshot = null;
+    }
   }
 
   private appendToolResult(call: ChatAssistantToolCall, result: unknown): void {
