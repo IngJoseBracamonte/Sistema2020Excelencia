@@ -142,7 +142,7 @@ La suite usa proveedores HTTP simulados y no consume cuota real de Groq/Cloudfla
 | Cloudflare | Presupuesto de generación | Envía `max_tokens`, default 4096 |
 | Token limit | Configurar un valor fuera de 512–4096 | El backend limita el valor a ese rango |
 
-**Límites conocidos:** la comparación de nombre se realiza contra `NombreCorto` y requiere coincidencia de nombre completo/palabras contiguas; no detecta apodos no almacenados, errores ortográficos ni alias no registrados. Por eso el modelo no debe usarse como buscador autónomo de pacientes. El redactor consulta la proyección actual de nombres directamente en la base de datos por cada solicitud, por lo que no depende de una caché de nombres desactualizada.
+**Límites conocidos:** la comparación de nombre se realiza contra `NombreCorto` y requiere coincidencia de nombre completo, pares nombre-apellido en ambos órdenes y tokens individuales conocidos; no detecta apodos no almacenados, errores ortográficos ni alias no registrados. Por eso el modelo no debe usarse como buscador autónomo de pacientes. El redactor consulta la proyección actual de nombres directamente en la base de datos por cada solicitud, por lo que no depende de una caché de nombres desactualizada.
 
 El catálogo de 34 consultas se valida como contrato, pero no debe habilitarse en Tools JSON hasta completar sus endpoints y sus pruebas. Los resultados de las consultas específicas deben permanecer en la UI local y nunca agregarse a `modelMessages`.
 
