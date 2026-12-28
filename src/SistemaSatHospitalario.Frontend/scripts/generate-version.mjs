@@ -44,14 +44,14 @@ function normalizePr(pr) {
   if (!cleaned) {
     return '';
   }
-  const match = /#?(\d+)/.exec(cleaned);
+  const match = /#?(\\d+)/.exec(cleaned);
   return match ? `#${match[1]}` : cleaned;
 }
 
 function sanitizeSingleLine(value) {
   return String(value || '')
-    .replace(/[\r\n]+/g, ' ')
-    .replace(/\s+/g, ' ')
+    .replace(/[\\r\\n]+/g, ' ')
+    .replace(/\\s+/g, ' ')
     .trim()
     .slice(0, 160);
 }
@@ -61,8 +61,8 @@ function readExistingBuildInfo() {
     return { lastPr: '', lastPrTitle: '' };
   }
   const content = readFileSync(buildInfoPath, 'utf8');
-  const prMatch = /lastPr:\s*(['"])(.*?)\1/.exec(content);
-  const titleMatch = /lastPrTitle:\s*(['"])(.*?)\1/.exec(content);
+  const prMatch = /lastPr:\\s*(['"])(.*?)\\1/.exec(content);
+  const titleMatch = /lastPrTitle:\\s*(['"])(.*?)\\1/.exec(content);
   return {
     lastPr: prMatch ? prMatch[2] : '',
     lastPrTitle: titleMatch ? titleMatch[2] : ''
@@ -76,19 +76,19 @@ function detectLatestPrFromGit() {
       return null;
     }
 
-    const commits = raw.split('\x1e');
+    const commits = raw.split('\\x1e');
     for (const entry of commits) {
       const trimmed = entry.trim();
       if (!trimmed) continue;
 
-      const [subject = '', body = ''] = trimmed.split('\x1f');
+      const [subject = '', body = ''] = trimmed.split('\\x1f');
       const trimmedSubject = subject.trim();
 
       // Caso 1: Merge commit estándar de GitHub ("Merge pull request #115 from ...")
-      const mergeMatch = /^Merge pull request #(\d+)\b/i.exec(trimmedSubject);
+      const mergeMatch = /^Merge pull request #(\\d+)\\b/i.exec(trimmedSubject);
       if (mergeMatch) {
         const firstBodyLine = body
-          .split(/\r?\n/)
+          .split(/\\r?\\n/)
           .map((line) => line.trim())
           .find((line) => line.length > 0);
         return {
@@ -98,7 +98,7 @@ function detectLatestPrFromGit() {
       }
 
       // Caso 2: Squash merge de GitHub ("feat(...): descripción (#115)")
-      const squashMatch = /\(#(\d+)\)$/.exec(trimmedSubject);
+      const squashMatch = /\\(#(\\d+)\\)$/.exec(trimmedSubject);
       if (squashMatch) {
         const titlePart = trimmedSubject.slice(0, squashMatch.index).trim();
         return {
@@ -108,7 +108,7 @@ function detectLatestPrFromGit() {
       }
     }
   } catch {
-    // Sin contexto git (ej. build aislado de Docker sin .git)
+    // Sin contexto git (ej. build aislado de Docker sin .git).
   }
 
   return null;
@@ -143,9 +143,11 @@ const publicVersionJsonPath = resolve(frontendRoot, 'public/version.json');
 
 function detectGitShortSha() {
   const envSha = String(process.env.BUILD_SHA || '').trim();
-  if (envSha) {
-    return envSha.slice(0, 12);
+  const normalizedEnvSha = envSha.match(/[0-9a-f]{7,64}/i)?.[0];
+  if (normalizedEnvSha) {
+    return normalizedEnvSha.slice(0, 12);
   }
+
   try {
     return (runGit(['rev-parse', '--short=12', 'HEAD']) || '').trim();
   } catch {
@@ -155,8 +157,12 @@ function detectGitShortSha() {
 
 const fullVersion = lastPr ? `${version} (PR ${lastPr})` : version;
 const shortSha = detectGitShortSha();
+// Render y otros builds Docker pueden compilar sin .git ni BUILD_SHA.
+// En ese caso se genera un token por compilación en vez de reutilizar el buildId
+// de build-info.ts, que podría pertenecer a una publicación anterior.
+const buildIdentifier = shortSha || `build${Date.now().toString(36)}`;
 const prToken = lastPr ? lastPr.replace('#', 'pr') : 'base';
-const buildId = shortSha ? `${version}-${prToken}-${shortSha}` : `${version}-${prToken}`;
+const buildId = `${version}-${prToken}-${buildIdentifier}`;
 
 const output = `// Archivo sincronizado automáticamente por scripts/generate-version.mjs
 export interface SystemBuildInfo {
@@ -194,7 +200,7 @@ const versionManifest = `${JSON.stringify(
   },
   null,
   2
-)}\n`;
+)}\\n`;
 
 const currentManifest = existsSync(publicVersionJsonPath) ? readFileSync(publicVersionJsonPath, 'utf8') : '';
 if (currentManifest !== versionManifest) {
