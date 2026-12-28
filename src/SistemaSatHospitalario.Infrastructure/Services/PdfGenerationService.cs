@@ -2028,7 +2028,7 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                 {
                     page.Size(PageSizes.A4);
                     page.Margin(1.5f, Unit.Centimetre);
-                    page.DefaultTextStyle(x => x.FontFamily(Fonts.Arial).FontSize(8));
+                    page.DefaultTextStyle(x => x.FontSize(8));
                     page.Header().Column(column =>
                     {
                         column.Item().Text(ClinicaNombre).FontSize(12).Bold().FontColor(Colors.Blue.Darken3);

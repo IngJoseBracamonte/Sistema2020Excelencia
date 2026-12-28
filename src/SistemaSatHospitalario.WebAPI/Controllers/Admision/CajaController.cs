@@ -172,9 +172,14 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
         [HttpGet("PersonalReport")]
         public async Task<ActionResult<DailyClosingDto>> GetPersonalReport([FromQuery] string? userId)
         {
-            var id = userId ?? User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue(JwtRegisteredClaimNames.Sub) ?? string.Empty;
-            var query = new GetDailyClosingQuery { UserId = id, Fecha = DateTime.Today };
-            var result = await _mediator.Send(query);
+            var autenticado = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue(JwtRegisteredClaimNames.Sub) ?? string.Empty;
+            var puedeConsultarOtro = User.IsInRole("Admin") || User.IsInRole("Administrador") || User.IsInRole("Supervisor");
+            var target = puedeConsultarOtro && Guid.TryParse(userId, out _) ? userId! : autenticado;
+            var result = await _mediator.Send(new GetDailyClosingQuery
+            {
+                UserId = target,
+                Fecha = SistemaSatHospitalario.Core.Domain.Common.VenezuelaTimeHelper.Today()
+            });
             return Ok(result);
         }
     }

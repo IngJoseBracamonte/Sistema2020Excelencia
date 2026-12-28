@@ -133,8 +133,10 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
 
             var creditoCxc = await _context.CuentasPorCobrar
                 .AsNoTracking()
-                .Where(c => c.FechaCreacion >= desdeUtc && c.FechaCreacion < hastaUtc)
-                .SumAsync(c => (decimal?)c.MontoTotalBase, cancellationToken) ?? 0m;
+                .Where(c => c.FechaCreacion >= desdeUtc && c.FechaCreacion < hastaUtc
+                         && c.MontoPagadoBase <= 0.005m
+                         && c.SaldoPendienteBase > 0.005m)
+                .SumAsync(c => (decimal?)c.SaldoPendienteBase, cancellationToken) ?? 0m;
 
             var cajasQuery = _context.CajasDiarias.AsNoTracking()
                 .Include(c => c.DeclaracionesPorMetodo)

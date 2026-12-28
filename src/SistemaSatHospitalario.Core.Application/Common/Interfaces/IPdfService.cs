@@ -1,7 +1,6 @@
 using System.Threading.Tasks;
 using SistemaSatHospitalario.Core.Application.DTOs.Admision;
 using SistemaSatHospitalario.Core.Application.DTOs.Inventario;
-using SistemaSatHospitalario.Core.Application.DTOs.Admision;
 
 namespace SistemaSatHospitalario.Core.Application.Common.Interfaces
 {
@@ -81,6 +80,6 @@ namespace SistemaSatHospitalario.Core.Application.Common.Interfaces
         byte[] GenerarActaCierreCajaPdf(ActaCierreCajaPdfDto data);
 
         /// <summary>Genera el acta formal de arqueo y entrega de caja por bolsillo y moneda.</summary>
-        byte[] GenerarActaCierreCajaPdf(ActaCierreCajaPdfDto data);
+
     }
 }
