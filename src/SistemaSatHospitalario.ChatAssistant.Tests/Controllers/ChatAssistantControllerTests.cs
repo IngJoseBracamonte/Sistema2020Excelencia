@@ -16,6 +16,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using SistemaSatHospitalario.WebAPI.Controllers;
+using SistemaSatHospitalario.WebAPI.Infrastructure;
 using Xunit;
 
 namespace SistemaSatHospitalario.ChatAssistant.Tests.Controllers
@@ -34,6 +35,18 @@ namespace SistemaSatHospitalario.ChatAssistant.Tests.Controllers
 
             Assert.NotNull(attribute);
             Assert.Equal("Admin,Administrador", attribute!.Roles);
+        }
+
+        [Fact]
+        public void ChatAssistantDataController_RequiresOnlyAdminOrAdministradorRoles()
+        {
+            var attribute = typeof(ChatAssistantDataController)
+                .GetCustomAttribute<AuthorizeAttribute>();
+
+            Assert.NotNull(attribute);
+            Assert.Equal("Admin,Administrador", attribute!.Roles);
+            Assert.Empty(typeof(ChatAssistantDataController)
+                .GetCustomAttributes<AllowAnonymousAttribute>(inherit: true));
         }
 
         [Fact]
@@ -119,6 +132,68 @@ namespace SistemaSatHospitalario.ChatAssistant.Tests.Controllers
             var badRequest = Assert.IsType<BadRequestObjectResult>(result);
             Assert.Contains("identificadores personales", badRequest.Value!.ToString(), StringComparison.OrdinalIgnoreCase);
             Assert.Empty(harness.Handler.Requests);
+        }
+
+        [Fact]
+        public async Task Chat_RedactsKnownPatientNamesBeforeSendingMessagesToProvider()
+        {
+            var redactor = new Mock<IPromptPatientNameRedactor>();
+            redactor
+                .Setup(service => service.RedactKnownPatientNamesAsync(
+                    It.IsAny<IList<JsonObject>>(),
+                    It.IsAny<CancellationToken>()))
+                .Returns((IList<JsonObject> messages, CancellationToken _) =>
+                {
+                    messages[0]["content"] = "¿Cuánto debe [NOMBRE_REDACTADO]?";
+                    return Task.FromResult(1);
+                });
+
+            using var harness = CreateHarness(enabled: true, groq: true, patientNameRedactor: redactor.Object);
+
+            var result = await harness.Controller.Chat(
+                CreateRequest(UserMessage("¿Cuánto debe María Pérez?")),
+                CancellationToken.None);
+
+            Assert.IsType<ContentResult>(result);
+            var sentBody = await harness.Handler.Requests.Single().Content!.ReadAsStringAsync();
+            Assert.DoesNotContain("María Pérez", sentBody, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("[NOMBRE_REDACTADO]", sentBody, StringComparison.Ordinal);
+            redactor.Verify(
+                service => service.RedactKnownPatientNamesAsync(
+                    It.IsAny<IList<JsonObject>>(),
+                    It.IsAny<CancellationToken>()),
+                Times.Once);
+        }
+
+        [Fact]
+        public async Task Chat_WhenGroqIsUsed_SendsMaxCompletionTokensInsteadOfDeprecatedMaxTokens()
+        {
+            using var harness = CreateHarness(enabled: true, groq: true);
+
+            var result = await harness.Controller.Chat(
+                CreateRequest(UserMessage("consulta general de administración")),
+                CancellationToken.None);
+
+            Assert.IsType<ContentResult>(result);
+            var sentBody = JsonNode.Parse(await harness.Handler.Requests.Single().Content!.ReadAsStringAsync())!;
+            Assert.Equal(2048, (int?)sentBody["max_completion_tokens"]);
+            Assert.Null(sentBody["max_tokens"]);
+            Assert.Equal(0, (int?)sentBody["temperature"]);
+        }
+
+        [Fact]
+        public async Task Chat_WhenCloudflareIsUsed_SendsCloudflareMaxTokensField()
+        {
+            using var harness = CreateHarness(enabled: true, groq: false, cloudflare: true);
+
+            var result = await harness.Controller.Chat(
+                CreateRequest(UserMessage("consulta general de administración")),
+                CancellationToken.None);
+
+            Assert.IsType<ContentResult>(result);
+            var sentBody = JsonNode.Parse(await harness.Handler.Requests.Single().Content!.ReadAsStringAsync())!;
+            Assert.Equal(2048, (int?)sentBody["max_tokens"]);
+            Assert.Null(sentBody["max_completion_tokens"]);
         }
 
         [Theory]
@@ -342,7 +417,8 @@ namespace SistemaSatHospitalario.ChatAssistant.Tests.Controllers
             bool enabled,
             bool groq,
             bool cloudflare = false,
-            Func<HttpRequestMessage, HttpResponseMessage>? responder = null)
+            Func<HttpRequestMessage, HttpResponseMessage>? responder = null,
+            IPromptPatientNameRedactor? patientNameRedactor = null)
         {
             ResetProviderCooldownsForTest();
 
@@ -355,9 +431,11 @@ namespace SistemaSatHospitalario.ChatAssistant.Tests.Controllers
                 ["ChatAssistant:Enabled"] = enabled.ToString(),
                 ["ChatAssistant:Groq:ApiKey"] = groq ? GroqKey : null,
                 ["ChatAssistant:Groq:Model"] = "openai/gpt-oss-20b",
+                ["ChatAssistant:Groq:MaxCompletionTokens"] = "2048",
                 ["ChatAssistant:Cloudflare:AccountId"] = cloudflare ? AccountId : null,
                 ["ChatAssistant:Cloudflare:ApiToken"] = cloudflare ? CloudflareToken : null,
-                ["ChatAssistant:Cloudflare:Model"] = "@cf/openai/gpt-oss-20b"
+                ["ChatAssistant:Cloudflare:Model"] = "@cf/openai/gpt-oss-20b",
+                ["ChatAssistant:Cloudflare:MaxTokens"] = "2048"
             };
             IConfiguration configuration = new ConfigurationBuilder()
                 .AddInMemoryCollection(settings)
@@ -372,12 +450,24 @@ namespace SistemaSatHospitalario.ChatAssistant.Tests.Controllers
                 clientFactory,
                 configuration,
                 environment.Object,
-                NullLogger<ChatAssistantController>.Instance)
+                NullLogger<ChatAssistantController>.Instance,
+                patientNameRedactor ?? CreateNoOpPatientNameRedactor())
             {
                 ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
             };
 
             return new ControllerHarness(controller, handler, root);
+        }
+
+        private static IPromptPatientNameRedactor CreateNoOpPatientNameRedactor()
+        {
+            var redactor = new Mock<IPromptPatientNameRedactor>();
+            redactor
+                .Setup(service => service.RedactKnownPatientNamesAsync(
+                    It.IsAny<IList<JsonObject>>(),
+                    It.IsAny<CancellationToken>()))
+                .ReturnsAsync(0);
+            return redactor.Object;
         }
 
         private static void ResetProviderCooldownsForTest()
