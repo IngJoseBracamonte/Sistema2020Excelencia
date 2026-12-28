@@ -69,7 +69,7 @@ test('usa BUILD_SHA cuando compila fuera de Render', () => {
 
   assert.equal(manifest.commitSha, 'abcdef0123456789abcdef0123456789abcdef01');
   assert.equal(manifest.buildId, '9.8.7-base-abcdef012345');
-  assert.match(buildInfo, /buildId: "9\\.8\\.7-base-abcdef012345"/);
+  assert.match(buildInfo, /buildId: "9\.8\.7-base-abcdef012345"/);
 });
 
 test('crea un identificador nuevo si no hay commit ni checkout Git', async () => {
@@ -77,7 +77,7 @@ test('crea un identificador nuevo si no hay commit ni checkout Git', async () =>
   await new Promise((resolve) => setTimeout(resolve, 10));
   const second = runVersionGenerator();
 
-  assert.match(first.manifest.buildId, /^9\\.8\\.7-base-build[a-z0-9]+$/);
-  assert.match(second.manifest.buildId, /^9\\.8\\.7-base-build[a-z0-9]+$/);
+  assert.match(first.manifest.buildId, /^9\.8\.7-base-build[a-z0-9]+$/);
+  assert.match(second.manifest.buildId, /^9\.8\.7-base-build[a-z0-9]+$/);
   assert.notEqual(first.manifest.buildId, second.manifest.buildId);
 });

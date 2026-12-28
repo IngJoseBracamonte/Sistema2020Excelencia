@@ -75,7 +75,7 @@ export class GithubTestComponent implements OnInit {
     this.requestInFlight = true;
     this.isRefreshing.set(true);
 
-    const buildRequest = this.http.get<BuildManifest>(\`/version.json?_=\${Date.now()}\`, {
+    const buildRequest = this.http.get<BuildManifest>('/version.json?_=' + Date.now(), {
       headers: {
         'Cache-Control': 'no-cache',
         Pragma: 'no-cache'
@@ -83,7 +83,7 @@ export class GithubTestComponent implements OnInit {
     }).pipe(catchError(() => of(null)));
 
     const pullRequestsRequest = this.http.get<GitHubPullRequest[]>(
-      \`\${GITHUB_MERGED_PRS_URL}&_=\${Date.now()}\`,
+      GITHUB_MERGED_PRS_URL + '&_=' + Date.now(),
       { headers: { Accept: 'application/vnd.github+json' } }
     ).pipe(catchError(() => of(null)));
 

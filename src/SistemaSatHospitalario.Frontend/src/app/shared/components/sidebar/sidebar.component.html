@@ -41,6 +41,8 @@
             <span class="font-bold">Cuentas Hospitalarias</span>
         </a>
 
+
+
         <!-- Dropdown Gestión de Órdenes -->
         <div *ngIf="(isAdministrativeGroup() && permissionService.can('Permissions.Facturacion.View'))" class="space-y-1">
             <button (click)="toggleDropdown('facturacion')" 
@@ -72,7 +74,7 @@
             <lucide-icon [name]="icons.RX" class="w-5 h-5 mr-3 text-sky-500"></lucide-icon>
             <span class="font-bold">Órdenes Tomografía</span>
         </a>
-
+ 
         <!-- Monitor de Laboratorio (V16.3 Processing) -->
         <a *ngIf="isAdministrativeGroup() || isAdmin()" routerLink="/processing-monitor" routerLinkActive="active-link" class="nav-item flex items-center">
             <lucide-icon [name]="icons.Lab" class="w-5 h-5 mr-3 text-amber-500"></lucide-icon>
@@ -221,13 +223,13 @@
             </div>
         </div>
 
-        <!-- Estado de despliegue -->
+        <!-- GitHub Deploy Test (SOLO PARA PRUEBA CI/CD) -->
         <a routerLink="/github-test" routerLinkActive="active-link" class="nav-item flex items-center mt-6 border-t border-blue-500/20 pt-4"
-            [title]="'Estado del Sistema v' + baseSystemVersion + ' · Consultar despliegue'">
+            [title]="lastPrTitle ? ('PR ' + lastPr + ': ' + lastPrTitle) : ('v' + systemVersion)">
             <lucide-icon [name]="icons.Github" class="w-5 h-5 mr-3 text-blue-400 shrink-0"></lucide-icon>
             <div class="flex flex-col min-w-0 leading-tight">
                 <span class="font-black text-blue-400 text-[10px] uppercase tracking-widest">Estado del Sistema v{{ baseSystemVersion }}</span>
-                <span class="text-[9px] text-blue-300/80 mt-0.5">Consultar despliegue</span>
+                <span *ngIf="lastPr" class="text-[9px] font-mono text-blue-300/80 truncate mt-0.5">Último PR: {{ lastPr }}</span>
             </div>
         </a>
     </nav>

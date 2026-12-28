@@ -39,7 +39,10 @@ export class SidebarComponent implements OnInit {
     readonly auth = inject(AuthService);
     public readonly permissionService = inject(PermissionService);
     private readonly router = inject(Router);
+    public readonly systemVersion = environment.systemVersion;
     public readonly baseSystemVersion = environment.baseSystemVersion;
+    public readonly lastPr = environment.lastPr;
+    public readonly lastPrTitle = environment.lastPrTitle;
 
     public dropdownsOpen = signal({
         caja: false,
