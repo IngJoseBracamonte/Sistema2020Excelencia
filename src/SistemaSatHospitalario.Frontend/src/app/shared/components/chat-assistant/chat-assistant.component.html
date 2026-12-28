@@ -204,11 +204,11 @@
                       }
                     </div>
                   }
+                  @if (document.notaCostos) {
+                    <p class="chat-assistant-result-note">{{ document.notaCostos }}</p>
+                  }
                 } @else {
                   <p class="chat-assistant-empty">{{ $any(item.data).mensaje || 'No se encontró información del documento.' }}</p>
-                }
-                @if (document.notaCostos) {
-                  <p class="chat-assistant-result-note">{{ document.notaCostos }}</p>
                 }
                 <div class="chat-assistant-result-links">
                   <a [routerLink]="['/inventario/cuentas-por-pagar']">Abrir CxP</a>
