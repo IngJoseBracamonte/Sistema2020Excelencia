@@ -17,7 +17,7 @@ public static class PatientNameTextRedactor
 
     public static int RedactMessages(
         IList<JsonObject> messages,
-        IReadOnlyList<string> knownPatientNames)
+        IReadOnlyList<string?> knownPatientNames)
     {
         if (messages is null || messages.Count == 0 ||
             knownPatientNames is null || knownPatientNames.Count == 0)
@@ -160,7 +160,7 @@ public static class PatientNameTextRedactor
     private static int RedactProperty(
         JsonObject owner,
         string propertyName,
-        IReadOnlyList<string> knownPatientNames)
+        IReadOnlyList<string?> knownPatientNames)
     {
         var original = ReadString(owner[propertyName]);
         if (original is null)
