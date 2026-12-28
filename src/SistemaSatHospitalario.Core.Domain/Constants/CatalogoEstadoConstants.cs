@@ -6,12 +6,14 @@ namespace SistemaSatHospitalario.Core.Domain.Constants
         public const int AbiertaId = 1;
         public const int CerradaPorAsistenteId = 2;
         public const int CerradaId = 3;
+        public const int VencidaPendienteArqueoId = 4;
 
         public static int FromLegacyString(string? estado) => estado?.Trim().ToUpperInvariant() switch
         {
             "ABIERTA" => AbiertaId,
             "CERRADAPORASISTENTE" => CerradaPorAsistenteId,
             "CERRADA" => CerradaId,
+            "VENCIDA_PENDIENTE_ARQUEO" => VencidaPendienteArqueoId,
             _ => AbiertaId
         };
 
@@ -19,6 +21,7 @@ namespace SistemaSatHospitalario.Core.Domain.Constants
         {
             CerradaPorAsistenteId => EstadoConstants.CajaCerradaPorAsistente,
             CerradaId => EstadoConstants.CajaCerrada,
+            VencidaPendienteArqueoId => "VencidaPendienteArqueo",
             _ => EstadoConstants.CajaAbierta
         };
     }

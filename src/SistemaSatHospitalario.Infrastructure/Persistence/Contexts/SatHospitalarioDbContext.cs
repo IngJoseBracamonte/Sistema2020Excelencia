@@ -187,6 +187,21 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Contexts
                 entity.HasKey(c => c.Id);
                 entity.Property(c => c.MontoInicialDivisa).HasPrecision(18, 2);
                 entity.Property(c => c.MontoInicialBs).HasPrecision(18, 2);
+                entity.Property(c => c.FechaOperativa).HasColumnType("datetime(6)").HasDefaultValue(new DateTime(1970, 1, 1));
+                entity.Property(c => c.SedeId).HasColumnType("char(36)");
+                entity.Property(c => c.TasaReferenciaCierre).HasPrecision(18, 4).HasDefaultValue(0m);
+                entity.Property(c => c.TotalEsperadoBaseUsd).HasPrecision(18, 2).HasDefaultValue(0m);
+                entity.Property(c => c.TotalDeclaradoBaseUsd).HasPrecision(18, 2).HasDefaultValue(0m);
+                entity.Property(c => c.DiferenciaBaseUsd).HasPrecision(18, 2).HasDefaultValue(0m);
+                entity.Property(c => c.EfectivoFisicoDeclaradoUsd).HasPrecision(18, 2).HasDefaultValue(0m);
+                entity.Property(c => c.EfectivoFisicoDeclaradoBs).HasPrecision(18, 2).HasDefaultValue(0m);
+                entity.Property(c => c.ObservacionesCierre).HasMaxLength(500);
+                entity.Property(c => c.CerradoPorUsuarioId).HasColumnType("char(36)");
+                entity.Property(c => c.ConsolidadoPorUsuarioId).HasColumnType("char(36)");
+                entity.HasIndex(c => c.FechaOperativa);
+                entity.HasIndex(c => new { c.UsuarioIdentityId, c.FechaOperativa });
+                entity.HasIndex(c => c.SedeId);
+                entity.HasOne(c => c.SedeNav).WithMany().HasForeignKey(c => c.SedeId).OnDelete(DeleteBehavior.Restrict);
                 entity.Property(c => c.UsuarioIdentityId).HasColumnType("char(36)");
                 entity.HasIndex(c => c.UsuarioIdentityId);
 
@@ -253,6 +268,13 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Contexts
                 entity.Property(d => d.MontoEsperadoVueltos).HasPrecision(18, 2);
                 entity.Property(d => d.DiferenciaOriginal).HasPrecision(18, 2);
                 entity.Property(d => d.DiferenciaBase).HasPrecision(18, 2);
+                entity.Property(d => d.GrupoMoneda).HasDefaultValue(1);
+                entity.Property(d => d.MonedaCodigo).IsRequired().HasMaxLength(10).HasDefaultValue("USD");
+                entity.Property(d => d.CategoriaBolsillo).IsRequired().HasMaxLength(30).HasDefaultValue("BANCO_DIVISA");
+                entity.Property(d => d.MontoDeclaradoBaseUsd).HasPrecision(18, 2).HasDefaultValue(0m);
+                entity.Property(d => d.MontoEsperadoBaseUsd).HasPrecision(18, 2).HasDefaultValue(0m);
+                entity.Property(d => d.NumeroLoteReferencia).HasMaxLength(80);
+                entity.Property(d => d.Observacion).HasMaxLength(250);
 
                 entity.HasOne(d => d.CajaDiaria)
                     .WithMany(c => c.DeclaracionesPorMetodo)
@@ -280,7 +302,8 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Contexts
                 entity.HasData(
                     new EstadoCaja(EstadoCajaConstants.AbiertaId, "ABIERTA", "Abierta"),
                     new EstadoCaja(EstadoCajaConstants.CerradaPorAsistenteId, "CERRADA_POR_ASISTENTE", "Cerrada por Asistente"),
-                    new EstadoCaja(EstadoCajaConstants.CerradaId, "CERRADA", "Cerrada")
+                    new EstadoCaja(EstadoCajaConstants.CerradaId, "CERRADA", "Cerrada"),
+                    new EstadoCaja(EstadoCajaConstants.VencidaPendienteArqueoId, "VENCIDA_PENDIENTE_ARQUEO", "Turno Vencido (Pendiente Arqueo)")
                 );
             });
 
