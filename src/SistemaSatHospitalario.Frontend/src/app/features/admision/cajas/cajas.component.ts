@@ -1,412 +1,295 @@
-import { Component, inject, signal, OnInit, computed, OnDestroy } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { FormsModule, ReactiveFormsModule } from '@angular/forms';
+import { CommonModule, DatePipe, DecimalPipe } from '@angular/common';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { 
-  LucideAngularModule, 
-  DollarSign, 
-  CreditCard, 
-  RefreshCcw, 
-  AlertCircle, 
-  Check, 
-  LayoutDashboard, 
-  Users, 
-  Lock,
-  TrendingUp,
-  TrendingDown,
-  MoreVertical,
-  Eye,
-  Settings,
-  HelpCircle,
-  FileSpreadsheet
-} from 'lucide-angular';
-import { CajaService, ResumenCajaGlobalDto, CajaSummaryDto, DailyClosingReport } from '../../../core/services/caja.service';
+import { LucideAngularModule, DollarSign, CreditCard, RefreshCcw, AlertCircle, Check, LayoutDashboard, Users, Lock, TrendingUp, TrendingDown, Eye, FileSpreadsheet, FileText, Clock, Wallet, Landmark } from 'lucide-angular';
+import { finalize } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
-import { CatalogService } from '../../../core/services/catalog.service';
-import { CatalogLookupService } from '../../../core/services/catalog-lookup.service';
-import { SettingsService } from '../../../core/services/settings.service';
+import { CajaService, MiTurnoCajaDto, TableroAdminCajaDto, CajaTransaccionesDto, MiTurnoMetodoDto, TableroCajaTurnoDto } from '../../../core/services/caja.service';
 import { triggerFileDownload } from '../../../core/utils/file-download.util';
-import { Subscription } from 'rxjs';
+
+type CajaTab = 'turno' | 'tablero' | 'movimientos';
+type DeclarationValue = {
+  montoIngreso: number;
+  montoVueltos: number;
+  tasaCambioAplicada: number;
+  numeroLoteReferencia: string;
+  observacion: string;
+};
 
 @Component({
   selector: 'app-cajas',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, RouterLink, LucideAngularModule],
+  imports: [CommonModule, FormsModule, RouterLink, LucideAngularModule, DatePipe, DecimalPipe],
   templateUrl: './cajas.component.html',
   styleUrl: './cajas.component.css'
 })
-export class CajasComponent implements OnInit, OnDestroy {
+export class CajasComponent implements OnInit {
+  readonly auth = inject(AuthService);
+  private readonly cajaService = inject(CajaService);
+
   readonly icons = {
-    DollarSign,
-    CreditCard,
-    RefreshCcw,
-    AlertCircle,
-    Check,
-    LayoutDashboard,
-    Users,
-    Lock,
-    TrendingUp,
-    TrendingDown,
-    MoreVertical,
-    Eye,
-    Settings,
-    HelpCircle,
-    FileSpreadsheet
+    DollarSign, CreditCard, RefreshCcw, AlertCircle, Check, LayoutDashboard,
+    Users, Lock, TrendingUp, TrendingDown, Eye, FileSpreadsheet, FileText, Clock, Wallet, Landmark
   };
 
-  private readonly cajaService = inject(CajaService);
-  public readonly authService = inject(AuthService);
-  private readonly catalogService = inject(CatalogService);
-  private readonly catalogLookup = inject(CatalogLookupService);
-  private readonly settingsService = inject(SettingsService);
-  private tasaSubscription?: Subscription;
+  readonly activeTab = signal<CajaTab>('turno');
+  readonly isLoading = signal(false);
+  readonly actionMessage = signal<string | null>(null);
+  readonly errorMessage = signal<string | null>(null);
+  readonly miTurno = signal<MiTurnoCajaDto | null>(null);
+  readonly dashboard = signal<TableroAdminCajaDto | null>(null);
+  readonly transactions = signal<CajaTransaccionesDto | null>(null);
+  readonly selectedCajaId = signal<string | null>(null);
 
-  // Estados Reactivos
-  public isLoading = signal<boolean>(false);
-  public actionMessage = signal<string | null>(null);
-  public errorMessage = signal<string | null>(null);
-  
-  // Data para el Admin
-  public resumenCaja = signal<ResumenCajaGlobalDto | null>(null);
-  public historialAdmin = signal<CajaSummaryDto | null>(null);
-  
-  // Data para el Asistente/Cajero
-  public personalReport = signal<DailyClosingReport | null>(null);
-  public isMiCajaAbierta = signal<boolean>(false);
-  
-  public isAdministrador = this.authService.isAdmin;
-  public tasaCambio = signal<number>(1);
+  readonly montoInicialUsd = signal(0);
+  readonly montoInicialBs = signal(0);
+  readonly sedeId = signal('');
+  readonly tasaReferencia = signal(0);
+  readonly observaciones = signal('');
+  readonly consolidarInmediatamente = signal(false);
+  readonly declarations = signal<Record<string, DeclarationValue>>({});
+  readonly denominations = signal<Record<number, number>>({ 100: 0, 50: 0, 20: 0, 10: 0, 5: 0, 1: 0 });
 
-  // Estados de Declaración (Fase 1)
-  public paymentMethods = signal<any[]>([]);
-  public vueltoMethods = signal<any[]>([]);
-  public filterState = signal<string>('TODAS');
-  public selectedCajaId = signal<string | null>(null);
+  readonly desde = signal(this.todayVenezuela());
+  readonly hasta = signal(this.todayVenezuela());
+  readonly filtroUsuario = signal('');
+  readonly filtroEstado = signal('');
+  readonly cajaParaForzar = signal<TableroCajaTurnoDto | null>(null);
+  readonly motivoAuditoria = signal('');
+  readonly selectedCashier = signal('');
 
-  // Confirmación inline de acciones administrativas (sin confirm/alert nativos)
-  public pendingCajaConfirm = signal<{ tipo: 'consolidar' | 'forzar'; caja?: any } | null>(null);
+  readonly isAdmin = computed(() => this.auth.isAdmin() || this.auth.isSupervisor());
+  readonly turnoActivo = computed(() => !!this.miTurno()?.cajaId && this.miTurno()?.estadoId === 1);
+  readonly turnoVencido = computed(() => this.miTurno()?.estadoId === 4);
+  readonly puedeVerEsperado = computed(() => this.miTurno()?.puedeVerEsperado === true);
+  readonly totalBilletesUsd = computed(() =>
+    Object.entries(this.denominations()).reduce((sum, [value, count]) => sum + Number(value) * Number(count || 0), 0)
+  );
+  readonly diferenciaVisible = computed(() => {
+    const turn = this.miTurno();
+    if (!turn?.puedeVerEsperado || turn.totalEsperadoBaseUsd == null) return null;
+    const declaredBase = (turn.metodos || []).reduce((sum, method) => {
+      const v = this.getDeclaration(method.metodoPagoId);
+      const amount = method.esVuelto ? -v.montoVueltos : v.montoIngreso - v.montoVueltos;
+      const rate = method.monedaCodigo === 'USD' ? 1 : (v.tasaCambioAplicada || this.tasaReferencia() || turn.tasaReferenciaCierre || 1);
+      return sum + (method.monedaCodigo === 'USD' ? amount : amount / rate);
+    }, 0);
+    return declaredBase - turn.totalEsperadoBaseUsd;
+  });
 
-  // Cierre de caja en progreso (modal/auditoría)
-  public selectedCajaParaAuditar = signal<any>(null);
-
-  private extraerTokensMetodo(item: any): Set<string> {
-    const raw = `${item?.value || ''} ${item?.name || ''}`;
-    const ignore = new Set(['VUELTO', 'USD', 'BS', 'DE', 'EN', 'BOLIVARES', 'BOLIVAR', 'DOLAR', 'DOLARES']);
-    return new Set(
-      raw
-        .toUpperCase()
-        .split(/[\s\-_()/.,$]+/)
-        .map(t => t.trim())
-        .filter(t => t.length >= 2 && !ignore.has(t))
-    );
+  ngOnInit(): void {
+    this.cargarMiTurno();
+    if (this.isAdmin()) this.cargarTablero();
   }
 
-  private coincidenciaMonedaCatalogo(metodo: any, vuelto: any): boolean {
-    if (metodo.grupoMoneda !== undefined && vuelto.grupoMoneda !== undefined) {
-      return metodo.grupoMoneda === vuelto.grupoMoneda;
-    }
-    return Boolean(metodo.isUSD) === Boolean(vuelto.isUSD);
+  private todayVenezuela(): string {
+    return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Caracas' });
   }
 
-  // Cómputo de la tabla de cierre (En caliente)
-  public tableRows = computed(() => {
-    const methods = this.paymentMethods();
-    const vueltosCatalogo = this.vueltoMethods();
-    const report = this.personalReport();
-    const vueltosUsados = new Set<string>();
+  getDeclaration(methodId: string): DeclarationValue {
+    return this.declarations()[methodId] ?? {
+      montoIngreso: 0,
+      montoVueltos: 0,
+      tasaCambioAplicada: 0,
+      numeroLoteReferencia: '',
+      observacion: ''
+    };
+  }
 
-    return methods.map((m, idx) => {
-      const esperadoIngreso = report?.desgloseMetodos?.find(
-        d => d.metodo === m.value || d.metodo === m.name
-      )?.montoMonedaOriginal || 0;
-
-      const disponiblesMismaMoneda = vueltosCatalogo.filter(
-        v => !vueltosUsados.has(v.value || v.name) && this.coincidenciaMonedaCatalogo(m, v)
-      );
-      const tokensMetodo = this.extraerTokensMetodo(m);
-      let vueltosAsociados = disponiblesMismaMoneda.filter(v => {
-        const tokensV = this.extraerTokensMetodo(v);
-        return Array.from(tokensV).some(t => tokensMetodo.has(t));
-      });
-
-      const restantesMismaMoneda = methods.slice(idx).filter(x => this.coincidenciaMonedaCatalogo(m, x)).length;
-      if (vueltosAsociados.length === 0 && restantesMismaMoneda === 1 && disponiblesMismaMoneda.length === 1) {
-        vueltosAsociados = disponiblesMismaMoneda;
+  updateDeclaration(methodId: string, field: keyof DeclarationValue, value: string | number): void {
+    this.declarations.update(current => ({
+      ...current,
+      [methodId]: {
+        ...this.getDeclaration(methodId),
+        [field]: typeof value === 'string' && field !== 'numeroLoteReferencia' && field !== 'observacion'
+          ? Number(value || 0) : value
       }
+    }));
+  }
 
-      vueltosAsociados.forEach(v => vueltosUsados.add(v.value || v.name));
+  updateDenomination(faceValue: number, value: number): void {
+    this.denominations.update(current => ({ ...current, [faceValue]: Math.max(0, Math.floor(value || 0)) }));
+  }
 
-      const esperadoVueltoAbs = vueltosAsociados.reduce((acc, v) => {
-        const match = report?.desgloseMetodos?.find(d => d.metodo === v.value || d.metodo === v.name);
-        return acc + Math.abs(match?.montoMonedaOriginal || 0);
-      }, 0);
+  cargarMiTurno(): void {
+    this.isLoading.set(true);
+    this.cajaService.getMiTurno().pipe(finalize(() => this.isLoading.set(false))).subscribe({
+      next: turn => {
+        this.miTurno.set(turn);
+        this.cajaService.isCajaAbierta.set(turn.estadoId === 1);
+        this.tasaReferencia.set(turn.tasaReferenciaCierre || 0);
+        const next: Record<string, DeclarationValue> = {};
+        for (const method of turn.metodos || []) {
+          next[method.metodoPagoId] = this.getDeclaration(method.metodoPagoId);
+        }
+        this.declarations.set(next);
+        this.observaciones.set('');
+      },
+      error: err => this.errorMessage.set(this.errorText(err, 'No se pudo consultar el turno de caja.'))
+    });
+  }
 
-      const totalEsperado = esperadoIngreso - esperadoVueltoAbs;
+  abrirMiTurno(): void {
+    this.isLoading.set(true);
+    this.clearMessages();
+    this.cajaService.abrirCaja({
+      montoInicialDivisa: Math.max(0, Number(this.montoInicialUsd() || 0)),
+      montoInicialBs: Math.max(0, Number(this.montoInicialBs() || 0)),
+      sedeId: this.sedeId() || null
+    }).pipe(finalize(() => this.isLoading.set(false))).subscribe({
+      next: () => {
+        this.actionMessage.set('Turno de caja abierto correctamente.');
+        this.cargarMiTurno();
+        if (this.isAdmin()) this.cargarTablero();
+      },
+      error: err => this.errorMessage.set(this.errorText(err, 'No se pudo abrir el turno.'))
+    });
+  }
 
+  cerrarMiTurno(): void {
+    const turn = this.miTurno();
+    if (!turn?.cajaId) return;
+
+    const declaraciones = (turn.metodos || []).map(method => {
+      const value = this.getDeclaration(method.metodoPagoId);
       return {
-        value: m.value,
-        name: m.name,
-        isUSD: m.isUSD,
-        montoIngreso: esperadoIngreso,
-        montoVueltos: esperadoVueltoAbs,
-        totalDeclarado: totalEsperado,
-        esperadoIngreso,
-        esperadoVuelto: esperadoVueltoAbs,
-        totalEsperado,
-        diferencia: 0
+        metodoPagoId: method.metodoPagoId,
+        metodoPago: method.metodoPago,
+        montoIngreso: method.esVuelto ? 0 : value.montoIngreso,
+        montoVueltos: method.esVuelto ? value.montoVueltos : value.montoVueltos,
+        tasaCambioAplicada: value.tasaCambioAplicada,
+        numeroLoteReferencia: value.numeroLoteReferencia || null,
+        observacion: value.observacion || null
       };
     });
-  });
 
-  // Filtro de cierres reactivo (3FN: usa códigos del catálogo EstadosCaja)
-  public cierresFiltrados = computed(() => {
-    const list = this.historialAdmin()?.cierres || [];
-    const filter = this.filterState();
-    if (filter === 'TODAS') return list;
-
-    // Mapear filtro a código de catálogo (fallback a texto legacy si el catálogo no cargó)
-    const estados = this.catalogLookup.estadosCaja();
-    const codigoAbierta = estados.find(e => e.codigo === 'ABIERTA')?.nombre ?? 'Abierta';
-    const codigoCerradaPorAsistente = estados.find(e => e.codigo === 'CERRADA_POR_ASISTENTE')?.nombre ?? 'CerradaPorAsistente';
-    const codigoCerrada = estados.find(e => e.codigo === 'CERRADA')?.nombre ?? 'Cerrada';
-
-    if (filter === 'ABIERTAS') return list.filter(c => c.estado === codigoAbierta);
-    if (filter === 'PENDIENTES') return list.filter(c => c.estado === codigoCerradaPorAsistente);
-    if (filter === 'CONSOLIDADAS') return list.filter(c => c.estado === codigoCerrada);
-    return list;
-  });
-
-  public totalIngresadoUSD = computed(() => {
-    const rows = this.tableRows();
-    const tasa = this.tasaCambio();
-    return rows.reduce((acc, row) => {
-      if (row.isUSD) {
-        return acc + row.totalDeclarado;
-      }
-      return acc + (tasa > 0 ? row.totalDeclarado / tasa : 0);
-    }, 0);
-  });
-
-  public totalCobradoUSD = computed(() => {
-    const rows = this.tableRows();
-    const tasa = this.tasaCambio();
-    return rows.reduce((acc, row) => {
-      if (row.isUSD) {
-        return acc + row.totalEsperado;
-      }
-      return acc + (tasa > 0 ? row.totalEsperado / tasa : 0);
-    }, 0);
-  });
-
-  public diferenciaUSD = computed(() => {
-    return this.totalIngresadoUSD() - this.totalCobradoUSD();
-  });
-
-  ngOnInit() {
-    this.checkStatus();
-    this.loadCatalogMethods();
-    // 3FN: cargar catálogo de estados de caja para filtros
-    this.catalogLookup.loadEstadosCaja().subscribe();
-    
-    // Escuchar la tasa de cambio en vivo
-    this.settingsService.refreshTasa();
-    this.tasaSubscription = this.settingsService.tasa$.subscribe(tasa => {
-      if (tasa > 0) this.tasaCambio.set(tasa);
-    });
-
-    if (this.isAdministrador()) {
-      this.refrescarAdmin();
-    }
-  }
-
-  ngOnDestroy() {
-    this.tasaSubscription?.unsubscribe();
-  }
-
-  loadCatalogMethods() {
-    this.catalogService.getPaymentMethods().subscribe({
-      next: (res) => {
-        const methods = res.filter(x => !x.isVuelto);
-        const vueltos = res.filter(x => x.isVuelto);
-        this.paymentMethods.set(methods);
-        this.vueltoMethods.set(vueltos);
-      }
-    });
-  }
-
-  checkStatus() {
-    this.cajaService.getPersonalReport().subscribe({
-      next: (res) => {
-        this.personalReport.set(res);
-        this.isMiCajaAbierta.set(res.isCajaAbierta);
-      },
-      error: (err) => console.log("Usuario sin actividad hoy todavía.")
-    });
-  }
-
-  cerrarMiCaja() {
     this.isLoading.set(true);
-    this.errorMessage.set(null);
-    this.actionMessage.set(null);
-
-    // Mapear los inputs al DTO esperado por el backend
-    const payload = this.tableRows().map(row => ({
-      metodoPago: row.value,
-      montoIngreso: row.montoIngreso,
-      montoVueltos: row.montoVueltos
-    }));
-
-    this.cajaService.cerrarCaja(payload).subscribe({
-      next: (res: any) => {
-        const summary = `Cierre Exitoso. Total Recaudado: $${res.totalIngresosUSD.toFixed(2)}. Usuario: ${res.usuario}`;
-        this.actionMessage.set(summary);
-        
-        this.isMiCajaAbierta.set(false);
-        this.isLoading.set(false);
-        this.checkStatus();
+    this.clearMessages();
+    this.cajaService.cerrarCaja({
+      cajaId: turn.cajaId,
+      declaraciones,
+      denominacionesUsd: this.denominations(),
+      tasaReferenciaCierre: this.tasaReferencia() || turn.tasaReferenciaCierre,
+      observaciones: this.observaciones(),
+      consolidarInmediatamente: this.consolidarInmediatamente() && this.isAdmin()
+    }).pipe(finalize(() => this.isLoading.set(false))).subscribe({
+      next: result => {
+        this.actionMessage.set(`Arqueo registrado. Diferencia: $${Number(result.diferenciaBaseUSD || 0).toFixed(2)} USD.`);
+        this.cargarMiTurno();
+        if (this.isAdmin()) this.cargarTablero();
       },
-      error: (err: any) => {
-        this.errorMessage.set(err.error?.Error || err.error?.error || 'Error al cerrar su caja.');
-        this.isLoading.set(false);
-      }
+      error: err => this.errorMessage.set(this.errorText(err, 'No se pudo registrar el arqueo.'))
     });
   }
 
-  refrescarAdmin() {
-    if (!this.isAdministrador()) return;
-    this.cajaService.obtenerResumenDiario().subscribe(res => this.resumenCaja.set(res));
-    this.cajaService.obtenerHistorial().subscribe(res => {
-      this.historialAdmin.set(res);
-    });
-  }
-
-  consolidarCajas() {
-    this.errorMessage.set(null);
-    this.pendingCajaConfirm.set({ tipo: 'consolidar' });
-  }
-
-  forzarCierre(caja: any) {
-    this.errorMessage.set(null);
-    this.pendingCajaConfirm.set({ tipo: 'forzar', caja });
-  }
-
-  cancelarAccionCaja() {
-    this.pendingCajaConfirm.set(null);
-  }
-
-  confirmarAccionCaja() {
-    const pending = this.pendingCajaConfirm();
-    if (!pending) return;
-
-    this.pendingCajaConfirm.set(null);
+  cargarTablero(): void {
+    if (!this.isAdmin()) return;
     this.isLoading.set(true);
-    this.errorMessage.set(null);
-    this.actionMessage.set(null);
+    this.cajaService.getTableroAdmin(
+      this.desde(), this.hasta(),
+      this.filtroUsuario() || undefined,
+      undefined,
+      this.filtroEstado() ? Number(this.filtroEstado()) : undefined
+    ).pipe(finalize(() => this.isLoading.set(false))).subscribe({
+      next: result => this.dashboard.set(result),
+      error: err => this.errorMessage.set(this.errorText(err, 'No se pudo cargar el tablero administrativo.'))
+    });
+  }
 
-    if (pending.tipo === 'consolidar') {
-      this.cajaService.consolidarTodasLasCajas().subscribe({
-        next: (res: any) => {
-          this.actionMessage.set(`¡Cierre Total Consolidado Ejecutado! Total Recaudado: $${res.totalRecaudado.toFixed(2)} USD.`);
-          this.refrescarAdmin();
-          this.isLoading.set(false);
-        },
-        error: (err: any) => {
-          this.errorMessage.set(err.error?.Error || err.error?.error || 'Error al consolidar las cajas.');
-          this.isLoading.set(false);
-        }
-      });
-      return;
-    }
+  verTransacciones(cajaId: string): void {
+    this.selectedCajaId.set(cajaId);
+    this.activeTab.set('movimientos');
+    this.isLoading.set(true);
+    this.cajaService.getTransacciones(cajaId).pipe(finalize(() => this.isLoading.set(false))).subscribe({
+      next: result => this.transactions.set(result),
+      error: err => this.errorMessage.set(this.errorText(err, 'No se pudieron cargar los movimientos del turno.'))
+    });
+  }
 
-    const caja = pending.caja;
-    if (!caja) {
-      this.isLoading.set(false);
-      return;
-    }
-
-    this.cajaService.forzarCierreCaja(caja.id).subscribe({
+  consolidarTurno(caja: TableroCajaTurnoDto): void {
+    this.isLoading.set(true);
+    this.clearMessages();
+    this.cajaService.consolidarCaja(caja.cajaId).pipe(finalize(() => this.isLoading.set(false))).subscribe({
       next: () => {
-        this.actionMessage.set(`¡Cierre forzado exitosamente para la caja de ${caja.usuario}!`);
-        this.refrescarAdmin();
-        this.isLoading.set(false);
+        this.actionMessage.set(`Turno de ${caja.usuario} consolidado correctamente.`);
+        this.cargarTablero();
       },
-      error: (err: any) => {
-        this.errorMessage.set(err.error?.Error || err.error?.error || 'Error al forzar el cierre de la caja.');
-        this.isLoading.set(false);
-      }
+      error: err => this.errorMessage.set(this.errorText(err, 'No se pudo consolidar el turno.'))
     });
   }
 
-  auditarCaja(caja: any) {
-    const desglose = this.obtenerDesglose(caja);
-    if (desglose.length === 0) {
-      this.errorMessage.set("Esta caja no cuenta con una declaración detallada (es un cierre del sistema anterior o incompleto).");
+  iniciarForzarCierre(caja: TableroCajaTurnoDto): void {
+    this.cajaParaForzar.set(caja);
+    this.motivoAuditoria.set('');
+  }
+
+  cancelarForzarCierre(): void {
+    this.cajaParaForzar.set(null);
+    this.motivoAuditoria.set('');
+  }
+
+  confirmarForzarCierre(): void {
+    const caja = this.cajaParaForzar();
+    const motivo = this.motivoAuditoria().trim();
+    if (!caja || !motivo) {
+      this.errorMessage.set('Debes indicar el motivo de auditoría para forzar el cierre.');
       return;
     }
+    this.isLoading.set(true);
+    this.clearMessages();
+    this.cajaService.forzarCierreCaja(caja.cajaId, motivo).pipe(finalize(() => this.isLoading.set(false))).subscribe({
+      next: () => {
+        this.cajaParaForzar.set(null);
+        this.actionMessage.set(`Cierre forzado registrado para ${caja.usuario}.`);
+        this.cargarTablero();
+      },
+      error: err => this.errorMessage.set(this.errorText(err, 'No se pudo forzar el cierre.'))
+    });
+  }
+
+  descargarActa(cajaId: string): void {
+    this.isLoading.set(true);
+    this.cajaService.getActaPdf(cajaId).pipe(finalize(() => this.isLoading.set(false))).subscribe({
+      next: blob => triggerFileDownload(blob, `Acta_Cierre_Caja_${cajaId}.pdf`),
+      error: err => this.errorMessage.set(this.errorText(err, 'No se pudo descargar el acta PDF.'))
+    });
+  }
+
+  exportarAuditoria(): void {
+    this.isLoading.set(true);
+    this.cajaService.exportExcelCashClosing(undefined, this.desde(), true).pipe(finalize(() => this.isLoading.set(false))).subscribe({
+      next: blob => triggerFileDownload(blob, `Auditoria_Caja_${this.desde()}.xlsx`),
+      error: err => this.errorMessage.set(this.errorText(err, 'No se pudo exportar la auditoría.'))
+    });
+  }
+
+  abrirActaDesdeMiTurno(): void {
+    const cajaId = this.miTurno()?.cajaId;
+    if (cajaId) this.descargarActa(cajaId);
+  }
+
+  currencyLabel(code: string): string {
+    switch ((code || '').toUpperCase()) {
+      case 'USD': return '$';
+      case 'VES': return 'Bs.';
+      case 'EUR': return '€';
+      case 'COP': return 'COP';
+      case 'ARS': return 'ARS';
+      default: return code || '';
+    }
+  }
+
+  isMethodInPocket(method: MiTurnoMetodoDto, pocket: string): boolean {
+    return method.categoriaBolsillo === pocket;
+  }
+
+  private clearMessages(): void {
     this.errorMessage.set(null);
-    this.selectedCajaParaAuditar.set({
-      ...caja,
-      desglose
-    });
+    this.actionMessage.set(null);
   }
 
-  cerrarAuditoria() {
-    this.selectedCajaParaAuditar.set(null);
-  }
-
-  exportarAuditoria(userId?: string) {
-    this.isLoading.set(true);
-    const dateStr = new Date().toISOString().split('T')[0];
-    
-    this.cajaService.exportExcelCashClosing(userId, dateStr, true).subscribe({
-      next: (blob) => {
-        const label = userId || 'Global';
-        triggerFileDownload(blob, `Auditoria_Caja_${label}_${dateStr}.xlsx`);
-        this.isLoading.set(false);
-      },
-      error: () => {
-        this.isLoading.set(false);
-        this.errorMessage.set("Error al exportar Excel de auditoría");
-      }
-    });
-  }
-
-  exportarMiCaja() {
-    const user = this.authService.currentUser();
-    if (!user) return;
-    
-    this.isLoading.set(true);
-    const dateStr = new Date().toISOString().split('T')[0];
-    
-    this.cajaService.exportExcelCashClosing(user.username, dateStr, false).subscribe({
-      next: (blob) => {
-        triggerFileDownload(blob, `Cierre_Caja_${user.username}_${dateStr}.xlsx`);
-        this.isLoading.set(false);
-      },
-      error: () => {
-        this.isLoading.set(false);
-        this.errorMessage.set("Error al exportar su reporte de caja");
-      }
-    });
-  }
-
-  toggleCajaDetalle(cajaId: string) {
-    if (this.selectedCajaId() === cajaId) {
-      this.selectedCajaId.set(null);
-    } else {
-      this.selectedCajaId.set(cajaId);
-    }
-  }
-
-  obtenerDesglose(caja: any): any[] {
-    if (Array.isArray(caja.declaraciones) && caja.declaraciones.length > 0) {
-      return caja.declaraciones;
-    }
-    if (!caja.declaracionCierreJson) return [];
-    try {
-      return JSON.parse(caja.declaracionCierreJson);
-    } catch {
-      return [];
-    }
+  private errorText(error: any, fallback: string): string {
+    return error?.error?.error || error?.error?.Error || error?.error?.message || error?.message || fallback;
   }
 }
