@@ -223,13 +223,16 @@
             </div>
         </div>
 
-        <!-- GitHub Deploy Test (SOLO PARA PRUEBA CI/CD) -->
+        <!-- Estado del sistema: PR de main consultado en vivo desde GitHub -->
         <a routerLink="/github-test" routerLinkActive="active-link" class="nav-item flex items-center mt-6 border-t border-blue-500/20 pt-4"
-            [title]="lastPrTitle ? ('PR ' + lastPr + ': ' + lastPrTitle) : ('v' + systemVersion)">
+            [title]="systemStatus.latestPullRequest()?.title || 'Consultar estado del sistema en GitHub'">
             <lucide-icon [name]="icons.Github" class="w-5 h-5 mr-3 text-blue-400 shrink-0"></lucide-icon>
             <div class="flex flex-col min-w-0 leading-tight">
                 <span class="font-black text-blue-400 text-[10px] uppercase tracking-widest">Estado del Sistema v{{ baseSystemVersion }}</span>
-                <span *ngIf="lastPr" class="text-[9px] font-mono text-blue-300/80 truncate mt-0.5">Último PR: {{ lastPr }}</span>
+                <span *ngIf="systemStatus.latestPullRequest() as pr" class="text-[9px] font-mono text-blue-300/80 truncate mt-0.5">Último PR en main: #{{ pr.number }}</span>
+                <span *ngIf="!systemStatus.latestPullRequest()" class="text-[9px] font-mono text-slate-400 truncate mt-0.5">
+                    {{ systemStatus.isLoading() ? 'Consultando GitHub...' : 'PR de main no disponible' }}
+                </span>
             </div>
         </a>
     </nav>
