@@ -93,6 +93,21 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
             return Ok(new { Message = "Cierre de caja forzado con éxito.", CajaId = result });
         }
 
+        [HttpPost("{cajaId:guid}/Consolidar")]
+        [Authorize(Roles = "Admin,Administrador,Supervisor")]
+        public async Task<IActionResult> ConsolidarCajaIndividual(Guid cajaId)
+        {
+            var id = await _mediator.Send(new ConsolidarCajaIndividualCommand { CajaId = cajaId });
+            return Ok(new { CajaId = id, Message = "Turno consolidado en bóveda." });
+        }
+
+        [HttpGet("{cajaId:guid}/Transacciones")]
+        public async Task<IActionResult> ObtenerTransacciones(Guid cajaId)
+        {
+            var result = await _mediator.Send(new GetCajaTransaccionesQuery { CajaId = cajaId });
+            return Ok(result);
+        }
+
         /// <summary>
         /// Obtiene el historial de cierres para administración (Totales y por Usuario).
         /// </summary>
