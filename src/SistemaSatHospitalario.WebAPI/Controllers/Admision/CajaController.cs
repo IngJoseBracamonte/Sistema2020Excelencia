@@ -93,6 +93,13 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
             return Ok(new { Message = "Cierre de caja forzado con éxito.", CajaId = result });
         }
 
+        [HttpGet("{cajaId:guid}/ActaPdf")]
+        public async Task<IActionResult> DescargarActaCierreCaja(Guid cajaId)
+        {
+            var bytes = await _mediator.Send(new GetActaCierreCajaPdfQuery { CajaId = cajaId });
+            return File(bytes, "application/pdf", $"Acta_Cierre_Caja_{cajaId}.pdf");
+        }
+
         [HttpPost("{cajaId:guid}/Consolidar")]
         [Authorize(Roles = "Admin,Administrador,Supervisor")]
         public async Task<IActionResult> ConsolidarCajaIndividual(Guid cajaId)
