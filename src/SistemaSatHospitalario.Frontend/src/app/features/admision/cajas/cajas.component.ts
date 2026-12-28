@@ -60,6 +60,8 @@ export class CajasComponent implements OnInit {
   readonly selectedCashier = signal('');
 
   readonly isAdmin = computed(() => this.auth.isAdmin() || this.auth.isSupervisor());
+  readonly expiredTurnCount = computed(() => this.dashboard()?.turnos.filter(c => c.estadoId === 4).length ?? 0);
+  readonly hasExpiredTurns = computed(() => this.expiredTurnCount() > 0);
   readonly turnoActivo = computed(() => !!this.miTurno()?.cajaId && this.miTurno()?.estadoId === 1);
   readonly turnoVencido = computed(() => this.miTurno()?.estadoId === 4);
   readonly puedeVerEsperado = computed(() => this.miTurno()?.puedeVerEsperado === true);
