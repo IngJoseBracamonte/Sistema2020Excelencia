@@ -141,7 +141,7 @@ public static class PatientNameTextRedactor
             }
         }
 
-        while (normalized.Length > 0 && normalized[^1] == ' ')
+        while (normalized.Length > 0 && normalized[normalized.Length - 1] == ' ')
         {
             normalized.Length--;
             originalStarts.RemoveAt(originalStarts.Count - 1);
