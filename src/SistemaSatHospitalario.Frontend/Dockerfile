@@ -15,9 +15,11 @@ ARG BUILD_SHA=""
 COPY package*.json ./
 RUN npm ci --ignore-scripts --prefer-offline --no-audit --legacy-peer-deps
 
-# Copiar código fuente, sincronizar versión/PR y compilar
+# Copiar código fuente, sincronizar versión/PR y compilar.
+# BUILD_SHA se entrega explícitamente al proceso Node; en plataformas que no lo
+# suministren, generate-version.mjs crea un identificador único por compilación.
 COPY . .
-RUN npm run build
+RUN BUILD_SHA="${BUILD_SHA}" LAST_PR="${LAST_PR}" LAST_PR_TITLE="${LAST_PR_TITLE}" npm run build
 
 # Stage Dev: Live reload with ng serve
 FROM node:22-alpine AS dev

@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -108,7 +109,7 @@ function detectLatestPrFromGit() {
       }
     }
   } catch {
-    // Sin contexto git (ej. build aislado de Docker sin .git)
+    // Sin contexto git (ej. build aislado de Docker sin .git).
   }
 
   return null;
@@ -143,9 +144,11 @@ const publicVersionJsonPath = resolve(frontendRoot, 'public/version.json');
 
 function detectGitShortSha() {
   const envSha = String(process.env.BUILD_SHA || '').trim();
-  if (envSha) {
-    return envSha.slice(0, 12);
+  const normalizedEnvSha = envSha.match(/[0-9a-f]{7,64}/i)?.[0];
+  if (normalizedEnvSha) {
+    return normalizedEnvSha.slice(0, 12);
   }
+
   try {
     return (runGit(['rev-parse', '--short=12', 'HEAD']) || '').trim();
   } catch {
@@ -155,8 +158,12 @@ function detectGitShortSha() {
 
 const fullVersion = lastPr ? `${version} (PR ${lastPr})` : version;
 const shortSha = detectGitShortSha();
+// Render y otros builds Docker pueden compilar sin .git ni BUILD_SHA.
+// En ese caso se genera un token por compilación en vez de reutilizar el buildId
+// de build-info.ts, que podría pertenecer a una publicación anterior.
+const buildIdentifier = shortSha || `build${Date.now().toString(36)}${randomUUID().replaceAll('-', '')}`;
 const prToken = lastPr ? lastPr.replace('#', 'pr') : 'base';
-const buildId = shortSha ? `${version}-${prToken}-${shortSha}` : `${version}-${prToken}`;
+const buildId = `${version}-${prToken}-${buildIdentifier}`;
 
 const output = `// Archivo sincronizado automáticamente por scripts/generate-version.mjs
 export interface SystemBuildInfo {

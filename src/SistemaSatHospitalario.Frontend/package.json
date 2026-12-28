@@ -4,6 +4,7 @@
   "scripts": {
     "ng": "ng",
     "version:sync": "node scripts/generate-version.mjs",
+    "test:version": "node --test scripts/generate-version.test.mjs",
     "prestart": "node scripts/generate-version.mjs",
     "start": "ng serve",
     "start:aspire": "ng serve --port %PORT%",
@@ -54,7 +55,6 @@
     "karma-chrome-launcher": "~3.2.0",
     "karma-coverage": "~2.2.0",
     "karma-jasmine": "~5.1.0",
-    "karma-jasmine-html-reporter": "~2.1.0",
     "postcss": "^8.5.8",
     "tailwindcss": "^3.4.19",
     "typescript": "~5.7.2"
