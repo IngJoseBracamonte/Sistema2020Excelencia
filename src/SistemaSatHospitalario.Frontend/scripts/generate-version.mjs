@@ -45,7 +45,7 @@ function normalizePr(pr) {
     return '';
   }
   const match = /#?(\d+)/.exec(cleaned);
-  return match ? \`#\${match[1]}\` : cleaned;
+  return match ? \`#${match[1]}\` : cleaned;
 }
 
 function sanitizeSingleLine(value) {
@@ -92,7 +92,7 @@ function detectLatestPrFromGit() {
           .map((line) => line.trim())
           .find((line) => line.length > 0);
         return {
-          lastPr: \`#\${mergeMatch[1]}\`,
+          lastPr: \`#${mergeMatch[1]}\`,
           lastPrTitle: sanitizeSingleLine(firstBodyLine || '')
         };
       }
@@ -102,7 +102,7 @@ function detectLatestPrFromGit() {
       if (squashMatch) {
         const titlePart = trimmedSubject.slice(0, squashMatch.index).trim();
         return {
-          lastPr: \`#\${squashMatch[1]}\`,
+          lastPr: \`#${squashMatch[1]}\`,
           lastPrTitle: sanitizeSingleLine(titlePart)
         };
       }
@@ -155,14 +155,14 @@ function detectGitShortSha() {
   }
 }
 
-const fullVersion = lastPr ? \`\${version} (PR \${lastPr})\` : version;
+const fullVersion = lastPr ? \`${version} (PR ${lastPr})\` : version;
 const shortSha = detectGitShortSha();
 // Render y otros builds Docker pueden compilar sin .git ni BUILD_SHA.
 // En ese caso se genera un token por compilación en vez de reutilizar el buildId
 // de build-info.ts, que podría pertenecer a una publicación anterior.
-const buildIdentifier = shortSha || \`build\${Date.now().toString(36)}\`;
+const buildIdentifier = shortSha || \`build${Date.now().toString(36)}\`;
 const prToken = lastPr ? lastPr.replace('#', 'pr') : 'base';
-const buildId = \`\${version}-\${prToken}-\${buildIdentifier}\`;
+const buildId = \`${version}-${prToken}-${buildIdentifier}\`;
 
 const output = \`// Archivo sincronizado automáticamente por scripts/generate-version.mjs
 export interface SystemBuildInfo {
@@ -174,23 +174,23 @@ export interface SystemBuildInfo {
 }
 
 export const BUILD_INFO: SystemBuildInfo = {
-  version: \${JSON.stringify(version)},
-  lastPr: \${JSON.stringify(lastPr)},
-  lastPrTitle: \${JSON.stringify(lastPrTitle)},
-  fullVersion: \${JSON.stringify(fullVersion)},
-  buildId: \${JSON.stringify(buildId)}
+  version: ${JSON.stringify(version)},
+  lastPr: ${JSON.stringify(lastPr)},
+  lastPrTitle: ${JSON.stringify(lastPrTitle)},
+  fullVersion: ${JSON.stringify(fullVersion)},
+  buildId: ${JSON.stringify(buildId)}
 };
 \`;
 
 const currentContent = existsSync(buildInfoPath) ? readFileSync(buildInfoPath, 'utf8') : '';
 if (currentContent !== output) {
   writeFileSync(buildInfoPath, output, 'utf8');
-  console.log(\`[version] build-info.ts actualizado -> v\${fullVersion} [\${buildId}]\`);
+  console.log(\`[version] build-info.ts actualizado -> v${fullVersion} [${buildId}]\`);
 } else {
-  console.log(\`[version] build-info.ts ya está sincronizado -> v\${fullVersion} [\${buildId}]\`);
+  console.log(\`[version] build-info.ts ya está sincronizado -> v${fullVersion} [${buildId}]\`);
 }
 
-const versionManifest = \`\${JSON.stringify(
+const versionManifest = \`${JSON.stringify(
   {
     version,
     lastPr,
@@ -205,5 +205,5 @@ const versionManifest = \`\${JSON.stringify(
 const currentManifest = existsSync(publicVersionJsonPath) ? readFileSync(publicVersionJsonPath, 'utf8') : '';
 if (currentManifest !== versionManifest) {
   writeFileSync(publicVersionJsonPath, versionManifest, 'utf8');
-  console.log(\`[version] public/version.json actualizado -> \${buildId}\`);
+  console.log(\`[version] public/version.json actualizado -> ${buildId}\`);
 }
