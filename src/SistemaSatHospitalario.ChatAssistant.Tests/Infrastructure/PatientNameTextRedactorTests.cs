@@ -22,6 +22,17 @@ public class PatientNameTextRedactorTests
     }
 
     [Fact]
+    public void Redact_HandlesEmojiAndSurrogatePairsWithoutThrowing()
+    {
+        var result = PatientNameTextRedactor.Redact(
+            "🙂 ¿Cuánto debe María Pérez?",
+            new[] { "María Pérez" });
+
+        Assert.Equal("🙂 ¿Cuánto debe [NOMBRE_REDACTADO]?", result.Text);
+        Assert.Equal(1, result.RedactedCount);
+    }
+
+    [Fact]
     public void Redact_DoesNotReplacePartialWordsOrUnknownNames()
     {
         var result = PatientNameTextRedactor.Redact(
