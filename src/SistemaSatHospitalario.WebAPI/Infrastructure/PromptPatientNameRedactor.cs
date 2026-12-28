@@ -29,14 +29,13 @@ public sealed class PromptPatientNameRedactor : IPromptPatientNameRedactor
         if (messages is null || messages.Count == 0)
             return 0;
 
-        var hasRedactableText = messages.Any(message =>
+        var shouldInspectMessages = messages.Any(message =>
             message is not null &&
             (string.Equals(ReadString(message["role"]), "user", StringComparison.Ordinal) ||
              string.Equals(ReadString(message["role"]), "tool", StringComparison.Ordinal) ||
-             (string.Equals(ReadString(message["role"]), "assistant", StringComparison.Ordinal) &&
-              (ReadString(message["content"]) is not null || message["tool_calls"] is JsonArray))));
+             string.Equals(ReadString(message["role"]), "assistant", StringComparison.Ordinal)));
 
-        if (!hasRedactableText)
+        if (!shouldInspectMessages)
             return 0;
 
         // Project only the display name. Never load cedulas, phones, addresses or clinical data.
@@ -47,46 +46,7 @@ public sealed class PromptPatientNameRedactor : IPromptPatientNameRedactor
             .Distinct()
             .ToListAsync(cancellationToken);
 
-        var redactedCount = 0;
-        foreach (var message in messages)
-        {
-            if (message is null)
-                continue;
-
-            var role = ReadString(message["role"]);
-            if (role is "user" or "tool" or "assistant")
-                redactedCount += RedactProperty(message, "content", knownNames);
-
-            // Browser history can contain assistant tool arguments. Redact strings there
-            // too, so an untrusted client cannot bypass name protection through tool_calls.
-            if (role == "assistant" && message["tool_calls"] is JsonArray calls)
-            {
-                foreach (var call in calls)
-                {
-                    if (call?["function"] is JsonObject function)
-                        redactedCount += RedactProperty(function, "arguments", knownNames);
-                }
-            }
-        }
-
-        return redactedCount;
-    }
-
-    private static int RedactProperty(
-        JsonObject owner,
-        string propertyName,
-        IReadOnlyList<string> knownNames)
-    {
-        var original = ReadString(owner[propertyName]);
-        if (original is null)
-            return 0;
-
-        var result = PatientNameTextRedactor.Redact(original, knownNames);
-        if (result.RedactedCount == 0)
-            return 0;
-
-        owner[propertyName] = result.Text;
-        return result.RedactedCount;
+        return PatientNameTextRedactor.RedactMessages(messages, knownNames);
     }
 
     private static string? ReadString(JsonNode? node) =>
