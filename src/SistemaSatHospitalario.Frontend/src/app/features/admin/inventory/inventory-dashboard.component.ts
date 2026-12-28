@@ -56,7 +56,7 @@ export class InventoryDashboardComponent implements OnInit {
   public exportError = signal<string | null>(null);
   public readonly showPrintOptionsModal = signal<boolean>(false);
   public readonly pendingExportFormat = signal<'excel' | 'pdf'>('pdf');
-  public soloConExistencia = signal<boolean>(false);
+  public filtroStock = signal<'todos' | 'positivo' | 'diferente-de-cero'>('todos');
   public selectedCategoriaId = signal<string>('TODAS');
 
   // Search queries
@@ -114,8 +114,11 @@ export class InventoryDashboardComponent implements OnInit {
   // Computeds for filtering
   public filteredInsumos = computed(() => {
     let list = this.insumos();
-    if (this.soloConExistencia()) {
+    const filtroStock = this.filtroStock();
+    if (filtroStock === 'positivo') {
       list = list.filter(i => (i.stockActual ?? 0) > 0);
+    } else if (filtroStock === 'diferente-de-cero') {
+      list = list.filter(i => (i.stockActual ?? 0) !== 0);
     }
     const catId = this.selectedCategoriaId();
     if (catId && catId !== 'TODAS') {
@@ -175,6 +178,12 @@ export class InventoryDashboardComponent implements OnInit {
     });
   }
 
+  setFiltroStock(value: string): void {
+    if (value === 'todos' || value === 'positivo' || value === 'diferente-de-cero') {
+      this.filtroStock.set(value);
+    }
+  }
+
   abrirOpcionesExportacion(formato: 'excel' | 'pdf') {
     this.pendingExportFormat.set(formato);
     this.showPrintOptionsModal.set(true);
@@ -193,12 +202,14 @@ export class InventoryDashboardComponent implements OnInit {
   exportarReporte(formato: 'excel' | 'pdf', soloDiferentesDeCero?: boolean) {
     this.exportError.set(null);
     this.isExporting.set(true);
-    const usarFiltroExplicito = soloDiferentesDeCero !== undefined;
+    const filtroExportacion = soloDiferentesDeCero !== undefined
+      ? (soloDiferentesDeCero ? 'diferente-de-cero' : 'todos')
+      : this.filtroStock();
     this.inventoryService.exportarReporteInventario(formato, {
       sedeId: this.selectedSede()?.id,
       categoriaInsumoId: this.selectedCategoriaId(),
-      soloConExistencia: usarFiltroExplicito ? false : this.soloConExistencia(),
-      soloDiferentesDeCero: soloDiferentesDeCero === true,
+      soloConExistencia: filtroExportacion === 'positivo',
+      soloDiferentesDeCero: filtroExportacion === 'diferente-de-cero',
       search: this.searchQuery()
     }).subscribe({
       next: (blob) => {

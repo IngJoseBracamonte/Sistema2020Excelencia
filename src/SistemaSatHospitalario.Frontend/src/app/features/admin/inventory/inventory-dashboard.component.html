@@ -130,13 +130,13 @@
                 }
             </select>
 
-            <button type="button"
-                (click)="soloConExistencia.set(!soloConExistencia())"
-                [ngClass]="soloConExistencia() ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30' : 'bg-surface-card text-muted border-glass-border'"
-                class="px-3.5 py-2.5 rounded-xl border text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-2 hover:bg-white/5 active:scale-95">
-                <span class="w-2 h-2 rounded-full" [class.bg-emerald-400]="soloConExistencia()" [class.bg-muted]="!soloConExistencia()"></span>
-                <span>{{ soloConExistencia() ? 'Solo con Existencia' : 'Todos los Insumos' }}</span>
-            </button>
+            <select aria-label="Filtrar inventario por existencia"
+                [ngModel]="filtroStock()" (ngModelChange)="setFiltroStock($event)"
+                class="bg-surface-card border border-glass-border rounded-xl px-3.5 py-2.5 text-xs font-bold text-main outline-none cursor-pointer">
+                <option value="todos">Todos los Insumos</option>
+                <option value="positivo">Stock mayor que 0</option>
+                <option value="diferente-de-cero">Stock diferente de 0 (incluye negativos)</option>
+            </select>
 
             <div class="flex items-center gap-2 ml-auto">
                 <button type="button" (click)="abrirOpcionesExportacion('excel')" [disabled]="isExporting()"

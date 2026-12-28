@@ -57,7 +57,7 @@ export class StockMultisedeComponent implements OnInit {
   public insumosCatalog = signal<any[]>([]);
   public selectedSedeId = signal<string>('TODAS');
   public selectedCategoriaId = signal<string>('TODAS');
-  public soloConExistencia = signal<boolean>(false);
+  public filtroStock = signal<'todos' | 'positivo' | 'diferente-de-cero'>('todos');
   public stockItems = signal<StockSedeItem[]>([]);
   public isLoading = signal<boolean>(false);
   public isExporting = signal<boolean>(false);
@@ -102,14 +102,16 @@ export class StockMultisedeComponent implements OnInit {
   public filteredStock = computed(() => {
     const term = this.searchTerm().trim().toLowerCase();
     const catId = this.selectedCategoriaId();
-    const soloExist = this.soloConExistencia();
+    const filtroStock = this.filtroStock();
     let items = this.stockItems();
 
     if (catId && catId !== 'TODAS') {
       items = items.filter(i => i.categoriaInsumoId === catId);
     }
-    if (soloExist) {
+    if (filtroStock === 'positivo') {
       items = items.filter(i => i.stockActual > 0);
+    } else if (filtroStock === 'diferente-de-cero') {
+      items = items.filter(i => i.stockActual !== 0);
     }
     if (!term) return items;
     return items.filter(i => 
@@ -254,6 +256,12 @@ export class StockMultisedeComponent implements OnInit {
     }
   }
 
+  public setFiltroStock(value: string): void {
+    if (value === 'todos' || value === 'positivo' || value === 'diferente-de-cero') {
+      this.filtroStock.set(value);
+    }
+  }
+
   public abrirOpcionesExportacion(formato: 'excel' | 'pdf'): void {
     this.pendingExportFormat.set(formato);
     this.showPrintOptionsModal.set(true);
@@ -272,12 +280,14 @@ export class StockMultisedeComponent implements OnInit {
   public exportarReporte(formato: 'excel' | 'pdf', soloDiferentesDeCero?: boolean): void {
     this.exportError.set(null);
     this.isExporting.set(true);
-    const usarFiltroExplicito = soloDiferentesDeCero !== undefined;
+    const filtroExportacion = soloDiferentesDeCero !== undefined
+      ? (soloDiferentesDeCero ? 'diferente-de-cero' : 'todos')
+      : this.filtroStock();
     this.inventoryService.exportarReporteInventario(formato, {
       sedeId: this.selectedSedeId(),
       categoriaInsumoId: this.selectedCategoriaId(),
-      soloConExistencia: usarFiltroExplicito ? false : this.soloConExistencia(),
-      soloDiferentesDeCero: soloDiferentesDeCero === true,
+      soloConExistencia: filtroExportacion === 'positivo',
+      soloDiferentesDeCero: filtroExportacion === 'diferente-de-cero',
       search: this.searchTerm()
     }).subscribe({
       next: (blob) => {
