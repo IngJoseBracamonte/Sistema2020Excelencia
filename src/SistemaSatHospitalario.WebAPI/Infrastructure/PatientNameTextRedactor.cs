@@ -51,6 +51,7 @@ public static class PatientNameTextRedactor
                 for (var right = left + 1; right < tokens.Length; right++)
                 {
                     candidates.Add(tokens[left] + " " + tokens[right]);
+                    candidates.Add(tokens[right] + " " + tokens[left]);
                 }
             }
         }
