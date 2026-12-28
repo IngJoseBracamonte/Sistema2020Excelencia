@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Text.Json.Nodes;
 using SistemaSatHospitalario.WebAPI.Infrastructure;
 using Xunit;
 
@@ -88,6 +89,58 @@ public class PatientNameTextRedactorTests
 
         Assert.Equal("¿Cuánto debe [NOMBRE_REDACTADO]?", unique.Text);
         Assert.Equal("¿Cuánto debe [NOMBRE_REDACTADO]?", common.Text);
+    }
+
+    [Fact]
+    public void RedactMessages_MasksUserAssistantToolAndToolCallArgumentText()
+    {
+        var calls = new JsonArray
+        {
+            new JsonObject
+            {
+                ["id"] = "call_1",
+                ["type"] = "function",
+                ["function"] = new JsonObject
+                {
+                    ["name"] = "lookup_patient",
+                    ["arguments"] = "{\"patientName\":\"María Pérez\"}"
+                }
+            }
+        };
+
+        var messages = new List<JsonObject>
+        {
+            new()
+            {
+                ["role"] = "user",
+                ["content"] = "¿Cuánto debe María Pérez?"
+            },
+            new()
+            {
+                ["role"] = "assistant",
+                ["content"] = "Voy a consultar la cuenta de María Pérez."
+            },
+            new()
+            {
+                ["role"] = "assistant",
+                ["tool_calls"] = calls
+            },
+            new()
+            {
+                ["role"] = "tool",
+                ["content"] = "Paciente María Pérez: saldo pendiente."
+            }
+        };
+
+        var count = PatientNameTextRedactor.RedactMessages(messages, new[] { "María Pérez" });
+
+        Assert.Equal(4, count);
+        Assert.Equal("¿Cuánto debe [NOMBRE_REDACTADO]?", (string?)messages[0]["content"]);
+        Assert.Equal("Voy a consultar la cuenta de [NOMBRE_REDACTADO].", (string?)messages[1]["content"]);
+        Assert.Equal(
+            "{\"patientName\":\"[NOMBRE_REDACTADO]\"}",
+            (string?)messages[2]["tool_calls"]![0]!["function"]!["arguments"]);
+        Assert.Equal("Paciente [NOMBRE_REDACTADO]: saldo pendiente.", (string?)messages[3]["content"]);
     }
 
     [Fact]
