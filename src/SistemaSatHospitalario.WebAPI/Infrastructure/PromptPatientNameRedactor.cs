@@ -30,10 +30,11 @@ public sealed class PromptPatientNameRedactor : IPromptPatientNameRedactor
             return 0;
 
         var hasRedactableText = messages.Any(message =>
-            string.Equals(ReadString(message["role"]), "user", StringComparison.Ordinal) ||
-            string.Equals(ReadString(message["role"]), "tool", StringComparison.Ordinal) ||
-            (string.Equals(ReadString(message["role"]), "assistant", StringComparison.Ordinal) &&
-             message["tool_calls"] is JsonArray));
+            message is not null &&
+            (string.Equals(ReadString(message["role"]), "user", StringComparison.Ordinal) ||
+             string.Equals(ReadString(message["role"]), "tool", StringComparison.Ordinal) ||
+             (string.Equals(ReadString(message["role"]), "assistant", StringComparison.Ordinal) &&
+              (ReadString(message["content"]) is not null || message["tool_calls"] is JsonArray))));
 
         if (!hasRedactableText)
             return 0;
@@ -49,12 +50,12 @@ public sealed class PromptPatientNameRedactor : IPromptPatientNameRedactor
         var redactedCount = 0;
         foreach (var message in messages)
         {
-            var role = ReadString(message["role"]);
-            if (role is "user" or "tool")
-            {
-                redactedCount += RedactProperty(message, "content", knownNames);
+            if (message is null)
                 continue;
-            }
+
+            var role = ReadString(message["role"]);
+            if (role is "user" or "tool" or "assistant")
+                redactedCount += RedactProperty(message, "content", knownNames);
 
             // Browser history can contain assistant tool arguments. Redact strings there
             // too, so an untrusted client cannot bypass name protection through tool_calls.
