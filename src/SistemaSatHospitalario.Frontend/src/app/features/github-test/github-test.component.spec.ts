@@ -2,6 +2,8 @@ import { HttpClientTestingModule, HttpTestingController } from '@angular/common/
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { GithubTestComponent } from './github-test.component';
 
+const GITHUB_COMMITS_URL = 'https://api.github.com/repos/IngJoseBracamonte/Sistema2020Excelencia/commits';
+
 describe('GithubTestComponent', () => {
   let fixture: ComponentFixture<GithubTestComponent>;
   let httpMock: HttpTestingController;
@@ -21,7 +23,7 @@ describe('GithubTestComponent', () => {
     httpMock.verify();
   });
 
-  it('muestra el PR más reciente integrado en main y el commit desplegado', () => {
+  it('muestra el PR integrado más reciente y el build servido por esta instancia', () => {
     httpMock.expectOne(request => request.url.startsWith('/version.json')).flush({
       version: '4.0.0',
       buildId: '4.0.0-pr166-abcdef012345',
@@ -30,29 +32,17 @@ describe('GithubTestComponent', () => {
       builtAt: '2026-12-28T17:44:32.000Z'
     });
 
-    httpMock.expectOne(request =>
-      request.url.startsWith('https://api.github.com/repos/IngJoseBracamonte/Sistema2020Excelencia/pulls')
-    ).flush([
+    httpMock.expectOne(request => request.url === GITHUB_COMMITS_URL).flush([
       {
-        number: 165,
-        title: 'PR anterior',
-        html_url: 'https://github.com/IngJoseBracamonte/Sistema2020Excelencia/pull/165',
-        merged_at: '2026-12-26T23:00:00Z',
-        base: { ref: 'main' }
+        sha: '1234567890abcdef',
+        commit: {
+          message: 'Merge pull request #166 from IngJoseBracamonte/feature/example\n\nfeat(example): Filtro de stock diferente de cero',
+          committer: { date: '2026-12-28T17:44:32Z' }
+        }
       },
       {
-        number: 166,
-        title: 'Filtro de stock diferente de cero',
-        html_url: 'https://github.com/IngJoseBracamonte/Sistema2020Excelencia/pull/166',
-        merged_at: '2026-12-28T17:44:33Z',
-        base: { ref: 'main' }
-      },
-      {
-        number: 167,
-        title: 'PR todavía abierto',
-        html_url: 'https://github.com/IngJoseBracamonte/Sistema2020Excelencia/pull/167',
-        merged_at: null,
-        base: { ref: 'main' }
+        sha: 'abcdef1234567890',
+        commit: { message: 'docs: update changelog' }
       }
     ]);
 
@@ -61,21 +51,21 @@ describe('GithubTestComponent', () => {
     expect(fixture.componentInstance.latestMergedPr()?.number).toBe(166);
     expect(fixture.componentInstance.buildManifest()?.branch).toBe('main');
     expect(fixture.nativeElement.textContent).toContain('PR #166');
-    expect(fixture.nativeElement.textContent).toContain('Filtro de stock diferente de cero');
+    expect(fixture.nativeElement.textContent).toContain('feat(example): Filtro de stock diferente de cero');
     expect(fixture.nativeElement.textContent).toContain('abcdef012345');
-    expect(fixture.nativeElement.textContent).not.toContain('PR #167');
   });
 
-  it('permite que la pantalla refleje fallos parciales sin afirmar que todo está sincronizado', () => {
+  it('refleja fallos parciales sin afirmar que todas las fuentes están sincronizadas', () => {
     httpMock.expectOne(request => request.url.startsWith('/version.json')).flush({
       version: '4.0.0',
       branch: 'feature/test',
       buildId: '4.0.0-test'
     });
 
-    httpMock.expectOne(request =>
-      request.url.startsWith('https://api.github.com/repos/IngJoseBracamonte/Sistema2020Excelencia/pulls')
-    ).flush({ message: 'API rate limit exceeded' }, { status: 403, statusText: 'Forbidden' });
+    httpMock.expectOne(request => request.url === GITHUB_COMMITS_URL).flush(
+      { message: 'API rate limit exceeded' },
+      { status: 403, statusText: 'Forbidden' }
+    );
 
     fixture.detectChanges();
 

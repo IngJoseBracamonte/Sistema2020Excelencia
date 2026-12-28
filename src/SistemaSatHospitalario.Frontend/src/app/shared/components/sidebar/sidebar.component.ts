@@ -4,6 +4,7 @@ import { RouterLink, RouterLinkActive, Router } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
 import { PermissionService } from '../../../core/services/permission.service';
 import { environment } from '../../../../environments/environment';
+import { SystemStatusService } from '../../../core/services/system-status.service';
 import {
     LucideAngularModule,
     LayoutDashboard,
@@ -40,6 +41,7 @@ export class SidebarComponent implements OnInit {
     public readonly permissionService = inject(PermissionService);
     private readonly router = inject(Router);
     public readonly baseSystemVersion = environment.baseSystemVersion;
+    public readonly systemStatus = inject(SystemStatusService);
 
     public dropdownsOpen = signal({
         caja: false,
