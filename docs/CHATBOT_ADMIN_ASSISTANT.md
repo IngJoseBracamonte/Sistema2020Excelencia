@@ -135,3 +135,18 @@ La IP es un dato de trazabilidad de conexión y debe tratarse como dato potencia
 - **Catálogo cerrado:** `docs/CHATBOT_QUERY_CATALOG.md` y `ChatAssistantQueryCatalog` fijan ocho macrodominios y 34 consultas únicas, incluidas las dos consultas del dominio documental y seis tipos de documento. Las pruebas comprueban el conteo y rechazan claves fuera de catálogo.
 - **Disponibilidad:** el catálogo de 34 consultas es todavía un contrato de implementación; no se expone al modelo mientras falten sus endpoints, auditoría y pruebas. Las cuatro consultas locales descritas anteriormente sí están implementadas. El listado/descarga de documentos y los dominios financieros/quirúrgicos ampliados requieren completar sus sprints.
 - **Alcance de Zero-Return-to-LLM:** las cuatro APIs específicas existentes se ejecutan mediante los Steppers locales y sus resultados se conservan en la UI. El flujo genérico de herramientas del chat todavía incluye respuestas saneadas de herramientas en el historial de llamadas para que el modelo redacte una respuesta; no debe describirse esa ruta genérica como Zero-Return-to-LLM global. Las futuras macroconsultas deben usar ejecución local directa y no agregar sus resultados a `modelMessages`.
+
+## Escalera de cuatro modelos (actualización 2026-12-27)
+
+El gateway mantiene una sola llamada de completions por intento de herramienta; si un modelo primario devuelve un límite recuperable, puede enviar una segunda llamada al modelo fallback del mismo proveedor. Los resultados de herramientas ejecutadas por Angular siguen sujetos a las reglas de historial existentes.
+
+| Escalón | Configuración | Valor predeterminado |
+|---|---|---|
+| 1. Groq primario | `ChatAssistant:Groq:PrimaryModel` | `openai/gpt-oss-120b` |
+| 2. Groq ligero ante límite por minuto | `ChatAssistant:Groq:FallbackModel` | `openai/gpt-oss-20b` |
+| 3. Cloudflare primario | `ChatAssistant:Cloudflare:PrimaryModel` | `@cf/meta/llama-3.3-70b-instruct-fp8-fast` |
+| 4. Cloudflare de emergencia | `ChatAssistant:Cloudflare:FallbackModel` | `@cf/openai/gpt-oss-20b` |
+
+También se pueden definir `ChatAssistant:Groq:MaxCompletionTokens` y `ChatAssistant:Cloudflare:MaxTokens` (default 4096, limitado a 512–4096). Se admite temporalmente la clave antigua `Model` como compatibilidad si no está definida `PrimaryModel`.
+
+Los límites por minuto ponen en enfriamiento el modelo primario durante dos minutos y permiten usar el fallback; si ambos modelos del proveedor fallan, se activa el breaker del proveedor. Si Groq indica cuota diaria agotada, el gateway no gasta una segunda llamada de Groq y salta a Cloudflare. Las excepciones de red ponen en enfriamiento el proveedor por 45 segundos. Temperatura 0 y streaming desactivado. Se mantiene `parallel_tool_calls=false` porque el guard de conversación admite una sola llamada pendiente por turno.
