@@ -98,6 +98,9 @@ namespace SistemaSatHospitalario.Core.Application.Common.Interfaces
         public decimal TotalCuentaUSD { get; set; }
         public decimal PendienteCuentaUSD { get; set; }
         public decimal VueltoUSD { get; set; }
+        public string CategoriaBolsillo { get; set; } = string.Empty;
+        public bool EsVuelto { get; set; }
+        public bool Anulado { get; set; }
     }
 
     public class DesgloseMetodoDto
@@ -108,5 +111,13 @@ namespace SistemaSatHospitalario.Core.Application.Common.Interfaces
         public decimal Declarado { get; set; }
         public decimal Diferencia { get; set; }
         public bool EsUSD { get; set; }
+        public string MonedaCodigo { get; set; } = "USD";
+        public string Bolsillo { get; set; } = string.Empty;
+        public decimal EsperadoBaseUSD { get; set; }
+        public decimal DeclaradoBaseUSD { get; set; }
+        public decimal DiferenciaBaseUSD { get; set; }
+        public string? NumeroLoteReferencia { get; set; }
+        public string? Observacion { get; set; }
+        public bool EsVuelto { get; set; }
     }
 }
