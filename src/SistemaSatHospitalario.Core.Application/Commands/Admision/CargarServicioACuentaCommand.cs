@@ -1,6 +1,8 @@
 
 using MediatR;
 using SistemaSatHospitalario.Core.Domain.Constants;
+using SistemaSatHospitalario.Core.Domain.Enums;
+using SistemaSatHospitalario.Core.Domain.Policies;
 using SistemaSatHospitalario.Core.Domain.Entities.Admision;
 using SistemaSatHospitalario.Core.Application.Common.Services;
 using SistemaSatHospitalario.Core.Domain.Interfaces;
@@ -141,9 +143,27 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             }
 
             var tipoServicioEfectivo = ResolveTipoServicioEfectivo(baseService, request.TipoServicio);
-            bool esConsulta = baseService?.TipoServicioId == TipoServicioConstants.Medico
-                              || baseService?.Category == SistemaSatHospitalario.Core.Domain.Enums.ServiceCategoryConstants.Consultation
-                              || EstadoConstants.EsConsulta(tipoServicioEfectivo);
+            // Algunos tests legacy usan un DbContext parcial; en producción el DbSet siempre está registrado.
+            var recetasBom = _context.ServiciosInsumoRecetas;
+            var cantidadRecetasBom = baseService == null || recetasBom == null
+                ? 0
+                : await recetasBom.CountAsync(
+                    receta => receta.ServicioClinicoId == baseService.Id,
+                    cancellationToken);
+
+            // Reparar también la marca histórica: cualquier BOM implica consumo de inventario.
+            if (cantidadRecetasBom > 0)
+            {
+                baseService!.RequiereInventario = true;
+                tipoServicioEfectivo = ResolveTipoServicioEfectivo(baseService, request.TipoServicio);
+            }
+
+            bool esConsulta = ServiceClassificationPolicy.EsConsultaMedica(
+                baseService?.Category ?? ServiceCategoryConstants.Other,
+                baseService?.TipoServicio ?? tipoServicioEfectivo,
+                baseService?.TipoServicioId ?? 0,
+                ServiceClassificationPolicy.EsComboBom(cantidadRecetasBom),
+                baseService?.RequiereInventario ?? false);
 
             await ValidarPrecioYClaveSupervisorAsync(request, baseService, esConsulta, cancellationToken);
 
@@ -345,7 +365,10 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
 
             int? resolvedTipoServicioId = esInforme
                 ? TipoServicioConstants.Informe
-                : (baseService?.TipoServicioId > 0 ? baseService.TipoServicioId : null);
+                : (baseService?.TipoServicioId > 0
+                    && (baseService.TipoServicioId != TipoServicioConstants.Medico || esConsulta)
+                    ? baseService.TipoServicioId
+                    : null);
 
             var detalle = cuenta.AgregarServicio(
                 servicioGuid, 
@@ -551,7 +574,14 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
 
             return servicio.TipoServicioId switch
             {
-                TipoServicioConstants.Medico => EstadoConstants.Medico,
+                TipoServicioConstants.Medico => ServiceClassificationPolicy.EsConsultaMedica(
+                    servicio.Category,
+                    servicio.TipoServicio,
+                    servicio.TipoServicioId,
+                    tieneRecetaBom: false,
+                    requiereInventario: servicio.RequiereInventario)
+                        ? EstadoConstants.Medico
+                        : servicio.TipoServicio,
                 TipoServicioConstants.Laboratorio => EstadoConstants.Laboratorio,
                 TipoServicioConstants.RX => EstadoConstants.RX,
                 TipoServicioConstants.Tomo => EstadoConstants.TOMO,

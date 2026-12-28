@@ -29,11 +29,13 @@ describe('CatalogManagementComponent (Senior Refactoring - Procesos CRUD y Soft 
       'reactivateItem'
     ]);
     mockCatalogService.getUnifiedCatalog.and.returnValue(of(mockCatalogItems));
+    mockCatalogService.getItems.and.returnValue(of(mockCatalogItems));
     mockCatalogService.deleteItem.and.returnValue(of(true));
     mockCatalogService.reactivateItem.and.returnValue(of(true));
 
     mockBillingFacadeService = {
-      tasaCambioDia: signal(36.5)
+      tasaCambioDia: signal(36.5),
+      servicesCatalog: signal<CatalogItem[]>([])
     };
 
     await TestBed.configureTestingModule({
@@ -145,6 +147,7 @@ describe('CatalogManagementComponent (Senior Refactoring - Procesos CRUD y Soft 
       const updatedItem = component.catalog().find(i => i.id === '1');
       expect(updatedItem).toBeDefined();
       expect(updatedItem?.activo).toBeFalse();
+      expect(mockBillingFacadeService.servicesCatalog().some((item: CatalogItem) => item.id === '1')).toBeFalse();
     });
 
     it('debería ejecutar reactivateItem marcando activo = true y llamando al servicio', () => {
@@ -156,6 +159,7 @@ describe('CatalogManagementComponent (Senior Refactoring - Procesos CRUD y Soft 
       expect(mockCatalogService.reactivateItem).toHaveBeenCalledWith('3');
       const updated = component.catalog().find(i => i.id === '3');
       expect(updated?.activo).toBeTrue();
+      expect(mockBillingFacadeService.servicesCatalog().some((item: CatalogItem) => item.id === '3')).toBeTrue();
     });
   });
 });

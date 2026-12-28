@@ -28,6 +28,7 @@ import { ConveniosService } from '../../../core/services/convenios.service';
 import { SettingsService } from '../../../core/services/settings.service';
 import { generateSecureUuid } from '../../../core/utils/secure-id';
 import { resolverDetallesInformeServicio, esEstudioTecnico, permiteRepeticionEnCarrito, hayInformeEnCuenta, contarInformesEnCuenta, hayInformeSinAsignarEnCuenta, esServicioInforme, buscarServicioInformeCatalogo } from '../../../core/utils/servicio-informe.resolver';
+import { CatalogItemClassifier } from '../../../core/utils/catalog-item-classifier';
 import { TipoServicioEnum } from '../../../core/models/tipo-servicio.enum';
 import { TIPO_INGRESO, esTipoIngresoAcumulativo } from '../../../core/constants/tipo-ingreso.constants';
 import { ACCIONES_CIERRE, AccionCierreType } from '../../../core/constants/billing-action.constants';
@@ -1144,7 +1145,7 @@ export class FacturacionComponent {
   }
 
   public refreshCatalog(convenioId?: number | null) {
-    this.catalogService.getUnifiedCatalog(convenioId).subscribe({
+    this.catalogService.getUnifiedCatalog(convenioId, false).subscribe({
       next: (items: CatalogItem[]) => {
         this.billingFacade.servicesCatalog.set(items);
 
@@ -1339,7 +1340,8 @@ export class FacturacionComponent {
     }
     console.log("DEBUG-CARGAR: Found service in catalog:", s.codigo, s.descripcion);
 
-    const esConsulta = s.isConsultation;
+    const esComboBom = CatalogItemClassifier.isBomCombo(s);
+    const esConsulta = !esComboBom && s.isConsultation;
     if (esConsulta) {
       this.validateConsultaRequirements(s);
     }

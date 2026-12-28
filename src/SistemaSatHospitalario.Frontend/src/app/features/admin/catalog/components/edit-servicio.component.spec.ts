@@ -5,6 +5,7 @@ import { InventoryService } from '../../../../core/services/inventory.service';
 import { BillingFacadeService } from '../../../../core/services/billing-facade.service';
 import { MedicoService } from '../../../../core/services/medico.service';
 import { of } from 'rxjs';
+import { formatAndSanitizeCatalogItem } from '../models/catalog-edit.models';
 import { signal } from '@angular/core';
 
 describe('EditServicioComponent (Base Service Catalog Editor)', () => {
@@ -68,6 +69,13 @@ describe('EditServicioComponent (Base Service Catalog Editor)', () => {
     expect(component).toBeTruthy();
   });
 
+  it('debería iniciar los nuevos servicios como Servicio General y no como consulta', () => {
+    expect(component.naturalezaServicio()).toBe('SERVICIO_GENERAL');
+    expect(component.tipoServicioId()).toBe(0);
+    expect((component as any).getItemPayload().tipo).toBe('SERVICIO');
+    expect((component as any).getItemPayload().tipoServicioId).toBe(0);
+  });
+
   it('debería poblar la información del servicio base al cargar un ID', () => {
     (component as any).loadItem('serv-001');
 
@@ -93,6 +101,8 @@ describe('EditServicioComponent (Base Service Catalog Editor)', () => {
       codigo: 'SERV-DIAG-01',
       precioUsd: 50,
       tipo: 'SERVICIO',
+      tipoServicioId: 0,
+      requiereInventario: false,
       activo: true
     }));
     expect(component.saved.emit).toHaveBeenCalled();
@@ -102,7 +112,7 @@ describe('EditServicioComponent (Base Service Catalog Editor)', () => {
     spyOn(component.saved, 'emit');
     spyOn(component.closed, 'emit');
 
-    component.tipoServicioId.set(6); // Informe Médico
+    component.setNaturalezaServicio('INFORME'); // Informe Médico
     component.nombre.set('ECOGRAFIA ABDOMINAL');
     component.codigo.set('SRV-4068');
     component.precioBaseUsd.set(20);
@@ -123,5 +133,26 @@ describe('EditServicioComponent (Base Service Catalog Editor)', () => {
       activo: true
     }));
     expect(component.saved.emit).toHaveBeenCalled();
+  });
+
+  it('debe enviar los componentes BOM y activar inventario sin etiquetar el servicio como consulta', () => {
+    component.nombre.set('KIT DE PRUEBA');
+    component.codigo.set('KIT01');
+    component.precioBaseUsd.set(25);
+    component.bomLines.set([{
+      insumoId: 'ins-001',
+      insumoCodigo: 'INS-001',
+      insumoNombre: 'COMPONENTE',
+      cantidad: 2,
+      unidadMedida: 'UNIDAD'
+    }]);
+
+    const payload = (component as any).getItemPayload();
+    const sanitized = formatAndSanitizeCatalogItem(payload, 'SERVICIO');
+
+    expect(payload.tipo).toBe('SERVICIO');
+    expect(payload.tipoServicioId).toBe(5);
+    expect(payload.requiereInventario).toBeTrue();
+    expect(sanitized.recetaInsumos).toEqual([{ insumoId: 'ins-001', cantidad: 2, unidadMedidaConsumo: 'UNIDAD' }]);
   });
 });

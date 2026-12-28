@@ -9,6 +9,7 @@ using SistemaSatHospitalario.Core.Domain.Entities.Admision;
 using SistemaSatHospitalario.Core.Domain.Enums;
 using SistemaSatHospitalario.Core.Application.Common.Interfaces;
 using SistemaSatHospitalario.Core.Domain.Constants;
+using SistemaSatHospitalario.Core.Domain.Policies;
 
 namespace SistemaSatHospitalario.Core.Application.Commands.Admision
 {
@@ -150,10 +151,9 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 }
             }
 
-            item.RequiereInventario = request.RequiereInventario ||
-                (request.RecetaInsumos != null
-                    ? request.RecetaInsumos.Count > 0
-                    : existingRecetas.Count > 0);
+            item.RequiereInventario = ServiceClassificationPolicy.RequiereDeduccionInventario(
+                request.RequiereInventario,
+                request.RecetaInsumos?.Count ?? existingRecetas.Count);
 
             await _context.SaveChangesAsync(cancellationToken);
             return true;

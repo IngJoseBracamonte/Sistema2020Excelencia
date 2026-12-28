@@ -135,4 +135,19 @@ describe('BillingFacadeService - getSearchKey and Filter Tests', () => {
     expect(service.isMethodBs('Efectivo Dolar')).toBeFalse();
     expect(service.getMethodSymbol('Efectivo Dolar')).toBe('$');
   });
+
+  it('debe encontrar un combo BOM por su código de catálogo', () => {
+    const combo = new CatalogItem({
+      id: 'combo-guid',
+      codigo: 'KIT01',
+      descripcion: 'KIT ANESTESIA EPIDURAL',
+      tipo: 'SERVICIO',
+      esComboBom: true,
+      recetaInsumos: [{ insumoId: 'insumo-1', cantidad: 1 }]
+    });
+    service.servicesCatalog.set([combo]);
+    service.searchTermServicio.set('KIT01');
+
+    expect(service.serviciosFiltrados()).toEqual([combo]);
+  });
 });

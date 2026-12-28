@@ -93,6 +93,7 @@ export class BillingFacadeService {
     if (term) {
       filtered = filtered.filter(s =>
         (s.descripcion || '').toLowerCase().includes(term) ||
+        (s.codigo || '').toLowerCase().includes(term) ||
         (s.tipo || '').toLowerCase().includes(term) ||
         (s.id || '').toLowerCase().includes(term)
       );

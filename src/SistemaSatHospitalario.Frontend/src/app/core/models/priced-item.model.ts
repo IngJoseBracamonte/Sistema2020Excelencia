@@ -1,4 +1,4 @@
-import { TipoServicioEnum } from './tipo-servicio.enum';
+import { CatalogItemClassifier } from '../utils/catalog-item-classifier';
 
 export abstract class BasePricedItem {
   id: string;
@@ -17,6 +17,8 @@ export abstract class BasePricedItem {
   activo?: boolean;
   honorarioBase?: number;
   requiereInventario?: boolean;
+  esInventariable?: boolean;
+  esComboBom?: boolean;
   servicioInformeId?: string;
   esServicioInforme?: boolean;
   requiereInforme?: boolean;
@@ -66,6 +68,8 @@ export abstract class BasePricedItem {
   get HonorarioUsd(): number | undefined { return this.honorarioUsd; }
   get HonorarioBase(): number | undefined { return this.honorarioBase; }
   get RequiereInventario(): boolean | undefined { return this.requiereInventario; }
+  get EsInventariable(): boolean | undefined { return this.esInventariable; }
+  get EsComboBom(): boolean | undefined { return this.esComboBom; }
   get ServicioInformeId(): string | undefined { return this.servicioInformeId; }
   get EsServicioInforme(): boolean | undefined { return this.esServicioInforme; }
   get PrecioBaseUsd(): number | undefined { return this.precioBaseUsd; }
@@ -103,12 +107,26 @@ export abstract class BasePricedItem {
     this.activo = data.activo ?? data.Activo ?? true;
     this.mostrarEnCompromiso = data.mostrarEnCompromiso ?? data.MostrarEnCompromiso ?? false;
     this.honorarioBase = data.honorarioBase ?? data.HonorarioBase ?? 0;
-    this.requiereInventario = data.requiereInventario ?? data.RequiereInventario ?? false;
+    const recipeCandidates = [
+      data.recetaInsumos, data.RecetaInsumos,
+      data.receta, data.Receta,
+      data.insumosReceta, data.InsumosReceta
+    ];
+    this.recetaInsumos = (recipeCandidates.find(value => Array.isArray(value) && value.length > 0)
+      ?? recipeCandidates.find(Array.isArray)
+      ?? []) as any[];
+    const explicitBomFlag = data.esComboBom ?? data.EsComboBom;
+    const typeId = Number(data.tipoServicioId ?? data.TipoServicioId ?? 0);
+    const categoryId = Number(data.categoryId ?? data.CategoryId ?? 0);
+    this.esComboBom = explicitBomFlag !== undefined && explicitBomFlag !== null
+      ? Boolean(explicitBomFlag)
+      : this.recetaInsumos.length > 0 && typeId !== 5 && categoryId !== 4;
+    this.requiereInventario = Boolean(data.requiereInventario || data.RequiereInventario || this.esComboBom);
+    this.esInventariable = Boolean(data.esInventariable || data.EsInventariable || this.requiereInventario);
     this.servicioInformeId = data.servicioInformeId ?? data.ServicioInformeId;
     this.esServicioInforme = data.esServicioInforme ?? data.EsServicioInforme ?? false;
     this.sugerenciasIds = data.sugerenciasIds ?? data.SugerenciasIds ?? [];
     this.honorariosMedicos = data.honorariosMedicos || data.HonorariosMedicos || [];
-    this.recetaInsumos = data.recetaInsumos || data.RecetaInsumos || [];
 
     // Precio base USD (campo específico de servicios con precio base distinto al honorario)
     this.precioBaseUsd = data.precioBaseUsd ?? data.PrecioBaseUsd;
@@ -184,9 +202,7 @@ export abstract class BasePricedItem {
   }
 
   get isImagingStudy(): boolean {
-    return !!this.servicioInformeId ||
-      this.tipoServicioId === TipoServicioEnum.RX ||
-      this.tipoServicioId === TipoServicioEnum.Tomo;
+    return CatalogItemClassifier.isImagingStudy(this);
   }
 }
 
@@ -197,35 +213,5 @@ export class CatalogItem extends BasePricedItem {}
  * Elimina la búsqueda ambigua por prefijos ('CONS', 'MEDI', etc.) respetando principios DB-Driven.
  */
 export function isConsultationItem(item: any): boolean {
-  if (!item) return false;
-
-  // 1. Si el objeto plano tiene un valor booleano propio asignado (sin disparar getters del prototipo)
-  if (Object.hasOwn(item, 'isConsultation') && typeof item.isConsultation === 'boolean') {
-    return item.isConsultation;
-  }
-
-  // 2. Clasificación canónica por Enum o Categoría de Dominio (3FN / DB-Driven)
-  const tipoServicioId = item.tipoServicioId ?? item.TipoServicioId;
-  const categoryId = item.categoryId ?? item.CategoryId;
-
-  if (tipoServicioId === TipoServicioEnum.Medico || categoryId === 1) {
-    return true;
-  }
-
-  // 3. Exclusión explícita de inventario o insumos
-  if (item.requiereInventario || tipoServicioId === TipoServicioEnum.Insumo) {
-    return false;
-  }
-
-  // 4. Atributos de dominio médico directo (asignación médica o especialidad)
-  if (item.medicoId || item.especialidadId) {
-    return true;
-  }
-
-  // 5. Categoría descriptiva canónica exacta (compatibilidad legacy sin prefijos)
-  const honorariumCategory = (item.honorariumCategory || '').toString().trim().toUpperCase();
-  const tipo = (item.tipo || item.Tipo || item.tipoServicio || '').toString().trim().toUpperCase();
-
-  return honorariumCategory === 'CONSULTA' || tipo === 'MEDICO' || tipo === 'CONSULTA';
+  return CatalogItemClassifier.isConsultationItem(item);
 }
-

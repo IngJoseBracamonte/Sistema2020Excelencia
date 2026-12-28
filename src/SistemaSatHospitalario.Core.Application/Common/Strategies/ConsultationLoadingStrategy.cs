@@ -12,6 +12,7 @@ using SistemaSatHospitalario.Core.Domain.Constants;
 using SistemaSatHospitalario.Core.Domain.Entities.Admision;
 using SistemaSatHospitalario.Core.Domain.Entities;
 using SistemaSatHospitalario.Core.Domain.Enums;
+using SistemaSatHospitalario.Core.Domain.Policies;
 using SistemaSatHospitalario.Core.Domain.Interfaces;
 
 namespace SistemaSatHospitalario.Core.Application.Common.Strategies
@@ -37,8 +38,18 @@ namespace SistemaSatHospitalario.Core.Application.Common.Strategies
 
         public bool CanHandle(string tipoServicio, ServicioClinico? baseService)
         {
-            return EstadoConstants.EsConsulta(tipoServicio) || 
-                   (baseService != null && baseService.Category == ServiceCategoryConstants.Consultation);
+            if (baseService == null)
+            {
+                return EstadoConstants.EsConsulta(tipoServicio);
+            }
+
+            // El handler sincroniza RequiereInventario cuando detecta una BOM antes de elegir estrategia.
+            return ServiceClassificationPolicy.EsConsultaMedica(
+                baseService.Category,
+                baseService.TipoServicio,
+                baseService.TipoServicioId,
+                tieneRecetaBom: false,
+                requiereInventario: baseService.RequiereInventario);
         }
 
         public async Task ExecuteAsync(

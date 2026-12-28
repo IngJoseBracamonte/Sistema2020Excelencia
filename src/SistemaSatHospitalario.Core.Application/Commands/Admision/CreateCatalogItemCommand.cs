@@ -9,6 +9,7 @@ using SistemaSatHospitalario.Core.Domain.Entities.Admision;
 using SistemaSatHospitalario.Core.Application.Common.Interfaces;
 using SistemaSatHospitalario.Core.Domain.Constants;
 using SistemaSatHospitalario.Core.Domain.Enums;
+using SistemaSatHospitalario.Core.Domain.Policies;
 
 namespace SistemaSatHospitalario.Core.Application.Commands.Admision
 {
@@ -22,7 +23,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
         public bool Activo { get; set; } = true;
         public decimal HonorarioBase { get; set; }
         public string? HonorariumCategory { get; set; }
-        public bool RequiereInventario { get; set; } = true;
+        public bool RequiereInventario { get; set; } = false;
         public Guid? ServicioInformeId { get; set; }
         public bool EsServicioInforme { get; set; } = false;
         public bool MostrarEnCompromiso { get; set; } = false;
@@ -89,7 +90,9 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 Activo = request.Activo,
                 HonorarioBase = request.HonorarioBase,
                 HonorariumCategory = request.HonorariumCategory,
-                RequiereInventario = request.RequiereInventario,
+                RequiereInventario = ServiceClassificationPolicy.RequiereDeduccionInventario(
+                    request.RequiereInventario,
+                    request.RecetaInsumos?.Count ?? request.Receta?.Count ?? 0),
                 ServicioInformeId = request.ServicioInformeId,
                 EsServicioInforme = request.EsServicioInforme || (request.TipoServicioId == TipoServicioConstants.Informe) || string.Equals(safeTipo, "INFORME", StringComparison.OrdinalIgnoreCase),
                 MostrarEnCompromiso = request.MostrarEnCompromiso
@@ -135,7 +138,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             var recetaItems = (request.RecetaInsumos != null && request.RecetaInsumos.Any()) ? request.RecetaInsumos : request.Receta;
             if (recetaItems != null && recetaItems.Any())
             {
-                item.RequiereInventario = true;
+                item.RequiereInventario = ServiceClassificationPolicy.RequiereDeduccionInventario(request.RequiereInventario, recetaItems.Count);
                 foreach (var r in recetaItems)
                 {
                     var uom = UnidadMedidaConstants.ParseToEnum(r.UnidadMedidaConsumo);
