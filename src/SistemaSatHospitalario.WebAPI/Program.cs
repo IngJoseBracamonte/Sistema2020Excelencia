@@ -80,6 +80,7 @@ try
     });
     builder.Services.AddOpenApi();
     builder.Services.AddHttpClient("ChatAssistant", client => client.Timeout = TimeSpan.FromSeconds(45));
+    builder.Services.AddMemoryCache();
     builder.Services.AddControllers()
         .AddJsonOptions(options =>
         {
