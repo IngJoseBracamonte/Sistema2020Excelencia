@@ -110,6 +110,35 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
             return Ok(result);
         }
 
+        [HttpGet("MiTurno")]
+        public async Task<IActionResult> ObtenerMiTurno()
+        {
+            var result = await _mediator.Send(new GetMiTurnoCajaQuery());
+            return Ok(result);
+        }
+
+        [HttpGet("TableroAdmin")]
+        [Authorize(Roles = "Admin,Administrador,Supervisor")]
+        public async Task<IActionResult> ObtenerTableroAdmin(
+            [FromQuery] DateTime? desde,
+            [FromQuery] DateTime? hasta,
+            [FromQuery] Guid? usuarioId,
+            [FromQuery] Guid? sedeId,
+            [FromQuery] int? estadoId)
+        {
+            var desdeValor = desde ?? SistemaSatHospitalario.Core.Domain.Common.VenezuelaTimeHelper.Today();
+            var hastaValor = hasta ?? desdeValor;
+            var result = await _mediator.Send(new GetTableroAdminCajaQuery
+            {
+                Desde = desdeValor,
+                Hasta = hastaValor,
+                UsuarioId = usuarioId,
+                SedeId = sedeId,
+                EstadoId = estadoId
+            });
+            return Ok(result);
+        }
+
         [HttpGet("Resumen")]
         [Authorize(Roles = AuthorizationConstants.AdminRoles)]
         public async Task<IActionResult> ObtenerResumen()
