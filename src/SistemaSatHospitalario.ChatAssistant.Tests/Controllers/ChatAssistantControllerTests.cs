@@ -166,6 +166,26 @@ namespace SistemaSatHospitalario.ChatAssistant.Tests.Controllers
         }
 
         [Fact]
+        public async Task Chat_WhenPatientNameDirectoryFails_DoesNotCallAnyProvider()
+        {
+            var redactor = new Mock<IPromptPatientNameRedactor>();
+            redactor
+                .Setup(service => service.RedactKnownPatientNamesAsync(
+                    It.IsAny<IList<JsonObject>>(),
+                    It.IsAny<CancellationToken>()))
+                .ThrowsAsync(new InvalidOperationException("Directory unavailable."));
+
+            using var harness = CreateHarness(enabled: true, groq: true, patientNameRedactor: redactor.Object);
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                harness.Controller.Chat(
+                    CreateRequest(UserMessage("¿Cuánto debe María Pérez?")),
+                    CancellationToken.None));
+
+            Assert.Empty(harness.Handler.Requests);
+        }
+
+        [Fact]
         public async Task Chat_WhenGroqIsUsed_SendsMaxCompletionTokensInsteadOfDeprecatedMaxTokens()
         {
             using var harness = CreateHarness(enabled: true, groq: true);
