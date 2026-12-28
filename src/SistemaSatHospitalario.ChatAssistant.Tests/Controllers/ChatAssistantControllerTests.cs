@@ -347,29 +347,86 @@ namespace SistemaSatHospitalario.ChatAssistant.Tests.Controllers
             Assert.Single(harness.Handler.Requests);
             Assert.Equal("Bearer", harness.Handler.Requests[0].Headers.Authorization!.Scheme);
             Assert.Equal(GroqKey, harness.Handler.Requests[0].Headers.Authorization!.Parameter);
+            var groqPayload = JsonNode.Parse(await harness.Handler.Requests[0].Content!.ReadAsStringAsync())!;
+            Assert.Equal("openai/gpt-oss-120b", (string?)groqPayload["model"]);
         }
 
         [Fact]
-        public async Task Chat_WhenGroqIsRateLimited_FallsBackToCloudflare()
+        public async Task Chat_WhenGroqPrimaryIsRateLimited_UsesGroqFallbackModel()
+        {
+            using var harness = CreateHarness(
+                enabled: true,
+                groq: true,
+                cloudflare: true,
+                responder: request =>
+                {
+                    var payload = JsonNode.Parse(request.Content!.ReadAsStringAsync().GetAwaiter().GetResult())!;
+                    var model = (string?)payload["model"];
+                    return model == "openai/gpt-oss-120b"
+                        ? JsonResponse(HttpStatusCode.TooManyRequests, "{\"error\":{\"message\":\"rate limit exceeded per minute\"}}")
+                        : JsonResponse(HttpStatusCode.OK, AssistantCompletion("Respuesta del modelo Groq ligero"));
+                });
+
+            var result = await harness.Controller.Chat(CreateRequest(UserMessage("Consulta administrativa")), CancellationToken.None);
+
+            var content = Assert.IsType<ContentResult>(result);
+            Assert.Contains("Respuesta del modelo Groq ligero", content.Content);
+            Assert.Equal("Groq", harness.Controller.HttpContext.Response.Headers["X-Chat-Assistant-Provider"].ToString());
+            Assert.Equal(2, harness.Handler.Requests.Count);
+            Assert.All(harness.Handler.Requests, request => Assert.Equal("api.groq.com", request.RequestUri!.Host));
+
+            var primaryPayload = JsonNode.Parse(await harness.Handler.Requests[0].Content!.ReadAsStringAsync())!;
+            var fallbackPayload = JsonNode.Parse(await harness.Handler.Requests[1].Content!.ReadAsStringAsync())!;
+            Assert.Equal("openai/gpt-oss-120b", (string?)primaryPayload["model"]);
+            Assert.Equal("openai/gpt-oss-20b", (string?)fallbackPayload["model"]);
+        }
+
+        [Fact]
+        public async Task Chat_WhenGroqDailyQuotaIsExhausted_SkipsGroqFallbackAndUsesCloudflarePrimary()
         {
             using var harness = CreateHarness(
                 enabled: true,
                 groq: true,
                 cloudflare: true,
                 responder: request => request.RequestUri!.Host == "api.groq.com"
-                    ? JsonResponse(HttpStatusCode.TooManyRequests, "{\"error\":{\"message\":\"rate limit exceeded\"}}")
-                    : JsonResponse(HttpStatusCode.OK, AssistantCompletion("Respuesta de respaldo")));
+                    ? JsonResponse(HttpStatusCode.TooManyRequests, "{\"error\":{\"message\":\"daily request limit reached\"}}")
+                    : JsonResponse(HttpStatusCode.OK, AssistantCompletion("Respuesta Cloudflare primaria")));
 
             var result = await harness.Controller.Chat(CreateRequest(UserMessage("Consulta administrativa")), CancellationToken.None);
 
             var content = Assert.IsType<ContentResult>(result);
-            Assert.Contains("Respuesta de respaldo", content.Content);
+            Assert.Contains("Respuesta Cloudflare primaria", content.Content);
             Assert.Equal("Cloudflare", harness.Controller.HttpContext.Response.Headers["X-Chat-Assistant-Provider"].ToString());
             Assert.Equal(2, harness.Handler.Requests.Count);
-            Assert.Equal("api.groq.com", harness.Handler.Requests[0].RequestUri!.Host);
-            Assert.Contains("api.cloudflare.com", harness.Handler.Requests[1].RequestUri!.Host);
-            Assert.Equal(CloudflareToken, harness.Handler.Requests[1].Headers.Authorization!.Parameter);
-            Assert.Contains(AccountId, harness.Handler.Requests[1].RequestUri!.AbsoluteUri);
+
+            var cloudflarePayload = JsonNode.Parse(await harness.Handler.Requests[1].Content!.ReadAsStringAsync())!;
+            Assert.Equal("@cf/meta/llama-3.3-70b-instruct-fp8-fast", (string?)cloudflarePayload["model"]);
+        }
+
+        [Fact]
+        public async Task Chat_WhenCloudflarePrimaryIsRateLimited_UsesCloudflareEmergencyModel()
+        {
+            using var harness = CreateHarness(
+                enabled: true,
+                groq: false,
+                cloudflare: true,
+                responder: request =>
+                {
+                    var payload = JsonNode.Parse(request.Content!.ReadAsStringAsync().GetAwaiter().GetResult())!;
+                    var model = (string?)payload["model"];
+                    return model == "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+                        ? JsonResponse(HttpStatusCode.TooManyRequests, "{\"error\":{\"message\":\"rate limit exceeded\"}}")
+                        : JsonResponse(HttpStatusCode.OK, AssistantCompletion("Respuesta Cloudflare de emergencia"));
+                });
+
+            var result = await harness.Controller.Chat(CreateRequest(UserMessage("Consulta administrativa")), CancellationToken.None);
+
+            var content = Assert.IsType<ContentResult>(result);
+            Assert.Contains("Respuesta Cloudflare de emergencia", content.Content);
+            Assert.Equal("Cloudflare", harness.Controller.HttpContext.Response.Headers["X-Chat-Assistant-Provider"].ToString());
+            Assert.Equal(2, harness.Handler.Requests.Count);
+            var fallbackPayload = JsonNode.Parse(await harness.Handler.Requests[1].Content!.ReadAsStringAsync())!;
+            Assert.Equal("@cf/openai/gpt-oss-20b", (string?)fallbackPayload["model"]);
         }
 
         [Fact]
@@ -450,12 +507,14 @@ namespace SistemaSatHospitalario.ChatAssistant.Tests.Controllers
             {
                 ["ChatAssistant:Enabled"] = enabled.ToString(),
                 ["ChatAssistant:Groq:ApiKey"] = groq ? GroqKey : null,
-                ["ChatAssistant:Groq:Model"] = "openai/gpt-oss-20b",
-                ["ChatAssistant:Groq:MaxCompletionTokens"] = "2048",
+                ["ChatAssistant:Groq:PrimaryModel"] = "openai/gpt-oss-120b",
+                ["ChatAssistant:Groq:FallbackModel"] = "openai/gpt-oss-20b",
+                ["ChatAssistant:Groq:MaxCompletionTokens"] = "4096",
                 ["ChatAssistant:Cloudflare:AccountId"] = cloudflare ? AccountId : null,
                 ["ChatAssistant:Cloudflare:ApiToken"] = cloudflare ? CloudflareToken : null,
-                ["ChatAssistant:Cloudflare:Model"] = "@cf/openai/gpt-oss-20b",
-                ["ChatAssistant:Cloudflare:MaxTokens"] = "2048"
+                ["ChatAssistant:Cloudflare:PrimaryModel"] = "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+                ["ChatAssistant:Cloudflare:FallbackModel"] = "@cf/openai/gpt-oss-20b",
+                ["ChatAssistant:Cloudflare:MaxTokens"] = "4096"
             };
             IConfiguration configuration = new ConfigurationBuilder()
                 .AddInMemoryCollection(settings)
@@ -494,7 +553,9 @@ namespace SistemaSatHospitalario.ChatAssistant.Tests.Controllers
         {
             var type = typeof(ChatAssistantController);
             type.GetField("_groqFallbackUntilUnixSeconds", BindingFlags.NonPublic | BindingFlags.Static)!.SetValue(null, 0L);
+            type.GetField("_groqPrimaryCooldownUntilUnixSeconds", BindingFlags.NonPublic | BindingFlags.Static)!.SetValue(null, 0L);
             type.GetField("_cloudflareUnavailableUntilUnixSeconds", BindingFlags.NonPublic | BindingFlags.Static)!.SetValue(null, 0L);
+            type.GetField("_cloudflarePrimaryCooldownUntilUnixSeconds", BindingFlags.NonPublic | BindingFlags.Static)!.SetValue(null, 0L);
         }
 
         private sealed class RecordingHandler : HttpMessageHandler
