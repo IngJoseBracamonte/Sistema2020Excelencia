@@ -94,6 +94,7 @@ try
     builder.Services.AddApplicationServices();
     builder.Services.AddInfrastructureServices(builder.Configuration);
     builder.Services.AddScoped<SistemaSatHospitalario.WebAPI.Infrastructure.ChatAssistantAuditService>();
+    builder.Services.AddScoped<SistemaSatHospitalario.WebAPI.Infrastructure.IPromptPatientNameRedactor, SistemaSatHospitalario.WebAPI.Infrastructure.PromptPatientNameRedactor>();
 
     // Abstractions
     builder.Services.AddCustomRateLimiting();

@@ -25,6 +25,9 @@ public sealed class ChatAssistantController : ControllerBase
     private const string GroqEndpoint = "https://api.groq.com/openai/v1/chat/completions";
     private const string CloudflareEndpointTemplate =
         "https://api.cloudflare.com/client/v4/accounts/{0}/ai/v1/chat/completions";
+    private const int DefaultProviderTokenLimit = 4096;
+    private const int MinimumProviderTokenLimit = 512;
+    private const int MaximumProviderTokenLimit = 4096;
 
     private const string ToolsJson = """
     [
@@ -183,23 +186,28 @@ public sealed class ChatAssistantController : ControllerBase
 
     // Breaker local al proceso: evita insistir con Groq después de agotar su cuota.
     private static long _groqFallbackUntilUnixSeconds;
+    private static long _groqPrimaryCooldownUntilUnixSeconds;
     private static long _cloudflareUnavailableUntilUnixSeconds;
+    private static long _cloudflarePrimaryCooldownUntilUnixSeconds;
 
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly IConfiguration _configuration;
     private readonly IWebHostEnvironment _environment;
     private readonly ILogger<ChatAssistantController> _logger;
+    private readonly IPromptPatientNameRedactor _patientNameRedactor;
 
     public ChatAssistantController(
         IHttpClientFactory httpClientFactory,
         IConfiguration configuration,
         IWebHostEnvironment environment,
-        ILogger<ChatAssistantController> logger)
+        ILogger<ChatAssistantController> logger,
+        IPromptPatientNameRedactor patientNameRedactor)
     {
         _httpClientFactory = httpClientFactory;
         _configuration = configuration;
         _environment = environment;
         _logger = logger;
+        _patientNameRedactor = patientNameRedactor ?? throw new ArgumentNullException(nameof(patientNameRedactor));
     }
 
     [HttpGet("status")]
@@ -262,6 +270,17 @@ public sealed class ChatAssistantController : ControllerBase
             }
         };
 
+        // Redact known patient display names from user/tool messages before provider dispatch.
+        var redactedPatientNames = await _patientNameRedactor.RedactKnownPatientNamesAsync(
+            request.Messages,
+            cancellationToken);
+        if (redactedPatientNames > 0)
+        {
+            _logger.LogInformation(
+                "Redacted {NameCount} known patient-name occurrence(s) before provider dispatch.",
+                redactedPatientNames);
+        }
+
         foreach (var message in request.Messages)
         {
             var validationError = ValidateMessage(message);
@@ -285,8 +304,8 @@ public sealed class ChatAssistantController : ControllerBase
             ["messages"] = messages,
             ["tools"] = JsonNode.Parse(ToolsJson),
             ["tool_choice"] = "auto",
+            ["temperature"] = 0,
             ["parallel_tool_calls"] = false,
-            ["max_tokens"] = 700,
             ["stream"] = false
         };
 
@@ -409,36 +428,96 @@ public sealed class ChatAssistantController : ControllerBase
         JsonObject basePayload,
         CancellationToken cancellationToken)
     {
+        var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         var groqKey = _configuration["ChatAssistant:Groq:ApiKey"];
         var groqConfigured = !string.IsNullOrWhiteSpace(groqKey);
-        var cooldownUntil = Interlocked.Read(ref _groqFallbackUntilUnixSeconds);
-        var groqCoolingDown = cooldownUntil > DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        var groqUnavailableUntil = Interlocked.Read(ref _groqFallbackUntilUnixSeconds);
 
-        if (groqConfigured && !groqCoolingDown)
+        if (groqConfigured && groqUnavailableUntil <= now)
         {
+            var primaryModel = GetProviderModel(
+                "ChatAssistant:Groq:PrimaryModel",
+                "ChatAssistant:Groq:Model",
+                "openai/gpt-oss-120b");
+            var fallbackModel = GetConfiguredFallbackModel(
+                "ChatAssistant:Groq:FallbackModel",
+                "openai/gpt-oss-20b");
+            var primaryCooldownUntil = Interlocked.Read(ref _groqPrimaryCooldownUntilUnixSeconds);
+            var useFallbackModel = primaryCooldownUntil > now ||
+                string.Equals(primaryModel, fallbackModel, StringComparison.Ordinal);
+
             try
             {
-                var groqPayload = (JsonObject)basePayload.DeepClone();
-                groqPayload["model"] = _configuration["ChatAssistant:Groq:Model"]
-                    ?? "openai/gpt-oss-20b";
-
-                var groqResult = await SendAsync(
-                    GroqEndpoint,
+                var selectedModel = useFallbackModel ? fallbackModel : primaryModel;
+                var groqResult = await SendToGroqAsync(
+                    basePayload,
                     groqKey!,
-                    groqPayload,
-                    "Groq",
+                    selectedModel,
                     cancellationToken);
 
                 if (groqResult.IsSuccess)
+                {
+                    if (!useFallbackModel)
+                        Interlocked.Exchange(ref _groqPrimaryCooldownUntilUnixSeconds, 0L);
+
                     return groqResult;
+                }
 
                 if (!ShouldFallback(groqResult.StatusCode))
                     return groqResult;
 
-                SetGroqCooldown(groqResult.Body);
-                _logger.LogWarning(
-                    "Groq no está disponible (HTTP {StatusCode}). Se utilizará Cloudflare Workers AI.",
-                    groqResult.StatusCode);
+                if (useFallbackModel)
+                {
+                    SetGroqCooldown(groqResult.Body);
+                    _logger.LogWarning(
+                        "El modelo fallback de Groq no está disponible (HTTP {StatusCode}). Se intentará Cloudflare.",
+                        groqResult.StatusCode);
+                }
+                else if (IsDailyGroqQuota(groqResult.Body))
+                {
+                    // No gastar otra llamada de Groq cuando la cuota diaria está agotada.
+                    SetGroqCooldown(groqResult.Body);
+                    _logger.LogWarning(
+                        "La cuota diaria de Groq está agotada. Se intentará Cloudflare sin llamar al modelo fallback de Groq.");
+                }
+                else if (!string.Equals(primaryModel, fallbackModel, StringComparison.Ordinal))
+                {
+                    SetGroqPrimaryCooldown();
+                    _logger.LogWarning(
+                        "El modelo primario de Groq no está disponible (HTTP {StatusCode}); se probará el modelo rápido.",
+                        groqResult.StatusCode);
+
+                    try
+                    {
+                        var fallbackResult = await SendToGroqAsync(
+                            basePayload,
+                            groqKey!,
+                            fallbackModel,
+                            cancellationToken);
+
+                        if (fallbackResult.IsSuccess)
+                            return fallbackResult;
+
+                        SetGroqCooldown(fallbackResult.Body);
+                        _logger.LogWarning(
+                            "El modelo rápido de Groq tampoco está disponible (HTTP {StatusCode}). Se intentará Cloudflare.",
+                            fallbackResult.StatusCode);
+                    }
+                    catch (HttpRequestException exception)
+                    {
+                        SetShortGroqCooldown();
+                        _logger.LogWarning(exception, "No fue posible conectar con el modelo rápido de Groq. Se intentará Cloudflare.");
+                    }
+                    catch (TaskCanceledException exception) when (!cancellationToken.IsCancellationRequested)
+                    {
+                        SetShortGroqCooldown();
+                        _logger.LogWarning(exception, "El modelo rápido de Groq excedió el tiempo de espera. Se intentará Cloudflare.");
+                    }
+                }
+                else
+                {
+                    SetGroqCooldown(groqResult.Body);
+                }
             }
             catch (HttpRequestException exception)
             {
@@ -458,17 +537,83 @@ public sealed class ChatAssistantController : ControllerBase
             return null;
         }
 
-        var cloudflareCooldownUntil = Interlocked.Read(ref _cloudflareUnavailableUntilUnixSeconds);
-        if (cloudflareCooldownUntil > DateTimeOffset.UtcNow.ToUnixTimeSeconds())
+        var cloudflareUnavailableUntil = Interlocked.Read(ref _cloudflareUnavailableUntilUnixSeconds);
+        if (cloudflareUnavailableUntil > DateTimeOffset.UtcNow.ToUnixTimeSeconds())
             return null;
+
+        var cloudflarePrimaryModel = GetProviderModel(
+            "ChatAssistant:Cloudflare:PrimaryModel",
+            "ChatAssistant:Cloudflare:Model",
+            "@cf/meta/llama-3.3-70b-instruct-fp8-fast");
+        var cloudflareFallbackModel = GetConfiguredFallbackModel(
+            "ChatAssistant:Cloudflare:FallbackModel",
+            "@cf/openai/gpt-oss-20b");
+        var cloudflarePrimaryCooldownUntil =
+            Interlocked.Read(ref _cloudflarePrimaryCooldownUntilUnixSeconds);
+        var useCloudflareFallback = cloudflarePrimaryCooldownUntil > DateTimeOffset.UtcNow.ToUnixTimeSeconds() ||
+            string.Equals(cloudflarePrimaryModel, cloudflareFallbackModel, StringComparison.Ordinal);
 
         try
         {
-            var cloudflareResult = await SendToCloudflareAsync(basePayload, cancellationToken);
-            if (!cloudflareResult.IsSuccess && ShouldFallback(cloudflareResult.StatusCode))
-                SetCloudflareCooldown(cloudflareResult.Body);
+            var selectedModel = useCloudflareFallback
+                ? cloudflareFallbackModel
+                : cloudflarePrimaryModel;
+            var cloudflareResult = await SendToCloudflareAsync(
+                basePayload,
+                selectedModel,
+                cancellationToken);
 
-            return cloudflareResult;
+            if (cloudflareResult.IsSuccess)
+            {
+                if (!useCloudflareFallback)
+                    Interlocked.Exchange(ref _cloudflarePrimaryCooldownUntilUnixSeconds, 0L);
+
+                return cloudflareResult;
+            }
+
+            if (!ShouldFallback(cloudflareResult.StatusCode))
+                return cloudflareResult;
+
+            if (useCloudflareFallback ||
+                string.Equals(cloudflarePrimaryModel, cloudflareFallbackModel, StringComparison.Ordinal))
+            {
+                SetCloudflareCooldown(cloudflareResult.Body);
+                return cloudflareResult;
+            }
+
+            SetCloudflarePrimaryCooldown();
+            _logger.LogWarning(
+                "El modelo primario de Cloudflare no está disponible (HTTP {StatusCode}); se probará el modelo de emergencia.",
+                cloudflareResult.StatusCode);
+
+            try
+            {
+                var fallbackResult = await SendToCloudflareAsync(
+                    basePayload,
+                    cloudflareFallbackModel,
+                    cancellationToken);
+
+                if (fallbackResult.IsSuccess)
+                    return fallbackResult;
+
+                SetCloudflareCooldown(fallbackResult.Body);
+                _logger.LogWarning(
+                    "El modelo de emergencia de Cloudflare tampoco está disponible (HTTP {StatusCode}).",
+                    fallbackResult.StatusCode);
+                return fallbackResult;
+            }
+            catch (HttpRequestException exception)
+            {
+                SetShortCloudflareCooldown();
+                _logger.LogWarning(exception, "No fue posible conectar con el modelo de emergencia de Cloudflare.");
+                return null;
+            }
+            catch (TaskCanceledException exception) when (!cancellationToken.IsCancellationRequested)
+            {
+                SetShortCloudflareCooldown();
+                _logger.LogWarning(exception, "El modelo de emergencia de Cloudflare excedió el tiempo de espera.");
+                return null;
+            }
         }
         catch (HttpRequestException exception)
         {
@@ -484,16 +629,54 @@ public sealed class ChatAssistantController : ControllerBase
         }
     }
 
+    private async Task<ProviderResult> SendToGroqAsync(
+        JsonObject basePayload,
+        string apiKey,
+        string model,
+        CancellationToken cancellationToken)
+    {
+        var payload = (JsonObject)basePayload.DeepClone();
+        payload["model"] = model;
+        payload.Remove("max_tokens");
+        payload["max_completion_tokens"] = GetProviderTokenLimit(
+            "ChatAssistant:Groq:MaxCompletionTokens");
+
+        return await SendAsync(GroqEndpoint, apiKey, payload, "Groq", cancellationToken);
+    }
+
+    private string GetProviderModel(string primaryKey, string legacyKey, string defaultModel)
+    {
+        var configuredPrimary = _configuration[primaryKey];
+        if (!string.IsNullOrWhiteSpace(configuredPrimary))
+            return configuredPrimary.Trim();
+
+        var configuredLegacy = _configuration[legacyKey];
+        return string.IsNullOrWhiteSpace(configuredLegacy)
+            ? defaultModel
+            : configuredLegacy.Trim();
+    }
+
+    private string GetConfiguredFallbackModel(string configurationKey, string defaultModel)
+    {
+        var configuredModel = _configuration[configurationKey];
+        return string.IsNullOrWhiteSpace(configuredModel)
+            ? defaultModel
+            : configuredModel.Trim();
+    }
+
     private async Task<ProviderResult> SendToCloudflareAsync(
         JsonObject basePayload,
+        string model,
         CancellationToken cancellationToken)
     {
         var accountId = _configuration["ChatAssistant:Cloudflare:AccountId"]!;
         var apiToken = _configuration["ChatAssistant:Cloudflare:ApiToken"]!;
         var endpoint = string.Format(CloudflareEndpointTemplate, accountId);
         var payload = (JsonObject)basePayload.DeepClone();
-        payload["model"] = _configuration["ChatAssistant:Cloudflare:Model"]
-            ?? "@cf/openai/gpt-oss-20b";
+        payload["model"] = model;
+        payload.Remove("max_completion_tokens");
+        payload["max_tokens"] = GetProviderTokenLimit(
+            "ChatAssistant:Cloudflare:MaxTokens");
 
         return await SendAsync(endpoint, apiToken, payload, "Cloudflare", cancellationToken);
     }
@@ -520,6 +703,13 @@ public sealed class ChatAssistantController : ControllerBase
         return new ProviderResult(provider, response.StatusCode, body);
     }
 
+    private int GetProviderTokenLimit(string configurationKey)
+    {
+        var configuredValue = _configuration.GetValue<int?>(configurationKey)
+            ?? DefaultProviderTokenLimit;
+        return Math.Clamp(configuredValue, MinimumProviderTokenLimit, MaximumProviderTokenLimit);
+    }
+
     private bool HasGroqConfiguration() =>
         !string.IsNullOrWhiteSpace(_configuration["ChatAssistant:Groq:ApiKey"]);
 
@@ -532,15 +722,23 @@ public sealed class ChatAssistantController : ControllerBase
         statusCode == HttpStatusCode.RequestTimeout ||
         (int)statusCode >= 500;
 
-    private static void SetGroqCooldown(string errorBody)
+    private static bool IsDailyGroqQuota(string errorBody)
     {
         var normalized = errorBody.ToLowerInvariant();
-        var dailyLimit = normalized.Contains("per day") ||
-                         normalized.Contains("daily") ||
-                         normalized.Contains("tpd") ||
-                         normalized.Contains("rpd");
+        return normalized.Contains("per day") ||
+               normalized.Contains("daily") ||
+               normalized.Contains("tpd") ||
+               normalized.Contains("rpd");
+    }
 
-        var until = dailyLimit
+    private static void SetGroqPrimaryCooldown() =>
+        Interlocked.Exchange(
+            ref _groqPrimaryCooldownUntilUnixSeconds,
+            DateTimeOffset.UtcNow.AddMinutes(2).ToUnixTimeSeconds());
+
+    private static void SetGroqCooldown(string errorBody)
+    {
+        var until = IsDailyGroqQuota(errorBody)
             ? DateTimeOffset.UtcNow.Date.AddDays(1)
             : DateTimeOffset.UtcNow.AddMinutes(2);
 
@@ -554,13 +752,20 @@ public sealed class ChatAssistantController : ControllerBase
             DateTimeOffset.UtcNow.AddSeconds(45).ToUnixTimeSeconds());
     }
 
+    private static void SetCloudflarePrimaryCooldown() =>
+        Interlocked.Exchange(
+            ref _cloudflarePrimaryCooldownUntilUnixSeconds,
+            DateTimeOffset.UtcNow.AddMinutes(2).ToUnixTimeSeconds());
+
     private static void SetCloudflareCooldown(string errorBody)
     {
         var normalized = errorBody.ToLowerInvariant();
         var dailyLimit = normalized.Contains("per day") ||
                          normalized.Contains("daily") ||
                          normalized.Contains("neurons") ||
-                         normalized.Contains("quota");
+                         normalized.Contains("quota") ||
+                         normalized.Contains("tpd") ||
+                         normalized.Contains("rpd");
 
         var until = dailyLimit
             ? DateTimeOffset.UtcNow.Date.AddDays(1)

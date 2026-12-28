@@ -123,3 +123,39 @@ La suite usa proveedores HTTP simulados y no consume cuota real de Groq/Cloudfla
 - El esquema asocia las líneas de servicio a la cuenta, no a cada recibo individual. La consulta de recibo devuelve los detalles de la cuenta vinculada; no debe presentarse como una reconstrucción fiscal de las líneas históricas del recibo.
 - El saldo inicial depende de que el historial de movimientos esté completo. Los ajustes físicos que no se registraron en Kardex no se pueden reconstruir.
 - Auditoría guarda IP como trazabilidad de conexión. Aunque el payload de auditoría no incluye PII clínica del paciente, la IP puede considerarse dato identificable y debe tener acceso/retención protegidos.
+
+
+## Pruebas adicionales de privacidad, catálogo y proveedores (2026-12-27)
+
+| Área | Caso | Resultado esperado |
+|---|---|---|
+| Redacción de nombres | Nombre exacto del paciente con acentos/mayúsculas diferentes | Sustituido por `[NOMBRE_REDACTADO]` antes de enviar al proveedor |
+| Redacción de nombres | Nombre parcial dentro de otra palabra o nombre no registrado | No se altera por coincidencia parcial |
+| Redacción de nombres | Mensaje `user` o contenido `tool` contiene un nombre conocido | El proveedor no recibe la cadena del nombre |
+| Redacción de nombres | BD no disponible al refrescar el directorio | Solicitud falla cerrada; no se envía texto original al proveedor |
+| Autorización | Leer metadata de `ChatAssistantDataController` | `[Authorize(Roles = "Admin,Administrador")]` en el controlador |
+| Autorización PDF | Registrar futura ruta PDF dentro de controlador de datos | Hereda Admin/Administrador; no se permite `[AllowAnonymous]` |
+| Catálogo | Conteo de macrodominios y consultas | Exactamente 8 dominios y 34 consultas únicas |
+| Catálogo documental | Tipos del listado de documentos | Enum cerrado de seis tipos: corte, recibo, compromiso, garantía, conformidad y lote CxC |
+| Catálogo | Enviar consulta o dominio no enumerado | Rechazo antes de consultar BD |
+| Groq | Presupuesto de generación | Envía `max_completion_tokens`, default 4096 |
+| Cloudflare | Presupuesto de generación | Envía `max_tokens`, default 4096 |
+| Token limit | Configurar un valor fuera de 512–4096 | El backend limita el valor a ese rango |
+
+**Límites conocidos:** la comparación de nombre se realiza contra `NombreCorto` y requiere coincidencia de nombre completo, pares nombre-apellido en ambos órdenes y tokens individuales conocidos; no detecta apodos no almacenados, errores ortográficos ni alias no registrados. Por eso el modelo no debe usarse como buscador autónomo de pacientes. El redactor consulta la proyección actual de nombres directamente en la base de datos por cada solicitud, por lo que no depende de una caché de nombres desactualizada.
+
+El catálogo de 34 consultas se valida como contrato, pero no debe habilitarse en Tools JSON hasta completar sus endpoints y sus pruebas. Los resultados de las consultas específicas deben permanecer en la UI local y nunca agregarse a `modelMessages`.
+
+## Casos de escalera de modelos (actualización 2026-12-27)
+
+| Caso | Respuesta del proveedor | Resultado esperado |
+|---|---|---|
+| Groq primario | 200 | Se devuelve la respuesta de `openai/gpt-oss-120b` |
+| Groq primario | 429 por minuto | Enfría el primario y prueba `openai/gpt-oss-20b` |
+| Groq primario | Cuota diaria agotada | No llama al fallback de Groq; pasa directamente al primario de Cloudflare |
+| Groq fallback | 200 | Respuesta desde el modelo ligero de Groq |
+| Groq primario + fallback | Ambos con error recuperable | Abre breaker de Groq y pasa a Cloudflare |
+| Cloudflare primario | 429 recuperable | Enfría el primario y prueba `@cf/openai/gpt-oss-20b` |
+| Cloudflare fallback | 200 | Respuesta desde el modelo de emergencia |
+| Cloudflare primario + fallback | Ambos con error recuperable | Abre breaker de Cloudflare |
+| Groq o Cloudflare | 401/403 | No repetir con otro modelo del mismo proveedor por credenciales inválidas |

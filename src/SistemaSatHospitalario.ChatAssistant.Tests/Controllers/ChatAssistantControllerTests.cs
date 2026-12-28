@@ -16,6 +16,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using SistemaSatHospitalario.WebAPI.Controllers;
+using SistemaSatHospitalario.WebAPI.Infrastructure;
 using Xunit;
 
 namespace SistemaSatHospitalario.ChatAssistant.Tests.Controllers
@@ -34,6 +35,18 @@ namespace SistemaSatHospitalario.ChatAssistant.Tests.Controllers
 
             Assert.NotNull(attribute);
             Assert.Equal("Admin,Administrador", attribute!.Roles);
+        }
+
+        [Fact]
+        public void ChatAssistantDataController_RequiresOnlyAdminOrAdministradorRoles()
+        {
+            var attribute = typeof(ChatAssistantDataController)
+                .GetCustomAttribute<AuthorizeAttribute>();
+
+            Assert.NotNull(attribute);
+            Assert.Equal("Admin,Administrador", attribute!.Roles);
+            Assert.Empty(typeof(ChatAssistantDataController)
+                .GetCustomAttributes<AllowAnonymousAttribute>(inherit: true));
         }
 
         [Fact]
@@ -119,6 +132,88 @@ namespace SistemaSatHospitalario.ChatAssistant.Tests.Controllers
             var badRequest = Assert.IsType<BadRequestObjectResult>(result);
             Assert.Contains("identificadores personales", badRequest.Value!.ToString(), StringComparison.OrdinalIgnoreCase);
             Assert.Empty(harness.Handler.Requests);
+        }
+
+        [Fact]
+        public async Task Chat_RedactsKnownPatientNamesBeforeSendingMessagesToProvider()
+        {
+            var redactor = new Mock<IPromptPatientNameRedactor>();
+            redactor
+                .Setup(service => service.RedactKnownPatientNamesAsync(
+                    It.IsAny<IList<JsonObject>>(),
+                    It.IsAny<CancellationToken>()))
+                .Returns((IList<JsonObject> messages, CancellationToken _) =>
+                {
+                    messages[0]["content"] = "¿Cuánto debe [NOMBRE_REDACTADO]?";
+                    return Task.FromResult(1);
+                });
+
+            using var harness = CreateHarness(enabled: true, groq: true, patientNameRedactor: redactor.Object);
+
+            var result = await harness.Controller.Chat(
+                CreateRequest(UserMessage("¿Cuánto debe María Pérez?")),
+                CancellationToken.None);
+
+            Assert.IsType<ContentResult>(result);
+            var sentBody = await harness.Handler.Requests.Single().Content!.ReadAsStringAsync();
+            Assert.DoesNotContain("María Pérez", sentBody, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("[NOMBRE_REDACTADO]", sentBody, StringComparison.Ordinal);
+            redactor.Verify(
+                service => service.RedactKnownPatientNamesAsync(
+                    It.IsAny<IList<JsonObject>>(),
+                    It.IsAny<CancellationToken>()),
+                Times.Once);
+        }
+
+        [Fact]
+        public async Task Chat_WhenPatientNameDirectoryFails_DoesNotCallAnyProvider()
+        {
+            var redactor = new Mock<IPromptPatientNameRedactor>();
+            redactor
+                .Setup(service => service.RedactKnownPatientNamesAsync(
+                    It.IsAny<IList<JsonObject>>(),
+                    It.IsAny<CancellationToken>()))
+                .ThrowsAsync(new InvalidOperationException("Directory unavailable."));
+
+            using var harness = CreateHarness(enabled: true, groq: true, patientNameRedactor: redactor.Object);
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                harness.Controller.Chat(
+                    CreateRequest(UserMessage("¿Cuánto debe María Pérez?")),
+                    CancellationToken.None));
+
+            Assert.Empty(harness.Handler.Requests);
+        }
+
+        [Fact]
+        public async Task Chat_WhenGroqIsUsed_SendsMaxCompletionTokensInsteadOfDeprecatedMaxTokens()
+        {
+            using var harness = CreateHarness(enabled: true, groq: true);
+
+            var result = await harness.Controller.Chat(
+                CreateRequest(UserMessage("consulta general de administración")),
+                CancellationToken.None);
+
+            Assert.IsType<ContentResult>(result);
+            var sentBody = JsonNode.Parse(await harness.Handler.Requests.Single().Content!.ReadAsStringAsync())!;
+            Assert.Equal(4096, (int?)sentBody["max_completion_tokens"]);
+            Assert.Null(sentBody["max_tokens"]);
+            Assert.Equal(0, (int?)sentBody["temperature"]);
+        }
+
+        [Fact]
+        public async Task Chat_WhenCloudflareIsUsed_SendsCloudflareMaxTokensField()
+        {
+            using var harness = CreateHarness(enabled: true, groq: false, cloudflare: true);
+
+            var result = await harness.Controller.Chat(
+                CreateRequest(UserMessage("consulta general de administración")),
+                CancellationToken.None);
+
+            Assert.IsType<ContentResult>(result);
+            var sentBody = JsonNode.Parse(await harness.Handler.Requests.Single().Content!.ReadAsStringAsync())!;
+            Assert.Equal(4096, (int?)sentBody["max_tokens"]);
+            Assert.Null(sentBody["max_completion_tokens"]);
         }
 
         [Theory]
@@ -252,29 +347,86 @@ namespace SistemaSatHospitalario.ChatAssistant.Tests.Controllers
             Assert.Single(harness.Handler.Requests);
             Assert.Equal("Bearer", harness.Handler.Requests[0].Headers.Authorization!.Scheme);
             Assert.Equal(GroqKey, harness.Handler.Requests[0].Headers.Authorization!.Parameter);
+            var groqPayload = JsonNode.Parse(await harness.Handler.Requests[0].Content!.ReadAsStringAsync())!;
+            Assert.Equal("openai/gpt-oss-120b", (string?)groqPayload["model"]);
         }
 
         [Fact]
-        public async Task Chat_WhenGroqIsRateLimited_FallsBackToCloudflare()
+        public async Task Chat_WhenGroqPrimaryIsRateLimited_UsesGroqFallbackModel()
+        {
+            using var harness = CreateHarness(
+                enabled: true,
+                groq: true,
+                cloudflare: true,
+                responder: request =>
+                {
+                    var payload = JsonNode.Parse(request.Content!.ReadAsStringAsync().GetAwaiter().GetResult())!;
+                    var model = (string?)payload["model"];
+                    return model == "openai/gpt-oss-120b"
+                        ? JsonResponse(HttpStatusCode.TooManyRequests, "{\"error\":{\"message\":\"rate limit exceeded per minute\"}}")
+                        : JsonResponse(HttpStatusCode.OK, AssistantCompletion("Respuesta del modelo Groq ligero"));
+                });
+
+            var result = await harness.Controller.Chat(CreateRequest(UserMessage("Consulta administrativa")), CancellationToken.None);
+
+            var content = Assert.IsType<ContentResult>(result);
+            Assert.Contains("Respuesta del modelo Groq ligero", content.Content);
+            Assert.Equal("Groq", harness.Controller.HttpContext.Response.Headers["X-Chat-Assistant-Provider"].ToString());
+            Assert.Equal(2, harness.Handler.Requests.Count);
+            Assert.All(harness.Handler.Requests, request => Assert.Equal("api.groq.com", request.RequestUri!.Host));
+
+            var primaryPayload = JsonNode.Parse(await harness.Handler.Requests[0].Content!.ReadAsStringAsync())!;
+            var fallbackPayload = JsonNode.Parse(await harness.Handler.Requests[1].Content!.ReadAsStringAsync())!;
+            Assert.Equal("openai/gpt-oss-120b", (string?)primaryPayload["model"]);
+            Assert.Equal("openai/gpt-oss-20b", (string?)fallbackPayload["model"]);
+        }
+
+        [Fact]
+        public async Task Chat_WhenGroqDailyQuotaIsExhausted_SkipsGroqFallbackAndUsesCloudflarePrimary()
         {
             using var harness = CreateHarness(
                 enabled: true,
                 groq: true,
                 cloudflare: true,
                 responder: request => request.RequestUri!.Host == "api.groq.com"
-                    ? JsonResponse(HttpStatusCode.TooManyRequests, "{\"error\":{\"message\":\"rate limit exceeded\"}}")
-                    : JsonResponse(HttpStatusCode.OK, AssistantCompletion("Respuesta de respaldo")));
+                    ? JsonResponse(HttpStatusCode.TooManyRequests, "{\"error\":{\"message\":\"daily request limit reached\"}}")
+                    : JsonResponse(HttpStatusCode.OK, AssistantCompletion("Respuesta Cloudflare primaria")));
 
             var result = await harness.Controller.Chat(CreateRequest(UserMessage("Consulta administrativa")), CancellationToken.None);
 
             var content = Assert.IsType<ContentResult>(result);
-            Assert.Contains("Respuesta de respaldo", content.Content);
+            Assert.Contains("Respuesta Cloudflare primaria", content.Content);
             Assert.Equal("Cloudflare", harness.Controller.HttpContext.Response.Headers["X-Chat-Assistant-Provider"].ToString());
             Assert.Equal(2, harness.Handler.Requests.Count);
-            Assert.Equal("api.groq.com", harness.Handler.Requests[0].RequestUri!.Host);
-            Assert.Contains("api.cloudflare.com", harness.Handler.Requests[1].RequestUri!.Host);
-            Assert.Equal(CloudflareToken, harness.Handler.Requests[1].Headers.Authorization!.Parameter);
-            Assert.Contains(AccountId, harness.Handler.Requests[1].RequestUri!.AbsoluteUri);
+
+            var cloudflarePayload = JsonNode.Parse(await harness.Handler.Requests[1].Content!.ReadAsStringAsync())!;
+            Assert.Equal("@cf/meta/llama-3.3-70b-instruct-fp8-fast", (string?)cloudflarePayload["model"]);
+        }
+
+        [Fact]
+        public async Task Chat_WhenCloudflarePrimaryIsRateLimited_UsesCloudflareEmergencyModel()
+        {
+            using var harness = CreateHarness(
+                enabled: true,
+                groq: false,
+                cloudflare: true,
+                responder: request =>
+                {
+                    var payload = JsonNode.Parse(request.Content!.ReadAsStringAsync().GetAwaiter().GetResult())!;
+                    var model = (string?)payload["model"];
+                    return model == "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+                        ? JsonResponse(HttpStatusCode.TooManyRequests, "{\"error\":{\"message\":\"rate limit exceeded\"}}")
+                        : JsonResponse(HttpStatusCode.OK, AssistantCompletion("Respuesta Cloudflare de emergencia"));
+                });
+
+            var result = await harness.Controller.Chat(CreateRequest(UserMessage("Consulta administrativa")), CancellationToken.None);
+
+            var content = Assert.IsType<ContentResult>(result);
+            Assert.Contains("Respuesta Cloudflare de emergencia", content.Content);
+            Assert.Equal("Cloudflare", harness.Controller.HttpContext.Response.Headers["X-Chat-Assistant-Provider"].ToString());
+            Assert.Equal(2, harness.Handler.Requests.Count);
+            var fallbackPayload = JsonNode.Parse(await harness.Handler.Requests[1].Content!.ReadAsStringAsync())!;
+            Assert.Equal("@cf/openai/gpt-oss-20b", (string?)fallbackPayload["model"]);
         }
 
         [Fact]
@@ -342,7 +494,8 @@ namespace SistemaSatHospitalario.ChatAssistant.Tests.Controllers
             bool enabled,
             bool groq,
             bool cloudflare = false,
-            Func<HttpRequestMessage, HttpResponseMessage>? responder = null)
+            Func<HttpRequestMessage, HttpResponseMessage>? responder = null,
+            IPromptPatientNameRedactor? patientNameRedactor = null)
         {
             ResetProviderCooldownsForTest();
 
@@ -354,10 +507,14 @@ namespace SistemaSatHospitalario.ChatAssistant.Tests.Controllers
             {
                 ["ChatAssistant:Enabled"] = enabled.ToString(),
                 ["ChatAssistant:Groq:ApiKey"] = groq ? GroqKey : null,
-                ["ChatAssistant:Groq:Model"] = "openai/gpt-oss-20b",
+                ["ChatAssistant:Groq:PrimaryModel"] = "openai/gpt-oss-120b",
+                ["ChatAssistant:Groq:FallbackModel"] = "openai/gpt-oss-20b",
+                ["ChatAssistant:Groq:MaxCompletionTokens"] = "4096",
                 ["ChatAssistant:Cloudflare:AccountId"] = cloudflare ? AccountId : null,
                 ["ChatAssistant:Cloudflare:ApiToken"] = cloudflare ? CloudflareToken : null,
-                ["ChatAssistant:Cloudflare:Model"] = "@cf/openai/gpt-oss-20b"
+                ["ChatAssistant:Cloudflare:PrimaryModel"] = "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+                ["ChatAssistant:Cloudflare:FallbackModel"] = "@cf/openai/gpt-oss-20b",
+                ["ChatAssistant:Cloudflare:MaxTokens"] = "4096"
             };
             IConfiguration configuration = new ConfigurationBuilder()
                 .AddInMemoryCollection(settings)
@@ -372,7 +529,8 @@ namespace SistemaSatHospitalario.ChatAssistant.Tests.Controllers
                 clientFactory,
                 configuration,
                 environment.Object,
-                NullLogger<ChatAssistantController>.Instance)
+                NullLogger<ChatAssistantController>.Instance,
+                patientNameRedactor ?? CreateNoOpPatientNameRedactor())
             {
                 ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
             };
@@ -380,11 +538,24 @@ namespace SistemaSatHospitalario.ChatAssistant.Tests.Controllers
             return new ControllerHarness(controller, handler, root);
         }
 
+        private static IPromptPatientNameRedactor CreateNoOpPatientNameRedactor()
+        {
+            var redactor = new Mock<IPromptPatientNameRedactor>();
+            redactor
+                .Setup(service => service.RedactKnownPatientNamesAsync(
+                    It.IsAny<IList<JsonObject>>(),
+                    It.IsAny<CancellationToken>()))
+                .ReturnsAsync(0);
+            return redactor.Object;
+        }
+
         private static void ResetProviderCooldownsForTest()
         {
             var type = typeof(ChatAssistantController);
             type.GetField("_groqFallbackUntilUnixSeconds", BindingFlags.NonPublic | BindingFlags.Static)!.SetValue(null, 0L);
+            type.GetField("_groqPrimaryCooldownUntilUnixSeconds", BindingFlags.NonPublic | BindingFlags.Static)!.SetValue(null, 0L);
             type.GetField("_cloudflareUnavailableUntilUnixSeconds", BindingFlags.NonPublic | BindingFlags.Static)!.SetValue(null, 0L);
+            type.GetField("_cloudflarePrimaryCooldownUntilUnixSeconds", BindingFlags.NonPublic | BindingFlags.Static)!.SetValue(null, 0L);
         }
 
         private sealed class RecordingHandler : HttpMessageHandler
