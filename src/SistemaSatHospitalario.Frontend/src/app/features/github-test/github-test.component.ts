@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LucideAngularModule, Github } from 'lucide-angular';
-import { catchError, exhaustMap, finalize, forkJoin, interval, of, startWith } from 'rxjs';
+import { EMPTY, catchError, exhaustMap, finalize, forkJoin, interval, of, startWith } from 'rxjs';
 
 interface BuildManifest {
   version: string;
@@ -72,6 +72,10 @@ export class GithubTestComponent implements OnInit {
   }
 
   private requestStatus() {
+    if (this.requestInFlight) {
+      return EMPTY;
+    }
+
     this.requestInFlight = true;
     this.isRefreshing.set(true);
 
