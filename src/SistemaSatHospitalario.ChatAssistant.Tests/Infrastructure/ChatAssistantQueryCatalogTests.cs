@@ -24,11 +24,28 @@ public class ChatAssistantQueryCatalogTests
             new[] { "documentos_disponibles", "descarga_pdf_documento" },
             ChatAssistantQueryCatalog.Domains["paciente_documentos"]);
 
-        Assert.Equal(6, ChatAssistantQueryCatalog.PatientDocumentTypes.Count);
-        Assert.Contains("compromisos_pago", ChatAssistantQueryCatalog.PatientDocumentTypes);
-        Assert.Contains("garantias", ChatAssistantQueryCatalog.PatientDocumentTypes);
-        Assert.Contains("conformidades_seguro", ChatAssistantQueryCatalog.PatientDocumentTypes);
-        Assert.Contains("lotes_cxc", ChatAssistantQueryCatalog.PatientDocumentTypes);
+        Assert.Equal(
+            new[]
+            {
+                "cortes_cuenta",
+                "recibos_emitidos",
+                "compromisos_pago",
+                "garantias",
+                "conformidades_seguro",
+                "lotes_cxc"
+            },
+            ChatAssistantQueryCatalog.PatientDocumentTypes);
+    }
+
+    [Fact]
+    public void Catalog_DomainQueryListsCannotBeMutated()
+    {
+        var patientQueries = ChatAssistantQueryCatalog.Domains["paciente_medico"];
+
+        Assert.IsAssignableFrom<System.Collections.ObjectModel.ReadOnlyCollection<string>>(patientQueries);
+        Assert.Throws<System.NotSupportedException>(() =>
+            ((System.Collections.Generic.IList<string>)patientQueries)[0] = "invented_query");
+        Assert.Equal(34, ChatAssistantQueryCatalog.TotalQueryCount);
     }
 
     [Theory]
