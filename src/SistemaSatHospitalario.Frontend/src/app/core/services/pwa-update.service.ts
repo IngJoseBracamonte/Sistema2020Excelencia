@@ -1,12 +1,12 @@
 import { ApplicationRef, Injectable, inject, isDevMode } from '@angular/core';
 import { SwUpdate, VersionReadyEvent } from '@angular/service-worker';
-import { concat, fromEvent, interval, merge, EMPTY } from 'rxjs';
+import { EMPTY, concat, fromEvent, interval, merge } from 'rxjs';
 import { filter, first } from 'rxjs/operators';
 import { BUILD_INFO } from '../../../environments/build-info';
 
-const STARTUP_RELOAD_WINDOW_MS = 15_000;
 const UPDATE_CHECK_INTERVAL_MS = 5 * 60 * 1000;
-const RELOAD_GUARD_KEY = 'sat_pwa_last_reloaded_hash';
+const RELOAD_GUARD_TTL_MS = 90 * 1000;
+const RELOAD_GUARD_KEY = 'sat_pwa_reload_guard_v2';
 
 interface RemoteVersionManifest {
   version?: string;
@@ -15,9 +15,17 @@ interface RemoteVersionManifest {
   buildId?: string;
 }
 
+interface ReloadGuard {
+  token: string;
+  attemptedAt: number;
+}
+
 /**
- * Gestiona la actualización automática de la aplicación tanto vía Service Worker (HTTPS)
- * como vía manifiesto HTTP sin caché (/version.json) en red local (http://servidorex y http://192.168.0.2).
+ * Mantiene la aplicación sincronizada con el build publicado.
+ *
+ * - En HTTPS/PWA usa VERSION_READY como señal de que Angular ya descargó la versión.
+ * - En HTTP local compara version.json, que Nginx sirve sin caché.
+ * - Nunca borra cookies, credenciales, localStorage ni bases de datos del navegador.
  */
 @Injectable({
   providedIn: 'root'
@@ -26,15 +34,18 @@ export class PwaUpdateService {
   private readonly swUpdate = inject(SwUpdate, { optional: true });
   private readonly appRef = inject(ApplicationRef);
   private initialized = false;
+  private updateCheckInFlight = false;
+  private manifestCheckInFlight = false;
+  private pendingVersionToken: string | null = null;
 
   public init(): void {
     if (this.initialized || isDevMode()) {
       return;
     }
-    this.initialized = true;
 
+    this.initialized = true;
     this.initServiceWorkerUpdates();
-    this.initHttpManifestPolling();
+    this.initVersionChecks();
   }
 
   private initServiceWorkerUpdates(): void {
@@ -43,51 +54,74 @@ export class PwaUpdateService {
     }
 
     this.swUpdate.versionUpdates
-      .pipe(filter((evt): evt is VersionReadyEvent => evt.type === 'VERSION_READY'))
-      .subscribe(async (evt) => {
-        try {
-          const activated = await this.swUpdate!.activateUpdate();
-          if (!activated) {
-            return;
-          }
-
-          this.reloadSafelyIfEligible(`sw:${evt.latestVersion.hash}`);
-        } catch (err) {
-          console.warn('[PWA] No se pudo activar la nueva versión del Service Worker:', err);
-        }
+      .pipe(filter((event): event is VersionReadyEvent => event.type === 'VERSION_READY'))
+      .subscribe((event) => {
+        // VERSION_READY significa que la versión nueva está descargada. Una recarga
+        // completa deja que el Service Worker cambie de versión de forma coherente.
+        // No usar activateUpdate(): puede mezclar chunks antiguos y nuevos.
+        this.pendingVersionToken = `sw:${event.latestVersion.hash}`;
+        this.tryReloadPendingUpdate();
       });
 
     this.swUpdate.unrecoverable.subscribe(() => {
-      if (this.canReloadForHash('unrecoverable')) {
-        this.markReloadedHash('unrecoverable');
-        globalThis.location.reload();
-      }
+      this.pendingVersionToken = 'sw:unrecoverable';
+      this.tryReloadPendingUpdate();
     });
   }
 
-  private initHttpManifestPolling(): void {
+  private initVersionChecks(): void {
     const appIsStable$ = this.appRef.isStable.pipe(first((isStable) => isStable));
-    const everyFiveMinutes$ = interval(UPDATE_CHECK_INTERVAL_MS);
-    const visibilityVisible$ =
+    const periodicChecks$ = interval(UPDATE_CHECK_INTERVAL_MS);
+
+    const resumeChecks$ =
       typeof document !== 'undefined'
-        ? fromEvent(document, 'visibilitychange').pipe(filter(() => document.visibilityState === 'visible'))
+        ? merge(
+            fromEvent(document, 'visibilitychange').pipe(
+              filter(() => document.visibilityState === 'visible')
+            ),
+            fromEvent(document, 'focusout').pipe(
+              filter(() => !this.isUserInteracting())
+            )
+          )
         : EMPTY;
 
-    merge(concat(appIsStable$, everyFiveMinutes$), visibilityVisible$).subscribe(() => {
+    // Primera comprobación al estabilizar Angular, luego cada cinco minutos y al
+    // volver a la pestaña o abandonar un campo editable.
+    merge(concat(appIsStable$, periodicChecks$), resumeChecks$).subscribe(() => {
+      void this.checkForUpdates();
+    });
+  }
+
+  private async checkForUpdates(): Promise<void> {
+    if (this.updateCheckInFlight) {
+      return;
+    }
+
+    this.updateCheckInFlight = true;
+
+    try {
       if (this.swUpdate?.isEnabled) {
-        this.swUpdate.checkForUpdate().catch((err) => {
-          console.debug('[PWA] Verificación de Service Worker omitida:', err);
-        });
+        try {
+          await this.swUpdate.checkForUpdate();
+        } catch (error) {
+          // Puede ocurrir cuando el navegador aún no ha terminado de registrar el SW.
+          console.debug('[PWA] Verificación de Service Worker no disponible:', error);
+        }
       }
 
-      void this.checkRemoteManifestVersion();
-    });
+      await this.checkRemoteManifestVersion();
+      this.tryReloadPendingUpdate();
+    } finally {
+      this.updateCheckInFlight = false;
+    }
   }
 
   public async checkRemoteManifestVersion(): Promise<void> {
-    if (typeof globalThis.fetch !== 'function') {
+    if (typeof globalThis.fetch !== 'function' || this.manifestCheckInFlight) {
       return;
     }
+
+    this.manifestCheckInFlight = true;
 
     try {
       const response = await globalThis.fetch(`/version.json?_t=${Date.now()}`, {
@@ -106,65 +140,106 @@ export class PwaUpdateService {
       const manifest = (await response.json()) as RemoteVersionManifest;
       const remoteBuildId = manifest.buildId?.trim();
       const localBuildId = BUILD_INFO.buildId?.trim();
+      const remoteFullVersion = manifest.fullVersion?.trim();
 
-      const hasBuildMismatch = Boolean(remoteBuildId && localBuildId && remoteBuildId !== localBuildId);
-      const hasVersionMismatch = Boolean(
-        !remoteBuildId &&
-          manifest.fullVersion?.trim() &&
-          manifest.fullVersion.trim() !== BUILD_INFO.fullVersion.trim()
-      );
+      const hasVersionMismatch = remoteBuildId
+        ? remoteBuildId !== localBuildId
+        : Boolean(remoteFullVersion && remoteFullVersion !== BUILD_INFO.fullVersion.trim());
 
-      if (!hasBuildMismatch && !hasVersionMismatch) {
+      if (!hasVersionMismatch) {
+        if (this.pendingVersionToken?.startsWith('manifest:')) {
+          this.pendingVersionToken = null;
+        }
+        this.clearManifestReloadGuard();
         return;
       }
 
-      const targetToken = `manifest:${remoteBuildId || manifest.fullVersion}`;
-      if (this.swUpdate?.isEnabled) {
-        await this.swUpdate.activateUpdate().catch(() => false);
-      }
-
-      this.reloadSafelyIfEligible(targetToken);
+      this.pendingVersionToken = `manifest:${remoteBuildId || remoteFullVersion}`;
+      this.tryReloadPendingUpdate();
     } catch {
-      // Silencioso ante cortes transitorios de red LAN
+      // Silencioso ante cortes transitorios de red LAN.
+    } finally {
+      this.manifestCheckInFlight = false;
     }
   }
 
-  private reloadSafelyIfEligible(versionToken: string): void {
-    if (!this.canReloadForHash(versionToken)) {
+  private tryReloadPendingUpdate(): void {
+    const versionToken = this.pendingVersionToken;
+    if (!versionToken || this.isUserInteracting() || !this.canReloadForToken(versionToken)) {
       return;
     }
 
-    const isInitialBoot = typeof performance !== 'undefined' && performance.now() < STARTUP_RELOAD_WINDOW_MS;
-    if (!isInitialBoot && this.isUserTypingInFormField()) {
-      return;
-    }
-
-    this.markReloadedHash(versionToken);
+    this.markReloadAttempt(versionToken);
+    console.info('[PWA] Nueva versión disponible; recargando la aplicación.');
     globalThis.location.reload();
   }
 
-  private isUserTypingInFormField(): boolean {
+  private isUserInteracting(): boolean {
     if (typeof document === 'undefined') {
       return false;
     }
 
-    const activeTag = document.activeElement?.tagName?.toUpperCase();
-    return activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT';
+    // No interrumpir una edición activa ni recargar una pestaña en segundo plano.
+    return (
+      document.visibilityState !== 'visible' ||
+      Boolean(document.activeElement?.matches('input, textarea, select, [contenteditable="true"]'))
+    );
   }
 
-  private canReloadForHash(hash: string): boolean {
+  private canReloadForToken(token: string): boolean {
+    let rawGuard: string | null;
+
     try {
-      return globalThis.sessionStorage?.getItem(RELOAD_GUARD_KEY) !== hash;
+      rawGuard = globalThis.sessionStorage?.getItem(RELOAD_GUARD_KEY) ?? null;
     } catch {
+      // Si el almacenamiento está bloqueado, es más seguro no iniciar una posible
+      // secuencia infinita de recargas.
       return false;
+    }
+
+    if (!rawGuard) {
+      return true;
+    }
+
+    let guard: ReloadGuard;
+    try {
+      guard = JSON.parse(rawGuard) as ReloadGuard;
+    } catch {
+      // Compatibilidad con el valor usado por la versión anterior del servicio.
+      return true;
+    }
+
+    if (guard.token !== token || typeof guard.attemptedAt !== 'number') {
+      return true;
+    }
+
+    // Si la recarga no consiguió actualizar el cliente (por ejemplo, una réplica
+    // todavía antigua), permitir un nuevo intento después del periodo de enfriamiento.
+    return Date.now() - guard.attemptedAt >= RELOAD_GUARD_TTL_MS;
+  }
+
+  private markReloadAttempt(token: string): void {
+    try {
+      const guard: ReloadGuard = { token, attemptedAt: Date.now() };
+      globalThis.sessionStorage?.setItem(RELOAD_GUARD_KEY, JSON.stringify(guard));
+    } catch {
+      // No interrumpir la aplicación si el navegador restringe sessionStorage.
     }
   }
 
-  private markReloadedHash(hash: string): void {
+  private clearManifestReloadGuard(): void {
     try {
-      globalThis.sessionStorage?.setItem(RELOAD_GUARD_KEY, hash);
+      const rawGuard = globalThis.sessionStorage?.getItem(RELOAD_GUARD_KEY);
+      if (!rawGuard) {
+        return;
+      }
+
+      const guard = JSON.parse(rawGuard) as ReloadGuard;
+      if (guard.token?.startsWith('manifest:')) {
+        globalThis.sessionStorage?.removeItem(RELOAD_GUARD_KEY);
+      }
     } catch {
-      // Ignorar si sessionStorage está restringido
+      // Ignorar almacenamiento restringido o un guard antiguo.
     }
   }
 }
