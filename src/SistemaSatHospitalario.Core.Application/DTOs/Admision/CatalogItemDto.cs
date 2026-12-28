@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using SistemaSatHospitalario.Core.Application.Common.Interfaces;
+using SistemaSatHospitalario.Core.Domain.Enums;
+using SistemaSatHospitalario.Core.Domain.Policies;
 
 namespace SistemaSatHospitalario.Core.Application.DTOs.Admision
 {
@@ -21,6 +23,8 @@ namespace SistemaSatHospitalario.Core.Application.DTOs.Admision
         public bool Activo { get; set; }
         public decimal StockActual { get; set; }
         public bool EsInventariable { get; set; }
+        public bool RequiereInventario { get; set; }
+        public bool EsComboBom { get; set; }
         public string? HonorariumCategory { get; set; }
         public Guid? EspecialidadId { get; set; }
         public Guid? ServicioInformeId { get; set; }
@@ -28,12 +32,21 @@ namespace SistemaSatHospitalario.Core.Application.DTOs.Admision
         public List<string> SugerenciasIds { get; set; } = new List<string>();
         public List<DoctorHonorarioDto> HonorariosMedicos { get; set; } = new List<DoctorHonorarioDto>();
         public List<DoctorHonorarioDto> HonorariosEspecificos { get; set; } = new List<DoctorHonorarioDto>();
+        public List<ServicioInsumoRecetaDto> RecetaInsumos { get; set; } = new List<ServicioInsumoRecetaDto>();
+        // Alias legados para consumidores que aún usan estos nombres.
         public List<ServicioInsumoRecetaDto> Receta { get; set; } = new List<ServicioInsumoRecetaDto>();
         public List<ServicioInsumoRecetaDto> InsumosReceta { get; set; } = new List<ServicioInsumoRecetaDto>();
         public string? UnidadMedida { get; set; }
         public bool PermiteFraccionamiento { get; set; }
         public bool MostrarEnCompromiso { get; set; }
-        public bool IsConsultation => CategoryId == 1 || (Tipo ?? "").Contains("CONSULT", StringComparison.OrdinalIgnoreCase);
+        public bool IsConsultation => ServiceClassificationPolicy.EsConsultaMedica(
+            Enum.IsDefined(typeof(ServiceCategoryConstants), CategoryId)
+                ? (ServiceCategoryConstants)CategoryId
+                : ServiceCategoryConstants.Other,
+            EditorType ?? Tipo,
+            TipoServicioId,
+            EsComboBom || (RecetaInsumos?.Count ?? 0) > 0,
+            RequiereInventario || EsInventariable);
 
         public void CalculatePrices(decimal tasa)
         {

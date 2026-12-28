@@ -408,4 +408,31 @@ describe('FacturacionComponent - Gestión de Órdenes y Facturación', () => {
     expect(pricing.finalHonorary).toBe(0);
     expect(pricing.finalPrecio).toBe(60);
   });
+
+  it('debe agregar un combo BOM al carrito sin exigir médico ni cita médica', async () => {
+    const combo = new CatalogItem({
+      id: 'combo-bom-1',
+      codigo: 'KIT01',
+      descripcion: 'KIT ANESTESIA EPIDURAL',
+      tipo: 'SERVICIO',
+      editorType: 'SERVICIO',
+      tipoServicioId: 5,
+      categoryId: 0,
+      requiereInventario: true,
+      esComboBom: true,
+      recetaInsumos: [{ insumoId: 'ins-1', cantidad: 1 }]
+    });
+
+    mockServicesCatalog.set([combo]);
+    component.pacienteId.set(null);
+    const validateSpy = spyOn<any>(component, 'validateConsultaRequirements').and.throwError('No debe validar médico para combo BOM');
+
+    await component.cargarServicioAsync('combo-bom-1', true);
+
+    expect(validateSpy).not.toHaveBeenCalled();
+    expect(mockCarritoLocal().length).toBe(1);
+    expect(mockCarritoLocal()[0].codigo).toBe('KIT01');
+    expect(mockCarritoLocal()[0].isConsultation).toBeFalse();
+    expect(facturacionServiceSpy.cargarServicio).not.toHaveBeenCalled();
+  });
 });

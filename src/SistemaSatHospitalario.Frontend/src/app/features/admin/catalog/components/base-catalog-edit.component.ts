@@ -53,6 +53,7 @@ export abstract class BaseCatalogEditComponent {
 
   // ── Base Form Signals ───────────────────────────────────────────────────
   public readonly isSaving = signal<boolean>(false);
+  public readonly isLoadingItem = signal<boolean>(false);
   public readonly errorMessage = signal<string | null>(null);
   public readonly successMessage = signal<string | null>(null);
   public readonly currentItem = signal<CatalogItem | null>(null);
@@ -78,9 +79,17 @@ export abstract class BaseCatalogEditComponent {
   }
 
   protected loadItem(id: string): void {
+    this.isLoadingItem.set(true);
     this.catalogService.getItemById(id).subscribe({
-      next: (item) => this.populateForm(item),
-      error: () => console.error(`Error loading ${this.catalogType} item`)
+      next: (item) => {
+        this.populateForm(item);
+        this.isLoadingItem.set(false);
+      },
+      error: (err) => {
+        this.isLoadingItem.set(false);
+        this.errorMessage.set(this.extractErrorMessage(err, `No se pudo cargar el ${this.catalogType.toLowerCase()}.`));
+        console.error(`Error loading ${this.catalogType} item:`, err);
+      }
     });
   }
 
@@ -89,6 +98,7 @@ export abstract class BaseCatalogEditComponent {
   }
 
   protected resetBaseForm(): void {
+    this.isLoadingItem.set(false);
     this.nombre.set('');
     this.codigo.set('');
     this.precioBaseUsd.set(0);
@@ -119,20 +129,8 @@ export abstract class BaseCatalogEditComponent {
       })));
     }
 
-    this.inventoryService.getRecetas().subscribe({
-      next: (recetas: any[]) => {
-        const safeRecetas = Array.isArray(recetas) ? recetas : [];
-        const itemRecetas = safeRecetas.filter(r => r.servicioClinicoId === item.id);
-        this.bomLines.set(itemRecetas.map((r: any) => ({
-          insumoId: r.insumoId,
-          insumoNombre: r.insumoNombre || (r.insumo ? r.insumo.nombre : ''),
-          insumoCodigo: r.insumoCodigo || (r.insumo ? r.insumo.codigo : ''),
-          cantidad: r.cantidad,
-          unidadMedida: r.unidadMedidaConsumo
-        })));
-      },
-      error: () => this.bomLines.set([])
-    });
+    // El detalle del catálogo ya incluye su BOM; no cargar ni reconciliar toda la tabla de recetas.
+    this.bomHandler.loadRecetaInsumos(item.esComboBom ? item.recetaInsumos : []);
 
     if (item.sugerenciasIds?.length) {
       this.selectedSugerenciasIds.set(item.sugerenciasIds);
@@ -289,6 +287,7 @@ export abstract class BaseCatalogEditComponent {
   }
 
   public save(): void {
+    if (this.isSaving() || this.isLoadingItem()) return;
     this.errorMessage.set(null);
     this.successMessage.set(null);
 
@@ -318,7 +317,7 @@ export abstract class BaseCatalogEditComponent {
 
     if (this.isEditing() && this.itemId()) {
       this.catalogService.updateItem(this.itemId()!, itemData as unknown as CatalogItem).subscribe({
-        next: () => this.saveRecipeAndFinish(this.itemId()!),
+        next: () => this.finishSave(),
         error: (err: any) => {
           this.isSaving.set(false);
           const msg = this.extractErrorMessage(err, `Error al actualizar el ${this.catalogType.toLowerCase()}`);
@@ -328,7 +327,7 @@ export abstract class BaseCatalogEditComponent {
       });
     } else {
       this.catalogService.createItem(itemData).subscribe({
-        next: (newId: string) => this.saveRecipeAndFinish(newId),
+        next: () => this.finishSave(),
         error: (err: any) => {
           this.isSaving.set(false);
           const msg = this.extractErrorMessage(err, `Error al crear el ${this.catalogType.toLowerCase()}`);
@@ -386,40 +385,9 @@ export abstract class BaseCatalogEditComponent {
     return fallback;
   }
 
-  protected saveRecipeAndFinish(id: string): void {
-    const lines = this.bomLines();
-    if (lines.length === 0) {
-      this.isSaving.set(false);
-      this.saved.emit();
-      this.onClose();
-      return;
-    }
-
-    let completed = 0;
-    lines.forEach(line => {
-      this.inventoryService.createOrUpdateRecipe({
-        servicioClinicoId: id,
-        insumoId: line.insumoId,
-        cantidad: line.cantidad,
-        unidadMedidaConsumo: line.unidadMedida
-      }).subscribe({
-        next: () => {
-          completed++;
-          if (completed >= lines.length) {
-            this.isSaving.set(false);
-            this.saved.emit();
-            this.onClose();
-          }
-        },
-        error: () => {
-          completed++;
-          if (completed >= lines.length) {
-            this.isSaving.set(false);
-            this.saved.emit();
-            this.onClose();
-          }
-        }
-      });
-    });
+  private finishSave(): void {
+    this.isSaving.set(false);
+    this.saved.emit();
+    this.onClose();
   }
 }

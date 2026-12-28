@@ -13,9 +13,12 @@ namespace SistemaSatHospitalario.Core.Application.Common.Strategies
     {
         public bool CanHandle(string tipoServicio, ServicioClinico? baseService)
         {
-            return tipoServicio.Equals("Insumo", StringComparison.OrdinalIgnoreCase) || 
+            return tipoServicio.Equals("Insumo", StringComparison.OrdinalIgnoreCase) ||
                    tipoServicio.Equals("Medicamento", StringComparison.OrdinalIgnoreCase) ||
-                   (baseService != null && baseService.Category == ServiceCategoryConstants.Insumo);
+                   (baseService != null &&
+                    (baseService.Category == ServiceCategoryConstants.Insumo ||
+                     baseService.TipoServicioId == TipoServicioConstants.Insumo ||
+                     baseService.RequiereInventario));
         }
 
         public Task ExecuteAsync(

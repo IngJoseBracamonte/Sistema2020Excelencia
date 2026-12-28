@@ -25,6 +25,7 @@ import { generateSecureUuid } from '../../core/utils/secure-id';
 import { TIPO_INGRESO, TipoIngresoType, matchTipoIngreso, normalizeTipoIngreso } from '../../core/constants/tipo-ingreso.constants';
 import { TipoServicioEnum } from '../../core/models/tipo-servicio.enum';
 import { buscarServicioInformeCatalogo, esEstudioTecnico, esServicioInforme } from '../../core/utils/servicio-informe.resolver';
+import { CatalogItemClassifier } from '../../core/utils/catalog-item-classifier';
 import {
   LucideAngularModule,
   Search, RefreshCcw, Check, CheckCircle, X, ChevronRight, ChevronDown,
@@ -73,6 +74,9 @@ export interface ServicioCatalogo {
   permiteFraccionamiento?: boolean;
   requiereMedico?: boolean;
   esInventariable?: boolean;
+  requiereInventario?: boolean;
+  esComboBom?: boolean;
+  recetaInsumos?: any[];
   activo?: boolean;
   stockActual?: number;
   stockDisponible?: number;
@@ -159,38 +163,6 @@ export const ITEM_CLASSIFICATIONS = {
 } as const;
 
 export type ItemClassification = (typeof ITEM_CLASSIFICATIONS)[keyof typeof ITEM_CLASSIFICATIONS];
-
-export function classifyService(service: ServicioCatalogo | null | undefined): ItemClassification {
-  if (!service) return ITEM_CLASSIFICATIONS.SERVICIO;
-
-  if (service.requiereMedico) return ITEM_CLASSIFICATIONS.CONSULTA;
-  if (service.permiteFraccionamiento || service.esInventariable) return ITEM_CLASSIFICATIONS.MEDICAMENTO;
-
-  const tipo = (service.tipo || service.editorType || '').toUpperCase();
-  if (tipo.includes('MEDICAM') || tipo.includes('INSUMO') || tipo.includes('FARMACIA') || tipo.includes('MATERIAL')) {
-    return ITEM_CLASSIFICATIONS.MEDICAMENTO;
-  }
-  if (tipo.includes('CONSULT') || tipo.includes('MEDICO') || tipo.includes('CITA')) {
-    return ITEM_CLASSIFICATIONS.CONSULTA;
-  }
-  if (tipo.includes('LAB')) {
-    return ITEM_CLASSIFICATIONS.LABORATORIO;
-  }
-  if (tipo.includes('RX') || tipo.includes('TOMO') || tipo.includes('IMAGEN')) {
-    return ITEM_CLASSIFICATIONS.RX;
-  }
-  if (tipo.includes('PROCED')) {
-    return ITEM_CLASSIFICATIONS.PROCEDIMIENTO;
-  }
-
-  const tipoId = service.tipoServicioId;
-  if (tipoId === 5 || tipoId === 500) return ITEM_CLASSIFICATIONS.MEDICAMENTO;
-  if (tipoId === 3 || tipoId === 300 || tipoId === 4 || tipoId === 400) return ITEM_CLASSIFICATIONS.RX;
-  if (tipoId === 2 || tipoId === 200) return ITEM_CLASSIFICATIONS.LABORATORIO;
-  if (tipoId === 1 || tipoId === 100) return ITEM_CLASSIFICATIONS.CONSULTA;
-
-  return ITEM_CLASSIFICATIONS.SERVICIO;
-}
 
 export const DEFAULT_TRIAGE = {
   CLASIFICACION: 'Nivel III (Amarillo)',
@@ -535,7 +507,7 @@ export class EnfermeriaComponent implements OnInit {
     return this.fastChargeQuantity() > stock;
   });
 
-  public itemClassification = computed<ItemClassification>(() => classifyService(this.selectedService()));
+  public itemClassification = computed<ItemClassification>(() => CatalogItemClassifier.classifyCatalogItem(this.selectedService()));
 
   public medicosFiltrados = computed(() => {
     const service = this.selectedService();
@@ -1153,7 +1125,7 @@ export class EnfermeriaComponent implements OnInit {
     this.fastChargeQuantity.set(1);
     this.selectedMedicoId.set(null);
 
-    const classification = classifyService(service);
+    const classification = CatalogItemClassifier.classifyCatalogItem(service);
     const esEstudioImagen = !esServicioInforme(service) && (esEstudioTecnico(service.tipoServicioId, service['servicioInformeId']) || classification === ITEM_CLASSIFICATIONS.RX);
 
     this.customPrecio.set(service.precioUsd ?? 0);
@@ -1271,7 +1243,7 @@ export class EnfermeriaComponent implements OnInit {
 
     for (const sug of activeSugs) {
       if (selSugs[String(sug.id)]) {
-        const sugClass = classifyService(sug);
+        const sugClass = CatalogItemClassifier.classifyCatalogItem(sug);
         const sugEsInforme = esServicioInforme(sug);
         const sugDefaultHonorary = sug.honorarioBase ?? 0;
         const sugPureBasePrice = sug.precioUsd ?? 0;
@@ -1332,7 +1304,7 @@ export class EnfermeriaComponent implements OnInit {
         this.selectedSedeId.set(item.areaClinicaId);
       }
 
-      const classification = classifyService(catalogItem);
+      const classification = CatalogItemClassifier.classifyCatalogItem(catalogItem);
       this.activeStepperMode.set(this.mapClassificationToMode(classification));
       this.currentStep.set(2);
     }

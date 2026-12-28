@@ -10,6 +10,8 @@ import { CatalogItem } from '../../../../core/services/catalog.service';
 import { CATALOG_EDITOR_TYPES, formatAndSanitizeCatalogItem } from '../models/catalog-edit.models';
 import { CATALOG_SHARED_SECTIONS } from './shared';
 
+type ServicioNature = 'SERVICIO_GENERAL' | 'CONSULTA' | 'LABORATORIO' | 'RX' | 'TOMOGRAFIA' | 'INSUMO' | 'INFORME' | 'PROCEDIMIENTO' | 'CIRUGIA';
+
 @Component({
   selector: 'app-edit-servicio',
   standalone: true,
@@ -26,28 +28,45 @@ export class EditServicioComponent extends BaseCatalogEditComponent implements O
 
   public readonly initialTipo = input<string | null>(null);
 
-  // Propiedades para Tipo de Servicio, Informes y Validaciones
-  public readonly tipoServicioId = signal<number>(1);
+  // La intención se selecciona explícitamente; Servicio General es el valor predeterminado.
+  public readonly naturalezaServicio = signal<ServicioNature>('SERVICIO_GENERAL');
+  public readonly tipoServicioId = signal<number>(0);
   public readonly servicioInformeId = signal<string | null>(null);
   public readonly availableInformes = signal<CatalogItem[]>([]);
 
-  public readonly esServicioInforme = computed(() => this.tipoServicioId() === 6);
-  public readonly isImagingService = computed(() => this.tipoServicioId() === 3 || this.tipoServicioId() === 4);
+  public readonly esServicioInforme = computed(() => this.naturalezaServicio() === 'INFORME');
+  public readonly isImagingService = computed(() => ['RX', 'TOMOGRAFIA'].includes(this.naturalezaServicio()));
 
   public readonly mappedTipo = computed(() => {
-    switch (this.tipoServicioId()) {
-      case 6:
-        return CATALOG_EDITOR_TYPES.INFORME;
-      case 3:
-        return CATALOG_EDITOR_TYPES.RX;
-      case 4:
-        return CATALOG_EDITOR_TYPES.TOMOGRAFIA;
-      case 2:
-        return CATALOG_EDITOR_TYPES.LABORATORIO;
-      default:
-        return CATALOG_EDITOR_TYPES.SERVICIO;
+    if (this.bomLines().length > 0) return CATALOG_EDITOR_TYPES.SERVICIO;
+    switch (this.naturalezaServicio()) {
+      case 'CONSULTA': return CATALOG_EDITOR_TYPES.CONSULTA;
+      case 'LABORATORIO': return CATALOG_EDITOR_TYPES.LABORATORIO;
+      case 'RX': return CATALOG_EDITOR_TYPES.RX;
+      case 'TOMOGRAFIA': return CATALOG_EDITOR_TYPES.TOMOGRAFIA;
+      case 'INSUMO': return CATALOG_EDITOR_TYPES.MEDICAMENTO;
+      case 'INFORME': return CATALOG_EDITOR_TYPES.INFORME;
+      case 'PROCEDIMIENTO': return CATALOG_EDITOR_TYPES.PROCEDIMIENTO;
+      case 'CIRUGIA': return CATALOG_EDITOR_TYPES.CIRUGIA;
+      default: return CATALOG_EDITOR_TYPES.SERVICIO;
     }
   });
+
+  public setNaturalezaServicio(naturaleza: ServicioNature): void {
+    this.naturalezaServicio.set(naturaleza);
+    const ids: Record<ServicioNature, number> = {
+      SERVICIO_GENERAL: 0,
+      CONSULTA: 1,
+      LABORATORIO: 2,
+      RX: 3,
+      TOMOGRAFIA: 4,
+      INSUMO: 5,
+      INFORME: 6,
+      PROCEDIMIENTO: 0,
+      CIRUGIA: 0
+    };
+    this.tipoServicioId.set(ids[naturaleza]);
+  }
 
   ngOnInit(): void {
     this.loadInsumos();
@@ -68,29 +87,28 @@ export class EditServicioComponent extends BaseCatalogEditComponent implements O
 
   protected override resetBaseForm(): void {
     super.resetBaseForm();
-    const init = this.initialTipo();
-    if (init === 'RX') {
-      this.tipoServicioId.set(3);
-    } else if (init === 'INFORME') {
-      this.tipoServicioId.set(6);
-    } else {
-      this.tipoServicioId.set(1);
-    }
+    const init = (this.initialTipo() || '').toUpperCase() as ServicioNature;
+    const valid = ['CONSULTA', 'LABORATORIO', 'RX', 'TOMOGRAFIA', 'INSUMO', 'INFORME', 'PROCEDIMIENTO', 'CIRUGIA'].includes(init);
+    this.setNaturalezaServicio(valid ? init : 'SERVICIO_GENERAL');
     this.servicioInformeId.set(null);
   }
 
   protected override populateForm(item: CatalogItem): void {
     super.populateForm(item);
     const tipoTarget = (item.editorType || item.tipo || '').toUpperCase();
-    if (tipoTarget === 'RX' || item.tipoServicioId === 3) {
-      this.tipoServicioId.set(3);
-    } else if (item.esServicioInforme || item.tipoServicioId === 6 || tipoTarget === 'INFORME') {
-      this.tipoServicioId.set(6);
-    } else if (item.tipoServicioId) {
-      this.tipoServicioId.set(item.tipoServicioId);
-    } else {
-      this.tipoServicioId.set(1);
-    }
+    const tieneBom = this.bomLines().length > 0 || item.esComboBom === true;
+
+    if (tieneBom) this.setNaturalezaServicio('SERVICIO_GENERAL');
+    else if (item.esServicioInforme || item.tipoServicioId === 6 || tipoTarget === 'INFORME') this.setNaturalezaServicio('INFORME');
+    else if (tipoTarget === 'CONSULTA' || tipoTarget === 'CITAS' || item.categoryId === 1) this.setNaturalezaServicio('CONSULTA');
+    else if (tipoTarget === 'RX' || item.tipoServicioId === 3) this.setNaturalezaServicio('RX');
+    else if (tipoTarget === 'TOMOGRAFIA' || item.tipoServicioId === 4) this.setNaturalezaServicio('TOMOGRAFIA');
+    else if (tipoTarget === 'LABORATORIO' || item.tipoServicioId === 2) this.setNaturalezaServicio('LABORATORIO');
+    else if (tipoTarget === 'PROCEDIMIENTO') this.setNaturalezaServicio('PROCEDIMIENTO');
+    else if (tipoTarget === 'CIRUGIA') this.setNaturalezaServicio('CIRUGIA');
+    else if (['MEDICAMENTO', 'MEDICINA', 'INSUMO'].includes(tipoTarget) || item.tipoServicioId === 5) this.setNaturalezaServicio('INSUMO');
+    else this.setNaturalezaServicio('SERVICIO_GENERAL');
+
     this.servicioInformeId.set(item.servicioInformeId || null);
   }
 
@@ -130,8 +148,9 @@ export class EditServicioComponent extends BaseCatalogEditComponent implements O
   protected override getItemPayload(): any {
     return {
       ...super.getItemPayload(),
-      tipo: this.mappedTipo(),
-      tipoServicioId: this.tipoServicioId(),
+      tipo: this.bomLines().length > 0 ? CATALOG_EDITOR_TYPES.SERVICIO : this.mappedTipo(),
+      tipoServicioId: this.bomLines().length > 0 ? 5 : this.tipoServicioId(),
+      requiereInventario: this.bomLines().length > 0 || this.naturalezaServicio() === 'INSUMO',
       esServicioInforme: this.esServicioInforme(),
       servicioInformeId: this.servicioInformeId()
     };

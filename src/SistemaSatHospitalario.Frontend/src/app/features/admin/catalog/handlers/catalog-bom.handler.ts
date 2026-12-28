@@ -63,12 +63,14 @@ export class CatalogBOMHandler {
     const lines: BOMLine[] = [];
     safeData.forEach(item => {
       if (item) {
+        const insumoId = item.insumoId || item.InsumoId || item.insumo?.id || item.insumo?.Id;
+        if (!insumoId) return;
         lines.push({
-          insumoId: item.insumoId || item.id,
-          insumoCodigo: item.insumoCodigo || item.codigo || '',
-          insumoNombre: item.insumoNombre || item.nombre || item.descripcion || '',
-          cantidad: item.cantidad || 1,
-          unidadMedida: item.unidadMedidaConsumo || item.unidadMedida || 'UNIDAD'
+          insumoId,
+          insumoCodigo: item.insumoCodigo || item.InsumoCodigo || item.codigo || item.Codigo || '',
+          insumoNombre: item.insumoNombre || item.InsumoNombre || item.nombre || item.Nombre || item.descripcion || item.Descripcion || '',
+          cantidad: Number(item.cantidad ?? item.Cantidad ?? 1),
+          unidadMedida: item.unidadMedidaConsumo || item.UnidadMedidaConsumo || item.unidadMedida || item.UnidadMedida || 'UNIDAD'
         });
       }
     });

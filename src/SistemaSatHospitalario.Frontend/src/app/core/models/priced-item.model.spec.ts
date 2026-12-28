@@ -17,24 +17,24 @@ describe('PricedItem Model & isConsultationItem (TDD First)', () => {
     expect(isConsultationItem(item)).toBe(true);
   });
 
-  it('debe clasificar como consulta usando isConsultationItem para objetos planos DTO con categoryId o tipoServicioId', () => {
+  it('solo clasifica como consulta cuando el DTO aporta una categoría o naturaleza canónica', () => {
     const dto1 = { tipoServicioId: 1 };
     const dto2 = { categoryId: 1 };
     const dto3 = { TipoServicioId: 1 };
 
-    expect(isConsultationItem(dto1)).toBe(true);
+    expect(isConsultationItem(dto1)).toBe(false);
     expect(isConsultationItem(dto2)).toBe(true);
-    expect(isConsultationItem(dto3)).toBe(true);
+    expect(isConsultationItem(dto3)).toBe(false);
   });
 
-  it('debe clasificar como consulta si tiene asignación de médico o especialidad sin requerir inventario', () => {
+  it('no convierte una asignación médica aislada en consulta si falta una naturaleza canónica', () => {
     const dtoConMedico = {
       descripcion: 'Atención Especializada',
       medicoId: 'DOC-123',
       honorarioBase: 30
     };
 
-    expect(isConsultationItem(dtoConMedico)).toBe(true);
+    expect(isConsultationItem(dtoConMedico)).toBe(false);
   });
 
   it('NO debe clasificar como consulta si es Insumo, Farmacia o requiere inventario', () => {
@@ -121,5 +121,60 @@ describe('PricedItem Model & isConsultationItem (TDD First)', () => {
 
     expect(sanitized.precioUsd).toBe(20);
     expect(sanitized.honorarioBase).toBe(20);
+  });
+
+  it('hidrata BOM, inventario y clasificación desde las variantes PascalCase del JSON backend', () => {
+    const dto = new CatalogItem({
+      Codigo: 'KIT01',
+      Descripcion: 'COMBO DE PRUEBA',
+      Tipo: 'SERVICIO',
+      EditorType: 'SERVICIO',
+      TipoServicioId: 1,
+      CategoryId: 0,
+      RequiereInventario: false,
+      InsumosReceta: [
+        { InsumoId: 'ins-1', InsumoCodigo: 'INS-1', InsumoNombre: 'COMPONENTE', Cantidad: 2 }
+      ]
+    });
+
+    expect(dto.recetaInsumos?.length).toBe(1);
+    expect(dto.esComboBom).toBeTrue();
+    expect(dto.requiereInventario).toBeTrue();
+    expect(dto.isConsultation).toBeFalse();
+  });
+
+  it('respeta EsComboBom=false para un insumo directo aunque exponga una receta propia', () => {
+    const item = new CatalogItem({
+      Codigo: 'INS-001',
+      Descripcion: 'JERINGA 10ML',
+      Tipo: 'MEDICAMENTO',
+      TipoServicioId: 5,
+      CategoryId: 4,
+      RequiereInventario: true,
+      EsComboBom: false,
+      InsumosReceta: [{ InsumoId: 'ins-1', Cantidad: 1 }]
+    });
+
+    expect(item.esComboBom).toBeFalse();
+    expect(item.requiereInventario).toBeTrue();
+    expect(item.isConsultation).toBeFalse();
+  });
+
+  it('no clasifica como consulta un combo BOM heredado con TipoServicioId 1 y categoría Other', () => {
+    const item = new CatalogItem({
+      Codigo: 'KIT01',
+      Descripcion: 'KIT COMBO',
+      Tipo: 'SERVICIO',
+      EditorType: 'SERVICIO',
+      TipoServicioId: 1,
+      CategoryId: 0,
+      RequiereInventario: false,
+      Receta: [{ InsumoId: 'ins-1', Cantidad: 2 }]
+    });
+
+    expect(item.recetaInsumos?.length).toBe(1);
+    expect(item.esComboBom).toBeTrue();
+    expect(item.requiereInventario).toBeTrue();
+    expect(item.isConsultation).toBeFalse();
   });
 });

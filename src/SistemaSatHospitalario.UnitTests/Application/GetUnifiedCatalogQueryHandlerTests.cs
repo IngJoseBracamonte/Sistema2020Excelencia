@@ -386,5 +386,70 @@ namespace SistemaSatHospitalario.UnitTests.Application
             Assert.Equal(10m, item.StockActual);
             Assert.NotEqual(202m, item.StockActual);
         }
+
+        [Fact]
+        public async Task Handle_Should_Map_Bom_Inventory_And_Limiting_Stock_For_Service()
+        {
+            var sedeId = Guid.NewGuid();
+            var servicio = new ServicioClinico("COMBO-001", "KIT DE PRUEBA", 25m, "SERVICIO")
+            {
+                TipoServicioId = 1,
+                RequiereInventario = false
+            };
+            var insumo = new Insumo("INS-COMP-001", "COMPONENTE BOM", 10m, Core.Domain.Enums.UnidadMedidaEnum.UNIDAD, 1m);
+            insumo.StocksPorSede.Add(new StockSede(insumo.Id, sedeId, 20m));
+            var receta = new ServicioInsumoReceta(servicio.Id, insumo.Id, 3m, Core.Domain.Enums.UnidadMedidaEnum.UNIDAD);
+
+            var servicios = new List<ServicioClinico> { servicio }.BuildMockDbSet();
+            var tasas = new List<TasaCambio> { new TasaCambio(36.5m) }.BuildMockDbSet();
+            var precios = new List<PrecioServicioConvenio>().BuildMockDbSet();
+            var recetas = new List<ServicioInsumoReceta> { receta }.BuildMockDbSet();
+            var insumos = new List<Insumo> { insumo }.BuildMockDbSet();
+
+            _mockContext.Setup(c => c.ServiciosClinicos).Returns(servicios.Object);
+            _mockContext.Setup(c => c.TasaCambio).Returns(tasas.Object);
+            _mockContext.Setup(c => c.PreciosServicioConvenio).Returns(precios.Object);
+            _mockContext.Setup(c => c.ServiciosInsumoRecetas).Returns(recetas.Object);
+            _mockContext.Setup(c => c.Insumos).Returns(insumos.Object);
+
+            var handler = new GetUnifiedCatalogQueryHandler(_mockContext.Object, _mockLegacyRepository.Object, _mockLogger.Object);
+            var result = await handler.Handle(new GetUnifiedCatalogQuery { SedeId = sedeId }, CancellationToken.None);
+
+            var combo = Assert.Single(result, item => item.Codigo == "COMBO-001");
+            Assert.True(combo.RequiereInventario);
+            Assert.True(combo.EsInventariable);
+            Assert.True(combo.EsComboBom);
+            Assert.Single(combo.RecetaInsumos);
+            Assert.False(combo.IsConsultation);
+            Assert.Equal(6m, combo.StockActual);
+        }
+
+        [Fact]
+        public async Task Handle_Should_NotLet_InactiveServiceCode_Hide_ActiveInventoryItem()
+        {
+            var sedeId = Guid.NewGuid();
+            var servicioInactivo = new ServicioClinico("KIT-ANES-16G", "KIT ANESTESIA INACTIVO", 5m, "SERVICIO");
+            servicioInactivo.Desactivar("test");
+            var insumoActivo = new Insumo("KIT-ANES-16G", "KIT ANESTESIA EPIDURAL 16G", 5m, Core.Domain.Enums.UnidadMedidaEnum.UNIDAD, 5m);
+            insumoActivo.StocksPorSede.Add(new StockSede(insumoActivo.Id, sedeId, 4m));
+
+            var servicios = new List<ServicioClinico> { servicioInactivo }.BuildMockDbSet();
+            var tasas = new List<TasaCambio> { new TasaCambio(36.5m) }.BuildMockDbSet();
+            var precios = new List<PrecioServicioConvenio>().BuildMockDbSet();
+            var recetas = new List<ServicioInsumoReceta>().BuildMockDbSet();
+            var insumos = new List<Insumo> { insumoActivo }.BuildMockDbSet();
+
+            _mockContext.Setup(c => c.ServiciosClinicos).Returns(servicios.Object);
+            _mockContext.Setup(c => c.TasaCambio).Returns(tasas.Object);
+            _mockContext.Setup(c => c.PreciosServicioConvenio).Returns(precios.Object);
+            _mockContext.Setup(c => c.ServiciosInsumoRecetas).Returns(recetas.Object);
+            _mockContext.Setup(c => c.Insumos).Returns(insumos.Object);
+
+            var handler = new GetUnifiedCatalogQueryHandler(_mockContext.Object, _mockLegacyRepository.Object, _mockLogger.Object);
+            var result = await handler.Handle(new GetUnifiedCatalogQuery { SedeId = sedeId, IncluirInactivos = true }, CancellationToken.None);
+
+            Assert.Contains(result, item => item.Id == servicioInactivo.Id.ToString() && !item.Activo);
+            Assert.Contains(result, item => item.Id == insumoActivo.Id.ToString() && item.Activo && item.StockActual == 4m);
+        }
     }
 }

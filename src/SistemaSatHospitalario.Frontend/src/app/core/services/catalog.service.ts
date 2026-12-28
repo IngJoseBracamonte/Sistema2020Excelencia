@@ -57,7 +57,7 @@ export class CatalogService {
       tipo: item.tipo,
       tipoServicioId: item.tipoServicioId,
       honorarioBase: item.honorarioBase ?? 0,
-      requiereInventario: item.requiereInventario ?? true,
+      requiereInventario: item.requiereInventario ?? false,
       servicioInformeId: item.servicioInformeId,
       esServicioInforme: item.esServicioInforme ?? false,
       sugerenciasIds: item.sugerenciasIds ?? [],

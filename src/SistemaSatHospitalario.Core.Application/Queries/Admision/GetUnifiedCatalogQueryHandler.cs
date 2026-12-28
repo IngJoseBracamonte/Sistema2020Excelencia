@@ -10,6 +10,7 @@ using SistemaSatHospitalario.Core.Domain.Interfaces.Legacy;
 using SistemaSatHospitalario.Core.Application.Common.Interfaces;
 using SistemaSatHospitalario.Core.Domain.Enums;
 using SistemaSatHospitalario.Core.Domain.Constants;
+using SistemaSatHospitalario.Core.Domain.Policies;
 using Microsoft.Extensions.Logging;
 
 namespace SistemaSatHospitalario.Core.Application.Queries.Admision
@@ -85,11 +86,46 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 .GroupBy(r => r.ServicioClinicoId)
                 .ToDictionary(g => g.Key, g => g.ToList());
 
+            // Stock de componentes BOM: la disponibilidad del combo la determina su componente limitante.
+            var bomInsumoIds = recetasList.Select(r => r.InsumoId).Distinct().ToArray();
+            var bomStocksByInsumo = new Dictionary<Guid, decimal>();
+            if (bomInsumoIds.Length > 0)
+            {
+                var bomInsumos = await _context.Insumos
+                    .AsNoTracking()
+                    .Include(i => i.StocksPorSede)
+                    .Where(i => bomInsumoIds.Contains(i.Id) && !i.IsDeleted)
+                    .ToListAsync(cancellationToken);
+
+                foreach (var insumo in bomInsumos)
+                {
+                    var stockDisponible = request.SedeId.HasValue && request.SedeId.Value != Guid.Empty
+                        ? (insumo.StocksPorSede?.Where(stock => stock.SedeId == request.SedeId.Value).Sum(stock => stock.StockActual) ?? 0m)
+                        : (insumo.StocksPorSede?.Sum(stock => stock.StockActual) ?? 0m);
+                    bomStocksByInsumo[insumo.Id] = stockDisponible;
+                }
+            }
+
             // 3. Mapear servicios nativos (Asumimos PrecioBase en USD)
             foreach (var s in serviciosNativos)
             {
                 var editorType = ResolveEditorType(s.TipoServicio, false);
                 var itemRecetas = recetasDict.ContainsKey(s.Id) ? recetasDict[s.Id] : new List<ServicioInsumoRecetaDto>();
+                var esComboBom = ServiceClassificationPolicy.EsComboBom(itemRecetas.Count);
+                var stockCombo = esComboBom
+                    ? itemRecetas
+                        .Select(linea => linea.Cantidad > 0 && bomStocksByInsumo.TryGetValue(linea.InsumoId, out var stockComponente)
+                            ? Math.Floor(stockComponente / linea.Cantidad)
+                            : 0m)
+                        .DefaultIfEmpty(0m)
+                        .Min()
+                    : 0m;
+
+                if (request.SoloConStock && esComboBom && stockCombo <= 0)
+                {
+                    continue;
+                }
+
                 var honorariosDtoList = s.HonorariosMedicos.Select(hm => new DoctorHonorarioDto
                 {
                     MedicoId = hm.MedicoId,
@@ -103,11 +139,16 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     Codigo = s.Codigo,
                     Descripcion = s.Descripcion,
                     Tipo = editorType,
-                    TipoServicioId = s.TipoServicioId > 0 ? s.TipoServicioId : TipoServicioConstants.Insumo,
+                    // Preservar 0 como Servicio General; no reinterpretarlo como Insumo (5).
+                    TipoServicioId = s.TipoServicioId,
                     EditorType = editorType,
                     CategoryId = (int)s.Category,
                     EsLegacy = false,
                     Activo = s.Activo,
+                    RequiereInventario = ServiceClassificationPolicy.RequiereDeduccionInventario(s.RequiereInventario, itemRecetas.Count),
+                    EsInventariable = ServiceClassificationPolicy.RequiereDeduccionInventario(s.RequiereInventario, itemRecetas.Count),
+                    EsComboBom = esComboBom,
+                    StockActual = stockCombo,
                     PrecioUsd = preciosConvenio.ContainsKey(s.Id) ? preciosConvenio[s.Id] : s.PrecioBase,
                     HonorarioBase = s.HonorarioBase,
                     HonorariumCategory = s.HonorariumCategory,
@@ -117,6 +158,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     SugerenciasIds = s.Sugerencias.Select(sg => sg.ServicioSugeridoId.ToString()).ToList(),
                     HonorariosMedicos = honorariosDtoList,
                     HonorariosEspecificos = honorariosDtoList,
+                    RecetaInsumos = itemRecetas,
                     Receta = itemRecetas,
                     InsumosReceta = itemRecetas,
                     UnidadMedida = s.UnidadMedida,
@@ -128,7 +170,10 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
             }
 
             // 3.5. Obtener Insumos y Medicamentos directos de inventario no duplicados en ServiciosClinicos
-            var existingCodes = new HashSet<string>(result.Select(r => r.Codigo), StringComparer.OrdinalIgnoreCase);
+            // Solo los servicios activos pueden desplazar insumos activos que comparten código.
+            var existingCodes = new HashSet<string>(
+                serviciosNativos.Where(s => s.Activo).Select(s => s.Codigo),
+                StringComparer.OrdinalIgnoreCase);
             var directInsumos = await _context.Insumos
                 .AsNoTracking()
                 .Include(i => i.CategoriaInsumo)
@@ -202,6 +247,9 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                         && (insumo.UnidadMedidaNav == null || insumo.UnidadMedidaNav.EsFraccionable),
                     StockActual = stockInSede,
                     EsInventariable = true,
+                    RequiereInventario = true,
+                    EsComboBom = false,
+                    RecetaInsumos = selfReceta,
                     Receta = selfReceta,
                     InsumosReceta = selfReceta
                 };

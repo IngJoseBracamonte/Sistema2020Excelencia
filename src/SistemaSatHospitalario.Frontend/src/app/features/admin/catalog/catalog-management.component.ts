@@ -253,6 +253,7 @@ export class CatalogManagementComponent implements OnInit {
     fetch$.subscribe({
       next: (data: CatalogItem[]) => {
         this.catalog.set(data || []);
+        this.syncBillingCatalog();
         this.isLoading.set(false);
         this.checkPendingEdit();
       },
@@ -261,6 +262,10 @@ export class CatalogManagementComponent implements OnInit {
         this.isLoading.set(false);
       }
     });
+  }
+
+  private syncBillingCatalog(): void {
+    this.billingFacade.servicesCatalog.set(this.catalog().filter(item => item.activo !== false));
   }
 
   private checkPendingEdit(): void {
@@ -377,6 +382,7 @@ export class CatalogManagementComponent implements OnInit {
         this.catalog.update(items =>
           items.map(i => (i.id || (i as any)._id) === id ? ({ ...i, activo: false } as CatalogItem) : i)
         );
+        this.syncBillingCatalog();
         this.itemToDelete.set(null);
       },
       error: (err) => console.error('Error desactivando ítem:', err)
@@ -392,6 +398,7 @@ export class CatalogManagementComponent implements OnInit {
         this.catalog.update(items =>
           items.map(i => (i.id || (i as any)._id) === id ? ({ ...i, activo: true } as CatalogItem) : i)
         );
+        this.syncBillingCatalog();
       },
       error: (err) => console.error('Error reactivando ítem:', err)
     });

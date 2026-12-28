@@ -33,9 +33,9 @@ import {
   CartItem,
   StepperMode,
   ItemClassification,
-  ITEM_CLASSIFICATIONS,
-  classifyService
+  ITEM_CLASSIFICATIONS
 } from '../../enfermeria/enfermeria.component';
+import { CatalogItemClassifier } from '../../../core/utils/catalog-item-classifier';
 import { TipoServicioEnum } from '../../../core/models/tipo-servicio.enum';
 import { buscarServicioInformeCatalogo, esEstudioTecnico, esServicioInforme } from '../../../core/utils/servicio-informe.resolver';
 import {
@@ -489,7 +489,7 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
   public cartItemCount = computed(() => this.cartItems().length);
 
   // Computed: item classification delegated to shared rules engine
-  public itemClassification = computed<ItemClassification>(() => classifyService(this.selectedService()));
+  public itemClassification = computed<ItemClassification>(() => CatalogItemClassifier.classifyCatalogItem(this.selectedService()));
 
   // Computed: medicos filtered by service specialty
   public medicosFiltrados = computed(() => {
@@ -2063,7 +2063,7 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
     this.fastChargeQuantity.set(1);
     this.selectedMedicoId.set(null);
 
-    const classification = classifyService(service);
+    const classification = CatalogItemClassifier.classifyCatalogItem(service);
     const esEstudioImagen = !esServicioInforme(service) && (esEstudioTecnico(service.tipoServicioId, service['servicioInformeId']) || classification === ITEM_CLASSIFICATIONS.RX);
 
     this.customPrecio.set(service.precioUsd ?? 0);
@@ -2252,7 +2252,7 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
     // Sugerencias dinámicas seleccionadas
     for (const sug of activeSugs) {
       if (selSugs[String(sug.id)]) {
-        const sugClass = classifyService(sug);
+        const sugClass = CatalogItemClassifier.classifyCatalogItem(sug);
         const sugEsInforme = esServicioInforme(sug);
         newItems.push({
           id: getUuid(),
@@ -2303,7 +2303,7 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
       this.customPrecio.set(item.precioBase);
       this.customHonorario.set(item.honorario);
       this.selectedAreaClinicaId.set(item.areaClinicaId);
-      const classification = classifyService(catalogItem);
+      const classification = CatalogItemClassifier.classifyCatalogItem(catalogItem);
       this.activeStepperMode.set(this.mapClassificationToMode(classification));
       this.currentStep.set(2);
     }

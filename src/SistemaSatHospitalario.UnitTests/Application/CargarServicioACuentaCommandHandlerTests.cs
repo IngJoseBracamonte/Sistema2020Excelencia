@@ -296,6 +296,113 @@ namespace SistemaSatHospitalario.UnitTests.Application
              Assert.Equal(userId, addedDetalle.UsuarioCargaId);
          }
 
+        [Fact]
+        public async Task Handle_Should_Load_Legacy_Bom_Service_Without_Requiring_Doctor()
+        {
+            var pacienteId = Guid.NewGuid();
+            var cuentaId = Guid.NewGuid();
+            var serviceId = Guid.NewGuid();
+            var insumoId = Guid.NewGuid();
+            var sedeId = SeedConstants.SedeId_Emergencia;
+
+            var paciente = new PacienteAdmision("V-99887766", "PACIENTE COMBO BOM", null);
+            typeof(PacienteAdmision).GetProperty("Id")!.SetValue(paciente, pacienteId);
+
+            var cuenta = new CuentaServicios(pacienteId, "Emergencia", null, null, null, null, Guid.NewGuid());
+            typeof(CuentaServicios).GetProperty("Id")!.SetValue(cuenta, cuentaId);
+
+            var servicio = new ServicioClinico("KIT01", "KIT ANESTESIA EPIDURAL", 25m, "SERVICIO")
+            {
+                TipoServicioId = TipoServicioConstants.Medico,
+                Category = SistemaSatHospitalario.Core.Domain.Enums.ServiceCategoryConstants.Other,
+                RequiereInventario = false
+            };
+            typeof(ServicioClinico).GetProperty("Id")!.SetValue(servicio, serviceId);
+
+            var receta = new ServicioInsumoReceta(
+                serviceId,
+                insumoId,
+                2m,
+                SistemaSatHospitalario.Core.Domain.Enums.UnidadMedidaEnum.UNIDAD);
+
+            DetalleServicioCuenta? addedDetalle = null;
+            var detalles = new List<DetalleServicioCuenta>();
+            var detallesDbSet = CreateMockDbSet(detalles);
+            detallesDbSet.Setup(d => d.Add(It.IsAny<DetalleServicioCuenta>()))
+                .Callback<DetalleServicioCuenta>(detalle =>
+                {
+                    addedDetalle = detalle;
+                    detalles.Add(detalle);
+                });
+
+            _mockContext.Setup(c => c.PacientesAdmision).Returns(CreateMockDbSet(new List<PacienteAdmision> { paciente }).Object);
+            _mockContext.Setup(c => c.ServiciosClinicos).Returns(CreateMockDbSet(new List<ServicioClinico> { servicio }).Object);
+            _mockContext.Setup(c => c.ServiciosInsumoRecetas).Returns(CreateMockDbSet(new List<ServicioInsumoReceta> { receta }).Object);
+            _mockContext.Setup(c => c.Insumos).Returns(CreateMockDbSet(new List<Insumo>()).Object);
+            _mockContext.Setup(c => c.AreasClinicas).Returns(CreateMockDbSet(new List<AreaClinica>()).Object);
+            _mockContext.Setup(c => c.Sedes).Returns(CreateMockDbSet(new List<Sede>()).Object);
+            _mockContext.Setup(c => c.DetallesServicioCuenta).Returns(detallesDbSet.Object);
+            _mockContext.Setup(c => c.Medicos).Returns(CreateMockDbSet(new List<Medico>()).Object);
+            _mockContext.Setup(c => c.ConfiguracionGeneral).Returns(CreateMockDbSet(new List<ConfiguracionGeneral>()).Object);
+
+            _mockBillingRepo.Setup(r => r.ObtenerCuentaPorIdAsync(cuentaId, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(cuenta);
+
+            var mockStrategy = new Mock<IServiceLoadingStrategy>();
+            mockStrategy.Setup(s => s.ExecuteAsync(
+                    It.IsAny<CargarServicioACuentaCommand>(),
+                    It.IsAny<CuentaServicios>(),
+                    It.IsAny<PacienteAdmision>(),
+                    It.IsAny<DetalleServicioCuenta>(),
+                    It.IsAny<ServicioClinico>(),
+                    It.IsAny<CancellationToken>()))
+                .Returns(Task.CompletedTask);
+
+            _mockStrategyFactory.Setup(f => f.GetStrategy(It.IsAny<string>(), It.IsAny<ServicioClinico>()))
+                .Returns(mockStrategy.Object);
+
+            var handler = new CargarServicioACuentaCommandHandler(
+                _mockBillingRepo.Object,
+                _mockExternaService.Object,
+                _mockContext.Object,
+                _mockMapperService.Object,
+                _mockInventoryService.Object,
+                _mockLegacyLabRepo.Object,
+                _mockLogger.Object,
+                _mockUserService.Object,
+                _mockAreaValidationService.Object,
+                _mockStrategyFactory.Object);
+
+            var command = new CargarServicioACuentaCommand
+            {
+                CuentaId = cuentaId,
+                PacienteId = pacienteId,
+                ServicioId = serviceId.ToString(),
+                Descripcion = "KIT ANESTESIA EPIDURAL",
+                Precio = 25m,
+                Honorario = 0m,
+                Cantidad = 2m,
+                TipoServicio = "SERVICIO",
+                SedeId = sedeId,
+                MedicoId = null
+            };
+
+            var result = await handler.Handle(command, CancellationToken.None);
+
+            Assert.NotNull(result);
+            Assert.NotNull(addedDetalle);
+            Assert.Null(addedDetalle!.TipoServicioId);
+            Assert.True(servicio.RequiereInventario);
+            _mockStrategyFactory.Verify(f => f.GetStrategy(
+                "SERVICIO",
+                It.Is<ServicioClinico>(s => s.RequiereInventario && s.TipoServicioId == TipoServicioConstants.Medico)),
+                Times.Once);
+            _mockInventoryService.Verify(i => i.DeductInventoryForServiceDetailAsync(
+                It.Is<DeductServiceContext>(ctx => ctx.CantidadServicio == 2m && ctx.CuentaId == cuentaId && ctx.SedeId == sedeId),
+                It.IsAny<CancellationToken>()),
+                Times.Once);
+        }
+
         private static Mock<DbSet<T>> CreateMockDbSet<T>(List<T> elements) where T : class
         {
             return elements.BuildMockDbSet();

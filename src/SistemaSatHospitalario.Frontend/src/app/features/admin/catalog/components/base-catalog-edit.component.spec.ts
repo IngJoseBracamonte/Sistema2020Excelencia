@@ -2,7 +2,7 @@ import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { BaseCatalogEditComponent } from './base-catalog-edit.component';
-import { CatalogService } from '../../../../core/services/catalog.service';
+import { CatalogService, CatalogItem } from '../../../../core/services/catalog.service';
 import { InventoryService } from '../../../../core/services/inventory.service';
 import { MedicoService } from '../../../../core/services/medico.service';
 import { BillingFacadeService } from '../../../../core/services/billing-facade.service';
@@ -139,6 +139,34 @@ describe('BaseCatalogEditComponent (SonarCloud & TDD Clean Code)', () => {
 
     it('debería extraer err.message si existe a nivel de raíz', () => {
       expect(component.testExtractErrorMessage({ message: 'Http failure response' }, 'Fallback')).toBe('Http failure response');
+    });
+  });
+
+  describe('carga y persistencia BOM', () => {
+    it('hidrata la BOM directamente desde el DTO y no descarga la tabla general de recetas', () => {
+      const item = new CatalogItem({
+        id: 'combo-1',
+        codigo: 'KIT01',
+        descripcion: 'Combo de prueba',
+        RecetaInsumos: [{
+          InsumoId: 'ins-1',
+          InsumoCodigo: 'INS-1',
+          InsumoNombre: 'Componente',
+          Cantidad: 2,
+          UnidadMedidaConsumo: 'UNIDAD'
+        }]
+      });
+
+      component.testPopulateForm(item);
+
+      expect(component.bomLines()).toEqual([{
+        insumoId: 'ins-1',
+        insumoCodigo: 'INS-1',
+        insumoNombre: 'Componente',
+        cantidad: 2,
+        unidadMedida: 'UNIDAD'
+      }]);
+      expect(mockInventoryService.getRecetas).not.toHaveBeenCalled();
     });
   });
 
