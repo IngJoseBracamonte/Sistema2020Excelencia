@@ -138,8 +138,8 @@ La suite usa proveedores HTTP simulados y no consume cuota real de Groq/Cloudfla
 | Catálogo | Conteo de macrodominios y consultas | Exactamente 8 dominios y 34 consultas únicas |
 | Catálogo documental | Tipos del listado de documentos | Enum cerrado de seis tipos: corte, recibo, compromiso, garantía, conformidad y lote CxC |
 | Catálogo | Enviar consulta o dominio no enumerado | Rechazo antes de consultar BD |
-| Groq | Presupuesto de generación | Envía `max_completion_tokens`, default 2048 |
-| Cloudflare | Presupuesto de generación | Envía `max_tokens`, default 2048 |
+| Groq | Presupuesto de generación | Envía `max_completion_tokens`, default 4096 |
+| Cloudflare | Presupuesto de generación | Envía `max_tokens`, default 4096 |
 | Token limit | Configurar un valor fuera de 512–4096 | El backend limita el valor a ese rango |
 
 **Límites conocidos:** la comparación de nombre se realiza contra `NombreCorto` y requiere coincidencia de nombre completo/palabras contiguas; no detecta apodos no almacenados, errores ortográficos ni alias no registrados. Por eso el modelo no debe usarse como buscador autónomo de pacientes. El redactor consulta la proyección actual de nombres directamente en la base de datos por cada solicitud, por lo que no depende de una caché de nombres desactualizada.
