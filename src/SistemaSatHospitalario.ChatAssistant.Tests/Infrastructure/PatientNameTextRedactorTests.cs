@@ -66,7 +66,7 @@ public class PatientNameTextRedactorTests
     }
 
     [Fact]
-    public void Redact_OnlyMasksASingleNameWhenItUniquelyIdentifiesOnePatient()
+    public void Redact_MasksSingleNameTokensEvenWhenSharedAcrossPatients()
     {
         var unique = PatientNameTextRedactor.Redact(
             "¿Cuánto debe María?",
@@ -76,7 +76,7 @@ public class PatientNameTextRedactorTests
             new[] { "María Pérez", "María Rojas" });
 
         Assert.Equal("¿Cuánto debe [NOMBRE_REDACTADO]?", unique.Text);
-        Assert.Equal("¿Cuánto debe María?", common.Text);
+        Assert.Equal("¿Cuánto debe [NOMBRE_REDACTADO]?", common.Text);
     }
 
     [Fact]
