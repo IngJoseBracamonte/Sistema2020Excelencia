@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Security.Claims;
 using System.Threading.Tasks;
+using System.Text.Json;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
@@ -30,7 +31,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
         /// Abre la Caja Diaria para el usuario actual. (Uso manual restringido a Administradores).
         /// </summary>
         [HttpPost("Abrir")]
-        [Authorize(Roles = AuthorizationConstants.AdminRoles)]
+        [Authorize(Roles = "Cajero,Supervisor,Admin,Administrador")]
         [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         public async Task<IActionResult> AbrirCaja([FromBody] AbrirCajaCommand command)
@@ -48,10 +49,25 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
         [HttpPost("Cerrar")]
         [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
-        public async Task<IActionResult> CerrarCaja([FromBody] List<MetodoDeclaradoDto> declaracion)
+        public async Task<IActionResult> CerrarCaja([FromBody] JsonElement payload)
         {
-            var usuarioId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue(JwtRegisteredClaimNames.Sub) ?? string.Empty;
-            var result = await _mediator.Send(new CerrarCajaCommand { UsuarioId = usuarioId, Declaracion = declaracion });
+            var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+            CerrarCajaCommand command;
+
+            if (payload.ValueKind == JsonValueKind.Array)
+            {
+                // Compatibilidad con el formulario anterior, que enviaba directamente una lista.
+                var legacy = JsonSerializer.Deserialize<List<MetodoDeclaradoDto>>(payload.GetRawText(), options) ?? new List<MetodoDeclaradoDto>();
+                command = new CerrarCajaCommand { Declaraciones = legacy };
+            }
+            else
+            {
+                command = JsonSerializer.Deserialize<CerrarCajaCommand>(payload.GetRawText(), options)
+                    ?? throw new BadHttpRequestException("El cuerpo del cierre de caja no es válido.");
+            }
+
+            command.UsuarioId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue(JwtRegisteredClaimNames.Sub) ?? string.Empty;
+            var result = await _mediator.Send(command);
             return Ok(result);
         }
 

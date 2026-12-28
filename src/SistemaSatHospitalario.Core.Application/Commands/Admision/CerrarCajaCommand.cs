@@ -5,157 +5,287 @@ using System.Threading;
 using System.Threading.Tasks;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
-using SistemaSatHospitalario.Core.Application.DTOs.Admision;
+using SistemaSatHospitalario.Core.Application.Common.Helpers;
 using SistemaSatHospitalario.Core.Application.Common.Interfaces;
-using SistemaSatHospitalario.Core.Domain.Interfaces;
+using SistemaSatHospitalario.Core.Application.DTOs.Admision;
+using SistemaSatHospitalario.Core.Domain.Constants;
 using SistemaSatHospitalario.Core.Domain.Entities.Admision;
+using SistemaSatHospitalario.Core.Domain.Interfaces;
 
 namespace SistemaSatHospitalario.Core.Application.Commands.Admision
 {
     public class MetodoDeclaradoDto
     {
+        public Guid? MetodoPagoId { get; set; }
         public string MetodoPago { get; set; } = string.Empty;
         public decimal MontoIngreso { get; set; }
         public decimal MontoVueltos { get; set; }
+        public decimal TasaCambioAplicada { get; set; }
+        public string? NumeroLoteReferencia { get; set; }
+        public string? Observacion { get; set; }
     }
 
     public class CerrarCajaCommand : IRequest<CerrarCajaResult>
     {
+        public Guid? CajaId { get; set; }
         public string UsuarioId { get; set; } = string.Empty;
-        public List<MetodoDeclaradoDto> Declaracion { get; set; } = new();
+        public List<MetodoDeclaradoDto> Declaraciones { get; set; } = new();
+        public Dictionary<int, int>? DenominacionesUsd { get; set; }
+        public decimal TasaReferenciaCierre { get; set; }
+        public string? Observaciones { get; set; }
+        public bool ConsolidarInmediatamente { get; set; }
     }
 
     public class CerrarCajaCommandHandler : IRequestHandler<CerrarCajaCommand, CerrarCajaResult>
     {
-        private readonly ICajaAdministrativaRepository _repository;
         private readonly IApplicationDbContext _context;
         private readonly IUserResolverService _userResolver;
+        private readonly ICurrentUserService? _currentUserService;
+        private readonly IServerTimeProvider? _serverTime;
 
-        public CerrarCajaCommandHandler(ICajaAdministrativaRepository repository, IApplicationDbContext context, IUserResolverService userResolver)
+        public CerrarCajaCommandHandler(
+            IApplicationDbContext context,
+            IUserResolverService userResolver,
+            ICurrentUserService? currentUserService = null,
+            IServerTimeProvider? serverTime = null)
         {
-            _repository = repository;
             _context = context;
             _userResolver = userResolver;
+            _currentUserService = currentUserService;
+            _serverTime = serverTime;
         }
 
         public async Task<CerrarCajaResult> Handle(CerrarCajaCommand request, CancellationToken cancellationToken)
         {
-            var cajaAbierta = await _repository.ObtenerCajaAbiertaPorUsuarioAsync(request.UsuarioId, cancellationToken);
-            if (cajaAbierta == null)
+            if (!Guid.TryParse(request.UsuarioId, out var usuarioId) || usuarioId == Guid.Empty)
+                throw new UnauthorizedAccessException("No se pudo identificar al usuario del turno de caja.");
+
+            var esAdmin = _currentUserService?.IsAdmin() == true
+                || _currentUserService?.IsInRole("Administrador") == true
+                || _currentUserService?.IsInRole("Supervisor") == true;
+
+            var cajasQuery = _context.CajasDiarias
+                .Where(c => c.EstadoId == EstadoCajaConstants.AbiertaId
+                         || c.EstadoId == EstadoCajaConstants.VencidaPendienteArqueoId);
+
+            CajaDiaria? caja;
+            if (request.CajaId.HasValue)
             {
-                throw new InvalidOperationException("No se encontró ninguna caja abierta para este usuario.");
+                caja = await cajasQuery.FirstOrDefaultAsync(c => c.Id == request.CajaId.Value, cancellationToken);
+            }
+            else
+            {
+                caja = await cajasQuery
+                    .Where(c => c.UsuarioIdentityId == usuarioId)
+                    .OrderByDescending(c => c.FechaApertura)
+                    .FirstOrDefaultAsync(cancellationToken);
             }
 
-            // Cargar catálogo de métodos de pago activos
+            if (caja == null)
+                throw new InvalidOperationException("No se encontró un turno abierto o vencido pendiente de arqueo.");
+
+            if (!esAdmin && caja.UsuarioIdentityId != usuarioId)
+                throw new UnauthorizedAccessException("Solo puedes arquear tu propio turno de caja.");
+
+            if (caja.EstadoId != EstadoCajaConstants.AbiertaId
+                && caja.EstadoId != EstadoCajaConstants.VencidaPendienteArqueoId)
+                throw new InvalidOperationException("El turno ya fue cerrado o consolidado.");
+
             var catalogoMetodos = await _context.CatalogoMetodosPago
+                .Include(m => m.Moneda)
                 .Where(m => m.Activo)
+                .OrderBy(m => m.Orden)
                 .ToListAsync(cancellationToken);
 
-            // Cargar recibos y pagos vinculados a esta caja
             var recibos = await _context.RecibosFactura
                 .Include(r => r.DetallesPago)
-                .Where(r => r.CajaDiariaId == cajaAbierta.Id)
+                .Where(r => r.CajaDiariaId == caja.Id && r.EstadoFiscalId != EstadoFiscalConstants.AnuladaId)
                 .ToListAsync(cancellationToken);
 
-            var allPayments = recibos.SelectMany(r => r.DetallesPago).ToList();
+            var todosLosPagos = recibos.SelectMany(r => r.DetallesPago).ToList();
+            var calculados = CajaBolsillosCalculator.Calcular(catalogoMetodos, todosLosPagos, recibos);
+            var declaracionesSolicitadas = request.Declaraciones ?? new List<MetodoDeclaradoDto>();
 
-            var listMetodosDesglose = new List<object>();
+            var porMetodo = new Dictionary<Guid, MetodoDeclaradoDto>();
+            foreach (var declaracion in declaracionesSolicitadas)
+            {
+                var metodo = declaracion.MetodoPagoId.HasValue
+                    ? catalogoMetodos.FirstOrDefault(m => m.Id == declaracion.MetodoPagoId.Value)
+                    : catalogoMetodos.FirstOrDefault(m =>
+                        string.Equals(m.Valor, declaracion.MetodoPago, StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(m.Nombre, declaracion.MetodoPago, StringComparison.OrdinalIgnoreCase));
+
+                if (metodo == null)
+                    throw new InvalidOperationException($"El método de pago '{declaracion.MetodoPago}' no está activo o no existe.");
+
+                if (!porMetodo.TryGetValue(metodo.Id, out var acumulada))
+                {
+                    acumulada = new MetodoDeclaradoDto { MetodoPagoId = metodo.Id, MetodoPago = metodo.Valor };
+                    porMetodo[metodo.Id] = acumulada;
+                }
+
+                if (metodo.EsVuelto)
+                {
+                    acumulada.MontoVueltos += declaracion.MontoVueltos > 0m
+                        ? declaracion.MontoVueltos
+                        : declaracion.MontoIngreso;
+                }
+                else
+                {
+                    acumulada.MontoIngreso += declaracion.MontoIngreso;
+                    acumulada.MontoVueltos += declaracion.MontoVueltos;
+                }
+
+                acumulada.TasaCambioAplicada = declaracion.TasaCambioAplicada > 0m
+                    ? declaracion.TasaCambioAplicada
+                    : acumulada.TasaCambioAplicada;
+                acumulada.NumeroLoteReferencia ??= declaracion.NumeroLoteReferencia;
+                acumulada.Observacion ??= declaracion.Observacion;
+            }
+
+            // Compatibilidad con el formulario anterior: desplaza el vuelto declarado al método de salida asociado.
+            foreach (var declaracion in declaracionesSolicitadas.Where(d => d.MontoVueltos > 0m && d.MetodoPagoId.HasValue))
+            {
+                var metodoIngreso = catalogoMetodos.FirstOrDefault(m => m.Id == declaracion.MetodoPagoId!.Value);
+                if (metodoIngreso == null || metodoIngreso.EsVuelto) continue;
+                var valorVuelto = CajaCalculationHelper.ObtenerMetodoVueltoAsociado(metodoIngreso.Valor);
+                if (string.IsNullOrWhiteSpace(valorVuelto)) continue;
+                var metodoVuelto = catalogoMetodos.FirstOrDefault(m =>
+                    string.Equals(m.Valor, valorVuelto, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(m.Nombre, valorVuelto, StringComparison.OrdinalIgnoreCase));
+                if (metodoVuelto == null) continue;
+
+                if (!porMetodo.TryGetValue(metodoVuelto.Id, out var declaracionVuelto))
+                {
+                    declaracionVuelto = new MetodoDeclaradoDto { MetodoPagoId = metodoVuelto.Id, MetodoPago = metodoVuelto.Valor };
+                    porMetodo[metodoVuelto.Id] = declaracionVuelto;
+                }
+                declaracionVuelto.MontoVueltos += declaracion.MontoVueltos;
+                if (porMetodo.TryGetValue(metodoIngreso.Id, out var declaracionOriginal))
+                    declaracionOriginal.MontoVueltos -= declaracion.MontoVueltos;
+            }
+
+            decimal tasaReferencia = request.TasaReferenciaCierre;
+            if (tasaReferencia <= 0m && _context.TasaCambio != null)
+            {
+                tasaReferencia = await _context.TasaCambio
+                    .AsNoTracking()
+                    .Where(t => t.Activo)
+                    .OrderByDescending(t => t.Fecha)
+                    .Select(t => t.Monto)
+                    .FirstOrDefaultAsync(cancellationToken);
+            }
+            if (tasaReferencia <= 0m) tasaReferencia = 1m;
+
             var declaracionesPorMetodo = new List<CajaDeclaracionMetodo>();
-            decimal totalIngresadoBaseUSD = 0;
-            decimal totalCobradoBaseUSD = 0;
-            decimal totalDeclaradoVueltosBaseUSD = 0;
-            decimal totalDeclaradoIngresosBS = 0;
-
-            var calculados = SistemaSatHospitalario.Core.Application.Common.Helpers.CajaCalculationHelper.CalcularMetodosEsperados(catalogoMetodos, allPayments);
+            decimal totalDeclaradoBaseUsd = 0m;
+            decimal totalEsperadoBaseUsd = 0m;
+            decimal totalVueltosBaseUsd = 0m;
+            decimal efectivoUsd = 0m;
+            decimal efectivoBs = 0m;
+            decimal ingresosBs = 0m;
 
             foreach (var calc in calculados)
             {
-                var metodo = calc.Metodo;
-                var declaracionMetodo = request.Declaracion.FirstOrDefault(d => d.MetodoPago == metodo.Valor) 
-                                        ?? new MetodoDeclaradoDto { MetodoPago = metodo.Valor };
+                porMetodo.TryGetValue(calc.Metodo.Id, out var declarado);
+                declarado ??= new MetodoDeclaradoDto { MetodoPagoId = calc.Metodo.Id, MetodoPago = calc.Metodo.Valor };
 
-                decimal esperadoIngresoOriginal = calc.EsperadoIngresoOriginal;
-                decimal esperadoVueltosOriginal = calc.EsperadoVueltosOriginal;
+                decimal declaradoIngreso = calc.EsVuelto ? 0m : declarado.MontoIngreso;
+                decimal declaradoVuelto = calc.EsVuelto
+                    ? declarado.MontoVueltos
+                    : declarado.MontoVueltos;
+                decimal declaradoNetoOriginal = calc.EsVuelto
+                    ? -declaradoVuelto
+                    : declaradoIngreso - declaradoVuelto;
+
                 decimal esperadoNetoOriginal = calc.EsperadoNetoOriginal;
-                decimal esperadoNetoBase = calc.EsperadoNetoBase;
-
-                // Declarado por el usuario
-                decimal declaradoIngresoOriginal = declaracionMetodo.MontoIngreso;
-                decimal declaradoVueltosOriginal = declaracionMetodo.MontoVueltos;
-                decimal declaradoNetoOriginal = declaradoIngresoOriginal - declaradoVueltosOriginal;
-
-                // Convertir lo declarado a USD base para auditoría consolidada
-                // Usar la tasa del día de la caja (si no hay pagos, usar 1 o tasa de la configuración)
-                decimal tasaCambioCaja = recibos.FirstOrDefault(r => r.TasaCambioDia > 0)?.TasaCambioDia ?? 1;
-                
-                decimal ConvertToUsdBase(decimal amount)
-                {
-                    if (metodo.GrupoMoneda == 1 || metodo.EsUSD)
-                    {
-                        return amount;
-                    }
-                    return tasaCambioCaja > 0 ? amount / tasaCambioCaja : 0;
-                }
-
-                decimal declaradoIngresoBase = ConvertToUsdBase(declaradoIngresoOriginal);
-                decimal declaradoVueltosBase = ConvertToUsdBase(declaradoVueltosOriginal);
-                decimal declaradoNetoBase = declaradoIngresoBase - declaradoVueltosBase;
-
-                // Diferencia en moneda original
                 decimal diferenciaOriginal = declaradoNetoOriginal - esperadoNetoOriginal;
-                decimal diferenciaBase = declaradoNetoBase - esperadoNetoBase;
 
-                totalIngresadoBaseUSD += declaradoNetoBase;
-                totalCobradoBaseUSD += esperadoNetoBase;
-                totalDeclaradoVueltosBaseUSD += declaradoVueltosBase;
+                decimal tasaAplicada = calc.Metodo.Moneda?.EsBaseUsd == true || calc.MonedaCodigo == "USD"
+                    ? 1m
+                    : declarado.TasaCambioAplicada > 0m ? declarado.TasaCambioAplicada : tasaReferencia;
 
-                if (!metodo.EsUSD && metodo.GrupoMoneda != 1)
+                if (tasaAplicada <= 0m && calc.MonedaCodigo != "USD")
+                    throw new InvalidOperationException($"Falta una tasa válida para convertir {calc.MonedaCodigo} a USD.");
+
+                decimal declaradoNetoBaseUsd = calc.MonedaCodigo == "USD"
+                    ? declaradoNetoOriginal
+                    : declaradoNetoOriginal / tasaAplicada;
+
+                decimal esperadoNetoBaseUsd = calc.EsperadoNetoBaseUsd;
+                decimal diferenciaBaseUsd = declaradoNetoBaseUsd - esperadoNetoBaseUsd;
+
+                totalDeclaradoBaseUsd += declaradoNetoBaseUsd;
+                totalEsperadoBaseUsd += esperadoNetoBaseUsd;
+                totalVueltosBaseUsd += calc.EsperadoVueltosBaseUsd;
+
+                if (calc.CategoriaBolsillo == CajaBolsillosCalculator.EfectivoFisico)
                 {
-                    totalDeclaradoIngresosBS += declaradoIngresoOriginal;
+                    if (calc.MonedaCodigo == "USD") efectivoUsd += declaradoNetoOriginal;
+                    if (calc.MonedaCodigo == "VES") efectivoBs += declaradoNetoOriginal;
                 }
 
-                listMetodosDesglose.Add(new
-                {
-                    MetodoPago = metodo.Valor,
-                    Nombre = metodo.Nombre,
-                    EsUSD = metodo.EsUSD,
-                    MontoIngreso = declaradoIngresoOriginal,
-                    MontoVueltos = declaradoVueltosOriginal,
-                    TotalDeclarado = declaradoNetoOriginal,
-                    MontoEsperadoIngreso = esperadoIngresoOriginal,
-                    MontoEsperadoVueltos = esperadoVueltosOriginal,
-                    TotalEsperado = esperadoNetoOriginal,
-                    DiferenciaOriginal = diferenciaOriginal,
-                    DiferenciaBase = diferenciaBase
-                });
+                if (calc.MonedaCodigo == "VES" && !calc.EsVuelto)
+                    ingresosBs += declaradoIngreso;
 
                 declaracionesPorMetodo.Add(new CajaDeclaracionMetodo(
-                    cajaAbierta.Id,
-                    metodo.Id,
+                    caja.Id,
+                    calc.Metodo.Id,
                     new CajaDeclaracionMontos(
-                        declaradoIngresoOriginal,
-                        declaradoVueltosOriginal,
-                        esperadoIngresoOriginal,
-                        esperadoVueltosOriginal,
+                        declaradoIngreso,
+                        declaradoVuelto,
+                        calc.EsperadoIngresoOriginal,
+                        calc.EsperadoVueltosOriginal,
                         diferenciaOriginal,
-                        diferenciaBase)));
+                        diferenciaBaseUsd,
+                        calc.Metodo.GrupoMoneda,
+                        calc.MonedaCodigo,
+                        calc.CategoriaBolsillo,
+                        declaradoNetoBaseUsd,
+                        esperadoNetoBaseUsd,
+                        declarado.NumeroLoteReferencia,
+                        declarado.Observacion)));
             }
 
-            decimal totalDiferenciaUSD = totalIngresadoBaseUSD - totalCobradoBaseUSD;
+            decimal diferenciaTotal = totalDeclaradoBaseUsd - totalEsperadoBaseUsd;
+            if (Math.Abs(diferenciaTotal) > 0.005m && string.IsNullOrWhiteSpace(request.Observaciones))
+                throw new InvalidOperationException("Debes indicar una observación cuando exista una diferencia en el arqueo.");
 
-            // Cambiar estado a CerradaPorAsistente
+            var ahoraLocal = _serverTime != null
+                ? await _serverTime.GetNowAsync(cancellationToken)
+                : SistemaSatHospitalario.Core.Domain.Common.VenezuelaTimeHelper.Now();
+
+            var observaciones = string.IsNullOrWhiteSpace(request.Observaciones)
+                ? null
+                : request.Observaciones.Trim();
+
             _context.CajasDeclaracionesMetodos.AddRange(declaracionesPorMetodo);
-            cajaAbierta.CerrarPorAsistente(totalIngresadoBaseUSD, totalCobradoBaseUSD, totalDiferenciaUSD);
-            await _repository.GuardarCambiosAsync(cancellationToken);
+            caja.RegistrarArqueo(tasaReferencia, totalEsperadoBaseUsd, totalDeclaradoBaseUsd, efectivoUsd, efectivoBs, observaciones);
+            caja.CerrarPorAsistente(totalDeclaradoBaseUsd, totalEsperadoBaseUsd, diferenciaTotal, ahoraLocal, _currentUserService?.UserId);
+
+            if (request.ConsolidarInmediatamente)
+            {
+                if (!esAdmin)
+                    throw new UnauthorizedAccessException("Solo Administración puede consolidar una caja inmediatamente.");
+                caja.ConsolidarCaja(_currentUserService?.UserId, ahoraLocal);
+            }
+
+            await _context.SaveChangesAsync(cancellationToken);
 
             return new CerrarCajaResult
             {
-                CajaId = cajaAbierta.Id,
-                TotalIngresosUSD = totalIngresadoBaseUSD,
-                TotalVueltoUSD = totalDeclaradoVueltosBaseUSD,
-                TotalIngresosBS = totalDeclaradoIngresosBS,
+                CajaId = caja.Id,
+                TotalIngresosUSD = Math.Round(totalDeclaradoBaseUsd, 2),
+                TotalVueltoUSD = Math.Round(totalVueltosBaseUsd, 2),
+                TotalIngresosBS = Math.Round(ingresosBs, 2),
+                TotalDeclaradoBaseUSD = Math.Round(totalDeclaradoBaseUsd, 2),
+                TotalEsperadoBaseUSD = Math.Round(totalEsperadoBaseUsd, 2),
+                DiferenciaBaseUSD = Math.Round(diferenciaTotal, 2),
+                EfectivoFisicoUSD = Math.Round(efectivoUsd, 2),
+                EfectivoFisicoBs = Math.Round(efectivoBs, 2),
+                EstadoId = caja.EstadoId,
                 ConteoVentas = recibos.Count,
-                Usuario = await _userResolver.ResolveUserIdAsync(cajaAbierta.UsuarioIdentityId,cancellationToken),
+                Usuario = await _userResolver.ResolveUserIdAsync(caja.UsuarioIdentityId, cancellationToken),
                 FechaCierre = DateTime.UtcNow
             };
         }

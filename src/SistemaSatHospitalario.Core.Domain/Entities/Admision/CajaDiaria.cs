@@ -65,6 +65,9 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
             => CerrarPorAsistente(totalIngresado, totalCobrado, diferencia, VenezuelaTimeHelper.Now());
 
         public void CerrarPorAsistente(decimal totalIngresado, decimal totalCobrado, decimal diferencia, DateTime fechaCierreLocal)
+            => CerrarPorAsistente(totalIngresado, totalCobrado, diferencia, fechaCierreLocal, null);
+
+        public void CerrarPorAsistente(decimal totalIngresado, decimal totalCobrado, decimal diferencia, DateTime fechaCierreLocal, Guid? usuarioCierreId)
         {
             if (EstadoId == EstadoCajaConstants.CerradaId || EstadoId == EstadoCajaConstants.CerradaPorAsistenteId)
                 throw new InvalidOperationException("La caja ya se encuentra cerrada o en proceso de consolidación.");
@@ -73,7 +76,7 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
             TotalDeclaradoBaseUsd = totalIngresado;
             TotalEsperadoBaseUsd = totalCobrado;
             DiferenciaBaseUsd = diferencia;
-            CerradoPorUsuarioId = UsuarioIdentityId;
+            CerradoPorUsuarioId = usuarioCierreId ?? UsuarioIdentityId;
         }
 
         public void MarcarVencidaPendienteArqueo(DateTime fechaCorteLocal)
