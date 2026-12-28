@@ -44,6 +44,60 @@ namespace SistemaSatHospitalario.Infrastructure.Services
             return ahora - inicio > VigenciaMaximaTurno;
         }
 
+        public async Task<CajaDiaria> AbrirTurnoAsync(
+            Guid usuarioId,
+            string nombreUsuario,
+            decimal montoInicialUsd,
+            decimal montoInicialBs,
+            Guid? sedeId,
+            CancellationToken cancellationToken = default)
+        {
+            if (montoInicialUsd < 0m || montoInicialBs < 0m)
+                throw new InvalidOperationException("El fondo inicial no puede ser negativo.");
+            if (usuarioId == Guid.Empty)
+                throw new InvalidOperationException("No se pudo identificar al usuario que abre el turno.");
+
+            var gate = UserLocks.GetOrAdd(usuarioId, _ => new SemaphoreSlim(1, 1));
+            await gate.WaitAsync(cancellationToken);
+            try
+            {
+                var ahoraLocal = await _serverTime.GetNowAsync(cancellationToken);
+                var cajasAbiertas = await _context.CajasDiarias
+                    .Where(c => c.EstadoId == EstadoCajaConstants.AbiertaId && c.UsuarioIdentityId == usuarioId)
+                    .OrderByDescending(c => c.FechaApertura)
+                    .ToListAsync(cancellationToken);
+
+                var turnoVigente = cajasAbiertas.FirstOrDefault(c => !DebeVencer(c.FechaApertura, ahoraLocal));
+                foreach (var antiguo in cajasAbiertas.Where(c => DebeVencer(c.FechaApertura, ahoraLocal)))
+                {
+                    antiguo.MarcarVencidaPendienteArqueo(ahoraLocal);
+                    _logger.LogWarning("Turno {CajaId} vencido al intentar abrir un nuevo turno para {UsuarioId}.", antiguo.Id, usuarioId);
+                }
+
+                if (turnoVigente != null)
+                {
+                    if (cajasAbiertas.Any(c => DebeVencer(c.FechaApertura, ahoraLocal)))
+                        await _context.SaveChangesAsync(cancellationToken);
+                    return turnoVigente;
+                }
+
+                var nuevoTurno = new CajaDiaria(
+                    montoInicialUsd,
+                    montoInicialBs,
+                    usuarioId.ToString(),
+                    string.IsNullOrWhiteSpace(nombreUsuario) ? "Cajero" : nombreUsuario.Trim(),
+                    ahoraLocal,
+                    sedeId);
+                await _context.CajasDiarias.AddAsync(nuevoTurno, cancellationToken);
+                await _context.SaveChangesAsync(cancellationToken);
+                return nuevoTurno;
+            }
+            finally
+            {
+                gate.Release();
+            }
+        }
+
         public async Task<CajaDiaria> ObtenerOCrearTurnoVigenteAsync(
             Guid usuarioId,
             string nombreUsuario,
