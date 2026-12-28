@@ -55,6 +55,17 @@ public class PatientNameTextRedactorTests
     }
 
     [Fact]
+    public void Redact_MatchesNameAndSurnameWhenStoredInReverseOrder()
+    {
+        var result = PatientNameTextRedactor.Redact(
+            "¿Cuánto debe María Pérez?",
+            new[] { "Pérez María", "Pérez Ana" });
+
+        Assert.Equal("¿Cuánto debe [NOMBRE_REDACTADO]?", result.Text);
+        Assert.Equal(1, result.RedactedCount);
+    }
+
+    [Fact]
     public void Redact_OnlyMasksASingleNameWhenItUniquelyIdentifiesOnePatient()
     {
         var unique = PatientNameTextRedactor.Redact(
