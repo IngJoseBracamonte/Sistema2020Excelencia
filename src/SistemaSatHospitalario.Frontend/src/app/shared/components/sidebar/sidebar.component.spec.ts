@@ -4,6 +4,7 @@ import { RouterTestingModule } from '@angular/router/testing';
 import { Router } from '@angular/router';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
 import { AuthService } from '../../../core/services/auth.service';
+import { SystemStatusService } from '../../../core/services/system-status.service';
 import { signal } from '@angular/core';
 
 const IS_ADMINISTRADOR = 'isAdministrador';
@@ -21,6 +22,7 @@ describe('SidebarComponent', () => {
     let fixture: ComponentFixture<SidebarComponent>;
     let router: Router;
     let authServiceMock: any;
+    let systemStatusMock: any;
 
     beforeEach(async () => {
         authServiceMock = {
@@ -43,10 +45,16 @@ describe('SidebarComponent', () => {
             isHospitalAssistant: jasmine.createSpy(IS_HOSPITAL_ASSISTANT).and.returnValue(false)
         };
 
+        systemStatusMock = {
+            latestPullRequest: signal({ number: 166, title: 'Último cambio integrado', url: 'https://github.com/IngJoseBracamonte/Sistema2020Excelencia/pull/166', commitSha: 'abcdef012345', commitDate: '2026-12-28T17:44:32Z' }),
+            isLoading: signal(false)
+        };
+
         await TestBed.configureTestingModule({
             imports: [SidebarComponent, RouterTestingModule, HttpClientTestingModule],
             providers: [
-                { provide: AuthService, useValue: authServiceMock }
+                { provide: AuthService, useValue: authServiceMock },
+                { provide: SystemStatusService, useValue: systemStatusMock }
             ]
         }).compileComponents();
 
@@ -140,7 +148,7 @@ describe('SidebarComponent', () => {
         expect(component.dropdownsOpen()['cirugia']).toBeTrue();
     });
 
-    it('debe mostrar la versión base y dirigir al panel de estado del despliegue', () => {
+    it('debe mostrar el último PR integrado en el menú lateral y dirigir al estado del sistema', () => {
         fixture = TestBed.createComponent(SidebarComponent);
         component = fixture.componentInstance;
         fixture.detectChanges();
@@ -148,7 +156,6 @@ describe('SidebarComponent', () => {
         const link = compiled.querySelector('a[routerLink="/github-test"]');
         expect(link).not.toBeNull();
         expect(link?.textContent).toContain('v4.0.0');
-        expect(link?.textContent).toContain('Consultar despliegue');
-        expect(link?.textContent).not.toContain('Último PR:');
+        expect(link?.textContent).toContain('Último PR en main: #166');
     });
 });

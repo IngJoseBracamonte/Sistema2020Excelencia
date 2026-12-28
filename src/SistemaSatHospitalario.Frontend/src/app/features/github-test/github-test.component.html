@@ -57,13 +57,13 @@
         </p>
 
         <ng-container *ngIf="latestMergedPr() as pr; else noMergedPr">
-          <a [href]="pr.html_url" target="_blank" rel="noopener noreferrer"
+          <a [href]="pr.url" target="_blank" rel="noopener noreferrer"
             class="text-2xl font-black text-white hover:text-blue-300 transition-colors">
             PR #{{ pr.number }}
           </a>
           <p class="text-sm text-blue-100/80 mt-2 leading-relaxed">{{ pr.title }}</p>
           <p class="text-[11px] text-slate-400 mt-4">
-            Integrado: {{ pr.merged_at | date:'dd/MM/yyyy HH:mm:ss' }}
+            Integrado: {{ pr.commitDate | date:'dd/MM/yyyy HH:mm:ss' }}
           </p>
         </ng-container>
         <ng-template #noMergedPr>
