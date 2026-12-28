@@ -25,7 +25,7 @@ public sealed class ChatAssistantController : ControllerBase
     private const string GroqEndpoint = "https://api.groq.com/openai/v1/chat/completions";
     private const string CloudflareEndpointTemplate =
         "https://api.cloudflare.com/client/v4/accounts/{0}/ai/v1/chat/completions";
-    private const int DefaultProviderTokenLimit = 2048;
+    private const int DefaultProviderTokenLimit = 4096;
     private const int MinimumProviderTokenLimit = 512;
     private const int MaximumProviderTokenLimit = 4096;
 
