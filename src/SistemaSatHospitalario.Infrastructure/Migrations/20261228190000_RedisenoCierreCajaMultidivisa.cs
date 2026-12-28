@@ -1,14 +1,9 @@
 using System;
-using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
-using SistemaSatHospitalario.Infrastructure.Persistence.Contexts;
-
 #nullable disable
 
 namespace SistemaSatHospitalario.Infrastructure.Migrations
 {
-    [DbContext(typeof(SatHospitalarioDbContext))]
-    [Migration("20261228190000_RedisenoCierreCajaMultidivisa")]
     public partial class RedisenoCierreCajaMultidivisa : Migration
     {
         protected override void Up(MigrationBuilder migrationBuilder)
@@ -79,6 +74,7 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
 
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.Sql("UPDATE CajasDiarias SET EstadoId = 2 WHERE EstadoId = 4;");
             migrationBuilder.DropForeignKey("FK_CajasDiarias_Sedes_SedeId", "CajasDiarias");
             migrationBuilder.DropIndex("IX_CajasDiarias_FechaOperativa", "CajasDiarias");
             migrationBuilder.DropIndex("IX_CajasDiarias_UsuarioIdentityId_FechaOperativa", "CajasDiarias");
