@@ -10,8 +10,9 @@ using SistemaSatHospitalario.Core.Application.Common.Interfaces;
 namespace SistemaSatHospitalario.WebAPI.Infrastructure;
 
 /// <summary>
-/// Loads only patient display names from the hospital database and removes exact matches
-/// from user/tool message text. No patient name or raw prompt is written to logs.
+/// Loads only patient display names from the hospital database and redacts them from
+/// user/assistant/tool content and assistant tool-call arguments before provider dispatch.
+/// No patient name or raw prompt is written to logs.
 /// </summary>
 public sealed class PromptPatientNameRedactor : IPromptPatientNameRedactor
 {
