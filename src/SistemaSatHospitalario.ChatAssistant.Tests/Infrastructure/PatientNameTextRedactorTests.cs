@@ -44,6 +44,31 @@ public class PatientNameTextRedactorTests
     }
 
     [Fact]
+    public void Redact_MatchesFirstAndSurnameWhenStoredNameContainsAMiddleName()
+    {
+        var result = PatientNameTextRedactor.Redact(
+            "¿Cuánto debe María Pérez?",
+            new[] { "María del Carmen Pérez" });
+
+        Assert.Equal("¿Cuánto debe [NOMBRE_REDACTADO]?", result.Text);
+        Assert.Equal(1, result.RedactedCount);
+    }
+
+    [Fact]
+    public void Redact_OnlyMasksASingleNameWhenItUniquelyIdentifiesOnePatient()
+    {
+        var unique = PatientNameTextRedactor.Redact(
+            "¿Cuánto debe María?",
+            new[] { "María Pérez", "José Ramírez" });
+        var common = PatientNameTextRedactor.Redact(
+            "¿Cuánto debe María?",
+            new[] { "María Pérez", "María Rojas" });
+
+        Assert.Equal("¿Cuánto debe [NOMBRE_REDACTADO]?", unique.Text);
+        Assert.Equal("¿Cuánto debe María?", common.Text);
+    }
+
+    [Fact]
     public void Redact_LeavesTextUnchangedWhenNoKnownNamesExist()
     {
         const string prompt = "Consulta el saldo pendiente de la cuenta abierta.";
