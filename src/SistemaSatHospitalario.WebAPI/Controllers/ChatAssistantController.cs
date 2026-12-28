@@ -25,6 +25,9 @@ public sealed class ChatAssistantController : ControllerBase
     private const string GroqEndpoint = "https://api.groq.com/openai/v1/chat/completions";
     private const string CloudflareEndpointTemplate =
         "https://api.cloudflare.com/client/v4/accounts/{0}/ai/v1/chat/completions";
+    private const int DefaultProviderTokenLimit = 2048;
+    private const int MinimumProviderTokenLimit = 512;
+    private const int MaximumProviderTokenLimit = 4096;
 
     private const string ToolsJson = """
     [
@@ -189,17 +192,20 @@ public sealed class ChatAssistantController : ControllerBase
     private readonly IConfiguration _configuration;
     private readonly IWebHostEnvironment _environment;
     private readonly ILogger<ChatAssistantController> _logger;
+    private readonly IPromptPatientNameRedactor _patientNameRedactor;
 
     public ChatAssistantController(
         IHttpClientFactory httpClientFactory,
         IConfiguration configuration,
         IWebHostEnvironment environment,
-        ILogger<ChatAssistantController> logger)
+        ILogger<ChatAssistantController> logger,
+        IPromptPatientNameRedactor patientNameRedactor)
     {
         _httpClientFactory = httpClientFactory;
         _configuration = configuration;
         _environment = environment;
         _logger = logger;
+        _patientNameRedactor = patientNameRedactor ?? throw new ArgumentNullException(nameof(patientNameRedactor));
     }
 
     [HttpGet("status")]
@@ -262,6 +268,18 @@ public sealed class ChatAssistantController : ControllerBase
             }
         };
 
+        // Redact names from the local patient directory before any message can reach Groq/Cloudflare.
+        // This also covers prior user/tool messages supplied by the browser.
+        var redactedPatientNames = await _patientNameRedactor.RedactKnownPatientNamesAsync(
+            request.Messages,
+            cancellationToken);
+        if (redactedPatientNames > 0)
+        {
+            _logger.LogInformation(
+                "Redacted {NameCount} known patient-name occurrence(s) before provider dispatch.",
+                redactedPatientNames);
+        }
+
         foreach (var message in request.Messages)
         {
             var validationError = ValidateMessage(message);
@@ -285,8 +303,8 @@ public sealed class ChatAssistantController : ControllerBase
             ["messages"] = messages,
             ["tools"] = JsonNode.Parse(ToolsJson),
             ["tool_choice"] = "auto",
+            ["temperature"] = 0,
             ["parallel_tool_calls"] = false,
-            ["max_tokens"] = 700,
             ["stream"] = false
         };
 
@@ -418,6 +436,9 @@ public sealed class ChatAssistantController : ControllerBase
                 var groqPayload = (JsonObject)basePayload.DeepClone();
                 groqPayload["model"] = _configuration["ChatAssistant:Groq:Model"]
                     ?? "openai/gpt-oss-20b";
+                groqPayload.Remove("max_tokens");
+                groqPayload["max_completion_tokens"] = GetProviderTokenLimit(
+                    "ChatAssistant:Groq:MaxCompletionTokens");
 
                 var groqResult = await SendAsync(
                     GroqEndpoint,
@@ -491,6 +512,9 @@ public sealed class ChatAssistantController : ControllerBase
         var payload = (JsonObject)basePayload.DeepClone();
         payload["model"] = _configuration["ChatAssistant:Cloudflare:Model"]
             ?? "@cf/openai/gpt-oss-20b";
+        payload.Remove("max_completion_tokens");
+        payload["max_tokens"] = GetProviderTokenLimit(
+            "ChatAssistant:Cloudflare:MaxTokens");
 
         return await SendAsync(endpoint, apiToken, payload, "Cloudflare", cancellationToken);
     }
@@ -515,6 +539,13 @@ public sealed class ChatAssistantController : ControllerBase
 
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
         return new ProviderResult(provider, response.StatusCode, body);
+    }
+
+    private int GetProviderTokenLimit(string configurationKey)
+    {
+        var configuredValue = _configuration.GetValue<int?>(configurationKey)
+            ?? DefaultProviderTokenLimit;
+        return Math.Clamp(configuredValue, MinimumProviderTokenLimit, MaximumProviderTokenLimit);
     }
 
     private bool HasGroqConfiguration() =>
