@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using SistemaSatHospitalario.Core.Application.Common.Interfaces;
 
 namespace SistemaSatHospitalario.WebAPI.Infrastructure;
@@ -15,11 +16,16 @@ namespace SistemaSatHospitalario.WebAPI.Infrastructure;
 /// </summary>
 public sealed class PromptPatientNameRedactor : IPromptPatientNameRedactor
 {
-    private readonly IApplicationDbContext _context;
+    private const string PatientNamesCacheKey = "ChatAssistant:PatientNameRedaction:KnownNames";
+    private static readonly TimeSpan PatientNamesCacheDuration = TimeSpan.FromMinutes(2);
 
-    public PromptPatientNameRedactor(IApplicationDbContext context)
+    private readonly IApplicationDbContext _context;
+    private readonly IMemoryCache _memoryCache;
+
+    public PromptPatientNameRedactor(IApplicationDbContext context, IMemoryCache memoryCache)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
+        _memoryCache = memoryCache ?? throw new ArgumentNullException(nameof(memoryCache));
     }
 
     public async Task<int> RedactKnownPatientNamesAsync(
@@ -40,12 +46,18 @@ public sealed class PromptPatientNameRedactor : IPromptPatientNameRedactor
             return 0;
 
         // Project only the display name. Never load cedulas, phones, addresses or clinical data.
-        var knownNames = await _context.PacientesAdmision
-            .AsNoTracking()
-            .Where(patient => patient.NombreCorto != null && patient.NombreCorto != "")
-            .Select(patient => patient.NombreCorto)
-            .Distinct()
-            .ToListAsync(cancellationToken);
+        var knownNames = await _memoryCache.GetOrCreateAsync(
+            PatientNamesCacheKey,
+            async entry =>
+            {
+                entry.AbsoluteExpirationRelativeToNow = PatientNamesCacheDuration;
+                return await _context.PacientesAdmision
+                    .AsNoTracking()
+                    .Where(patient => patient.NombreCorto != null && patient.NombreCorto != "")
+                    .Select(patient => patient.NombreCorto)
+                    .Distinct()
+                    .ToListAsync(cancellationToken);
+            }) ?? new List<string>();
 
         var redactedCount = 0;
         foreach (var message in textMessages)
