@@ -196,7 +196,7 @@ namespace SistemaSatHospitalario.ChatAssistant.Tests.Controllers
 
             Assert.IsType<ContentResult>(result);
             var sentBody = JsonNode.Parse(await harness.Handler.Requests.Single().Content!.ReadAsStringAsync())!;
-            Assert.Equal(2048, (int?)sentBody["max_completion_tokens"]);
+            Assert.Equal(4096, (int?)sentBody["max_completion_tokens"]);
             Assert.Null(sentBody["max_tokens"]);
             Assert.Equal(0, (int?)sentBody["temperature"]);
         }
@@ -212,7 +212,7 @@ namespace SistemaSatHospitalario.ChatAssistant.Tests.Controllers
 
             Assert.IsType<ContentResult>(result);
             var sentBody = JsonNode.Parse(await harness.Handler.Requests.Single().Content!.ReadAsStringAsync())!;
-            Assert.Equal(2048, (int?)sentBody["max_tokens"]);
+            Assert.Equal(4096, (int?)sentBody["max_tokens"]);
             Assert.Null(sentBody["max_completion_tokens"]);
         }
 
