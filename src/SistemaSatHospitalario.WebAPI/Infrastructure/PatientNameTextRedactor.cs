@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using System.Text.Json.Nodes;
 
 namespace SistemaSatHospitalario.WebAPI.Infrastructure;
 
@@ -13,6 +14,39 @@ namespace SistemaSatHospitalario.WebAPI.Infrastructure;
 public static class PatientNameTextRedactor
 {
     public const string Replacement = "[NOMBRE_REDACTADO]";
+
+    public static int RedactMessages(
+        IList<JsonObject> messages,
+        IReadOnlyList<string> knownPatientNames)
+    {
+        if (messages is null || messages.Count == 0 ||
+            knownPatientNames is null || knownPatientNames.Count == 0)
+        {
+            return 0;
+        }
+
+        var redactedCount = 0;
+        foreach (var message in messages)
+        {
+            if (message is null)
+                continue;
+
+            var role = ReadString(message["role"]);
+            if (role is "user" or "tool" or "assistant")
+                redactedCount += RedactProperty(message, "content", knownPatientNames);
+
+            if (role == "assistant" && message["tool_calls"] is JsonArray calls)
+            {
+                foreach (var call in calls)
+                {
+                    if (call?["function"] is JsonObject function)
+                        redactedCount += RedactProperty(function, "arguments", knownPatientNames);
+                }
+            }
+        }
+
+        return redactedCount;
+    }
 
     public static (string Text, int RedactedCount) Redact(
         string text,
@@ -122,6 +156,28 @@ public static class PatientNameTextRedactor
         output.Append(text, cursor, text.Length - cursor);
         return (output.ToString(), matches.Count);
     }
+
+    private static int RedactProperty(
+        JsonObject owner,
+        string propertyName,
+        IReadOnlyList<string> knownPatientNames)
+    {
+        var original = ReadString(owner[propertyName]);
+        if (original is null)
+            return 0;
+
+        var result = Redact(original, knownPatientNames);
+        if (result.RedactedCount == 0)
+            return 0;
+
+        owner[propertyName] = result.Text;
+        return result.RedactedCount;
+    }
+
+    private static string? ReadString(JsonNode? node) =>
+        node is JsonValue value && value.TryGetValue<string>(out var text)
+            ? text
+            : null;
 
     private static int CountLetters(string value) =>
         value.Count(char.IsLetter);
