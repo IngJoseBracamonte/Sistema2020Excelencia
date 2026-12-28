@@ -145,3 +145,17 @@ La suite usa proveedores HTTP simulados y no consume cuota real de Groq/Cloudfla
 **Límites conocidos:** la comparación de nombre se realiza contra `NombreCorto` y requiere coincidencia de nombre completo/palabras contiguas; no detecta apodos no almacenados, errores ortográficos ni alias no registrados. Por eso el modelo no debe usarse como buscador autónomo de pacientes. El redactor consulta la proyección actual de nombres directamente en la base de datos por cada solicitud, por lo que no depende de una caché de nombres desactualizada.
 
 El catálogo de 34 consultas se valida como contrato, pero no debe habilitarse en Tools JSON hasta completar sus endpoints y sus pruebas. Los resultados de las consultas específicas deben permanecer en la UI local y nunca agregarse a `modelMessages`.
+
+## Casos de escalera de modelos (actualización 2026-12-27)
+
+| Caso | Respuesta del proveedor | Resultado esperado |
+|---|---|---|
+| Groq primario | 200 | Se devuelve la respuesta de `openai/gpt-oss-120b` |
+| Groq primario | 429 por minuto | Enfría el primario y prueba `openai/gpt-oss-20b` |
+| Groq primario | Cuota diaria agotada | No llama al fallback de Groq; pasa directamente al primario de Cloudflare |
+| Groq fallback | 200 | Respuesta desde el modelo ligero de Groq |
+| Groq primario + fallback | Ambos con error recuperable | Abre breaker de Groq y pasa a Cloudflare |
+| Cloudflare primario | 429 recuperable | Enfría el primario y prueba `@cf/openai/gpt-oss-20b` |
+| Cloudflare fallback | 200 | Respuesta desde el modelo de emergencia |
+| Cloudflare primario + fallback | Ambos con error recuperable | Abre breaker de Cloudflare |
+| Groq o Cloudflare | 401/403 | No repetir con otro modelo del mismo proveedor por credenciales inválidas |
