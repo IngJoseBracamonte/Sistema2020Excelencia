@@ -38,14 +38,22 @@ public static class PatientNameTextRedactor
         // Include full names and every two-part combination so a prompt containing
         // first + surname is redacted even when the stored NombreCorto has a middle name.
         var candidates = new HashSet<string>(normalizedNames, StringComparer.Ordinal);
-        var tokenFrequency = normalizedNames
-            .SelectMany(name => name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Distinct(StringComparer.Ordinal))
-            .GroupBy(token => token, StringComparer.Ordinal)
-            .ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal);
+        var nonNameParticles = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "DE", "DEL", "LA", "LAS", "LOS", "Y", "DA", "DAS", "DO", "DOS", "VAN", "VON"
+        };
 
         foreach (var name in normalizedNames)
         {
             var tokens = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            foreach (var token in tokens)
+            {
+                // Even common first names are masked: ambiguity is not a reason to
+                // disclose a real patient's name to an external model provider.
+                if (CountLetters(token) >= 3 && !nonNameParticles.Contains(token))
+                    candidates.Add(token);
+            }
+
             for (var left = 0; left < tokens.Length; left++)
             {
                 for (var right = left + 1; right < tokens.Length; right++)
@@ -54,13 +62,6 @@ public static class PatientNameTextRedactor
                     candidates.Add(tokens[right] + " " + tokens[left]);
                 }
             }
-        }
-
-        // A single first/last name is masked only when it uniquely identifies one
-        // patient in the current directory; common names are not treated as identifiers.
-        foreach (var token in tokenFrequency.Where(item => item.Value == 1).Select(item => item.Key))
-        {
-            candidates.Add(token);
         }
 
         var names = candidates
