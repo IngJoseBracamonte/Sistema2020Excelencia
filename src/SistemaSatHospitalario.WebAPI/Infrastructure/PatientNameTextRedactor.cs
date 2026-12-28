@@ -29,12 +29,42 @@ public static class PatientNameTextRedactor
             .Split(' ', StringSplitOptions.RemoveEmptyEntries)
             .ToHashSet(StringComparer.Ordinal);
 
-        var names = (knownPatientNames ?? Array.Empty<string?>())
+        var normalizedNames = (knownPatientNames ?? Array.Empty<string?>())
             .Select(name => Normalize(name ?? string.Empty).Value)
             .Where(name => CountLetters(name) >= 3)
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+
+        // Include full names and every two-part combination so a prompt containing
+        // first + surname is redacted even when the stored NombreCorto has a middle name.
+        var candidates = new HashSet<string>(normalizedNames, StringComparer.Ordinal);
+        var tokenFrequency = normalizedNames
+            .SelectMany(name => name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Distinct(StringComparer.Ordinal))
+            .GroupBy(token => token, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal);
+
+        foreach (var name in normalizedNames)
+        {
+            var tokens = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            for (var left = 0; left < tokens.Length; left++)
+            {
+                for (var right = left + 1; right < tokens.Length; right++)
+                {
+                    candidates.Add(tokens[left] + " " + tokens[right]);
+                }
+            }
+        }
+
+        // A single first/last name is masked only when it uniquely identifies one
+        // patient in the current directory; common names are not treated as identifiers.
+        foreach (var token in tokenFrequency.Where(item => item.Value == 1).Select(item => item.Key))
+        {
+            candidates.Add(token);
+        }
+
+        var names = candidates
             .Where(name => name.Split(' ', StringSplitOptions.RemoveEmptyEntries)
                 .All(promptTokens.Contains))
-            .Distinct(StringComparer.Ordinal)
             .OrderByDescending(name => name.Length)
             .ToList();
 
