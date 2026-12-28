@@ -31,6 +31,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
         private readonly IOrdenExternaService _ordenExternaService;
         private readonly ICurrentUserService _currentUserService;
         private readonly INotificationService? _notificationService;
+        private readonly ICajaTurnoResolverService? _turnoResolver;
 
         public CloseAccountCommandHandler(
             IApplicationDbContext context,
@@ -40,7 +41,8 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             ILegacyErrorReportingService logger,
             IOrdenExternaService ordenExternaService,
             ICurrentUserService currentUserService,
-            INotificationService? notificationService = null)
+            INotificationService? notificationService = null,
+            ICajaTurnoResolverService? turnoResolver = null)
         {
             _context = context;
             _legacyRepository = legacyRepository;
@@ -50,6 +52,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             _logger = logger;
             _ordenExternaService = ordenExternaService;
             _notificationService = notificationService;
+            _turnoResolver = turnoResolver;
         }
 
         public async Task<CloseAccountResult> Handle(CloseAccountCommand request, CancellationToken cancellationToken)
@@ -94,11 +97,31 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 accountsToBill = new List<CuentaServicios> { cuenta };
             }
 
-            var caja = await _cajaRepository.ObtenerCajaAbiertaPorUsuarioAsync(request.UsuarioId, cancellationToken);
-            if (caja == null)
+            CajaDiaria caja;
+            if (_turnoResolver != null)
             {
-                caja = new CajaDiaria(0, 0, request.UsuarioId, request.UsuarioCajero);
-                await _cajaRepository.AgregarCajaAsync(caja, cancellationToken);
+                if (!_currentUserService.UserId.HasValue || _currentUserService.UserId.Value == Guid.Empty)
+                    throw new UnauthorizedAccessException("Se requiere un usuario autenticado para facturar y cobrar en su turno.");
+
+                caja = await _turnoResolver.ObtenerOCrearTurnoVigenteAsync(
+                    _currentUserService.UserId.Value,
+                    _currentUserService.UserName ?? request.UsuarioCajero,
+                    null,
+                    cancellationToken);
+            }
+            else
+            {
+                var usuarioCajaId = _currentUserService.UserId?.ToString() ?? request.UsuarioId;
+                var cajaExistente = await _cajaRepository.ObtenerCajaAbiertaPorUsuarioAsync(usuarioCajaId, cancellationToken);
+                if (cajaExistente != null)
+                {
+                    caja = cajaExistente;
+                }
+                else
+                {
+                    caja = new CajaDiaria(0m, 0m, usuarioCajaId, _currentUserService.UserName ?? request.UsuarioCajero);
+                    await _cajaRepository.AgregarCajaAsync(caja, cancellationToken);
+                }
             }
 
             var metodosPagoCatalog = await _context.CatalogoMetodosPago

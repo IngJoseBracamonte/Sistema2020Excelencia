@@ -20,17 +20,20 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
         private readonly INotificationService _notificationService;
         private readonly ICurrentUserService _currentUserService;
         private readonly ILogger<SettleARCommandHandler>? _logger;
+        private readonly ICajaTurnoResolverService? _turnoResolver;
 
         public SettleARCommandHandler(
             IApplicationDbContext context, 
             INotificationService notificationService, 
             ICurrentUserService currentUserService,
-            ILogger<SettleARCommandHandler>? logger = null)
+            ILogger<SettleARCommandHandler>? logger = null,
+            ICajaTurnoResolverService? turnoResolver = null)
         {
             _context = context;
             _notificationService = notificationService;
             _currentUserService = currentUserService;
             _logger = logger;
+            _turnoResolver = turnoResolver;
         }
 
         public async Task<bool> Handle(SettleARCommand request, CancellationToken cancellationToken)
@@ -73,23 +76,54 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             if (tasaReferencia <= 0)
                 throw new InvalidOperationException("No existe una tasa de cambio activa configurada en el sistema.");
 
-            // 3. Resolución del ReciboFactura borrador por EstadoFiscalId (3FN estricto)
-            var recibo = await _context.RecibosFactura
-                .FirstOrDefaultAsync(r => r.CuentaServicioId == ar.CuentaServicioId && r.EstadoFiscalId == EstadoFiscalConstants.BorradorId, cancellationToken);
+            // 3. Resolver y congelar el turno que recibe este abono.
+            Guid? cajaDiariaId = null;
+            if (_turnoResolver != null)
+            {
+                if (!_currentUserService.UserId.HasValue || _currentUserService.UserId.Value == Guid.Empty)
+                    throw new UnauthorizedAccessException("Se requiere un usuario autenticado para liquidar CxC.");
+                var turno = await _turnoResolver.ObtenerOCrearTurnoVigenteAsync(
+                    _currentUserService.UserId.Value,
+                    _currentUserService.UserName ?? "Cajero",
+                    null,
+                    cancellationToken);
+                cajaDiariaId = turno.Id;
+            }
+
+            // Un recibo borrador solo se reutiliza dentro de su turno. Si tiene pagos de otro turno,
+            // se crea otro recibo para no trasladar ingresos anteriores al arqueo de hoy.
+            var reciboQuery = _context.RecibosFactura
+                .Where(r => r.CuentaServicioId == ar.CuentaServicioId
+                         && r.EstadoFiscalId == EstadoFiscalConstants.BorradorId);
+
+            ReciboFactura? recibo;
+            if (cajaDiariaId.HasValue)
+            {
+                recibo = await reciboQuery
+                    .Where(r => r.CajaDiariaId == cajaDiariaId.Value
+                             || (!r.CajaDiariaId.HasValue && !r.DetallesPago.Any()))
+                    .OrderByDescending(r => r.FechaEmision)
+                    .FirstOrDefaultAsync(cancellationToken);
+            }
+            else
+            {
+                recibo = await reciboQuery.OrderByDescending(r => r.FechaEmision).FirstOrDefaultAsync(cancellationToken);
+            }
 
             Guid reciboId;
             if (recibo == null)
             {
                 var numeroComprobante = await GenerarSiguienteNumeroComprobanteAsync(cancellationToken);
                 var montosRecibo = new ReciboFacturaMontos(tasaReferencia, ar.MontoTotalBase, 0);
-                var nuevoRecibo = new ReciboFactura(ar.CuentaServicioId, ar.PacienteId, null, montosRecibo, EstadoConstants.Borrador, numeroComprobante);
-                _context.RecibosFactura.Add(nuevoRecibo);
-                reciboId = nuevoRecibo.Id;
+                recibo = new ReciboFactura(ar.CuentaServicioId, ar.PacienteId, cajaDiariaId, montosRecibo, EstadoConstants.Borrador, numeroComprobante);
+                _context.RecibosFactura.Add(recibo);
             }
-            else
+            else if (cajaDiariaId.HasValue && !recibo.CajaDiariaId.HasValue)
             {
-                reciboId = recibo.Id;
+                recibo.VincularTurnoCaja(cajaDiariaId.Value);
             }
+
+            reciboId = recibo.Id;
 
             // 4. Catálogo de Métodos de Pago y Generación de Detalles
             var metodosPagoCatalog = await _context.CatalogoMetodosPago

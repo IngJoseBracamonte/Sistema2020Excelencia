@@ -36,24 +36,50 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
         private readonly IBillingRepository _billingRepository;
         private readonly IApplicationDbContext _context;
         private readonly ICurrentUserService _currentUserService;
+        private readonly ICajaTurnoResolverService? _turnoResolver;
 
         public RegistrarReciboFacturaCommandHandler(
-            ICajaAdministrativaRepository cajaRepository, 
+            ICajaAdministrativaRepository cajaRepository,
             IBillingRepository billingRepository,
             IApplicationDbContext context,
-            ICurrentUserService currentUserService)
+            ICurrentUserService currentUserService,
+            ICajaTurnoResolverService? turnoResolver = null)
         {
             _cajaRepository = cajaRepository;
             _billingRepository = billingRepository;
             _context = context;
             _currentUserService = currentUserService;
+            _turnoResolver = turnoResolver;
         }
 
         public async Task<Guid> Handle(RegistrarReciboFacturaCommand request, CancellationToken cancellationToken)
         {
-            // 1. Validar Caja Abierta (NoTracking para evitar re-inserción fantasmal)
-            var cajaAbierta = await _cajaRepository.ObtenerCajaAbiertaNoTrackingAsync(cancellationToken);
-            if (cajaAbierta == null) throw new InvalidOperationException("No se pueden registrar pagos si no hay una Caja Abierta.");
+            // 1. Resolver turno del usuario autenticado; no usar una caja global de otro cajero.
+            CajaDiaria? cajaAbierta;
+            if (_turnoResolver != null)
+            {
+                if (!_currentUserService.UserId.HasValue || _currentUserService.UserId.Value == Guid.Empty)
+                    throw new UnauthorizedAccessException("Se requiere un usuario autenticado para registrar el pago en su turno de caja.");
+
+                cajaAbierta = await _turnoResolver.ObtenerOCrearTurnoVigenteAsync(
+                    _currentUserService.UserId.Value,
+                    _currentUserService.UserName ?? request.CajeroUserId,
+                    null,
+                    cancellationToken);
+            }
+            else if (_currentUserService.UserId.HasValue)
+            {
+                cajaAbierta = await _cajaRepository.ObtenerCajaAbiertaPorUsuarioAsync(
+                    _currentUserService.UserId.Value.ToString(), cancellationToken);
+            }
+            else
+            {
+                // Compatibilidad para pruebas heredadas; la API en producción registra el resolver.
+                cajaAbierta = await _cajaRepository.ObtenerCajaAbiertaNoTrackingAsync(cancellationToken);
+            }
+
+            if (cajaAbierta == null)
+                throw new InvalidOperationException("No se pudo resolver un turno de caja para el usuario que registra el pago.");
             
             // 2. Obtener Cuenta de Servicios
             var cuenta = await _billingRepository.ObtenerCuentaPorIdAsync(request.CuentaServicioId, cancellationToken);

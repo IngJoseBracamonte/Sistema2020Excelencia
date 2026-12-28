@@ -20,17 +20,20 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
         private readonly INotificationService _notificationService;
         private readonly ICurrentUserService _currentUserService;
         private readonly ILogger<SettleBatchARCommandHandler>? _logger;
+        private readonly ICajaTurnoResolverService? _turnoResolver;
 
         public SettleBatchARCommandHandler(
             IApplicationDbContext context,
             INotificationService notificationService,
             ICurrentUserService currentUserService,
-            ILogger<SettleBatchARCommandHandler>? logger = null)
+            ILogger<SettleBatchARCommandHandler>? logger = null,
+            ICajaTurnoResolverService? turnoResolver = null)
         {
             _context = context;
             _notificationService = notificationService;
             _currentUserService = currentUserService;
             _logger = logger;
+            _turnoResolver = turnoResolver;
         }
 
         public async Task<SettleBatchARResultDto> Handle(SettleBatchARCommand request, CancellationToken cancellationToken)
@@ -40,6 +43,19 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
 
             if (request.Payments == null || request.Payments.Count == 0)
                 throw new InvalidOperationException("Debe registrar al menos un instrumento de pago.");
+
+            Guid? cajaDiariaId = null;
+            if (_turnoResolver != null)
+            {
+                if (!_currentUserService.UserId.HasValue || _currentUserService.UserId.Value == Guid.Empty)
+                    throw new UnauthorizedAccessException("Se requiere un usuario autenticado para liquidar el lote de CxC.");
+                var turno = await _turnoResolver.ObtenerOCrearTurnoVigenteAsync(
+                    _currentUserService.UserId.Value,
+                    _currentUserService.UserName ?? "Cajero",
+                    null,
+                    cancellationToken);
+                cajaDiariaId = turno.Id;
+            }
 
             var distinctArIds = request.Cuentas.Select(c => c.ArId).Distinct().ToList();
             if (distinctArIds.Count != request.Cuentas.Count)
@@ -321,20 +337,39 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 _context.LiquidacionesLoteCxC.Add(lote);
             }
 
-            // 7. Resolver o crear ReciboFactura borrador por cada cuenta del lote
+            // 7. Resolver o crear un recibo por cuenta vinculado al mismo turno del lote.
             var reciboIdPorAr = new Dictionary<Guid, Guid>();
             int correlativoComprobanteOffset = 0;
             foreach (var cta in cuentasPreparadas)
             {
-                var recibo = await _context.RecibosFactura
-                    .FirstOrDefaultAsync(r => r.CuentaServicioId == cta.Ar.CuentaServicioId && r.EstadoFiscalId == EstadoFiscalConstants.BorradorId, cancellationToken);
+                var reciboQuery = _context.RecibosFactura
+                    .Where(r => r.CuentaServicioId == cta.Ar.CuentaServicioId
+                             && r.EstadoFiscalId == EstadoFiscalConstants.BorradorId);
+
+                ReciboFactura? recibo;
+                if (cajaDiariaId.HasValue)
+                {
+                    recibo = await reciboQuery
+                        .Where(r => r.CajaDiariaId == cajaDiariaId.Value
+                                 || (!r.CajaDiariaId.HasValue && !r.DetallesPago.Any()))
+                        .OrderByDescending(r => r.FechaEmision)
+                        .FirstOrDefaultAsync(cancellationToken);
+                }
+                else
+                {
+                    recibo = await reciboQuery.OrderByDescending(r => r.FechaEmision).FirstOrDefaultAsync(cancellationToken);
+                }
 
                 if (recibo == null)
                 {
                     var numeroComprobante = await GenerarSiguienteNumeroComprobanteAsync(correlativoComprobanteOffset++, cancellationToken);
                     var montosRecibo = new ReciboFacturaMontos(cta.TasaEfectiva, cta.Ar.MontoTotalBase, 0m);
-                    recibo = new ReciboFactura(cta.Ar.CuentaServicioId, cta.Ar.PacienteId, null, montosRecibo, EstadoConstants.Borrador, numeroComprobante);
+                    recibo = new ReciboFactura(cta.Ar.CuentaServicioId, cta.Ar.PacienteId, cajaDiariaId, montosRecibo, EstadoConstants.Borrador, numeroComprobante);
                     _context.RecibosFactura.Add(recibo);
+                }
+                else if (cajaDiariaId.HasValue && !recibo.CajaDiariaId.HasValue)
+                {
+                    recibo.VincularTurnoCaja(cajaDiariaId.Value);
                 }
 
                 reciboIdPorAr[cta.Ar.Id] = recibo.Id;
