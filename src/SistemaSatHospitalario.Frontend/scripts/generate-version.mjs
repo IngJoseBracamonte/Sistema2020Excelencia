@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -160,7 +161,7 @@ const shortSha = detectGitShortSha();
 // Render y otros builds Docker pueden compilar sin .git ni BUILD_SHA.
 // En ese caso se genera un token por compilación en vez de reutilizar el buildId
 // de build-info.ts, que podría pertenecer a una publicación anterior.
-const buildIdentifier = shortSha || `build${Date.now().toString(36)}`;
+const buildIdentifier = shortSha || `build${Date.now().toString(36)}${randomUUID().replaceAll('-', '')}`;
 const prToken = lastPr ? lastPr.replace('#', 'pr') : 'base';
 const buildId = `${version}-${prToken}-${buildIdentifier}`;
 
