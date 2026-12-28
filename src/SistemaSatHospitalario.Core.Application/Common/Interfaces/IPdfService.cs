@@ -77,5 +77,9 @@ namespace SistemaSatHospitalario.Core.Application.Common.Interfaces
         /// <param name="logoBase64">Logo opcional en Base64.</param>
         /// <returns>Bytes del archivo PDF generado.</returns>
         byte[] GenerarLiquidacionLotePdf(LiquidacionLotePdfDto data, string? logoBase64 = null);
+        byte[] GenerarActaCierreCajaPdf(ActaCierreCajaPdfDto data);
+
+        /// <summary>Genera el acta formal de arqueo y entrega de caja por bolsillo y moneda.</summary>
+
     }
 }

@@ -1,90 +1,127 @@
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using SistemaSatHospitalario.Core.Application.Common.Helpers;
 using SistemaSatHospitalario.Core.Application.Common.Interfaces;
 using SistemaSatHospitalario.Core.Domain.Constants;
 using SistemaSatHospitalario.Core.Domain.Entities.Admision;
-using SistemaSatHospitalario.Core.Domain.Interfaces;
 
 namespace SistemaSatHospitalario.Core.Application.Commands.Admision
 {
     public class ForzarCierreCajaCommand : IRequest<Guid>
     {
         public Guid CajaId { get; set; }
+        public string MotivoAuditoria { get; set; } = string.Empty;
     }
 
     public class ForzarCierreCajaCommandHandler : IRequestHandler<ForzarCierreCajaCommand, Guid>
     {
         private readonly IApplicationDbContext _context;
+        private readonly ICurrentUserService? _currentUser;
+        private readonly IServerTimeProvider? _serverTime;
 
-        public ForzarCierreCajaCommandHandler(IApplicationDbContext context)
+        public ForzarCierreCajaCommandHandler(
+            IApplicationDbContext context,
+            ICurrentUserService? currentUser = null,
+            IServerTimeProvider? serverTime = null)
         {
             _context = context;
+            _currentUser = currentUser;
+            _serverTime = serverTime;
         }
 
         public async Task<Guid> Handle(ForzarCierreCajaCommand request, CancellationToken cancellationToken)
         {
-            // Buscar la caja por Id
+            if (string.IsNullOrWhiteSpace(request.MotivoAuditoria))
+                throw new InvalidOperationException("El cierre forzado exige un motivo de auditoría.");
+
             var caja = await _context.CajasDiarias
                 .FirstOrDefaultAsync(c => c.Id == request.CajaId, cancellationToken);
 
             if (caja == null)
-            {
                 throw new InvalidOperationException("No se encontró la caja especificada.");
-            }
 
-            if (caja.EstadoId != EstadoCajaConstants.AbiertaId)
-            {
-                throw new InvalidOperationException("La caja ya no se encuentra abierta.");
-            }
+            if (caja.EstadoId != EstadoCajaConstants.AbiertaId
+                && caja.EstadoId != EstadoCajaConstants.VencidaPendienteArqueoId)
+                throw new InvalidOperationException("Solo se puede forzar el cierre de un turno abierto o vencido pendiente de arqueo.");
 
-            // Cargar catálogo de métodos de pago activos
-            var catalogoMetodos = await _context.CatalogoMetodosPago
+            var catalogo = await _context.CatalogoMetodosPago
+                .Include(m => m.Moneda)
                 .Where(m => m.Activo)
+                .OrderBy(m => m.Orden)
                 .ToListAsync(cancellationToken);
 
-            // Cargar recibos y pagos vinculados a esta caja
             var recibos = await _context.RecibosFactura
                 .Include(r => r.DetallesPago)
-                .Where(r => r.CajaDiariaId == caja.Id)
+                .Where(r => r.CajaDiariaId == caja.Id && r.EstadoFiscalId != EstadoFiscalConstants.AnuladaId)
                 .ToListAsync(cancellationToken);
 
-            var allPayments = recibos.SelectMany(r => r.DetallesPago).ToList();
+            var pagos = recibos.SelectMany(r => r.DetallesPago).ToList();
+            var calculados = CajaBolsillosCalculator.Calcular(catalogo, pagos, recibos);
+            var declaraciones = new System.Collections.Generic.List<CajaDeclaracionMetodo>();
 
-            var calculados = SistemaSatHospitalario.Core.Application.Common.Helpers.CajaCalculationHelper.CalcularMetodosEsperados(catalogoMetodos, allPayments);
-            var declaracionesPorMetodo = new List<CajaDeclaracionMetodo>();
-            decimal totalCobradoBaseUSD = 0;
+            decimal esperadoUsd = 0m;
+            decimal efectivoUsd = caja.MontoInicialDivisa;
+            decimal efectivoBs = caja.MontoInicialBs;
 
-            foreach (var calc in calculados)
+            foreach (var item in calculados)
             {
-                totalCobradoBaseUSD += calc.EsperadoNetoBase;
+                esperadoUsd += item.EsperadoNetoBaseUsd;
 
-                // Forzar cierre: el monto ingresado físico declarado coincide exactamente con lo esperado del sistema
-                declaracionesPorMetodo.Add(new CajaDeclaracionMetodo(
+                if (item.CategoriaBolsillo == CajaBolsillosCalculator.EfectivoFisico)
+                {
+                    if (item.MonedaCodigo == "USD") efectivoUsd += item.EsperadoNetoOriginal;
+                    if (item.MonedaCodigo == "VES") efectivoBs += item.EsperadoNetoOriginal;
+                }
+
+                declaraciones.Add(new CajaDeclaracionMetodo(
                     caja.Id,
-                    calc.Metodo.Id,
+                    item.Metodo.Id,
                     new CajaDeclaracionMontos(
-                        calc.EsperadoIngresoOriginal,
-                        calc.EsperadoVueltosOriginal,
-                        calc.EsperadoIngresoOriginal,
-                        calc.EsperadoVueltosOriginal,
+                        item.EsperadoIngresoOriginal,
+                        item.EsperadoVueltosOriginal,
+                        item.EsperadoIngresoOriginal,
+                        item.EsperadoVueltosOriginal,
                         0m,
-                        0m)));
+                        0m,
+                        item.Metodo.GrupoMoneda,
+                        item.MonedaCodigo,
+                        item.CategoriaBolsillo,
+                        item.EsperadoNetoBaseUsd,
+                        item.EsperadoNetoBaseUsd,
+                        null,
+                        $"Cierre administrativo forzado: {request.MotivoAuditoria.Trim()}")));
             }
 
-            // Transición a CerradaPorAsistente de forma automatizada por el Administrador (Diferencia = 0)
-            foreach (var declaracion in declaracionesPorMetodo)
+            var tasa = caja.TasaReferenciaCierre;
+            if (tasa <= 0m && _context.TasaCambio != null)
             {
-                _context.CajasDeclaracionesMetodos.Add(declaracion);
+                tasa = await _context.TasaCambio
+                    .AsNoTracking()
+                    .Where(t => t.Activo)
+                    .OrderByDescending(t => t.Fecha)
+                    .Select(t => t.Monto)
+                    .FirstOrDefaultAsync(cancellationToken);
             }
-            caja.CerrarPorAsistente(totalCobradoBaseUSD, totalCobradoBaseUSD, 0m);
+
+            var ahora = _serverTime != null
+                ? await _serverTime.GetNowAsync(cancellationToken)
+                : SistemaSatHospitalario.Core.Domain.Common.VenezuelaTimeHelper.Now();
+
+            _context.CajasDeclaracionesMetodos.AddRange(declaraciones);
+            caja.RegistrarArqueo(
+                tasa,
+                esperadoUsd,
+                esperadoUsd,
+                efectivoUsd,
+                efectivoBs,
+                $"CIERRE FORZADO | {_currentUser?.UserName ?? "Administración"} | {request.MotivoAuditoria.Trim()}");
+            caja.CerrarPorAsistente(esperadoUsd, esperadoUsd, 0m, ahora, _currentUser?.UserId);
 
             await _context.SaveChangesAsync(cancellationToken);
-
             return caja.Id;
         }
     }

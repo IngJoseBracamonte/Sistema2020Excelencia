@@ -651,14 +651,21 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                     worksheet.Cell(currentRow, 2).Style.Font.FontColor = XLColor.FromHtml("#0f172a"); // Slate 900
                     currentRow++;
 
-                    worksheet.Cell(currentRow, 2).Value = "METODO";
-                    worksheet.Cell(currentRow, 3).Value = "ESPERADO";
-                    worksheet.Cell(currentRow, 4).Value = "DECLARADO";
-                    worksheet.Cell(currentRow, 5).Value = "DIFERENCIA";
+                    worksheet.Cell(currentRow, 2).Value = "BOLSILLO";
+                    worksheet.Cell(currentRow, 3).Value = "MONEDA";
+                    worksheet.Cell(currentRow, 4).Value = "METODO";
+                    worksheet.Cell(currentRow, 5).Value = "ESPERADO (NATIVO)";
+                    worksheet.Cell(currentRow, 6).Value = "DECLARADO (NATIVO)";
+                    worksheet.Cell(currentRow, 7).Value = "DIFERENCIA (NATIVO)";
+                    worksheet.Cell(currentRow, 8).Value = "ESPERADO (USD)";
+                    worksheet.Cell(currentRow, 9).Value = "DECLARADO (USD)";
+                    worksheet.Cell(currentRow, 10).Value = "DIFERENCIA (USD)";
+                    worksheet.Cell(currentRow, 11).Value = "LOTE POS";
+                    worksheet.Cell(currentRow, 12).Value = "OBSERVACIÓN";
 
-                    var arqueoHeaderRange = worksheet.Range(currentRow, 2, currentRow, 5);
+                    var arqueoHeaderRange = worksheet.Range(currentRow, 2, currentRow, 12);
                     arqueoHeaderRange.Style.Font.Bold = true;
-                    arqueoHeaderRange.Style.Fill.BackgroundColor = XLColor.FromHtml("#cbd5e1"); // Slate 300
+                    arqueoHeaderRange.Style.Fill.BackgroundColor = XLColor.FromHtml("#cbd5e1");
                     arqueoHeaderRange.Style.Font.FontColor = XLColor.FromHtml("#0f172a");
                     arqueoHeaderRange.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
                     currentRow++;
@@ -667,19 +674,26 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                     {
                         foreach (var d in cajero.Desglose)
                         {
-                            worksheet.Cell(currentRow, 2).Value = d.Nombre;
-                            
-                            worksheet.Cell(currentRow, 3).Value = d.Esperado;
-                            worksheet.Cell(currentRow, 3).Style.NumberFormat.Format = d.EsUSD ? CurrencyFormatUsd : CurrencyFormatBs;
-                            
-                            worksheet.Cell(currentRow, 4).Value = d.Declarado;
-                            worksheet.Cell(currentRow, 4).Style.NumberFormat.Format = d.EsUSD ? CurrencyFormatUsd : CurrencyFormatBs;
-                            
-                            worksheet.Cell(currentRow, 5).Value = d.Diferencia;
-                            worksheet.Cell(currentRow, 5).Style.NumberFormat.Format = d.EsUSD ? CurrencyFormatUsd : CurrencyFormatBs;
-                            if (d.Diferencia < 0) worksheet.Cell(currentRow, 5).Style.Font.FontColor = XLColor.Red;
-                            else if (d.Diferencia > 0) worksheet.Cell(currentRow, 5).Style.Font.FontColor = XLColor.Green;
-
+                            worksheet.Cell(currentRow, 2).Value = d.Bolsillo;
+                            worksheet.Cell(currentRow, 3).Value = d.MonedaCodigo;
+                            worksheet.Cell(currentRow, 4).Value = d.EsVuelto ? $"{d.Nombre} (VUELTO)" : d.Nombre;
+                            worksheet.Cell(currentRow, 5).Value = d.Esperado;
+                            worksheet.Cell(currentRow, 6).Value = d.Declarado;
+                            worksheet.Cell(currentRow, 7).Value = d.Diferencia;
+                            var nativeFormat = $"#,##0.00 \\"{d.MonedaCodigo}\\"";
+                            worksheet.Cell(currentRow, 5).Style.NumberFormat.Format = nativeFormat;
+                            worksheet.Cell(currentRow, 6).Style.NumberFormat.Format = nativeFormat;
+                            worksheet.Cell(currentRow, 7).Style.NumberFormat.Format = nativeFormat;
+                            worksheet.Cell(currentRow, 8).Value = d.EsperadoBaseUSD;
+                            worksheet.Cell(currentRow, 9).Value = d.DeclaradoBaseUSD;
+                            worksheet.Cell(currentRow, 10).Value = d.DiferenciaBaseUSD;
+                            worksheet.Cell(currentRow, 8).Style.NumberFormat.Format = CurrencyFormatUsd;
+                            worksheet.Cell(currentRow, 9).Style.NumberFormat.Format = CurrencyFormatUsd;
+                            worksheet.Cell(currentRow, 10).Style.NumberFormat.Format = CurrencyFormatUsd;
+                            worksheet.Cell(currentRow, 11).Value = d.NumeroLoteReferencia ?? string.Empty;
+                            worksheet.Cell(currentRow, 12).Value = d.Observacion ?? string.Empty;
+                            if (d.DiferenciaBaseUSD < 0) worksheet.Cell(currentRow, 10).Style.Font.FontColor = XLColor.Red;
+                            else if (d.DiferenciaBaseUSD > 0) worksheet.Cell(currentRow, 10).Style.Font.FontColor = XLColor.Green;
                             currentRow++;
                         }
                     }

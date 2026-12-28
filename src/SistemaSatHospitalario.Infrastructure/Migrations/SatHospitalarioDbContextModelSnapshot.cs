@@ -256,6 +256,14 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<int>("GrupoMoneda").HasColumnType("int").HasDefaultValue(1);
+                    b.Property<string>("MonedaCodigo").IsRequired().HasMaxLength(10).HasColumnType("varchar(10)").HasDefaultValue("USD");
+                    b.Property<string>("CategoriaBolsillo").IsRequired().HasMaxLength(30).HasColumnType("varchar(30)").HasDefaultValue("BANCO_DIVISA");
+                    b.Property<decimal>("MontoDeclaradoBaseUsd").HasPrecision(18, 2).HasColumnType("decimal(18,2)").HasDefaultValue(0m);
+                    b.Property<decimal>("MontoEsperadoBaseUsd").HasPrecision(18, 2).HasColumnType("decimal(18,2)").HasDefaultValue(0m);
+                    b.Property<string>("NumeroLoteReferencia").HasMaxLength(80).HasColumnType("varchar(80)");
+                    b.Property<string>("Observacion").HasMaxLength(250).HasColumnType("varchar(250)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CajaDiariaId");
@@ -271,31 +279,31 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("char(36)");
 
-                    b.Property<int>("EstadoId")
-                        .HasColumnType("int");
-
-                    b.Property<DateTime>("FechaApertura")
-                        .HasColumnType("datetime(6)");
-
-                    b.Property<DateTime?>("FechaCierre")
-                        .HasColumnType("datetime(6)");
-
-                    b.Property<decimal>("MontoInicialBs")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("decimal(18,2)");
-
-                    b.Property<decimal>("MontoInicialDivisa")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("decimal(18,2)");
-
-                    b.Property<Guid?>("UsuarioIdentityId")
-                        .HasColumnType("char(36)");
+                    b.Property<int>("EstadoId").HasColumnType("int");
+                    b.Property<DateTime>("FechaOperativa").HasColumnType("datetime(6)").HasDefaultValue(new DateTime(1970, 1, 1));
+                    b.Property<DateTime>("FechaApertura").HasColumnType("datetime(6)");
+                    b.Property<decimal>("TasaReferenciaCierre").HasPrecision(18, 4).HasColumnType("decimal(18,4)").HasDefaultValue(0m);
+                    b.Property<decimal>("TotalEsperadoBaseUsd").HasPrecision(18, 2).HasColumnType("decimal(18,2)").HasDefaultValue(0m);
+                    b.Property<decimal>("TotalDeclaradoBaseUsd").HasPrecision(18, 2).HasColumnType("decimal(18,2)").HasDefaultValue(0m);
+                    b.Property<decimal>("DiferenciaBaseUsd").HasPrecision(18, 2).HasColumnType("decimal(18,2)").HasDefaultValue(0m);
+                    b.Property<decimal>("EfectivoFisicoDeclaradoUsd").HasPrecision(18, 2).HasColumnType("decimal(18,2)").HasDefaultValue(0m);
+                    b.Property<decimal>("EfectivoFisicoDeclaradoBs").HasPrecision(18, 2).HasColumnType("decimal(18,2)").HasDefaultValue(0m);
+                    b.Property<string>("ObservacionesCierre").HasMaxLength(500).HasColumnType("varchar(500)");
+                    b.Property<Guid?>("CerradoPorUsuarioId").HasColumnType("char(36)");
+                    b.Property<Guid?>("ConsolidadoPorUsuarioId").HasColumnType("char(36)");
+                    b.Property<DateTime?>("FechaConsolidacion").HasColumnType("datetime(6)");
+                    b.Property<Guid?>("SedeId").HasColumnType("char(36)");
+                    b.Property<decimal>("MontoInicialBs").HasPrecision(18, 2).HasColumnType("decimal(18,2)");
+                    b.Property<decimal>("MontoInicialDivisa").HasPrecision(18, 2).HasColumnType("decimal(18,2)");
+                    b.Property<Guid?>("UsuarioIdentityId").HasColumnType("char(36)");
 
                     b.HasKey("Id");
 
                     b.HasIndex("EstadoId");
-
+                    b.HasIndex("FechaOperativa");
                     b.HasIndex("UsuarioIdentityId");
+                    b.HasIndex("UsuarioIdentityId", "FechaOperativa");
+                    b.HasIndex("SedeId");
 
                     b.ToTable("CajasDiarias", (string)null);
                 });
@@ -1448,6 +1456,13 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
                             Activo = true,
                             Codigo = "CERRADA",
                             Nombre = "Cerrada"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Activo = true,
+                            Codigo = "VENCIDA_PENDIENTE_ARQUEO",
+                            Nombre = "Turno Vencido (Pendiente Arqueo)"
                         });
                 });
 
@@ -4647,7 +4662,13 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("SistemaSatHospitalario.Core.Domain.Entities.Admision.Sede", "SedeNav")
+                        .WithMany()
+                        .HasForeignKey("SedeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("EstadoNav");
+                    b.Navigation("SedeNav");
                 });
 
             modelBuilder.Entity("SistemaSatHospitalario.Core.Domain.Entities.Admision.CatalogoMetodoPago", b =>

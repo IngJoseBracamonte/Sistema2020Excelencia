@@ -6,29 +6,148 @@ import { environment } from '../../../environments/environment';
 export interface AbrirCajaRequest {
   montoInicialDivisa: number;
   montoInicialBs: number;
+  sedeId?: string | null;
 }
 
-export interface ResumenTurnoDto {
-  turnoId: string;
-  cajeroUserId: string;
+export interface MiTurnoMetodoDto {
+  metodoPagoId: string;
+  metodoPago: string;
+  nombre: string;
+  monedaCodigo: string;
+  categoriaBolsillo: string;
+  esVuelto: boolean;
+  esperadoIngresoOriginal?: number | null;
+  esperadoVueltosOriginal?: number | null;
+  esperadoNetoOriginal?: number | null;
+  esperadoNetoBaseUsd?: number | null;
+}
+
+export interface MiTurnoCajaDto {
+  cajaId?: string | null;
   estado: string;
-  recaudadoBase: number;
+  estadoId?: number | null;
+  fechaApertura?: string | null;
+  fechaOperativa?: string | null;
+  montoInicialUsd: number;
+  montoInicialBs: number;
+  tasaReferenciaCierre: number;
+  puedeArquear: boolean;
+  modoCiego: boolean;
+  puedeVerEsperado: boolean;
+  totalEsperadoBaseUsd?: number | null;
+  efectivoEsperadoUsd?: number | null;
+  efectivoEsperadoBs?: number | null;
+  metodos: MiTurnoMetodoDto[];
 }
 
-export interface ResumenCajaGlobalDto {
+export interface TableroCajaTurnoDto {
   cajaId: string;
+  usuarioId?: string | null;
+  usuario: string;
+  sedeId?: string | null;
+  fechaOperativa: string;
   fechaApertura: string;
-  montoInicialBase: number;
-  totalRecaudadoBase: number;
-  granTotalEnCajaBase: number;
-  turnos: ResumenTurnoDto[];
+  fechaCierre?: string | null;
+  estadoId: number;
+  estado: string;
+  cantidadRecibos: number;
+  totalDeclaradoBaseUsd: number;
+  totalEsperadoBaseUsd: number;
+  diferenciaBaseUsd: number;
 }
 
-export interface PaymentMethodSummary {
-  metodo: string;
-  montoMonedaOriginal: number;
-  montoEquivalenteBase: number;
-  conteo: number;
+export interface TableroAdminCajaDto {
+  desde: string;
+  hasta: string;
+  efectivoFisicoUsd: number;
+  efectivoFisicoBs: number;
+  bancosUsd: number;
+  bancosBs: number;
+  bancosBsEquivalenteUsd: number;
+  totalNetoUsd: number;
+  facturadoCreditoCxCUsd: number;
+  pagosAnuladosCount: number;
+  recibosSinTurnoCount: number;
+  turnos: TableroCajaTurnoDto[];
+}
+
+export interface CajaTransaccionDto {
+  reciboId: string;
+  numeroRecibo: string;
+  numeroComprobante?: string | null;
+  fechaPago: string;
+  pacienteId: string;
+  paciente: string;
+  origen: string;
+  metodoPago: string;
+  monedaCodigo: string;
+  referencia: string;
+  montoOriginal: number;
+  equivalenteBaseUsd: number;
+  tasaAplicada: number;
+  esVuelto: boolean;
+  anulado: boolean;
+}
+
+export interface CajaTransaccionesDto {
+  cajaId: string;
+  estado: string;
+  transacciones: CajaTransaccionDto[];
+}
+
+export interface CajaDeclaracionMetodoDto {
+  metodoPagoId: string;
+  metodoPago: string;
+  nombreMetodoPago: string;
+  esUSD: boolean;
+  grupoMoneda: number;
+  monedaCodigo: string;
+  categoriaBolsillo: string;
+  montoIngreso: number;
+  montoVueltos: number;
+  montoEsperadoIngreso: number;
+  montoEsperadoVueltos: number;
+  diferenciaOriginal: number;
+  diferenciaBase: number;
+  montoDeclaradoBaseUsd: number;
+  montoEsperadoBaseUsd: number;
+  numeroLoteReferencia?: string | null;
+  observacion?: string | null;
+}
+
+export interface CajaDetailDto {
+  id: string;
+  usuario: string;
+  apertura: string;
+  fechaOperativa: string;
+  cierre?: string | null;
+  sedeId?: string | null;
+  montoInicialDivisa: number;
+  montoInicialBs: number;
+  estado: string;
+  estadoId: number;
+  totalIngresado?: number | null;
+  totalCobrado?: number | null;
+  diferencia?: number | null;
+  tasaReferenciaCierre: number;
+  efectivoFisicoDeclaradoUsd: number;
+  efectivoFisicoDeclaradoBs: number;
+  observacionesCierre?: string | null;
+  declaraciones: CajaDeclaracionMetodoDto[];
+}
+
+export interface CajaSummaryDto {
+  granTotalDivisa: number;
+  granTotalBs: number;
+  cierres: CajaDetailDto[];
+  cajasActivas?: number;
+  cajasVencidasPendientesArqueo?: number;
+  cierresPendientes?: number;
+  cierresRealizados?: number;
+  totalRecaudado?: number;
+  totalEsperado?: number;
+  diferenciaNeta?: number;
+  efectivoEnBoveda?: number;
 }
 
 export interface DailyClosingReport {
@@ -38,57 +157,18 @@ export interface DailyClosingReport {
   totalVendidoUSD: number;
   totalRecaudadoBase: number;
   isCajaAbierta: boolean;
-  desgloseMetodos: PaymentMethodSummary[];
+  desgloseMetodos: Array<{
+    metodo: string;
+    montoMonedaOriginal: number;
+    montoEquivalenteBase: number;
+    conteo: number;
+  }>;
 }
 
-export interface CajaDetailDto {
-  id: string;
-  usuario: string;
-  apertura: string;
-  cierre: string | null;
-  montoInicialDivisa: number;
-  montoInicialBs: number;
-  estado: string;
-  totalIngresado?: number;
-  totalCobrado?: number;
-  diferencia?: number;
-  declaracionCierreJson?: string;
-  declaraciones?: CajaDeclaracionMetodoDto[];
-}
-
-export interface CajaDeclaracionMetodoDto {
-  metodoPagoId: string;
-  metodoPago: string;
-  nombreMetodoPago: string;
-  montoIngreso: number;
-  montoVueltos: number;
-  montoEsperadoIngreso: number;
-  montoEsperadoVueltos: number;
-  diferenciaOriginal: number;
-  diferenciaBase: number;
-}
-
-export interface CajaSummaryDto {
-  granTotalDivisa: number;
-  granTotalBs: number;
-  cierres: CajaDetailDto[];
-  cajasActivas?: number;
-  cierresPendientes?: number;
-  cierresRealizados?: number;
-  totalRecaudado?: number;
-  totalEsperado?: number;
-  diferenciaNeta?: number;
-  efectivoEnBoveda?: number;
-}
-
-@Injectable({
-  providedIn: 'root'
-})
+@Injectable({ providedIn: 'root' })
 export class CajaService {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = `${environment.apiUrl}/api/Caja`;
-
-  // Signal reactivo para observar el estado local
   public isCajaAbierta = signal<boolean>(false);
 
   abrirCaja(payload: AbrirCajaRequest): Observable<any> {
@@ -97,18 +177,42 @@ export class CajaService {
     );
   }
 
-  cerrarCaja(declaracion: any[]): Observable<any> {
-    return this.http.post<any>(`${this.baseUrl}/Cerrar`, declaracion).pipe(
+  cerrarCaja(payload: any): Observable<any> {
+    return this.http.post<any>(`${this.baseUrl}/Cerrar`, payload).pipe(
       tap(() => this.isCajaAbierta.set(false))
     );
+  }
+
+  getMiTurno(): Observable<MiTurnoCajaDto> {
+    return this.http.get<MiTurnoCajaDto>(`${this.baseUrl}/MiTurno`);
+  }
+
+  getTableroAdmin(desde: string, hasta: string, usuarioId?: string, sedeId?: string, estadoId?: number): Observable<TableroAdminCajaDto> {
+    let params = new HttpParams().set('desde', desde).set('hasta', hasta);
+    if (usuarioId) params = params.set('usuarioId', usuarioId);
+    if (sedeId) params = params.set('sedeId', sedeId);
+    if (estadoId !== undefined && estadoId !== null) params = params.set('estadoId', estadoId);
+    return this.http.get<TableroAdminCajaDto>(`${this.baseUrl}/TableroAdmin`, { params });
+  }
+
+  getTransacciones(cajaId: string): Observable<CajaTransaccionesDto> {
+    return this.http.get<CajaTransaccionesDto>(`${this.baseUrl}/${cajaId}/Transacciones`);
+  }
+
+  consolidarCaja(cajaId: string): Observable<any> {
+    return this.http.post<any>(`${this.baseUrl}/${cajaId}/Consolidar`, {});
   }
 
   consolidarTodasLasCajas(): Observable<any> {
     return this.http.post<any>(`${this.baseUrl}/Consolidar`, {});
   }
 
-  forzarCierreCaja(cajaId: string): Observable<any> {
-    return this.http.post<any>(`${this.baseUrl}/ForzarCierre`, { cajaId });
+  forzarCierreCaja(cajaId: string, motivoAuditoria: string): Observable<any> {
+    return this.http.post<any>(`${this.baseUrl}/ForzarCierre`, { cajaId, motivoAuditoria });
+  }
+
+  getActaPdf(cajaId: string): Observable<Blob> {
+    return this.http.get(`${this.baseUrl}/${cajaId}/ActaPdf`, { responseType: 'blob' });
   }
 
   exportExcelCashClosing(userId?: string, date?: string, auditMode: boolean = false): Observable<Blob> {
@@ -116,30 +220,24 @@ export class CajaService {
     if (userId) params = params.set('userId', userId);
     if (date) params = params.set('date', date);
     params = params.set('auditMode', auditMode.toString());
-
-    return this.http.get(`${environment.apiUrl}/api/Reports/cash-closing`, {
-      params,
-      responseType: 'blob'
-    });
+    return this.http.get(`${environment.apiUrl}/api/Reports/cash-closing`, { params, responseType: 'blob' });
   }
 
-  obtenerResumenDiario(): Observable<ResumenCajaGlobalDto> {
-    return this.http.get<ResumenCajaGlobalDto>(`${this.baseUrl}/Resumen`);
+  obtenerResumenDiario(): Observable<any> {
+    return this.http.get<any>(`${this.baseUrl}/Resumen`);
   }
 
   getPersonalReport(userId?: string): Observable<DailyClosingReport> {
-    const url = userId ? `${this.baseUrl}/PersonalReport?userId=${userId}` : `${this.baseUrl}/PersonalReport`;
-    return this.http.get<DailyClosingReport>(url);
+    let params = new HttpParams();
+    if (userId) params = params.set('userId', userId);
+    return this.http.get<DailyClosingReport>(`${this.baseUrl}/PersonalReport`, { params });
   }
 
-  // Monitor Administrativo (Micro-Ciclo 28)
   obtenerHistorial(desde?: string, hasta?: string, usuarioId?: string): Observable<CajaSummaryDto> {
-    let params = [];
-    if (desde) params.push(`desde=${desde}`);
-    if (hasta) params.push(`hasta=${hasta}`);
-    if (usuarioId) params.push(`usuarioId=${usuarioId}`);
-    
-    const query = params.length > 0 ? `?${params.join('&')}` : '';
-    return this.http.get<CajaSummaryDto>(`${this.baseUrl}/Historial${query}`);
+    let params = new HttpParams();
+    if (desde) params = params.set('desde', desde);
+    if (hasta) params = params.set('hasta', hasta);
+    if (usuarioId) params = params.set('usuarioId', usuarioId);
+    return this.http.get<CajaSummaryDto>(`${this.baseUrl}/Historial`, { params });
   }
 }

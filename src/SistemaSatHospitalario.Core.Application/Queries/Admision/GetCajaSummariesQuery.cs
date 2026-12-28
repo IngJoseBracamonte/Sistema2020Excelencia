@@ -1,9 +1,15 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using MediatR;
+using Microsoft.EntityFrameworkCore;
+using SistemaSatHospitalario.Core.Application.Common.Helpers;
+using SistemaSatHospitalario.Core.Application.Common.Interfaces;
+using SistemaSatHospitalario.Core.Domain.Constants;
 using SistemaSatHospitalario.Core.Domain.Entities.Admision;
 using SistemaSatHospitalario.Core.Domain.Interfaces;
-using SistemaSatHospitalario.Core.Domain.Constants;
-using SistemaSatHospitalario.Core.Application.Common.Interfaces;
-using Microsoft.EntityFrameworkCore;
 
 namespace SistemaSatHospitalario.Core.Application.Queries.Admision
 {
@@ -19,8 +25,8 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
         public decimal GranTotalDivisa { get; set; }
         public decimal GranTotalBs { get; set; }
         public List<CajaDetailDto> Cierres { get; set; } = new();
-
         public int CajasActivas { get; set; }
+        public int CajasVencidasPendientesArqueo { get; set; }
         public int CierresPendientes { get; set; }
         public int CierresRealizados { get; set; }
         public decimal TotalRecaudado { get; set; }
@@ -34,16 +40,20 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
         public Guid Id { get; set; }
         public string Usuario { get; set; } = string.Empty;
         public DateTime Apertura { get; set; }
+        public DateTime FechaOperativa { get; set; }
         public DateTime? Cierre { get; set; }
+        public Guid? SedeId { get; set; }
         public decimal MontoInicialDivisa { get; set; }
         public decimal MontoInicialBs { get; set; }
         public string Estado { get; set; } = string.Empty;
         public int EstadoId { get; set; }
-
         public decimal? TotalIngresado { get; set; }
         public decimal? TotalCobrado { get; set; }
         public decimal? Diferencia { get; set; }
-        public string? DeclaracionCierreJson { get; set; }
+        public decimal TasaReferenciaCierre { get; set; }
+        public decimal EfectivoFisicoDeclaradoUsd { get; set; }
+        public decimal EfectivoFisicoDeclaradoBs { get; set; }
+        public string? ObservacionesCierre { get; set; }
         public List<CajaDeclaracionMetodoDto> Declaraciones { get; set; } = new();
     }
 
@@ -52,8 +62,10 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
         public Guid MetodoPagoId { get; set; }
         public string MetodoPago { get; set; } = string.Empty;
         public string NombreMetodoPago { get; set; } = string.Empty;
-        public string Nombre => NombreMetodoPago;
         public bool EsUSD { get; set; }
+        public int GrupoMoneda { get; set; }
+        public string MonedaCodigo { get; set; } = "USD";
+        public string CategoriaBolsillo { get; set; } = CajaBolsillosCalculator.BancoDivisa;
         public decimal MontoIngreso { get; set; }
         public decimal MontoVueltos { get; set; }
         public decimal TotalDeclarado => MontoIngreso - MontoVueltos;
@@ -62,6 +74,10 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
         public decimal TotalEsperado => MontoEsperadoIngreso - MontoEsperadoVueltos;
         public decimal DiferenciaOriginal { get; set; }
         public decimal DiferenciaBase { get; set; }
+        public decimal MontoDeclaradoBaseUsd { get; set; }
+        public decimal MontoEsperadoBaseUsd { get; set; }
+        public string? NumeroLoteReferencia { get; set; }
+        public string? Observacion { get; set; }
     }
 
     public class GetCajaSummariesQueryHandler : IRequestHandler<GetCajaSummariesQuery, CajaSummaryDto>
@@ -75,289 +91,177 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
             _userResolver = userResolver;
         }
 
-        public async Task<CajaSummaryDto> Handle(
-    GetCajaSummariesQuery request,
-    CancellationToken cancellationToken)
+        public async Task<CajaSummaryDto> Handle(GetCajaSummariesQuery request, CancellationToken cancellationToken)
         {
-            var start = request.Desde.Date;
-            var end = request.Hasta.Date.AddDays(1).AddTicks(-1);
+            var desde = request.Desde.Date;
+            var hasta = request.Hasta.Date;
+            if (hasta < desde)
+                throw new InvalidOperationException("El rango de fechas del historial es inválido.");
 
             var query = _context.CajasDiarias
                 .AsNoTracking()
                 .Include(c => c.DeclaracionesPorMetodo)
                     .ThenInclude(d => d.MetodoPago)
-                .Where(c => c.FechaApertura >= start && c.FechaApertura <= end);
+                .Where(c =>
+                    (c.FechaOperativa >= desde && c.FechaOperativa <= hasta)
+                    || c.EstadoId == EstadoCajaConstants.AbiertaId
+                    || c.EstadoId == EstadoCajaConstants.VencidaPendienteArqueoId);
 
-            if (!string.IsNullOrEmpty(request.UsuarioId))
+            if (!string.IsNullOrWhiteSpace(request.UsuarioId))
             {
-                if (Guid.TryParse(request.UsuarioId, out var userIdGuid))
-                {
-                    query = query.Where(c => c.UsuarioIdentityId == userIdGuid);
-                }
+                if (Guid.TryParse(request.UsuarioId, out var userId))
+                    query = query.Where(c => c.UsuarioIdentityId == userId);
                 else
                 {
-                    var resolvedId = _userResolver.GetCurrentUserId();
-                    query = query.Where(c => c.UsuarioIdentityId == resolvedId);
+                    var currentUserId = _userResolver.GetCurrentUserId();
+                    query = query.Where(c => c.UsuarioIdentityId == currentUserId);
                 }
             }
 
-            var listCajas = await query
-                .OrderByDescending(c => c.FechaApertura)
+            var cajas = await query.OrderByDescending(c => c.FechaOperativa)
+                .ThenByDescending(c => c.FechaApertura)
                 .ToListAsync(cancellationToken);
 
-            var cajaUserIds = listCajas
-                .Where(c => c.UsuarioIdentityId.HasValue)
-                .Select(c => c.UsuarioIdentityId!.Value)
-                .Distinct()
-                .ToList();
+            var userIds = cajas.Where(c => c.UsuarioIdentityId.HasValue)
+                .Select(c => c.UsuarioIdentityId!.Value).Distinct().ToList();
+            var userMap = await _userResolver.GetDisplayNameMapAsync(userIds, cancellationToken);
 
-            var userMap = await _userResolver.GetDisplayNameMapAsync(
-                cajaUserIds,
-                cancellationToken); 
+            var activeAndExpiredIds = cajas
+                .Where(c => c.EstadoId == EstadoCajaConstants.AbiertaId
+                         || c.EstadoId == EstadoCajaConstants.VencidaPendienteArqueoId)
+                .Select(c => c.Id).ToList();
 
-            var closedCajaIds = listCajas
-                .Where(c => c.EstadoId != EstadoCajaConstants.AbiertaId)
-                .Select(c => c.Id)
-                .ToList();
-
-            var tasaPorCajaCerrada = new Dictionary<Guid, decimal>();
-            if (closedCajaIds.Count > 0 && _context.RecibosFactura != null)
-            {
-                var tasasRecibos = await _context.RecibosFactura
-                    .AsNoTracking()
-                    .Where(r => r.CajaDiariaId.HasValue && closedCajaIds.Contains(r.CajaDiariaId.Value) && r.TasaCambioDia > 0)
-                    .Select(r => new { CajaId = r.CajaDiariaId!.Value, r.TasaCambioDia })
+            var openReceipts = activeAndExpiredIds.Count == 0
+                ? new List<ReciboFactura>()
+                : await _context.RecibosFactura.AsNoTracking()
+                    .Include(r => r.DetallesPago)
+                    .Where(r => r.CajaDiariaId.HasValue
+                             && activeAndExpiredIds.Contains(r.CajaDiariaId.Value)
+                             && r.EstadoFiscalId != EstadoFiscalConstants.AnuladaId)
                     .ToListAsync(cancellationToken);
 
-                foreach (var grp in tasasRecibos.GroupBy(x => x.CajaId))
-                {
-                    tasaPorCajaCerrada[grp.Key] = grp.First().TasaCambioDia;
-                }
-            }
+            var catalogo = await _context.CatalogoMetodosPago.AsNoTracking()
+                .Include(m => m.Moneda)
+                .Where(m => m.Activo)
+                .OrderBy(m => m.Orden)
+                .ToListAsync(cancellationToken);
 
-            var list = listCajas.Select(c =>
+            var recibosPorCaja = openReceipts.GroupBy(r => r.CajaDiariaId!.Value)
+                .ToDictionary(g => g.Key, g => g.ToList());
+
+            var cierres = new List<CajaDetailDto>();
+            decimal totalRecaudado = 0m, totalEsperado = 0m, efectivoBoveda = 0m;
+
+            foreach (var caja in cajas)
             {
-                var declaracionesDto = c.DeclaracionesPorMetodo.Select(d => new CajaDeclaracionMetodoDto
+                var declaraciones = caja.DeclaracionesPorMetodo.Select(d => new CajaDeclaracionMetodoDto
                 {
                     MetodoPagoId = d.MetodoPagoId,
                     MetodoPago = d.MetodoPago?.Valor ?? string.Empty,
                     NombreMetodoPago = d.MetodoPago?.Nombre ?? string.Empty,
-                    EsUSD = d.MetodoPago != null && (d.MetodoPago.EsUSD || d.MetodoPago.GrupoMoneda == 1),
+                    EsUSD = d.MetodoPago?.EsUSD == true || d.MetodoPago?.GrupoMoneda == 1,
+                    GrupoMoneda = d.GrupoMoneda,
+                    MonedaCodigo = d.MonedaCodigo,
+                    CategoriaBolsillo = d.CategoriaBolsillo,
                     MontoIngreso = d.MontoIngresado,
                     MontoVueltos = d.MontoVueltos,
                     MontoEsperadoIngreso = d.MontoEsperadoIngreso,
                     MontoEsperadoVueltos = d.MontoEsperadoVueltos,
                     DiferenciaOriginal = d.DiferenciaOriginal,
-                    DiferenciaBase = d.DiferenciaBase
+                    DiferenciaBase = d.DiferenciaBase,
+                    MontoDeclaradoBaseUsd = d.MontoDeclaradoBaseUsd,
+                    MontoEsperadoBaseUsd = d.MontoEsperadoBaseUsd,
+                    NumeroLoteReferencia = d.NumeroLoteReferencia,
+                    Observacion = d.Observacion
                 }).ToList();
 
-                decimal? totalIngresadoCerrada = null;
-                decimal? totalCobradoCerrada = null;
-                decimal? diferenciaCerrada = null;
+                decimal? declarado = null, esperado = null, diferencia = null;
 
-                if (c.EstadoId != EstadoCajaConstants.AbiertaId && declaracionesDto.Count > 0)
+                if (caja.EstadoId == EstadoCajaConstants.AbiertaId
+                    || caja.EstadoId == EstadoCajaConstants.VencidaPendienteArqueoId)
                 {
-                    var tasa = tasaPorCajaCerrada.TryGetValue(c.Id, out var tVal) && tVal > 0 ? tVal : 1m;
-                    decimal sumDeclaradoBase = 0m;
-                    decimal sumEsperadoBase = 0m;
+                    var recibos = recibosPorCaja.TryGetValue(caja.Id, out var lista) ? lista : new List<ReciboFactura>();
+                    var calculados = CajaBolsillosCalculator.Calcular(catalogo, recibos.SelectMany(r => r.DetallesPago), recibos);
+                    esperado = Math.Round(calculados.Sum(m => m.EsperadoNetoBaseUsd), 2);
+                    declarado = esperado;
+                    diferencia = 0m;
 
-                    foreach (var dec in declaracionesDto)
+                    declaraciones = calculados.Select(m => new CajaDeclaracionMetodoDto
                     {
-                        var netoDec = dec.MontoIngreso - dec.MontoVueltos;
-                        var netoEsp = dec.MontoEsperadoIngreso - dec.MontoEsperadoVueltos;
-                        sumDeclaradoBase += dec.EsUSD ? netoDec : (tasa > 0 ? netoDec / tasa : 0m);
-                        sumEsperadoBase += dec.EsUSD ? netoEsp : (tasa > 0 ? netoEsp / tasa : 0m);
+                        MetodoPagoId = m.Metodo.Id,
+                        MetodoPago = m.Metodo.Valor,
+                        NombreMetodoPago = m.Metodo.Nombre,
+                        EsUSD = m.MonedaCodigo == "USD",
+                        GrupoMoneda = m.Metodo.GrupoMoneda,
+                        MonedaCodigo = m.MonedaCodigo,
+                        CategoriaBolsillo = m.CategoriaBolsillo,
+                        MontoIngreso = m.EsVuelto ? 0m : m.EsperadoIngresoOriginal,
+                        MontoVueltos = m.EsperadoVueltosOriginal,
+                        MontoEsperadoIngreso = m.EsVuelto ? 0m : m.EsperadoIngresoOriginal,
+                        MontoEsperadoVueltos = m.EsperadoVueltosOriginal,
+                        DiferenciaOriginal = 0m,
+                        DiferenciaBase = 0m,
+                        MontoDeclaradoBaseUsd = m.EsperadoNetoBaseUsd,
+                        MontoEsperadoBaseUsd = m.EsperadoNetoBaseUsd
+                    }).ToList();
+                }
+                else if (declaraciones.Count > 0)
+                {
+                    declarado = Math.Round(declaraciones.Sum(d => d.MontoDeclaradoBaseUsd), 2);
+                    esperado = Math.Round(declaraciones.Sum(d => d.MontoEsperadoBaseUsd), 2);
+                    diferencia = Math.Round(declarado.Value - esperado.Value, 2);
+                    totalRecaudado += declarado.Value;
+                    totalEsperado += esperado.Value;
+                    if (caja.EstadoId == EstadoCajaConstants.CerradaId)
+                    {
+                        efectivoBoveda += declaraciones
+                            .Where(d => d.CategoriaBolsillo == CajaBolsillosCalculator.EfectivoFisico)
+                            .Sum(d => d.MontoDeclaradoBaseUsd);
+                        efectivoBoveda += caja.MontoInicialDivisa;
+                        if (caja.MontoInicialBs > 0m && caja.TasaReferenciaCierre > 0m)
+                            efectivoBoveda += caja.MontoInicialBs / caja.TasaReferenciaCierre;
                     }
-
-                    totalIngresadoCerrada = Math.Round(sumDeclaradoBase, 2);
-                    totalCobradoCerrada = Math.Round(sumEsperadoBase, 2);
-                    diferenciaCerrada = Math.Round(sumDeclaradoBase - sumEsperadoBase, 2);
                 }
 
-                return new CajaDetailDto
+                cierres.Add(new CajaDetailDto
                 {
-                    Id = c.Id,
-                    Usuario = c.UsuarioIdentityId.HasValue &&
-                              userMap.TryGetValue(c.UsuarioIdentityId.Value, out var nombre)
-                        ? nombre
-                        : "Sistema",
-                    Apertura = c.FechaApertura,
-                    Cierre = c.FechaCierre,
-                    MontoInicialDivisa = c.MontoInicialDivisa,
-                    MontoInicialBs = c.MontoInicialBs,
-                    Estado = EstadoCajaConstants.ToLegacyString(c.EstadoId),
-                    EstadoId = c.EstadoId,
-                    TotalIngresado = totalIngresadoCerrada,
-                    TotalCobrado = totalCobradoCerrada,
-                    Diferencia = diferenciaCerrada,
-                    Declaraciones = declaracionesDto
-                };
-            }).ToList();
-
-            var openCajaIds = list
-                .Where(c => c.EstadoId == EstadoCajaConstants.AbiertaId)
-                .Select(c => c.Id)
-                .ToList();
-
-            if (openCajaIds.Any())
-            {
-                var catalogoMetodos = await _context.CatalogoMetodosPago
-                    .AsNoTracking()
-                    .Where(m => m.Activo)
-                    .OrderBy(m => m.Orden)
-                    .ToListAsync(cancellationToken);
-
-                var openCajaRecibos = await _context.RecibosFactura
-                    .AsNoTracking()
-                    .Include(r => r.DetallesPago)
-                    .Where(r =>
-                        r.CajaDiariaId.HasValue &&
-                        openCajaIds.Contains(r.CajaDiariaId.Value) &&
-                        r.EstadoFiscalNav.Nombre != EstadoConstants.Anulada)
-                    .ToListAsync(cancellationToken);
-
-                var receiptsByCaja = openCajaRecibos
-                    .GroupBy(r => r.CajaDiariaId!.Value)
-                    .ToDictionary(g => g.Key, g => g.ToList());
-
-                foreach (var item in list)
-                {
-                    if (item.EstadoId != EstadoCajaConstants.AbiertaId)
-                        continue;
-
-                    var recibos = receiptsByCaja.TryGetValue(item.Id, out var rList)
-                        ? rList
-                        : new List<ReciboFactura>();
-
-                    var allPayments = recibos
-                        .SelectMany(r => r.DetallesPago)
-                        .ToList();
-
-                    var declaraciones = new List<CajaDeclaracionMetodoDto>();
-                    decimal totalCobradoBaseUSD = 0;
-
-                    var metodosPrincipales = catalogoMetodos
-                        .Where(m => !m.EsVuelto)
-                        .ToList();
-
-                    foreach (var metodo in metodosPrincipales)
-                    {
-                        string vueltoMetodoValor = metodo.Valor switch
-                        {
-                            "Dolar Efectivo" => "Vuelto Efectivo USD",
-                            "Efectivo BS" => "Vuelto Efectivo BS",
-                            "Pago Movil" => "Vuelto Pago Movil",
-                            _ => string.Empty
-                        };
-
-                        var pagosMetodo = allPayments
-                            .Where(p =>
-                                p.MetodoPagoId == metodo.Id &&
-                                p.MontoAbonadoMoneda > 0)
-                            .ToList();
-
-                        decimal esperadoIngresoOriginal =
-                            pagosMetodo.Sum(p => p.MontoAbonadoMoneda);
-
-                        decimal esperadoIngresoBase =
-                            pagosMetodo.Sum(p => p.EquivalenteAbonadoBase);
-
-                        decimal esperadoVueltosOriginal = 0;
-                        decimal esperadoVueltosBase = 0;
-
-                        if (!string.IsNullOrEmpty(vueltoMetodoValor))
-                        {
-                            var metodoVuelto = catalogoMetodos
-                                .FirstOrDefault(m => m.Valor == vueltoMetodoValor);
-
-                            if (metodoVuelto != null)
-                            {
-                                var vueltosMetodo = allPayments
-                                    .Where(p => p.MetodoPagoId == metodoVuelto.Id)
-                                    .ToList();
-
-                                esperadoVueltosOriginal = Math.Abs(
-                                    vueltosMetodo.Sum(p => p.MontoAbonadoMoneda));
-
-                                esperadoVueltosBase = Math.Abs(
-                                    vueltosMetodo.Sum(p => p.EquivalenteAbonadoBase));
-                            }
-                        }
-
-                        decimal esperadoNetoBase =
-                            esperadoIngresoBase - esperadoVueltosBase;
-
-                        totalCobradoBaseUSD += esperadoNetoBase;
-
-                        declaraciones.Add(new CajaDeclaracionMetodoDto
-                        {
-                            MetodoPagoId = metodo.Id,
-                            MetodoPago = metodo.Valor,
-                            NombreMetodoPago = metodo.Nombre,
-                            EsUSD = metodo.EsUSD || metodo.GrupoMoneda == 1,
-                            MontoIngreso = esperadoIngresoOriginal,
-                            MontoVueltos = esperadoVueltosOriginal,
-                            MontoEsperadoIngreso = esperadoIngresoOriginal,
-                            MontoEsperadoVueltos = esperadoVueltosOriginal,
-                            DiferenciaOriginal = 0m,
-                            DiferenciaBase = 0m
-                        });
-                    }
-
-                    item.TotalCobrado = totalCobradoBaseUSD;
-                    item.TotalIngresado = totalCobradoBaseUSD;
-                    item.Diferencia = 0m;
-                    item.Declaraciones = declaraciones;
-                }
+                    Id = caja.Id,
+                    Usuario = caja.UsuarioIdentityId.HasValue && userMap.TryGetValue(caja.UsuarioIdentityId.Value, out var nombre) ? nombre : "Sistema",
+                    Apertura = caja.FechaApertura,
+                    FechaOperativa = caja.FechaOperativa,
+                    Cierre = caja.FechaCierre,
+                    SedeId = caja.SedeId,
+                    MontoInicialDivisa = caja.MontoInicialDivisa,
+                    MontoInicialBs = caja.MontoInicialBs,
+                    Estado = EstadoCajaConstants.ToLegacyString(caja.EstadoId),
+                    EstadoId = caja.EstadoId,
+                    TotalIngresado = declarado,
+                    TotalCobrado = esperado,
+                    Diferencia = diferencia,
+                    TasaReferenciaCierre = caja.TasaReferenciaCierre,
+                    EfectivoFisicoDeclaradoUsd = caja.EfectivoFisicoDeclaradoUsd,
+                    EfectivoFisicoDeclaradoBs = caja.EfectivoFisicoDeclaradoBs,
+                    ObservacionesCierre = caja.ObservacionesCierre,
+                    Declaraciones = declaraciones
+                });
             }
 
-            var today = DateTime.UtcNow.Date;
-            var tomorrow = today.AddDays(1);
-
-            var cajasHoy = list
-                .Where(c => c.Apertura >= today && c.Apertura < tomorrow)
-                .ToList();
-
-            var cajasActivas = cajasHoy.Count(
-                c => c.EstadoId == EstadoCajaConstants.AbiertaId);
-
-            var cierresPendientes = cajasHoy.Count(
-                c => c.EstadoId == EstadoCajaConstants.CerradaPorAsistenteId);
-
-            var cierresRealizados = cajasHoy.Count(
-                c => c.EstadoId == EstadoCajaConstants.CerradaId);
-
-            decimal totalRecaudado = cajasHoy
-                .Where(c => c.EstadoId != EstadoCajaConstants.AbiertaId)
-                .Sum(c => c.TotalIngresado ?? 0);
-
-            decimal totalEsperado = cajasHoy
-                .Where(c => c.EstadoId != EstadoCajaConstants.AbiertaId)
-                .Sum(c => c.TotalCobrado ?? 0);
-
-            decimal diferenciaNeta = totalRecaudado - totalEsperado;
-            decimal efectivoEnBoveda = totalRecaudado;
-
-            decimal granTotalDivisa = list.Sum(
-                x => x.TotalIngresado ?? x.MontoInicialDivisa);
-
-            decimal granTotalBs = list.Sum(
-                x => x.MontoInicialBs);
-
+            var selectedDay = VenezuelaTimeHelper.Today();
+            var cajasHoy = cajas.Where(c => c.FechaOperativa == selectedDay).ToList();
             return new CajaSummaryDto
             {
-                Cierres = list,
-                GranTotalDivisa = granTotalDivisa,
-                GranTotalBs = granTotalBs,
-                CajasActivas = cajasActivas,
-                CierresPendientes = cierresPendientes,
-                CierresRealizados = cierresRealizados,
-                TotalRecaudado = totalRecaudado,
-                TotalEsperado = totalEsperado,
-                DiferenciaNeta = diferenciaNeta,
-                EfectivoEnBoveda = efectivoEnBoveda
+                Cierres = cierres,
+                GranTotalDivisa = cajas.Sum(c => c.MontoInicialDivisa) + cierres.Sum(c => c.TotalIngresado ?? 0m),
+                GranTotalBs = cajas.Sum(c => c.MontoInicialBs),
+                CajasActivas = cajasHoy.Count(c => c.EstadoId == EstadoCajaConstants.AbiertaId),
+                CajasVencidasPendientesArqueo = cajasHoy.Count(c => c.EstadoId == EstadoCajaConstants.VencidaPendienteArqueoId),
+                CierresPendientes = cajasHoy.Count(c => c.EstadoId == EstadoCajaConstants.CerradaPorAsistenteId),
+                CierresRealizados = cajasHoy.Count(c => c.EstadoId == EstadoCajaConstants.CerradaId),
+                TotalRecaudado = Math.Round(totalRecaudado, 2),
+                TotalEsperado = Math.Round(totalEsperado, 2),
+                DiferenciaNeta = Math.Round(totalRecaudado - totalEsperado, 2),
+                EfectivoEnBoveda = Math.Round(efectivoBoveda, 2)
             };
         }
-
     }
 }

@@ -82,6 +82,7 @@ namespace SistemaSatHospitalario.Infrastructure
             services.AddScoped<ITurnoMedicoRepository, TurnoMedicoRepository>();
             services.AddScoped<IAuditoriaIncidenciaRepository, AuditoriaIncidenciaRepository>();
             services.AddScoped<ICajaAdministrativaRepository, CajaAdministrativaRepository>();
+            services.AddScoped<ICajaTurnoResolverService, CajaTurnoResolverService>();
             services.AddScoped<IOrdenRepository, OrdenRepository>();
             services.AddScoped<IBillingRepository, BillingRepository>();
             services.AddScoped<IOrdenExternaService, OrdenExternaService>();

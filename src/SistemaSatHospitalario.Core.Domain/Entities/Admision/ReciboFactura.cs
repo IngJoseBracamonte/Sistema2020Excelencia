@@ -59,6 +59,18 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
             NumeroComprobante = numeroComprobante;
         }
 
+        /// <summary>Asocia el recibo a un turno cuando se cobra un borrador que aún no tiene pagos ni caja.</summary>
+        public void VincularTurnoCaja(Guid cajaDiariaId)
+        {
+            if (cajaDiariaId == Guid.Empty)
+                throw new ArgumentException("El turno de caja es requerido.", nameof(cajaDiariaId));
+
+            if (CajaDiariaId.HasValue && CajaDiariaId.Value != cajaDiariaId)
+                throw new InvalidOperationException("No se puede mover un recibo con pagos entre turnos de caja.");
+
+            CajaDiariaId = cajaDiariaId;
+        }
+
         /// <summary>3FN: cambio de estado fiscal por FK; sincroniza el alias legacy.</summary>
         private void SetEstadoFiscal(int estadoFiscalId)
         {

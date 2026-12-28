@@ -35,10 +35,14 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Repositories
 
         public async Task<CajaDiaria?> ObtenerCajaAbiertaPorUsuarioAsync(string usuarioId, CancellationToken cancellationToken)
         {
-            var esGuid = Guid.TryParse(usuarioId, out var userIdGuid);
+            if (!Guid.TryParse(usuarioId, out var userIdGuid) || userIdGuid == Guid.Empty)
+                return null;
+
             return await _context.CajasDiarias
-                                 .FirstOrDefaultAsync(c => c.EstadoId == EstadoCajaConstants.AbiertaId &&
-                                     (!esGuid || c.UsuarioIdentityId == userIdGuid), cancellationToken);
+                                 .Where(c => c.EstadoId == EstadoCajaConstants.AbiertaId
+                                          && c.UsuarioIdentityId == userIdGuid)
+                                 .OrderByDescending(c => c.FechaApertura)
+                                 .FirstOrDefaultAsync(cancellationToken);
         }
 
         public async Task AgregarCajaAsync(CajaDiaria caja, CancellationToken cancellationToken)

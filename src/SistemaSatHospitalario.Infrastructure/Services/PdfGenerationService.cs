@@ -2019,5 +2019,171 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                 });
             });
         }
+        public byte[] GenerarActaCierreCajaPdf(ActaCierreCajaPdfDto data)
+        {
+            var culture = new CultureInfo("es-VE");
+            return Document.Create(container =>
+            {
+                container.Page(page =>
+                {
+                    page.Size(PageSizes.A4);
+                    page.Margin(1.5f, Unit.Centimetre);
+                    page.DefaultTextStyle(x => x.FontSize(8));
+                    page.Header().Column(column =>
+                    {
+                        column.Item().Text(ClinicaNombre).FontSize(12).Bold().FontColor(Colors.Blue.Darken3);
+                        column.Item().Text(ClinicaRif).FontSize(8).FontColor(Colors.Grey.Darken2);
+                        column.Item().Text("ACTA FORMAL DE ARQUEO, CIERRE Y ENTREGA DE CAJA")
+                            .FontSize(14).Bold().FontColor(Colors.Blue.Darken4);
+                        column.Item().Text($"{data.NumeroActa}   |   Estado: {data.Estado}")
+                            .FontSize(8).SemiBold();
+                        column.Item().PaddingTop(5).LineHorizontal(1).LineColor(Colors.Blue.Darken2);
+                    });
+                    page.Content().PaddingVertical(10).Column(column =>
+                    {
+                        column.Spacing(7);
+                        column.Item().Table(table =>
+                        {
+                            table.ColumnsDefinition(cols =>
+                            {
+                                cols.RelativeColumn(1);
+                                cols.RelativeColumn(1);
+                            });
+                            table.Cell().Element(InfoCell).Text($"Cajero: {data.Usuario}");
+                            table.Cell().Element(InfoCell).Text($"Sede: {data.Sede}");
+                            table.Cell().Element(InfoCell).Text($"Fecha operativa: {data.FechaOperativa:dd/MM/yyyy}");
+                            table.Cell().Element(InfoCell).Text($"Apertura: {data.FechaApertura:dd/MM/yyyy HH:mm}");
+                            table.Cell().Element(InfoCell).Text($"Cierre: {(data.FechaCierre.HasValue ? data.FechaCierre.Value.ToString("dd/MM/yyyy HH:mm") : "—")}");
+                            table.Cell().Element(InfoCell).Text($"Fondo inicial: USD {data.FondoInicialUsd.ToString("N2", culture)} / Bs. {data.FondoInicialBs.ToString("N2", culture)}");
+                            static IContainer InfoCell(IContainer c) => c.Border(0.5f).BorderColor(Colors.Grey.Lighten2).Padding(5);
+                        });
+
+                        column.Item().Text("RESUMEN DEL ARQUEO").Bold().FontSize(10).FontColor(Colors.Blue.Darken3);
+                        column.Item().Table(table =>
+                        {
+                            table.ColumnsDefinition(cols =>
+                            {
+                                cols.RelativeColumn(1);
+                                cols.RelativeColumn(1);
+                                cols.RelativeColumn(1);
+                            });
+                            table.Cell().Element(SummaryCell).Text($"Esperado USD: {data.TotalEsperadoBaseUsd.ToString("N2", culture)}");
+                            table.Cell().Element(SummaryCell).Text($"Declarado USD: {data.TotalDeclaradoBaseUsd.ToString("N2", culture)}");
+                            table.Cell().Element(SummaryCell).Text(t =>
+                            {
+                                t.Span($"Diferencia: USD {data.DiferenciaBaseUsd.ToString("N2", culture)}").Bold()
+                                    .FontColor(data.DiferenciaBaseUsd < 0 ? Colors.Red.Darken2 : data.DiferenciaBaseUsd > 0 ? Colors.Green.Darken2 : Colors.Grey.Darken3);
+                            });
+                            static IContainer SummaryCell(IContainer c) => c.Background(Colors.Grey.Lighten4).Border(0.5f).BorderColor(Colors.Grey.Lighten2).Padding(6);
+                        });
+
+                        column.Item().Text("EFECTIVO FÍSICO PARA BÓVEDA").Bold().FontSize(10).FontColor(Colors.Blue.Darken3);
+                        column.Item().Text($"USD declarado: {data.EfectivoFisicoDeclaradoUsd.ToString("N2", culture)}     |     Bs. declarados: {data.EfectivoFisicoDeclaradoBs.ToString("N2", culture)}");
+                        column.Item().Text($"Tasa de referencia al cierre: {data.TasaReferenciaCierre.ToString("N4", culture)} Bs./USD");
+
+                        column.Item().Text("DECLARACIÓN POR MÉTODO, MONEDA Y BOLSILLO").Bold().FontSize(10).FontColor(Colors.Blue.Darken3);
+                        column.Item().Table(table =>
+                        {
+                            table.ColumnsDefinition(cols =>
+                            {
+                                cols.RelativeColumn(1.15f);
+                                cols.RelativeColumn(0.7f);
+                                cols.RelativeColumn(1.6f);
+                                cols.RelativeColumn(0.9f);
+                                cols.RelativeColumn(0.9f);
+                                cols.RelativeColumn(0.9f);
+                            });
+                            table.Header(h =>
+                            {
+                                h.Cell().Element(HeaderCell).Text("Bolsillo");
+                                h.Cell().Element(HeaderCell).Text("Moneda");
+                                h.Cell().Element(HeaderCell).Text("Método");
+                                h.Cell().Element(HeaderCell).AlignRight().Text("Esperado");
+                                h.Cell().Element(HeaderCell).AlignRight().Text("Declarado");
+                                h.Cell().Element(HeaderCell).AlignRight().Text("Dif. USD");
+                            });
+                            foreach (var item in data.Metodos)
+                            {
+                                table.Cell().Element(DataCell).Text(item.CategoriaBolsillo);
+                                table.Cell().Element(DataCell).Text(item.MonedaCodigo);
+                                table.Cell().Element(DataCell).Text(item.Metodo);
+                                table.Cell().Element(DataCell).AlignRight().Text(item.EsperadoOriginal.ToString("N2", culture));
+                                table.Cell().Element(DataCell).AlignRight().Text(item.DeclaradoOriginal.ToString("N2", culture));
+                                table.Cell().Element(DataCell).AlignRight().Text(item.DiferenciaBaseUsd.ToString("N2", culture));
+                            }
+                            static IContainer HeaderCell(IContainer c) => c.Background(Colors.Blue.Darken3).DefaultTextStyle(x => x.FontColor(Colors.White).Bold().FontSize(7)).Padding(4);
+                            static IContainer DataCell(IContainer c) => c.BorderBottom(0.5f).BorderColor(Colors.Grey.Lighten2).PaddingVertical(3).PaddingHorizontal(4);
+                        });
+
+                        column.Item().Text("MOVIMIENTOS DEL TURNO").Bold().FontSize(10).FontColor(Colors.Blue.Darken3);
+                        column.Item().Table(table =>
+                        {
+                            table.ColumnsDefinition(cols =>
+                            {
+                                cols.RelativeColumn(0.9f);
+                                cols.RelativeColumn(0.8f);
+                                cols.RelativeColumn(1.4f);
+                                cols.RelativeColumn(1.1f);
+                                cols.RelativeColumn(0.7f);
+                                cols.RelativeColumn(0.8f);
+                                cols.RelativeColumn(0.8f);
+                            });
+                            table.Header(h =>
+                            {
+                                h.Cell().Element(HeaderCell2).Text("Fecha");
+                                h.Cell().Element(HeaderCell2).Text("Recibo");
+                                h.Cell().Element(HeaderCell2).Text("Paciente");
+                                h.Cell().Element(HeaderCell2).Text("Método");
+                                h.Cell().Element(HeaderCell2).Text("Moneda");
+                                h.Cell().Element(HeaderCell2).AlignRight().Text("Monto");
+                                h.Cell().Element(HeaderCell2).AlignRight().Text("USD eq.");
+                            });
+                            foreach (var mov in data.Movimientos)
+                            {
+                                table.Cell().Element(MovementCell).Text(mov.Fecha.ToString("dd/MM HH:mm"));
+                                table.Cell().Element(MovementCell).Text(mov.Recibo);
+                                table.Cell().Element(MovementCell).Text(mov.Paciente);
+                                table.Cell().Element(MovementCell).Text($"{mov.Metodo}{(mov.EsVuelto ? " (VUELTO)" : string.Empty)}{(mov.Anulado ? " (ANULADO)" : string.Empty)}");
+                                table.Cell().Element(MovementCell).Text(mov.MonedaCodigo);
+                                table.Cell().Element(MovementCell).AlignRight().Text(mov.MontoOriginal.ToString("N2", culture));
+                                table.Cell().Element(MovementCell).AlignRight().Text(mov.EquivalenteUsd.ToString("N2", culture));
+                            }
+                            static IContainer HeaderCell2(IContainer c) => c.Background(Colors.Grey.Darken2).DefaultTextStyle(x => x.FontColor(Colors.White).Bold().FontSize(7)).Padding(4);
+                            static IContainer MovementCell(IContainer c) => c.BorderBottom(0.5f).BorderColor(Colors.Grey.Lighten2).PaddingVertical(2).PaddingHorizontal(3).DefaultTextStyle(x => x.FontSize(6.5f));
+                        });
+
+                        column.Item().Text("OBSERVACIONES / JUSTIFICACIÓN").Bold().FontSize(9).FontColor(Colors.Blue.Darken3);
+                        column.Item().Border(0.5f).BorderColor(Colors.Grey.Lighten2).MinHeight(35).Padding(6)
+                            .Text(string.IsNullOrWhiteSpace(data.Observaciones) ? "Sin observaciones." : data.Observaciones);
+
+                        column.Item().PaddingTop(22).Row(row =>
+                        {
+                            row.RelativeItem().Column(c =>
+                            {
+                                c.Item().LineHorizontal(0.7f);
+                                c.Item().AlignCenter().Text("ENTREGADO POR / CAJERO").Bold().FontSize(7);
+                                c.Item().AlignCenter().Text(data.Usuario).FontSize(7);
+                            });
+                            row.ConstantItem(30);
+                            row.RelativeItem().Column(c =>
+                            {
+                                c.Item().LineHorizontal(0.7f);
+                                c.Item().AlignCenter().Text("RECIBIDO POR / ADMINISTRACIÓN").Bold().FontSize(7);
+                                c.Item().AlignCenter().Text("Nombre y firma").FontSize(7);
+                            });
+                        });
+                    });
+                    page.Footer().AlignCenter().Text(t =>
+                    {
+                        t.DefaultTextStyle(x => x.FontSize(7).FontColor(Colors.Grey.Darken2));
+                        t.Span($"{data.NumeroActa} — Documento administrativo — Página ");
+                        t.CurrentPageNumber();
+                        t.Span(" de ");
+                        t.TotalPages();
+                    });
+                });
+            }).GeneratePdf();
+        }
+
     }
 }

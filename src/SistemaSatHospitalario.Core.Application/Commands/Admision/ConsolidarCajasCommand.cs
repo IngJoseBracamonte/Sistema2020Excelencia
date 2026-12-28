@@ -5,9 +5,8 @@ using System.Threading.Tasks;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using SistemaSatHospitalario.Core.Application.Common.Interfaces;
-using SistemaSatHospitalario.Core.Domain.Interfaces;
 using SistemaSatHospitalario.Core.Domain.Constants;
-using System.Security.Cryptography.X509Certificates;
+using SistemaSatHospitalario.Core.Domain.Common;
 
 namespace SistemaSatHospitalario.Core.Application.Commands.Admision
 {
@@ -17,105 +16,105 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
         public decimal TotalEsperado { get; set; }
         public decimal DiferenciaNeta { get; set; }
         public int CajasActivas { get; set; }
+        public int CajasVencidasPendientesArqueo { get; set; }
         public int CierresPendientes { get; set; }
         public int CierresRealizados { get; set; }
         public decimal EfectivoEnBoveda { get; set; }
+        public decimal BancosDigitalesUsd { get; set; }
+        public decimal BancosDigitalesBsUsd { get; set; }
     }
 
-    public class ConsolidarCajasCommand : IRequest<ConsolidarCajasResult>
-    {
-    }
+    public class ConsolidarCajasCommand : IRequest<ConsolidarCajasResult> { }
 
     public class ConsolidarCajasCommandHandler : IRequestHandler<ConsolidarCajasCommand, ConsolidarCajasResult>
     {
         private readonly IApplicationDbContext _context;
+        private readonly ICurrentUserService? _currentUser;
+        private readonly IServerTimeProvider? _serverTime;
 
-        public ConsolidarCajasCommandHandler(IApplicationDbContext context)
+        public ConsolidarCajasCommandHandler(
+            IApplicationDbContext context,
+            ICurrentUserService? currentUser = null,
+            IServerTimeProvider? serverTime = null)
         {
             _context = context;
+            _currentUser = currentUser;
+            _serverTime = serverTime;
         }
 
         public async Task<ConsolidarCajasResult> Handle(ConsolidarCajasCommand request, CancellationToken cancellationToken)
         {
-            // Obtener todas las cajas diarias del día de hoy
-            var today = DateTime.UtcNow.Date;
-            var tomorrow = today.AddDays(1);
+            var ahora = _serverTime != null
+                ? await _serverTime.GetNowAsync(cancellationToken)
+                : VenezuelaTimeHelper.Now();
+            var fechaOperativa = ahora.Date;
 
+            // La selección se basa en el día operativo local, no en el día UTC de FechaApertura.
             var cajasHoy = await _context.CajasDiarias
                 .Include(c => c.DeclaracionesPorMetodo)
-                    .ThenInclude(d => d.MetodoPago)
-                .Where(c => c.FechaApertura >= today && c.FechaApertura < tomorrow)
+                .Where(c => c.FechaOperativa == fechaOperativa)
                 .ToListAsync(cancellationToken);
 
-            // Consolidar todas las cajas que estén "CerradaPorAsistente"
-            var cajasPorConsolidar = cajasHoy.Where(c => c.EstadoId == EstadoCajaConstants.CerradaPorAsistenteId).ToList();
+            var cajasPorConsolidar = cajasHoy
+                .Where(c => c.EstadoId == EstadoCajaConstants.CerradaPorAsistenteId)
+                .ToList();
+
             foreach (var caja in cajasPorConsolidar)
-            {
-                caja.ConsolidarCaja();
-            }
+                caja.ConsolidarCaja(_currentUser?.UserId, ahora);
 
             await _context.SaveChangesAsync(cancellationToken);
 
-            // Recalcular métricas para el resultado
-            var cajasActivas = cajasHoy.Count(c => c.EstadoId == EstadoCajaConstants.AbiertaId);
-            var cierresPendientes = cajasHoy.Count(c => c.EstadoId == EstadoCajaConstants.CerradaPorAsistenteId);
-            var cierresRealizados = cajasHoy.Count(c => c.EstadoId == EstadoCajaConstants.CerradaId);
+            var cajasCerradas = cajasHoy
+                .Where(c => c.EstadoId == EstadoCajaConstants.CerradaId)
+                .ToList();
 
-            var cajasCerradas = cajasHoy.Where(c => c.EstadoId == EstadoCajaConstants.CerradaId).ToList();
             decimal totalRecaudado = 0m;
             decimal totalEsperado = 0m;
+            decimal efectivoFisicoEnBoveda = 0m;
+            decimal bancosUsd = 0m;
+            decimal bancosBsUsd = 0m;
 
             foreach (var caja in cajasCerradas)
             {
-                foreach (var dec in caja.DeclaracionesPorMetodo)
+                foreach (var declaracion in caja.DeclaracionesPorMetodo)
                 {
-                    var esUsd = dec.MetodoPago == null || dec.MetodoPago.EsUSD || dec.MetodoPago.GrupoMoneda == 1;
-                    var netoDec = dec.MontoIngresado - dec.MontoVueltos;
-                    var netoEsp = dec.MontoEsperadoIngreso - dec.MontoEsperadoVueltos;
-                    if (esUsd)
+                    // Los valores base USD fueron conservados por cada movimiento, con su tasa histórica.
+                    totalRecaudado += declaracion.MontoDeclaradoBaseUsd;
+                    totalEsperado += declaracion.MontoEsperadoBaseUsd;
+
+                    switch (declaracion.CategoriaBolsillo)
                     {
-                        totalRecaudado += netoDec;
-                        totalEsperado += netoEsp;
-                    }
-                    else
-                    {
-                        // DiferenciaBase = DeclaradoBase - EsperadoBase
-                        totalDiferenciaFromDec(dec, netoDec, netoEsp, ref totalRecaudado, ref totalEsperado);
+                        case "EFECTIVO_FISICO":
+                            efectivoFisicoEnBoveda += declaracion.MontoDeclaradoBaseUsd;
+                            break;
+                        case "BANCO_VES":
+                            bancosBsUsd += declaracion.MontoDeclaradoBaseUsd;
+                            break;
+                        case "BANCO_DIVISA":
+                            bancosUsd += declaracion.MontoDeclaradoBaseUsd;
+                            break;
                     }
                 }
-            }
 
-            decimal diferenciaNeta = totalRecaudado - totalEsperado;
-            decimal efectivoEnBoveda = totalRecaudado;
+                // El fondo inicial forma parte de la gaveta, no de los bancos.
+                efectivoFisicoEnBoveda += caja.MontoInicialDivisa;
+                if (caja.MontoInicialBs > 0m && caja.TasaReferenciaCierre > 0m)
+                    efectivoFisicoEnBoveda += caja.MontoInicialBs / caja.TasaReferenciaCierre;
+            }
 
             return new ConsolidarCajasResult
             {
-                TotalRecaudado = Math.Round(totalRecaudado, 2),
-                TotalEsperado = Math.Round(totalEsperado, 2),
-                DiferenciaNeta = Math.Round(diferenciaNeta, 2),
-                CajasActivas = cajasActivas,
-                CierresPendientes = cierresPendientes,
-                CierresRealizados = cierresRealizados,
-                EfectivoEnBoveda = Math.Round(efectivoEnBoveda, 2)
+                TotalRecaudado = Math.Round(totalRecaudado, 2, MidpointRounding.AwayFromZero),
+                TotalEsperado = Math.Round(totalEsperado, 2, MidpointRounding.AwayFromZero),
+                DiferenciaNeta = Math.Round(totalRecaudado - totalEsperado, 2, MidpointRounding.AwayFromZero),
+                CajasActivas = cajasHoy.Count(c => c.EstadoId == EstadoCajaConstants.AbiertaId),
+                CajasVencidasPendientesArqueo = cajasHoy.Count(c => c.EstadoId == EstadoCajaConstants.VencidaPendienteArqueoId),
+                CierresPendientes = cajasHoy.Count(c => c.EstadoId == EstadoCajaConstants.CerradaPorAsistenteId),
+                CierresRealizados = cajasHoy.Count(c => c.EstadoId == EstadoCajaConstants.CerradaId),
+                EfectivoEnBoveda = Math.Round(efectivoFisicoEnBoveda, 2, MidpointRounding.AwayFromZero),
+                BancosDigitalesUsd = Math.Round(bancosUsd, 2, MidpointRounding.AwayFromZero),
+                BancosDigitalesBsUsd = Math.Round(bancosBsUsd, 2, MidpointRounding.AwayFromZero)
             };
-        }
-
-        private static void totalDiferenciaFromDec(
-            SistemaSatHospitalario.Core.Domain.Entities.Admision.CajaDeclaracionMetodo dec,
-            decimal netoDecOriginal,
-            decimal netoEspOriginal,
-            ref decimal totalRecaudado,
-            ref decimal totalEsperado)
-        {
-            if (Math.Abs(dec.DiferenciaOriginal) > 0.0001m && Math.Abs(dec.DiferenciaBase) > 0.0001m)
-            {
-                var tasaInferida = dec.DiferenciaOriginal / dec.DiferenciaBase;
-                if (tasaInferida > 0)
-                {
-                    totalRecaudado += netoDecOriginal / tasaInferida;
-                    totalEsperado += netoEspOriginal / tasaInferida;
-                }
-            }
         }
     }
 }
