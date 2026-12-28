@@ -152,6 +152,13 @@ Para el procedimiento detallado de Cuentas por Pagar, factura y entregas parcial
 | Descarte & Bajas | Registrar bajas con motivo y cantidad. |
 | Sedes & Áreas Clínicas | Mantener la estructura de sedes y áreas, si el permiso está disponible. |
 
+En **Stock por Sedes / Áreas**, utilice el filtro **Filtrar inventario por existencia** para elegir entre:
+- **Todos los insumos:** muestra positivos, ceros y negativos.
+- **Stock mayor que 0:** muestra únicamente existencias positivas.
+- **Stock diferente de 0:** oculta únicamente los registros cuyo saldo sea exactamente cero; conserva también los saldos negativos.
+
+La selección afecta la tabla. Al exportar Excel o PDF, confirme también en las opciones del reporte si desea incluir solo stock diferente de cero o todos los insumos.
+
 No ajuste stock directamente para cuadrar un saldo. Use el tipo de movimiento correcto y documente el motivo.
 
 ## 10. Enfermería, hospitalización y pabellón

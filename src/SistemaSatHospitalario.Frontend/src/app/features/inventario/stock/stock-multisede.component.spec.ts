@@ -85,6 +85,28 @@ describe('StockMultisedeComponent', () => {
     expect(component.stockItems()[0].stockActual).toBe(25);
   });
 
+  it('debe filtrar stock diferente de cero e incluir saldos negativos', () => {
+    component.stockItems.set([
+      { insumoId: 'pos', codigo: 'POS', nombre: 'Stock positivo', unidadMedidaBase: 'UND', stockActual: 5 },
+      { insumoId: 'zero', codigo: 'ZERO', nombre: 'Stock en cero', unidadMedidaBase: 'UND', stockActual: 0 },
+      { insumoId: 'neg', codigo: 'NEG', nombre: 'Stock negativo', unidadMedidaBase: 'UND', stockActual: -2 }
+    ]);
+    component.filtroStock.set('diferente-de-cero');
+
+    expect(component.filteredStock().map(item => item.insumoId)).toEqual(['pos', 'neg']);
+  });
+
+  it('debe filtrar solo stock positivo cuando se selecciona Stock mayor que 0', () => {
+    component.stockItems.set([
+      { insumoId: 'pos', codigo: 'POS', nombre: 'Stock positivo', unidadMedidaBase: 'UND', stockActual: 5 },
+      { insumoId: 'zero', codigo: 'ZERO', nombre: 'Stock en cero', unidadMedidaBase: 'UND', stockActual: 0 },
+      { insumoId: 'neg', codigo: 'NEG', nombre: 'Stock negativo', unidadMedidaBase: 'UND', stockActual: -2 }
+    ]);
+    component.filtroStock.set('positivo');
+
+    expect(component.filteredStock().map(item => item.insumoId)).toEqual(['pos']);
+  });
+
   it('debe cambiar de pestaña a Kardex y cargar los movimientos', () => {
     component.onTabChange('kardex');
     expect(component.activeTab()).toBe('kardex');
