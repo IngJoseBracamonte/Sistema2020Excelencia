@@ -123,3 +123,25 @@ La suite usa proveedores HTTP simulados y no consume cuota real de Groq/Cloudfla
 - El esquema asocia las líneas de servicio a la cuenta, no a cada recibo individual. La consulta de recibo devuelve los detalles de la cuenta vinculada; no debe presentarse como una reconstrucción fiscal de las líneas históricas del recibo.
 - El saldo inicial depende de que el historial de movimientos esté completo. Los ajustes físicos que no se registraron en Kardex no se pueden reconstruir.
 - Auditoría guarda IP como trazabilidad de conexión. Aunque el payload de auditoría no incluye PII clínica del paciente, la IP puede considerarse dato identificable y debe tener acceso/retención protegidos.
+
+
+## Pruebas adicionales de privacidad, catálogo y proveedores (2026-12-27)
+
+| Área | Caso | Resultado esperado |
+|---|---|---|
+| Redacción de nombres | Nombre exacto del paciente con acentos/mayúsculas diferentes | Sustituido por `[NOMBRE_REDACTADO]` antes de enviar al proveedor |
+| Redacción de nombres | Nombre parcial dentro de otra palabra o nombre no registrado | No se altera por coincidencia parcial |
+| Redacción de nombres | Mensaje `user` o contenido `tool` contiene un nombre conocido | El proveedor no recibe la cadena del nombre |
+| Redacción de nombres | BD no disponible al refrescar el directorio | Solicitud falla cerrada; no se envía texto original al proveedor |
+| Autorización | Leer metadata de `ChatAssistantDataController` | `[Authorize(Roles = "Admin,Administrador")]` en el controlador |
+| Autorización PDF | Registrar futura ruta PDF dentro de controlador de datos | Hereda Admin/Administrador; no se permite `[AllowAnonymous]` |
+| Catálogo | Conteo de macrodominios y consultas | Exactamente 8 dominios y 34 consultas únicas |
+| Catálogo documental | Tipos del listado de documentos | Enum cerrado de seis tipos: corte, recibo, compromiso, garantía, conformidad y lote CxC |
+| Catálogo | Enviar consulta o dominio no enumerado | Rechazo antes de consultar BD |
+| Groq | Presupuesto de generación | Envía `max_completion_tokens`, default 2048 |
+| Cloudflare | Presupuesto de generación | Envía `max_tokens`, default 2048 |
+| Token limit | Configurar un valor fuera de 512–4096 | El backend limita el valor a ese rango |
+
+**Límites conocidos:** la comparación de nombre se realiza contra `NombreCorto` y requiere coincidencia de nombre completo/palabras contiguas; no detecta apodos no almacenados, errores ortográficos ni alias no registrados. Por eso el modelo no debe usarse como buscador autónomo de pacientes. Los nombres de pacientes nuevos se reflejan en el directorio en un máximo aproximado de dos minutos debido a la caché en memoria del backend.
+
+El catálogo de 34 consultas se valida como contrato, pero no debe habilitarse en Tools JSON hasta completar sus endpoints y sus pruebas. Los resultados de las consultas específicas deben permanecer en la UI local y nunca agregarse a `modelMessages`.
