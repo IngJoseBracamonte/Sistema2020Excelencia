@@ -137,6 +137,24 @@ public static class PatientNameTextRedactor
 
         for (var index = 0; index < value.Length; index++)
         {
+            // Treat UTF-16 surrogate pairs (for example emoji) as separators.
+            // Normalizing an isolated surrogate would throw and fail the entire request.
+            if (char.IsSurrogate(value[index]))
+            {
+                if (!pendingSeparator)
+                {
+                    separatorStart = index;
+                    separatorEnd = index + 1;
+                }
+                else
+                {
+                    separatorEnd = index + 1;
+                }
+
+                pendingSeparator = true;
+                continue;
+            }
+
             var decomposed = value[index].ToString().Normalize(NormalizationForm.FormD);
             foreach (var character in decomposed)
             {
