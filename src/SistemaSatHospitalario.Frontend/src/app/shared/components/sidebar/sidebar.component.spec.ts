@@ -43,7 +43,6 @@ describe('SidebarComponent', () => {
             isHospitalAssistant: jasmine.createSpy(IS_HOSPITAL_ASSISTANT).and.returnValue(false)
         };
 
-
         await TestBed.configureTestingModule({
             imports: [SidebarComponent, RouterTestingModule, HttpClientTestingModule],
             providers: [
@@ -67,10 +66,10 @@ describe('SidebarComponent', () => {
         fixture.detectChanges();
 
         expect(component.dropdownsOpen()['caja']).toBeFalse();
-        
+
         component.toggleDropdown('caja');
         expect(component.dropdownsOpen()['caja']).toBeTrue();
-        
+
         component.toggleDropdown('caja');
         expect(component.dropdownsOpen()['caja']).toBeFalse();
     });
@@ -82,7 +81,7 @@ describe('SidebarComponent', () => {
 
         component.toggleDropdown('caja');
         expect(component.dropdownsOpen()['caja']).toBeTrue();
-        
+
         component.toggleDropdown('medica');
         expect(component.dropdownsOpen()['medica']).toBeTrue();
         expect(component.dropdownsOpen()['caja']).toBeTrue();
@@ -90,11 +89,11 @@ describe('SidebarComponent', () => {
 
     it('debe expandir automáticamente el dropdown "caja" si la ruta es /cajas', () => {
         spyOnProperty(router, 'url', 'get').and.returnValue('/cajas');
-        
+
         fixture = TestBed.createComponent(SidebarComponent);
         component = fixture.componentInstance;
         fixture.detectChanges();
-        
+
         expect(component.dropdownsOpen()['caja']).toBeTrue();
     });
 
@@ -126,7 +125,7 @@ describe('SidebarComponent', () => {
         const compiled = fixture.nativeElement as HTMLElement;
         const linkTablero = compiled.querySelector('a[routerLink="/pabellon/tablero"]');
         const linkCalendario = compiled.querySelector('a[routerLink="/pabellon/calendario"]');
-        
+
         expect(linkTablero).not.toBeNull();
         expect(linkTablero?.textContent).toContain('Tablero de Pacientes');
         expect(linkCalendario).not.toBeNull();
@@ -141,7 +140,7 @@ describe('SidebarComponent', () => {
         expect(component.dropdownsOpen()['cirugia']).toBeTrue();
     });
 
-    it('debe mostrar la versión 4.0.0 y el último PR en el enlace de estado del sistema', () => {
+    it('debe mostrar la versión base y dirigir al panel de estado del despliegue', () => {
         fixture = TestBed.createComponent(SidebarComponent);
         component = fixture.componentInstance;
         fixture.detectChanges();
@@ -149,8 +148,7 @@ describe('SidebarComponent', () => {
         const link = compiled.querySelector('a[routerLink="/github-test"]');
         expect(link).not.toBeNull();
         expect(link?.textContent).toContain('v4.0.0');
-        expect(link?.textContent).toContain(`Último PR: ${component.lastPr}`);
+        expect(link?.textContent).toContain('Consultar despliegue');
+        expect(link?.textContent).not.toContain('Último PR:');
     });
 });
-
-
