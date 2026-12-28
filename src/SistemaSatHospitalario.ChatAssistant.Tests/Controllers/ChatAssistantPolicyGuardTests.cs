@@ -175,6 +175,81 @@ public sealed class ChatAssistantPolicyGuardTests
         Assert.Contains("mutaciones", error, StringComparison.OrdinalIgnoreCase);
     }
 
+    [Fact]
+    public void ProviderCompletion_NormalizesProviderSpecificMessageMetadata()
+    {
+        const string response = """
+        {
+          "id": "completion-1",
+          "model": "provider/model",
+          "choices": [{
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": null,
+              "reasoning": "private reasoning",
+              "reasoning_content": "private reasoning content",
+              "channel": "analysis",
+              "refusal": null,
+              "executed_tools": ["internal"],
+              "tool_calls": [{
+                "id": "call_1",
+                "type": "function",
+                "provider_trace": "remove-me",
+                "function": {
+                  "name": "list_doctors",
+                  "arguments": "{}",
+                  "provider_metadata": "remove-me"
+                }
+              }]
+            },
+            "finish_reason": "tool_calls"
+          }],
+          "usage": { "completion_tokens": 10 }
+        }
+        """;
+
+        var accepted = ChatAssistantPolicyGuard.TryNormalizeProviderCompletion(
+            response, out var normalized, out var error);
+
+        Assert.True(accepted, error);
+        Assert.DoesNotContain("reasoning", normalized, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("channel", normalized, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("refusal", normalized, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("executed_tools", normalized, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("provider_metadata", normalized, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("provider_trace", normalized, StringComparison.OrdinalIgnoreCase);
+
+        var root = JsonNode.Parse(normalized)!.AsObject();
+        var message = root["choices"]![0]!["message"]!.AsObject();
+        Assert.Equal("assistant", message["role"]!.GetValue<string>());
+        Assert.Null(message["content"]);
+        Assert.Equal("list_doctors", message["tool_calls"]![0]!["function"]!["name"]!.GetValue<string>());
+        Assert.Equal("{}", message["tool_calls"]![0]!["function"]!["arguments"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void ProviderCompletion_RejectsNonTextMessageContentDuringNormalization()
+    {
+        const string response = """
+        {
+          "choices": [{
+            "message": {
+              "role": "assistant",
+              "content": { "unexpected": "object" }
+            }
+          }]
+        }
+        """;
+
+        var accepted = ChatAssistantPolicyGuard.TryNormalizeProviderCompletion(
+            response, out var normalized, out var error);
+
+        Assert.False(accepted);
+        Assert.Empty(normalized);
+        Assert.Contains("texto", error, StringComparison.OrdinalIgnoreCase);
+    }
+
     private static JsonObject AssistantToolCall(string name, string arguments, string id = "call_1") =>
         new()
         {
