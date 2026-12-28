@@ -25,9 +25,15 @@ public static class PatientNameTextRedactor
         if (normalizedText.Value.Length == 0)
             return (text, 0);
 
+        var promptTokens = normalizedText.Value
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .ToHashSet(StringComparer.Ordinal);
+
         var names = (knownPatientNames ?? Array.Empty<string?>())
             .Select(name => Normalize(name ?? string.Empty).Value)
             .Where(name => CountLetters(name) >= 3)
+            .Where(name => name.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                .All(promptTokens.Contains))
             .Distinct(StringComparer.Ordinal)
             .OrderByDescending(name => name.Length)
             .ToList();
