@@ -12,12 +12,16 @@ Configurar en el entorno de despliegue, nunca en el repositorio:
 
 - ChatAssistant__Enabled=true
 - ChatAssistant__Groq__ApiKey
-- ChatAssistant__Groq__Model (opcional; predeterminado openai/gpt-oss-20b)
+- ChatAssistant__Groq__PrimaryModel (opcional; predeterminado openai/gpt-oss-120b)
+- ChatAssistant__Groq__FallbackModel (opcional; predeterminado openai/gpt-oss-20b)
+- ChatAssistant__Groq__MaxCompletionTokens (opcional; predeterminado 4096; rango 512–4096)
 - ChatAssistant__Cloudflare__AccountId
 - ChatAssistant__Cloudflare__ApiToken
-- ChatAssistant__Cloudflare__Model (opcional; predeterminado @cf/openai/gpt-oss-20b)
+- ChatAssistant__Cloudflare__PrimaryModel (opcional; predeterminado @cf/meta/llama-3.3-70b-instruct-fp8-fast)
+- ChatAssistant__Cloudflare__FallbackModel (opcional; predeterminado @cf/openai/gpt-oss-20b)
+- ChatAssistant__Cloudflare__MaxTokens (opcional; predeterminado 4096; rango 512–4096)
 
-Groq se usa primero. Ante límite de cuota, timeout o error recuperable se activa el fallback a Cloudflare Workers AI. Las claves permanecen en el backend.
+Las claves de modelo antiguas `ChatAssistant__Groq__Model` y `ChatAssistant__Cloudflare__Model` se conservan como compatibilidad si no se define `PrimaryModel`. El gateway usa la escalera Groq primario → Groq fallback → Cloudflare primario → Cloudflare de emergencia. Las claves API permanecen en el backend.
 
 ## Herramientas actualmente disponibles
 
