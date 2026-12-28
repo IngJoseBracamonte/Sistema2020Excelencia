@@ -37,7 +37,7 @@ public class PatientNameTextRedactorTests
     {
         var result = PatientNameTextRedactor.Redact(
             "María Pérez debe revisar la cuenta de María.",
-            new[] { "María", "María Pérez" });
+            new[] { "María Pérez", "José Ramírez" });
 
         Assert.Equal("[NOMBRE_REDACTADO] debe revisar la cuenta de [NOMBRE_REDACTADO].", result.Text);
         Assert.Equal(2, result.RedactedCount);
