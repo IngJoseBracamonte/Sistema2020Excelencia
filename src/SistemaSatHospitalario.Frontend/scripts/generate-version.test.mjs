@@ -5,7 +5,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-function runVersionGenerator(buildSha = '') {
+function runVersionGenerator({
+  buildSha = '',
+  renderGitCommit = '',
+  renderGitBranch = ''
+} = {}) {
   const fixture = mkdtempSync(join(tmpdir(), 'sat-version-test-'));
   const frontend = join(fixture, 'frontend');
   const scripts = join(frontend, 'scripts');
@@ -21,13 +25,12 @@ function runVersionGenerator(buildSha = '') {
   writeFileSync(join(frontend, 'package.json'), JSON.stringify({ version: '9.8.7' }), 'utf8');
 
   const env = { ...process.env };
-  if (buildSha) {
-    env.BUILD_SHA = buildSha;
-  } else {
-    delete env.BUILD_SHA;
+  for (const key of ['BUILD_SHA', 'RENDER_GIT_COMMIT', 'RENDER_GIT_BRANCH', 'GITHUB_REF_NAME', 'LAST_PR', 'LAST_PR_TITLE']) {
+    delete env[key];
   }
-  delete env.LAST_PR;
-  delete env.LAST_PR_TITLE;
+  if (buildSha) env.BUILD_SHA = buildSha;
+  if (renderGitCommit) env.RENDER_GIT_COMMIT = renderGitCommit;
+  if (renderGitBranch) env.RENDER_GIT_BRANCH = renderGitBranch;
 
   const result = spawnSync(process.execPath, ['scripts/generate-version.mjs'], {
     cwd: frontend,
@@ -44,19 +47,37 @@ function runVersionGenerator(buildSha = '') {
   return { manifest, buildInfo };
 }
 
-test('uses the commit SHA when Docker/GitHub supplies BUILD_SHA', () => {
-  const { manifest, buildInfo } = runVersionGenerator('abcdef0123456789abcdef0123456789abcdef01');
+test('usa RENDER_GIT_COMMIT y RENDER_GIT_BRANCH sin depender de GitHub Actions', () => {
+  const commit = 'abcdef0123456789abcdef0123456789abcdef01';
+  const { manifest, buildInfo } = runVersionGenerator({
+    renderGitCommit: commit,
+    renderGitBranch: 'main'
+  });
 
+  assert.equal(manifest.commitSha, commit);
+  assert.equal(manifest.branch, 'main');
   assert.equal(manifest.buildId, '9.8.7-base-abcdef012345');
-  assert.match(buildInfo, /buildId: "9\.8\.7-base-abcdef012345"/);
+  assert.ok(Number.isFinite(Date.parse(manifest.builtAt)));
+  assert.match(buildInfo, /commitSha: "abcdef0123456789abcdef0123456789abcdef01"/);
+  assert.match(buildInfo, /branch: "main"/);
 });
 
-test('creates a new build ID when neither BUILD_SHA nor a Git checkout is available', async () => {
+test('usa BUILD_SHA cuando compila fuera de Render', () => {
+  const { manifest, buildInfo } = runVersionGenerator({
+    buildSha: 'abcdef0123456789abcdef0123456789abcdef01'
+  });
+
+  assert.equal(manifest.commitSha, 'abcdef0123456789abcdef0123456789abcdef01');
+  assert.equal(manifest.buildId, '9.8.7-base-abcdef012345');
+  assert.match(buildInfo, /buildId: "9\\.8\\.7-base-abcdef012345"/);
+});
+
+test('crea un identificador nuevo si no hay commit ni checkout Git', async () => {
   const first = runVersionGenerator();
   await new Promise((resolve) => setTimeout(resolve, 10));
   const second = runVersionGenerator();
 
-  assert.match(first.manifest.buildId, /^9\.8\.7-base-build[a-z0-9]+$/);
-  assert.match(second.manifest.buildId, /^9\.8\.7-base-build[a-z0-9]+$/);
+  assert.match(first.manifest.buildId, /^9\\.8\\.7-base-build[a-z0-9]+$/);
+  assert.match(second.manifest.buildId, /^9\\.8\\.7-base-build[a-z0-9]+$/);
   assert.notEqual(first.manifest.buildId, second.manifest.buildId);
 });
