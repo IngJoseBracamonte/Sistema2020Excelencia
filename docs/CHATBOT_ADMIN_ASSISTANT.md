@@ -41,6 +41,14 @@ Están completamente bloqueados Auth, ChatAssistant y ChatAssistantData como rut
 
 La existencia de un controlador no significa que el asistente pueda adivinar su ruta, DTO o reglas. Las escrituras genéricas POST, PUT y PATCH están rechazadas. Las modificaciones deben exponerse como capacidades tipadas, con DTO conocido, validación, revalidación de catálogos y confirmación explícita.
 
+## Normalización y recuperación del historial conversacional
+
+El backend proyecta cada respuesta de Groq/Cloudflare al contrato mínimo que usa Angular: `role`, `content` y, cuando corresponde, `tool_calls` con sus campos permitidos. Se descartan metadatos propios del proveedor como `reasoning`, `reasoning_content`, `channel`, `refusal`, `executed_tools` y campos adicionales en las llamadas de herramientas.
+
+Angular aplica una segunda proyección defensiva antes de guardar el mensaje del asistente en el historial local. Si falla una solicitud HTTP durante un turno, revierte los mensajes de modelo añadidos en ese turno para permitir reintentar sin reenviar una secuencia parcial o contaminada.
+
+**Limitación actual:** esta corrección aún no sustituye el historial local por persistencia de conversaciones en servidor. La tabla/entidad de sesiones, el identificador de conversación y la reconstrucción íntegra del contexto desde la base de datos permanecen pendientes de una fase con migración y política de retención propias.
+
 ## Seguridad aplicada
 
 1. Autorización de controlador limitada a Admin,Administrador.
@@ -118,7 +126,6 @@ La IP es un dato de trazabilidad de conexión y debe tratarse como dato potencia
 - Frontend: \`chat-assistant-local-intent.interceptor.spec.ts\` comprueba detección local, extracción de referencias y bloqueo de identificadores no reconocidos.
 - Backend: \`ChatAssistantControllerTests\` comprueba el rechazo previo al proveedor de identificadores personales y números de factura; \`ChatAssistantAuditServiceTests\` comprueba persistencia solo con GUIDs/metadatos y fallo cerrado.
 - Dominio: \`TipoMovimientoInsumoExtensionsTests\` cubre devoluciones y ajustes positivos/negativos.
-
 
 ## Endurecimiento adicional y estado del catálogo (2026-12-27)
 
