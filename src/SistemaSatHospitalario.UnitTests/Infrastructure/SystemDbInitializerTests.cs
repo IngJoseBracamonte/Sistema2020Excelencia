@@ -3,6 +3,8 @@ using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using SistemaSatHospitalario.Core.Domain.Constants;
+using SistemaSatHospitalario.Core.Domain.Entities.Admision;
 using SistemaSatHospitalario.Infrastructure.Persistence.Contexts;
 using SistemaSatHospitalario.Infrastructure.Persistence.Seeds;
 using Xunit;
@@ -88,6 +90,110 @@ namespace SistemaSatHospitalario.UnitTests.Infrastructure
             var remaining = await context.CuentasPorCobrar.Where(c => c.CuentaServicioId == cuentaId).ToListAsync();
             Assert.Single(remaining);
             Assert.Equal(200m, remaining[0].MontoPagadoBase);
+        }
+
+        [Fact]
+        public async Task InitializeAsync_Should_Not_Recreate_Inactive_Traumashock()
+        {
+            using var context = CreateInMemoryContext();
+            context.Sedes.Add(new Sede(
+                "SEDE-EMERGENCIA",
+                "Área de Emergencia",
+                esPrincipal: false,
+                SeedConstants.SedeId_Emergencia));
+
+            var existing = new AreaClinica(
+                SeedConstants.SedeId_Emergencia,
+                "TRAUMASHOCK",
+                "Traumashock (Emergencia)",
+                esAreaAdmision: true,
+                id: SeedConstants.UbicacionId_Traumashock);
+            existing.SetEstado(false);
+            context.AreasClinicas.Add(existing);
+            await context.SaveChangesAsync();
+
+            var initializer = new SystemDbInitializer(context, NullLogger<SystemDbInitializer>.Instance);
+
+            await initializer.InitializeAsync();
+
+            var traumashock = await context.AreasClinicas
+                .IgnoreQueryFilters()
+                .Where(a => a.Id == SeedConstants.UbicacionId_Traumashock)
+                .ToListAsync();
+
+            Assert.Single(traumashock);
+            Assert.False(traumashock[0].Activo);
+        }
+
+        [Fact]
+        public async Task InitializeAsync_Should_Not_Move_Or_Recreate_Traumashock_Already_Moved_By_Admin()
+        {
+            using var context = CreateInMemoryContext();
+            var otherSedeId = Guid.NewGuid();
+
+            context.Sedes.AddRange(
+                new Sede("SEDE-EMERGENCIA", "Área de Emergencia", false, SeedConstants.SedeId_Emergencia),
+                new Sede("SEDE-SECUNDARIA", "Sede secundaria", false, otherSedeId));
+
+            var existing = new AreaClinica(
+                SeedConstants.SedeId_Emergencia,
+                "TRAUMASHOCK",
+                "Traumashock (Emergencia)",
+                esAreaAdmision: true,
+                id: SeedConstants.UbicacionId_Traumashock);
+            existing.CambiarSede(otherSedeId);
+            context.AreasClinicas.Add(existing);
+            await context.SaveChangesAsync();
+
+            var initializer = new SystemDbInitializer(context, NullLogger<SystemDbInitializer>.Instance);
+
+            await initializer.InitializeAsync();
+
+            var traumashock = await context.AreasClinicas
+                .IgnoreQueryFilters()
+                .Where(a => a.Id == SeedConstants.UbicacionId_Traumashock)
+                .ToListAsync();
+
+            Assert.Single(traumashock);
+            Assert.Equal(otherSedeId, traumashock[0].SedeId);
+        }
+
+        [Fact]
+        public async Task InitializeAsync_Should_Preserve_Inactive_Qx1_And_Create_Only_Missing_Qx2()
+        {
+            using var context = CreateInMemoryContext();
+            context.Sedes.Add(new Sede(
+                "SEDE-CIRUGIA",
+                "Quirófano / Pabellón Central",
+                esPrincipal: false,
+                SeedConstants.SedeId_Cirugia));
+
+            var existingQx1 = new AreaClinica(
+                SeedConstants.SedeId_Cirugia,
+                "QX-1",
+                "Quirófano 1 (Cirugía Mayor)",
+                esAreaAdmision: false,
+                id: SeedConstants.AreaId_Cirugia);
+            existingQx1.SetEstado(false);
+            context.AreasClinicas.Add(existingQx1);
+            await context.SaveChangesAsync();
+
+            var initializer = new SystemDbInitializer(context, NullLogger<SystemDbInitializer>.Instance);
+
+            await initializer.InitializeAsync();
+
+            var qx1 = await context.AreasClinicas
+                .IgnoreQueryFilters()
+                .Where(a => a.Id == SeedConstants.AreaId_Cirugia)
+                .ToListAsync();
+            var qx2 = await context.AreasClinicas
+                .IgnoreQueryFilters()
+                .Where(a => a.SedeId == SeedConstants.SedeId_Cirugia && a.Codigo == "QX-2")
+                .ToListAsync();
+
+            Assert.Single(qx1);
+            Assert.False(qx1[0].Activo);
+            Assert.Single(qx2);
         }
     }
 }
