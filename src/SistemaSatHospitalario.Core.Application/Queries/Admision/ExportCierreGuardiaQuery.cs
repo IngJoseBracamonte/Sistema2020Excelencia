@@ -106,6 +106,8 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 .Include(r => r.CuentaServicio)
                     .ThenInclude(c => c.Convenio)
                 .Include(r => r.CuentaServicio)
+                    .ThenInclude(c => c.TipoIngresoNav)
+                .Include(r => r.CuentaServicio)
                     .ThenInclude(c => c.Detalles)
                         .ThenInclude(d => d.TipoServicioNav)
                 .AsSplitQuery();
@@ -132,8 +134,13 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     .ThenInclude(c => c.Convenio)
                 .Where(c => c.FechaCreacion >= desdeUtc && c.FechaCreacion <= hastaUtc);
 
-            if (cuentasIds.Count > 0 && (request.CajaId.HasValue || request.UsuarioId.HasValue))
-                cuentasPorCobrarQuery = cuentasPorCobrarQuery.Where(c => cuentasIds.Contains(c.CuentaServicioId));
+            if (request.CajaId.HasValue || request.UsuarioId.HasValue)
+            {
+                // Nunca abrir el alcance al resto de cuentas cuando un turno no tiene recibos.
+                cuentasPorCobrarQuery = cuentasIds.Count > 0
+                    ? cuentasPorCobrarQuery.Where(c => cuentasIds.Contains(c.CuentaServicioId))
+                    : cuentasPorCobrarQuery.Where(c => false);
+            }
 
             var cuentasPorCobrar = await cuentasPorCobrarQuery.ToListAsync(cancellationToken);
 
@@ -163,7 +170,6 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 var cuenta = recibo.CuentaServicio;
                 var paciente = cuenta?.Paciente;
                 var convenio = cuenta?.Convenio?.Nombre ?? string.Empty;
-                var esPersonal = EsConvenioPersonal(convenio);
                 var servicios = cuenta?.Detalles?
                     .Where(d => !d.IncluidoEnTarifaBase)
                     .Select(d => d.Descripcion)
