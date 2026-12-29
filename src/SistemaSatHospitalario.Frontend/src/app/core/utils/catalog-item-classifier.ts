@@ -64,6 +64,7 @@ export class CatalogItemClassifier {
   static isConsultationItem(item: CatalogLike): boolean {
     if (!item || this.isBomCombo(item)) return false;
 
+    const typeId = Number(item.tipoServicioId ?? item.TipoServicioId ?? 0);
     const categoryId = Number(item.categoryId ?? item.CategoryId ?? 0);
     const requiresInventory = Boolean(
       item.requiereInventario
