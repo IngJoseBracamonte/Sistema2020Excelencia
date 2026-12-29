@@ -99,7 +99,7 @@ namespace SistemaSatHospitalario.UnitTests.Infrastructure
             context.Sedes.Add(new Sede(
                 "SEDE-EMERGENCIA",
                 "Área de Emergencia",
-                esPrincipal: false,
+                false,
                 SeedConstants.SedeId_Emergencia));
 
             var existing = new AreaClinica(
@@ -165,7 +165,7 @@ namespace SistemaSatHospitalario.UnitTests.Infrastructure
             context.Sedes.Add(new Sede(
                 "SEDE-CIRUGIA",
                 "Quirófano / Pabellón Central",
-                esPrincipal: false,
+                false,
                 SeedConstants.SedeId_Cirugia));
 
             var existingQx1 = new AreaClinica(
