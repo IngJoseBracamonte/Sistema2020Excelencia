@@ -8,6 +8,8 @@ on:
 
 jobs:
   build_backend:
+    # Self-hosted runner: only execute same-repository PR code.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     name: Build & Test .NET API
     runs-on: [self-hosted, Windows, X64]
     steps:
@@ -43,7 +45,8 @@ jobs:
 
   build_frontend:
     name: Build Angular Frontend
-    if: github.event_name == 'pull_request'
+    # Forked PRs must not run untrusted npm scripts on the self-hosted machine.
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [self-hosted, Windows, X64]
     defaults:
       run:
