@@ -28,11 +28,13 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
 
-          $dockerOs = (docker info --format '{{.OSType}}').Trim()
+          $dockerOsOutput = docker info --format '{{.OSType}}'
           if ($LASTEXITCODE -ne 0) {
             throw 'Docker is not reachable by the Windows runner service account. Verify Docker Desktop/Engine access for the actions.runner service identity.'
           }
 
+          $dockerOs = [string]($dockerOsOutput | Select-Object -First 1)
+          $dockerOs = $dockerOs.Trim()
           if ($dockerOs -ne 'linux') {
             throw "The Docker daemon is using '$dockerOs' containers. This workflow builds Linux images and requires a Linux Docker daemon."
           }
@@ -94,7 +96,11 @@ jobs:
             $subjects = @(git log -n 50 --format=%s)
             if ($LASTEXITCODE -eq 0) {
               foreach ($subject in $subjects) {
-                if ($subject -match 'Merge pull request #([0-9]+)' -or $subject -match '\(#([0-9]+)\)') {
+                if ($subject -match 'Merge pull request #([0-9]+)') {
+                  $lastPr = $Matches[1]
+                  break
+                }
+                elseif ($subject -match '\(#([0-9]+)\)') {
                   $lastPr = $Matches[1]
                   break
                 }
