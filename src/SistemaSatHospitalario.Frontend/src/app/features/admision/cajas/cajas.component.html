@@ -68,6 +68,14 @@
           <p class="text-sm font-bold text-slate-300">Bs. {{ turn.montoInicialBs | number:'1.2-2' }}</p>
         </div>
       </div>
+      <div *ngIf="turn.cajaId" class="flex justify-end">
+        <button type="button" (click)="exportarCierreGuardiaCaja(turn.cajaId!)" [disabled]="isLoading()"
+          class="inline-flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-5 py-3 text-xs font-black uppercase text-emerald-300 disabled:opacity-40">
+          <lucide-icon [name]="icons.FileSpreadsheet" class="w-4 h-4"></lucide-icon>
+          Cierre de Guardia (Excel)
+        </button>
+      </div>
+      </div>
 
       <div *ngIf="!turn.cajaId" class="rounded-3xl border border-white/10 bg-surface-card p-6 md:p-8 space-y-5">
         <div>
@@ -277,6 +285,49 @@
             Exportar Excel
           </button>
         </div>
+
+        <div class="mb-5 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-3 rounded-xl border border-white/10 bg-black/20 p-4 items-end">
+          <label class="space-y-1">
+            <span class="text-[10px] font-bold uppercase text-slate-400">Tipo de guardia</span>
+            <select [ngModel]="guardiaPreset()" (ngModelChange)="onGuardiaPresetChange($event)"
+              class="w-full rounded-lg border border-white/10 bg-slate-900 p-2 text-sm text-white">
+              <option value="nocturna">Nocturna · 19:00–07:00</option>
+              <option value="diurna">Diurna · 07:00–19:00</option>
+              <option value="personalizada">Personalizada</option>
+            </select>
+          </label>
+          <label class="space-y-1">
+            <span class="text-[10px] font-bold uppercase text-slate-400">Fecha de cierre</span>
+            <input type="date" [ngModel]="guardiaFechaHasta()" (ngModelChange)="onGuardiaFechaHastaChange($event)"
+              class="w-full rounded-lg border border-white/10 bg-black/30 p-2 text-white">
+          </label>
+          <ng-container *ngIf="guardiaPreset() === 'personalizada'">
+            <label class="space-y-1">
+              <span class="text-[10px] font-bold uppercase text-slate-400">Desde (fecha / hora)</span>
+              <div class="flex gap-2">
+                <input type="date" [ngModel]="guardiaFechaDesde()" (ngModelChange)="guardiaFechaDesde.set($event)"
+                  class="min-w-0 w-full rounded-lg border border-white/10 bg-black/30 p-2 text-white">
+                <input type="time" [ngModel]="guardiaHoraDesde()" (ngModelChange)="guardiaHoraDesde.set($event)"
+                  class="w-28 rounded-lg border border-white/10 bg-black/30 p-2 text-white">
+              </div>
+            </label>
+            <label class="space-y-1">
+              <span class="text-[10px] font-bold uppercase text-slate-400">Hasta (hora)</span>
+              <input type="time" [ngModel]="guardiaHoraHasta()" (ngModelChange)="guardiaHoraHasta.set($event)"
+                class="w-full rounded-lg border border-white/10 bg-black/30 p-2 text-white">
+            </label>
+          </ng-container>
+          <label class="space-y-1">
+            <span class="text-[10px] font-bold uppercase text-slate-400">Responsable (opcional)</span>
+            <input type="text" [ngModel]="responsableGuardia()" (ngModelChange)="responsableGuardia.set($event)"
+              placeholder="Nombre para el reporte"
+              class="w-full rounded-lg border border-white/10 bg-black/30 p-2 text-white">
+          </label>
+          <button type="button" (click)="exportarCierreGuardiaRango()" [disabled]="isLoading()"
+            class="rounded-lg bg-emerald-500 px-4 py-2.5 text-xs font-black uppercase text-white disabled:opacity-40">
+            Excel Guardia
+          </button>
+        </div>
         <div class="overflow-x-auto">
           <table class="w-full min-w-[1000px] text-left">
             <thead class="text-[10px] uppercase tracking-widest text-slate-500">
@@ -297,6 +348,8 @@
                 <td class="p-3">
                   <div class="flex flex-wrap gap-2">
                     <button type="button" (click)="verTransacciones(caja.cajaId)" class="rounded-lg bg-white/5 px-3 py-2 text-[10px] font-bold text-slate-200">Recibos</button>
+                    <button type="button" (click)="exportarCierreGuardiaCaja(caja.cajaId)" [disabled]="isLoading()"
+                      class="rounded-lg bg-cyan-500/10 px-3 py-2 text-[10px] font-bold text-cyan-300 disabled:opacity-40">Excel Guardia</button>
                     <button *ngIf="caja.estadoId === 2" type="button" (click)="consolidarTurno(caja)" class="rounded-lg bg-emerald-500/10 px-3 py-2 text-[10px] font-bold text-emerald-300">Consolidar</button>
                     <button *ngIf="caja.estadoId === 1 || caja.estadoId === 4" type="button" (click)="iniciarForzarCierre(caja)" class="rounded-lg bg-rose-500/10 px-3 py-2 text-[10px] font-bold text-rose-300">Forzar cierre</button>
                   </div>
