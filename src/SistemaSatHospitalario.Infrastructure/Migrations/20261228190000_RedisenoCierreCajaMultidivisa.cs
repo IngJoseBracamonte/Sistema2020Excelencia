@@ -86,12 +86,21 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
                 SET d.`GrupoMoneda` = cp.`GrupoMoneda`,
                     d.`MonedaCodigo` = m.`Codigo`,
                     d.`CategoriaBolsillo` = CASE
-                        WHEN LOWER(CONCAT(cp.`Valor`, ' ', cp.`Nombre')) LIKE '%efectivo%' THEN 'EFECTIVO_FISICO'
-                        WHEN m.`Codigo` = 'VES' THEN 'BANCO_VES'
+                        WHEN LOWER(CONCAT(cp.`Valor`, ' ', cp.`Nombre`)) LIKE '%efectivo%' THEN 'EFECTIVO_FISICO'
                         ELSE 'BANCO_DIVISA'
                     END,
                     d.`MontoEsperadoBaseUsd` = COALESCE(pagos.EsperadoBase, 0),
                     d.`MontoDeclaradoBaseUsd` = COALESCE(pagos.EsperadoBase, 0) + d.`DiferenciaBase`;");
+
+            // TiDB reporta error de sintaxis al evaluar Codigo = 'VES' dentro del CASE
+            // del UPDATE multi-tabla. La clasificación VES se realiza por separado.
+            migrationBuilder.Sql(@"
+                UPDATE `CajaDeclaracionesMetodos` d
+                INNER JOIN `CatalogoMetodosPago` cp ON cp.`Id` = d.`MetodoPagoId`
+                INNER JOIN `Monedas` m ON m.`Id` = cp.`GrupoMoneda`
+                SET d.`CategoriaBolsillo` = 'BANCO_VES'
+                WHERE m.`Codigo` LIKE 'VES'
+                  AND LOWER(CONCAT(cp.`Valor`, ' ', cp.`Nombre`)) NOT LIKE '%efectivo%';");
 
             EnsureIndex(migrationBuilder, "CajasDiarias", "IX_CajasDiarias_FechaOperativa",
                 "`FechaOperativa`", "stmtIndexCajaFechaOperativa");
