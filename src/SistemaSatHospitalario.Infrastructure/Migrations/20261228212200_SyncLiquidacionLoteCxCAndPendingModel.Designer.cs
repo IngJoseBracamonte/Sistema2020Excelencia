@@ -12,7 +12,6 @@ using SistemaSatHospitalario.Infrastructure.Persistence.Contexts;
 namespace SistemaSatHospitalario.Infrastructure.Migrations
 {
     [DbContext(typeof(SatHospitalarioDbContext))]
-    [DbContext(typeof(SatHospitalarioDbContext))]
     [Migration("20261228212200_SyncLiquidacionLoteCxCAndPendingModel")]
     public partial class SyncLiquidacionLoteCxCAndPendingModel
     {
