@@ -87,7 +87,7 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
                     d.`MonedaCodigo` = m.`Codigo`,
                     d.`CategoriaBolsillo` = CASE
                         WHEN LOWER(CONCAT(cp.`Valor`, ' ', cp.`Nombre')) LIKE '%efectivo%' THEN 'EFECTIVO_FISICO'
-                        WHEN UPPER(m.`Codigo`) = 'VES' THEN 'BANCO_VES'
+                        WHEN m.`Codigo` = 'VES' THEN 'BANCO_VES'
                         ELSE 'BANCO_DIVISA'
                     END,
                     d.`MontoEsperadoBaseUsd` = COALESCE(pagos.EsperadoBase, 0),
