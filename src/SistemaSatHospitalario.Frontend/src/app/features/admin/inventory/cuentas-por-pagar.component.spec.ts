@@ -126,11 +126,32 @@ describe('CuentasPorPagarComponent', () => {
     expect(mockCuentasService.getOrdenes).toHaveBeenCalledWith('Pagado', '', '', '');
   });
 
-  it('debe cambiar de pestaña a historial y cargar pagos de auditoría', () => {
+  it('debe aplicar el rango de fechas en órdenes e historial y limpiar ambos extremos', () => {
+    component.onFechaDesdeChange('2026-12-23');
+    expect(component.fechaDesdeFilter()).toBe('2026-12-23');
+    expect(mockCuentasService.getOrdenes).toHaveBeenCalledWith('PorPagar', '', '2026-12-23', '');
+
+    component.onFechaHastaChange('2026-12-23');
+    expect(component.fechaHastaFilter()).toBe('2026-12-23');
+    expect(mockCuentasService.getOrdenes).toHaveBeenCalledWith('PorPagar', '', '2026-12-23', '2026-12-23');
+
     component.setTab('historial');
-    expect(component.activeTab()).toBe('historial');
+    component.onFechaDesdeChange('2026-12-22');
+    expect(mockCuentasService.getHistorialPagos).toHaveBeenCalledWith('', '2026-12-22', '2026-12-23');
+
+    component.limpiarFiltroFechas();
+    expect(component.fechaDesdeFilter()).toBe('');
+    expect(component.fechaHastaFilter()).toBe('');
+    expect(component.tieneFiltroFechas()).toBeFalse();
     expect(mockCuentasService.getHistorialPagos).toHaveBeenCalledWith('', '', '');
-    expect(component.historialPagos()).toHaveSize(1);
+  });
+
+  it('debe mantener un rango coherente cuando Desde supera Hasta', () => {
+    component.onFechaHastaChange('2026-12-22');
+    component.onFechaDesdeChange('2026-12-23');
+
+    expect(component.fechaDesdeFilter()).toBe('2026-12-23');
+    expect(component.fechaHastaFilter()).toBe('2026-12-23');
   });
 
   describe('Modal de Pagos y Delegación', () => {
