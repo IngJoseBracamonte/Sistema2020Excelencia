@@ -1145,6 +1145,128 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
                     b.ToTable("CuentasServicios", (string)null);
                 });
 
+
+            modelBuilder.Entity("SistemaSatHospitalario.Core.Domain.Entities.Admision.LiquidacionLoteCxC", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<bool>("Anulado")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("tinyint(1)")
+                        .HasDefaultValue(false);
+
+                    b.Property<int?>("ConvenioId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("CodigoLote")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("varchar(40)");
+
+                    b.Property<int>("CantidadCuentas")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("FechaLiquidacion")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("FechaAnulacion")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("IdentificacionPagador")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<decimal>("MontoTotalAplicadoBs")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("MontoTotalAplicadoUSD")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("MotivoAnulacion")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<string>("NombrePagador")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<string>("Observaciones")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<string>("ReferenciaPrincipal")
+                        .HasMaxLength(150)
+                        .HasColumnType("varchar(150)");
+
+                    b.Property<string>("TipoAgrupacion")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)");
+
+                    b.Property<Guid?>("UsuarioAnulacionId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid?>("UsuarioId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CodigoLote")
+                        .IsUnique();
+
+                    b.ToTable("LiquidacionesLoteCxC", (string)null);
+                });
+
+            modelBuilder.Entity("SistemaSatHospitalario.Core.Domain.Entities.Admision.LiquidacionLoteInstrumento", b =>
+                {
+                    b.Property<int>("GrupoMoneda")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("LiquidacionLoteId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<decimal>("MontoOriginal")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<Guid?>("MetodoPagoId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("MetodoPagoNombre")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("varchar(120)");
+
+                    b.Property<string>("ReferenciaBancaria")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("varchar(150)");
+
+                    b.Property<decimal>("TasaCambioAplicada")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<decimal>("EquivalenteUSD")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LiquidacionLoteId");
+
+                    b.ToTable("LiquidacionesLoteInstrumentos", (string)null);
+                });
+
             modelBuilder.Entity("SistemaSatHospitalario.Core.Domain.Entities.Admision.DetallePago", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1165,6 +1287,9 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
 
                     b.Property<DateTime>("FechaPago")
                         .HasColumnType("datetime(6)");
+
+                    b.Property<Guid?>("LiquidacionLoteId")
+                        .HasColumnType("char(36)");
 
                     b.Property<Guid?>("MetodoPagoId")
                         .HasColumnType("char(36)");
@@ -1200,6 +1325,8 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
                     b.HasIndex("Anulado");
 
                     b.HasIndex("FechaPago");
+
+                    b.HasIndex("LiquidacionLoteId");
 
                     b.HasIndex("MetodoPagoId");
 
@@ -1999,6 +2126,12 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("varchar(500)");
 
+                    b.Property<decimal>("StockMinimo")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)")
+                        .HasDefaultValue(0.0000m);
+
                     b.Property<int>("UnidadMedidaId")
                         .HasColumnType("int");
 
@@ -2670,6 +2803,9 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
                     b.Property<Guid>("CuentaId")
                         .HasColumnType("char(36)");
 
+                    b.Property<Guid?>("DetalleServicioId")
+                        .HasColumnType("char(36)");
+
                     b.Property<bool>("EsDirecta")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("tinyint(1)")
@@ -2745,6 +2881,8 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CuentaId");
+
+                    b.HasIndex("DetalleServicioId");
 
                     b.HasIndex("FechaCreacion");
 
@@ -4999,6 +5137,13 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("SistemaSatHospitalario.Core.Domain.Entities.Admision.LiquidacionLoteCxC", "LiquidacionLote")
+                        .WithMany("DetallesPago")
+                        .HasForeignKey("LiquidacionLoteId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("LiquidacionLote");
+
                     b.Navigation("MetodoPagoNav");
 
                     b.Navigation("ReciboFactura");
@@ -5887,6 +6032,13 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
                     b.Navigation("Detalles");
                 });
 
+            modelBuilder.Entity("SistemaSatHospitalario.Core.Domain.Entities.Admision.LiquidacionLoteCxC", b =>
+                {
+                    b.Navigation("DetallesPago");
+
+                    b.Navigation("Instrumentos");
+                });
+
             modelBuilder.Entity("SistemaSatHospitalario.Core.Domain.Entities.Admision.CuentaPorCobrar", b =>
                 {
                     b.Navigation("GarantiasItems");
@@ -5901,6 +6053,17 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
                     b.Navigation("Triages");
 
                     b.Navigation("Valoraciones");
+                });
+
+            modelBuilder.Entity("SistemaSatHospitalario.Core.Domain.Entities.Admision.LiquidacionLoteInstrumento", b =>
+                {
+                    b.HasOne("SistemaSatHospitalario.Core.Domain.Entities.Admision.LiquidacionLoteCxC", "LiquidacionLote")
+                        .WithMany("Instrumentos")
+                        .HasForeignKey("LiquidacionLoteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("LiquidacionLote");
                 });
 
             modelBuilder.Entity("SistemaSatHospitalario.Core.Domain.Entities.Admision.DetalleServicioCuenta", b =>
