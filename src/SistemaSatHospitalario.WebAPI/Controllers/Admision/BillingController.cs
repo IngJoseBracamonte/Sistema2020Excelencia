@@ -393,13 +393,41 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
             });
         }
 
+        [HttpPut("cuentas-administrativas/{cuentaId:guid}/medico-tratante")]
+        [Authorize(Roles = "Admin,Administrador,Supervisor,Asistente Particular,Asistente Seguro,Asistente de Seguros,Asistente Hospitalario,Asistente de Emergencia,Enfermera,Enfermero,Enfermeria,Cajero")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> ActualizarMedicoTratanteCuenta(
+            Guid cuentaId,
+            [FromBody] ActualizarMedicoTratanteCuentaRequest request)
+        {
+            if (request == null)
+                return BadRequest(new { Message = "La solicitud de médico tratante es obligatoria." });
+
+            var result = await _mediator.Send(new ActualizarMedicoTratanteCuentaCommand
+            {
+                CuentaId = cuentaId,
+                MedicoId = request.MedicoId,
+                UsuarioModificacion = User.FindFirstValue(ClaimTypes.Name) ?? User.Identity?.Name ?? "Sistema"
+            });
+
+            if (!result)
+                return NotFound(new { Message = "La cuenta clínica solicitada no existe." });
+
+            return Ok(new { Success = true, MedicoId = request.MedicoId });
+        }
+
         [HttpGet("cuentas-administrativas/{cuentaId:guid}/corte-pdf")]
         [Authorize(Roles = "Admin,Administrador,Supervisor,Asistente Particular,Asistente Seguro,Asistente de Seguros,Asistente Hospitalario,Asistente de Emergencia,Enfermera,Enfermero,Enfermeria,Cajero")]
         [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
-        public async Task<IActionResult> DescargarCorteCuentaPdf(Guid cuentaId)
+        public async Task<IActionResult> DescargarCorteCuentaPdf(Guid cuentaId, [FromQuery] string? diagnostico = null)
         {
-            var data = await _mediator.Send(new GetCorteCuentaPdfQuery { CuentaId = cuentaId });
+            var data = await _mediator.Send(new GetCorteCuentaPdfQuery
+            {
+                CuentaId = cuentaId,
+                Diagnostico = diagnostico
+            });
             if (data == null)
             {
                 return NotFound(new { Message = "La cuenta clínica solicitada no existe." });
@@ -410,6 +438,11 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
             var fileName = $"Corte_Cuenta_{cedulaLimpia}_{DateTime.Now:yyyyMMdd_HHmm}.pdf";
             return File(pdfBytes, "application/pdf", fileName);
         }
+    }
+
+    public class ActualizarMedicoTratanteCuentaRequest
+    {
+        public Guid? MedicoId { get; set; }
     }
 
     public class AbrirCuentaRequestDto
