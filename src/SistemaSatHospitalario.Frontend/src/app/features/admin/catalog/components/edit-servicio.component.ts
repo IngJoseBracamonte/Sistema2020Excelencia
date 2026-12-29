@@ -31,6 +31,8 @@ export class EditServicioComponent extends BaseCatalogEditComponent implements O
   // La intención se selecciona explícitamente; Servicio General es el valor predeterminado.
   public readonly naturalezaServicio = signal<ServicioNature>('SERVICIO_GENERAL');
   public readonly tipoServicioId = signal<number>(0);
+  public readonly requiereInventario = signal<boolean>(false);
+  private readonly naturalezaModificada = signal<boolean>(false);
   public readonly servicioInformeId = signal<string | null>(null);
   public readonly availableInformes = signal<CatalogItem[]>([]);
 
@@ -52,8 +54,15 @@ export class EditServicioComponent extends BaseCatalogEditComponent implements O
     }
   });
 
-  public setNaturalezaServicio(naturaleza: ServicioNature): void {
+  public setNaturalezaServicio(naturaleza: ServicioNature, explicitChange = true): void {
     this.naturalezaServicio.set(naturaleza);
+    if (explicitChange) {
+      this.naturalezaModificada.set(true);
+      if (this.bomLines().length === 0) this.requiereInventario.set(naturaleza === 'INSUMO');
+    }
+    if (naturaleza === 'INSUMO' || this.bomLines().length > 0) {
+      this.requiereInventario.set(true);
+    }
     const ids: Record<ServicioNature, number> = {
       SERVICIO_GENERAL: 0,
       CONSULTA: 1,
@@ -89,26 +98,39 @@ export class EditServicioComponent extends BaseCatalogEditComponent implements O
     super.resetBaseForm();
     const init = (this.initialTipo() || '').toUpperCase() as ServicioNature;
     const valid = ['CONSULTA', 'LABORATORIO', 'RX', 'TOMOGRAFIA', 'INSUMO', 'INFORME', 'PROCEDIMIENTO', 'CIRUGIA'].includes(init);
-    this.setNaturalezaServicio(valid ? init : 'SERVICIO_GENERAL');
+    this.setNaturalezaServicio(valid ? init : 'SERVICIO_GENERAL', false);
+    this.naturalezaModificada.set(false);
+    this.requiereInventario.set(valid && init === 'INSUMO');
     this.servicioInformeId.set(null);
   }
 
   protected override populateForm(item: CatalogItem): void {
     super.populateForm(item);
+    this.naturalezaModificada.set(false);
+    this.requiereInventario.set(Boolean(item.requiereInventario ?? item.esInventariable));
     const tipoTarget = (item.editorType || item.tipo || '').toUpperCase();
     const tieneBom = this.bomLines().length > 0 || item.esComboBom === true;
 
-    if (tieneBom) this.setNaturalezaServicio('SERVICIO_GENERAL');
-    else if (item.esServicioInforme || item.tipoServicioId === 6 || tipoTarget === 'INFORME') this.setNaturalezaServicio('INFORME');
-    else if (tipoTarget === 'CONSULTA' || tipoTarget === 'CITAS' || item.categoryId === 1) this.setNaturalezaServicio('CONSULTA');
-    else if (tipoTarget === 'RX' || item.tipoServicioId === 3) this.setNaturalezaServicio('RX');
-    else if (tipoTarget === 'TOMOGRAFIA' || item.tipoServicioId === 4) this.setNaturalezaServicio('TOMOGRAFIA');
-    else if (tipoTarget === 'LABORATORIO' || item.tipoServicioId === 2) this.setNaturalezaServicio('LABORATORIO');
-    else if (tipoTarget === 'PROCEDIMIENTO') this.setNaturalezaServicio('PROCEDIMIENTO');
-    else if (tipoTarget === 'CIRUGIA') this.setNaturalezaServicio('CIRUGIA');
-    else if (['MEDICAMENTO', 'MEDICINA', 'INSUMO'].includes(tipoTarget) || item.tipoServicioId === 5) this.setNaturalezaServicio('INSUMO');
-    else this.setNaturalezaServicio('SERVICIO_GENERAL');
+    if (tieneBom) {
+      this.setNaturalezaServicio('SERVICIO_GENERAL', false);
+      // Mantener el identificador histórico al editar, sin cambiar la naturaleza SERVICIO del combo.
+      this.tipoServicioId.set(item.tipoServicioId ?? 5);
+      this.requiereInventario.set(true);
+    }
+    else if (item.esServicioInforme || item.tipoServicioId === 6 || tipoTarget === 'INFORME') this.setNaturalezaServicio('INFORME', false);
+    else if (tipoTarget === 'CONSULTA' || tipoTarget === 'CITAS' || item.categoryId === 1) this.setNaturalezaServicio('CONSULTA', false);
+    else if (tipoTarget === 'RX' || item.tipoServicioId === 3) this.setNaturalezaServicio('RX', false);
+    else if (tipoTarget === 'TOMOGRAFIA' || item.tipoServicioId === 4) this.setNaturalezaServicio('TOMOGRAFIA', false);
+    else if (tipoTarget === 'LABORATORIO' || item.tipoServicioId === 2) this.setNaturalezaServicio('LABORATORIO', false);
+    else if (tipoTarget === 'PROCEDIMIENTO') this.setNaturalezaServicio('PROCEDIMIENTO', false);
+    else if (tipoTarget === 'CIRUGIA') this.setNaturalezaServicio('CIRUGIA', false);
+    else if (['MEDICAMENTO', 'MEDICINA', 'INSUMO'].includes(tipoTarget) || item.tipoServicioId === 5) this.setNaturalezaServicio('INSUMO', false);
+    else this.setNaturalezaServicio('SERVICIO_GENERAL', false);
 
+    if (!tieneBom) {
+      this.tipoServicioId.set(item.tipoServicioId ?? this.tipoServicioId());
+    }
+    this.naturalezaModificada.set(false);
     this.servicioInformeId.set(item.servicioInformeId || null);
   }
 
@@ -149,9 +171,11 @@ export class EditServicioComponent extends BaseCatalogEditComponent implements O
     return {
       ...super.getItemPayload(),
       tipo: this.bomLines().length > 0 ? CATALOG_EDITOR_TYPES.SERVICIO : this.mappedTipo(),
-      tipoServicioId: this.bomLines().length > 0 ? 5 : this.tipoServicioId(),
-      requiereInventario: this.bomLines().length > 0 || this.naturalezaServicio() === 'INSUMO',
-      esServicioInforme: this.esServicioInforme(),
+      tipoServicioId: this.bomLines().length > 0
+        ? (this.isEditing() && !this.naturalezaModificada() ? (this.currentItem()?.tipoServicioId ?? 5) : 5)
+        : (this.isEditing() && !this.naturalezaModificada() ? (this.currentItem()?.tipoServicioId ?? this.tipoServicioId()) : this.tipoServicioId()),
+      requiereInventario: this.bomLines().length > 0 || this.requiereInventario() || this.naturalezaServicio() === 'INSUMO',
+      esServicioInforme: this.bomLines().length > 0 ? false : this.esServicioInforme(),
       servicioInformeId: this.servicioInformeId()
     };
   }

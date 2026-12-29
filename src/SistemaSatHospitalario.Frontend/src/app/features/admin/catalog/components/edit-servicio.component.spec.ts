@@ -155,4 +155,36 @@ describe('EditServicioComponent (Base Service Catalog Editor)', () => {
     expect(payload.requiereInventario).toBeTrue();
     expect(sanitized.recetaInsumos).toEqual([{ insumoId: 'ins-001', cantidad: 2, unidadMedidaConsumo: 'UNIDAD' }]);
   });
+
+  it('preserva el TipoServicioId histórico al editar un combo BOM', () => {
+    component.isEditing.set(true);
+    (component as any).populateForm(new CatalogItem({
+      id: 'combo-historico',
+      codigo: 'KIT01',
+      descripcion: 'Combo histórico',
+      tipo: 'SERVICIO',
+      editorType: 'SERVICIO',
+      tipoServicioId: 1,
+      categoryId: 0,
+      esComboBom: false,
+      requiereInventario: false,
+      recetaInsumos: [{ insumoId: 'ins-001', cantidad: 2, unidadMedidaConsumo: 'UNIDAD' }]
+    }));
+
+    const payload = (component as any).getItemPayload();
+    expect(payload.tipo).toBe('SERVICIO');
+    expect(payload.tipoServicioId).toBe(1);
+    expect(payload.requiereInventario).toBeTrue();
+  });
+
+  it('mantiene el servicio general sin BOM fuera de consultas por defecto', () => {
+    component.nombre.set('Servicio General');
+    component.codigo.set('SRV-GEN-01');
+    component.precioBaseUsd.set(20);
+
+    const payload = (component as any).getItemPayload();
+    expect(payload.tipo).toBe('SERVICIO');
+    expect(payload.tipoServicioId).toBe(0);
+    expect(payload.requiereInventario).toBeFalse();
+  });
 });

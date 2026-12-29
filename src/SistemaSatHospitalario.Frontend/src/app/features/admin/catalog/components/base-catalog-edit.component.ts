@@ -4,6 +4,7 @@ import { InventoryService } from '../../../../core/services/inventory.service';
 import { MedicoService } from '../../../../core/services/medico.service';
 import { BillingFacadeService } from '../../../../core/services/billing-facade.service';
 import { CatalogBOMHandler } from '../handlers/catalog-bom.handler';
+import { extractBomRecipe, isBomComboItem } from '../../../../core/utils/catalog-item-classifier';
 import { CatalogHonorariosHandler } from '../handlers/catalog-honorarios.handler';
 import { CatalogSugerenciasHandler } from '../handlers/catalog-sugerencias.handler';
 import { getTipoColor, formatAndSanitizeCatalogItem, MedicoOption, CatalogEditorType, CATALOG_EDITOR_TYPES } from '../models/catalog-edit.models';
@@ -54,6 +55,9 @@ export abstract class BaseCatalogEditComponent {
   // ── Base Form Signals ───────────────────────────────────────────────────
   public readonly isSaving = signal<boolean>(false);
   public readonly isLoadingItem = signal<boolean>(false);
+  public readonly isLoadingRecipe = signal<boolean>(false);
+  public readonly recipeLoadFailed = signal<boolean>(false);
+  private recipeLoadSequence = 0;
   public readonly errorMessage = signal<string | null>(null);
   public readonly successMessage = signal<string | null>(null);
   public readonly currentItem = signal<CatalogItem | null>(null);
@@ -99,6 +103,9 @@ export abstract class BaseCatalogEditComponent {
 
   protected resetBaseForm(): void {
     this.isLoadingItem.set(false);
+    this.recipeLoadSequence++;
+    this.isLoadingRecipe.set(false);
+    this.recipeLoadFailed.set(false);
     this.nombre.set('');
     this.codigo.set('');
     this.precioBaseUsd.set(0);
@@ -114,6 +121,10 @@ export abstract class BaseCatalogEditComponent {
   }
 
   protected populateForm(item: CatalogItem): void {
+    this.currentItem.set(item);
+    this.recipeLoadSequence++;
+    this.isLoadingRecipe.set(false);
+    this.recipeLoadFailed.set(false);
     this.nombre.set(item.descripcion || '');
     this.codigo.set(item.codigo || '');
     this.precioBaseUsd.set(item.precioBaseUsd ?? item.precioUsd ?? 0);
@@ -129,8 +140,42 @@ export abstract class BaseCatalogEditComponent {
       })));
     }
 
-    // El detalle del catálogo ya incluye su BOM; no cargar ni reconciliar toda la tabla de recetas.
-    this.bomHandler.loadRecetaInsumos(item.esComboBom ? item.recetaInsumos : []);
+    // El catálogo unificado incluye la receta; el endpoint legacy queda como fallback defensivo.
+    const embeddedRecipe = isBomComboItem(item) ? extractBomRecipe(item) : [];
+    this.bomHandler.loadRecetaInsumos(embeddedRecipe);
+
+    if (
+      embeddedRecipe.length === 0
+      && (item.requiereInventario === true || item.esComboBom === true)
+      && item.id
+    ) {
+      const requestId = this.recipeLoadSequence;
+      this.isLoadingRecipe.set(true);
+      this.inventoryService.getRecetas().subscribe({
+        next: (recipes: any[]) => {
+          if (requestId !== this.recipeLoadSequence) return;
+          const itemId = String(item.id).toLowerCase();
+          const matchingRecipes = (recipes || []).filter(recipe => {
+            const recipeServiceId = recipe.servicioClinicoId
+              ?? recipe.ServicioClinicoId
+              ?? recipe.servicioId
+              ?? recipe.ServicioId;
+            return String(recipeServiceId ?? '').toLowerCase() === itemId;
+          });
+          this.bomHandler.loadRecetaInsumos(matchingRecipes);
+          this.isLoadingRecipe.set(false);
+        },
+        error: (err: any) => {
+          if (requestId !== this.recipeLoadSequence) return;
+          this.isLoadingRecipe.set(false);
+          this.recipeLoadFailed.set(true);
+          this.errorMessage.set(this.extractErrorMessage(
+            err,
+            'No se pudo recuperar la receta del servicio. No se guardará para evitar borrar componentes existentes.'
+          ));
+        }
+      });
+    }
 
     if (item.sugerenciasIds?.length) {
       this.selectedSugerenciasIds.set(item.sugerenciasIds);
@@ -287,7 +332,12 @@ export abstract class BaseCatalogEditComponent {
   }
 
   public save(): void {
-    if (this.isSaving() || this.isLoadingItem()) return;
+    if (
+      this.isSaving()
+      || this.isLoadingItem()
+      || this.isLoadingRecipe()
+      || (this.recipeLoadFailed() && this.bomLines().length === 0)
+    ) return;
     this.errorMessage.set(null);
     this.successMessage.set(null);
 

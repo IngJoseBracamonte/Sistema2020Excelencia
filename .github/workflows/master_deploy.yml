@@ -46,6 +46,9 @@ jobs:
       - name: Build
         run: dotnet build src/SistemaSatHospitalario.WebAPI/SistemaSatHospitalario.WebAPI.csproj --no-restore --configuration Release
 
+      - name: Run backend unit tests
+        run: dotnet test src/SistemaSatHospitalario.UnitTests/SistemaSatHospitalario.UnitTests.csproj --configuration Release
+
       - name: Trigger Render Deploy
         if: github.event_name == 'push'
         env:
@@ -93,5 +96,14 @@ jobs:
       - name: Test unique build version generation
         run: npm run test:version
 
+      - name: TypeScript application check
+        run: npx.cmd tsc -p tsconfig.app.json --noEmit
+
+      - name: TypeScript spec check
+        run: npx.cmd tsc -p tsconfig.spec.json --noEmit
+
       - name: Build Angular frontend
         run: npm run build
+
+      - name: Build Angular production
+        run: npm.cmd run build:prod
