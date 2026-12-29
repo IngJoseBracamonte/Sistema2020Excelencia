@@ -304,11 +304,158 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
                         "Aviso conciliando esquema e historial de AddTipoIngresoToSede.");
                 }
 
+                await EnsureReversibleInventoryConsumptionSchemaAsync(connection);
+
                 _logger.LogInformation("✅ Política de sesión y conciliación de migraciones base ejecutadas correctamente.");
             }
             catch (Exception ex)
             {
                 _logger.LogWarning(ex, "Aviso durante la preparación de la sesión o conciliación de migraciones base: {Message}", ex.InnerException?.Message ?? ex.Message);
+            }
+        }
+
+        /// <summary>
+        /// Repairs the reversible-consumption schema before EF starts querying it.
+        /// This is intentionally idempotent because an older deployment may have recorded
+        /// the migration in __EFMigrationsHistory even though a previous DDL attempt only
+        /// added part of its columns or indexes.
+        /// </summary>
+        private async Task EnsureReversibleInventoryConsumptionSchemaAsync(System.Data.Common.DbConnection connection)
+        {
+            try
+            {
+                async Task<int> ScalarIntAsync(string sql, params (string Name, object Value)[] parameters)
+                {
+                    using var command = connection.CreateCommand();
+                    command.CommandText = sql;
+                    foreach (var (name, value) in parameters)
+                    {
+                        var parameter = command.CreateParameter();
+                        parameter.ParameterName = name;
+                        parameter.Value = value;
+                        command.Parameters.Add(parameter);
+                    }
+
+                    return Convert.ToInt32(await command.ExecuteScalarAsync());
+                }
+
+                async Task ExecuteAsync(string sql)
+                {
+                    using var command = connection.CreateCommand();
+                    command.CommandText = sql;
+                    await command.ExecuteNonQueryAsync();
+                }
+
+                async Task<bool> TableExistsAsync() =>
+                    await ScalarIntAsync(
+                        @"SELECT COUNT(*) FROM information_schema.TABLES
+                          WHERE TABLE_SCHEMA = DATABASE()
+                            AND LOWER(TABLE_NAME) = LOWER('ConsumosServiciosRealizados');") > 0;
+
+                async Task<bool> ColumnExistsAsync(string columnName) =>
+                    await ScalarIntAsync(
+                        @"SELECT COUNT(*) FROM information_schema.COLUMNS
+                          WHERE TABLE_SCHEMA = DATABASE()
+                            AND LOWER(TABLE_NAME) = LOWER('ConsumosServiciosRealizados')
+                            AND LOWER(COLUMN_NAME) = LOWER(@columnName);",
+                        ("@columnName", columnName)) > 0;
+
+                async Task<bool> IndexExistsAsync(string indexName) =>
+                    await ScalarIntAsync(
+                        @"SELECT COUNT(*) FROM information_schema.STATISTICS
+                          WHERE TABLE_SCHEMA = DATABASE()
+                            AND LOWER(TABLE_NAME) = LOWER('ConsumosServiciosRealizados')
+                            AND LOWER(INDEX_NAME) = LOWER(@indexName);",
+                        ("@indexName", indexName)) > 0;
+
+                async Task EnsureColumnAsync(string columnName, string ddl)
+                {
+                    if (await ColumnExistsAsync(columnName))
+                        return;
+
+                    try
+                    {
+                        await ExecuteAsync(ddl);
+                    }
+                    catch (Exception ex)
+                    {
+                        // Multiple API instances can start together. Accept a concurrent
+                        // repair only when the column is now physically present.
+                        if (!await ColumnExistsAsync(columnName))
+                            throw;
+
+                        _logger.LogDebug(ex, "La columna {ColumnName} fue creada concurrentemente.", columnName);
+                    }
+                }
+
+                async Task EnsureIndexAsync(string indexName, string ddl)
+                {
+                    if (await IndexExistsAsync(indexName))
+                        return;
+
+                    try
+                    {
+                        await ExecuteAsync(ddl);
+                    }
+                    catch (Exception ex)
+                    {
+                        if (!await IndexExistsAsync(indexName))
+                            throw;
+
+                        _logger.LogDebug(ex, "El índice {IndexName} fue creado concurrentemente.", indexName);
+                    }
+                }
+
+                if (!await TableExistsAsync())
+                    return;
+
+                await EnsureColumnAsync(
+                    "SedeId",
+                    "ALTER TABLE `ConsumosServiciosRealizados` ADD COLUMN `SedeId` char(36) CHARACTER SET ascii COLLATE ascii_general_ci NULL DEFAULT NULL;");
+                await EnsureColumnAsync(
+                    "FechaReversion",
+                    "ALTER TABLE `ConsumosServiciosRealizados` ADD COLUMN `FechaReversion` datetime(6) NULL DEFAULT NULL;");
+
+                if (!await ColumnExistsAsync("DetalleServicioCuentaId"))
+                {
+                    _logger.LogWarning(
+                        "No se pudo completar la reparación de ConsumosServiciosRealizados: falta DetalleServicioCuentaId.");
+                    return;
+                }
+
+                await EnsureIndexAsync(
+                    "IX_ConsumosServiciosRealizados_SedeId",
+                    "ALTER TABLE `ConsumosServiciosRealizados` ADD INDEX `IX_ConsumosServiciosRealizados_SedeId` (`SedeId`);");
+                await EnsureIndexAsync(
+                    "IX_ConsumosServ_Detalle_FechaRev",
+                    "ALTER TABLE `ConsumosServiciosRealizados` ADD INDEX `IX_ConsumosServ_Detalle_FechaRev` (`DetalleServicioCuentaId`, `FechaReversion`);");
+
+                var schemaReady =
+                    await ColumnExistsAsync("SedeId") &&
+                    await ColumnExistsAsync("FechaReversion") &&
+                    await IndexExistsAsync("IX_ConsumosServiciosRealizados_SedeId") &&
+                    await IndexExistsAsync("IX_ConsumosServ_Detalle_FechaRev");
+
+                if (!schemaReady)
+                {
+                    _logger.LogWarning(
+                        "El esquema de ConsumosServiciosRealizados sigue incompleto; EF Core intentará aplicar la migración oficial.");
+                    return;
+                }
+
+                await ExecuteAsync(@"
+                    INSERT IGNORE INTO `__EFMigrationsHistory` (`MigrationId`, `ProductVersion`)
+                    VALUES ('20261224230000_AddReversibleInventoryConsumption', '9.0.2');");
+
+                _logger.LogInformation(
+                    "Esquema de reversión de consumos de inventario verificado y sincronizado.");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(
+                    ex,
+                    "Aviso al reparar el esquema de reversión de consumos de inventario: {Message}",
+                    ex.InnerException?.Message ?? ex.Message);
             }
         }
 
