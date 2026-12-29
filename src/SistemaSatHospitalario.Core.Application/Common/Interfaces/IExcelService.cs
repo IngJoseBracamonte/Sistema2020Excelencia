@@ -32,6 +32,9 @@ namespace SistemaSatHospitalario.Core.Application.Common.Interfaces
         /// Genera un reporte detallado de arqueo y transacciones agrupado por cajero.
         /// </summary>
         byte[] GenerateDetailedCashierReport(IEnumerable<CajeroReportDto> data, decimal grandTotalEsperado, decimal grandTotalRecaudado);
+
+        /// <summary>Genera el cierre institucional de guardia, con resumen multidivisa y sábana de movimientos.</summary>
+        byte[] GenerateCierreGuardiaReport(CierreGuardiaReportDto data);
     }
 
     public class FinancialReportItemDto
