@@ -121,7 +121,7 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
                 migrationBuilder,
                 "LiquidacionesLoteInstrumentos",
                 "LiquidacionesLoteCxC",
-                "FK_LiquidacionesLoteInstrumentos_LiquidacionesLoteCxC_LiquidacionLoteId",
+                "FK_LoteInstrumentos_LiquidacionLoteCxC",
                 "LiquidacionLoteId",
                 "Id",
                 "CASCADE",
