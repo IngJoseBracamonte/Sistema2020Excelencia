@@ -6061,6 +6061,7 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
                         .WithMany("Instrumentos")
                         .HasForeignKey("LiquidacionLoteId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("FK_LoteInstrumentos_LiquidacionLoteCxC")
                         .IsRequired();
 
                     b.Navigation("LiquidacionLote");
