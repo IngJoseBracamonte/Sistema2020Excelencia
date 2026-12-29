@@ -45,7 +45,7 @@ namespace SistemaSatHospitalario.Core.Application.DTOs.Admision
                 : ServiceCategoryConstants.Other,
             EditorType ?? Tipo,
             TipoServicioId,
-            EsComboBom || (RecetaInsumos?.Count ?? 0) > 0,
+            EsComboBom || (RecetaInsumos?.Count ?? 0) > 0 || (Receta?.Count ?? 0) > 0 || (InsumosReceta?.Count ?? 0) > 0,
             RequiereInventario || EsInventariable);
 
         public void CalculatePrices(decimal tasa)
