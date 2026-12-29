@@ -42,6 +42,7 @@ export class CuentasPorPagarComponent implements OnInit, OnDestroy {
   public searchQuery = signal<string>('');
   public fechaDesdeFilter = signal<string>('');
   public fechaHastaFilter = signal<string>('');
+  public tieneFiltroFechas = computed(() => !!this.fechaDesdeFilter() || !!this.fechaHastaFilter());
 
   // Tasa de Cambio
   public tasaOficial = signal<number>(50.00);
@@ -188,6 +189,30 @@ export class CuentasPorPagarComponent implements OnInit, OnDestroy {
 
   onSearchChange(val: string): void {
     this.searchQuery.set(val);
+    this.cargarDatos();
+  }
+
+  onFechaDesdeChange(fecha: string): void {
+    this.fechaDesdeFilter.set(fecha || '');
+    const hasta = this.fechaHastaFilter();
+    if (fecha && hasta && fecha > hasta) {
+      this.fechaHastaFilter.set(fecha);
+    }
+    this.cargarDatos();
+  }
+
+  onFechaHastaChange(fecha: string): void {
+    this.fechaHastaFilter.set(fecha || '');
+    const desde = this.fechaDesdeFilter();
+    if (fecha && desde && fecha < desde) {
+      this.fechaDesdeFilter.set(fecha);
+    }
+    this.cargarDatos();
+  }
+
+  limpiarFiltroFechas(): void {
+    this.fechaDesdeFilter.set('');
+    this.fechaHastaFilter.set('');
     this.cargarDatos();
   }
 
