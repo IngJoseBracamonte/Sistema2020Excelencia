@@ -12,11 +12,14 @@ jobs:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     name: Build & Test .NET API
     runs-on: [self-hosted, Windows, X64]
+    defaults:
+      run:
+        # Bypass execution policy only for this PowerShell process; do not change machine policy.
+        shell: powershell -ExecutionPolicy Bypass -File {0}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
 
       - name: Identify self-hosted runner
-        shell: powershell
         run: |
           Write-Host "Runner: $env:RUNNER_NAME"
           Write-Host "Machine: $env:COMPUTERNAME"
@@ -31,7 +34,6 @@ jobs:
           global-json-file: global.json
 
       - name: Verify .NET SDK
-        shell: powershell
         run: |
           $ErrorActionPreference = 'Stop'
           Write-Host "DOTNET_INSTALL_DIR: $env:DOTNET_INSTALL_DIR"
@@ -39,16 +41,13 @@ jobs:
           dotnet --version
 
       - name: Restore dependencies
-        shell: powershell
         run: dotnet restore src/SistemaSatHospitalario.WebAPI/SistemaSatHospitalario.WebAPI.csproj
 
       - name: Build
-        shell: powershell
         run: dotnet build src/SistemaSatHospitalario.WebAPI/SistemaSatHospitalario.WebAPI.csproj --no-restore --configuration Release
 
       - name: Trigger Render Deploy
         if: github.event_name == 'push'
-        shell: powershell
         env:
           RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
         run: |
@@ -69,7 +68,8 @@ jobs:
     defaults:
       run:
         working-directory: src/SistemaSatHospitalario.Frontend
-        shell: powershell
+        # Bypass execution policy only for this PowerShell process; do not change machine policy.
+        shell: powershell -ExecutionPolicy Bypass -File {0}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
 
