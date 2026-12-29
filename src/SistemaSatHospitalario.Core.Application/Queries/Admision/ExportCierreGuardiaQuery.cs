@@ -66,8 +66,8 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 if (hastaUtc < desdeUtc)
                     throw new InvalidOperationException("La ventana del turno de caja es inválida.");
 
-                desdeLocal = ToVenezuelaTime(desdeUtc);
-                hastaLocal = ToVenezuelaTime(hastaUtc);
+                desdeLocal = CierreGuardiaDateRange.ToVenezuelaTime(desdeUtc);
+                hastaLocal = CierreGuardiaDateRange.ToVenezuelaTime(hastaUtc);
             }
             else
             {
@@ -247,7 +247,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
             var cxcSeguro = cuentasPorCobrar
                 .Where(c => c.Cuenta != null &&
                             c.Cuenta.ConvenioId.HasValue &&
-                            !EsConvenioPersonal(c.Cuenta.Convenio?.Nombre))
+                            !CierreGuardiaClassifier.EsConvenioPersonal(c.Cuenta.Convenio?.Nombre))
                 .Sum(c => c.MontoTotalBase);
             var recibosSeguro = recibos
                 .Where(r => r.CuentaServicio?.ConvenioId.HasValue == true &&
