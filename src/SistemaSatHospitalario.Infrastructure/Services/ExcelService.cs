@@ -680,7 +680,7 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                             worksheet.Cell(currentRow, 5).Value = d.Esperado;
                             worksheet.Cell(currentRow, 6).Value = d.Declarado;
                             worksheet.Cell(currentRow, 7).Value = d.Diferencia;
-                            var nativeFormat = $"#,##0.00 \\"{d.MonedaCodigo}\\"";
+                            var nativeFormat = $"#,##0.00 \"{d.MonedaCodigo}\"";
                             worksheet.Cell(currentRow, 5).Style.NumberFormat.Format = nativeFormat;
                             worksheet.Cell(currentRow, 6).Style.NumberFormat.Format = nativeFormat;
                             worksheet.Cell(currentRow, 7).Style.NumberFormat.Format = nativeFormat;
