@@ -128,9 +128,9 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.System
             }
             catch (UnauthorizedAccessException ex)
             {
-                return Forbid(ex.Message);
+                return StatusCode(403, new { Message = ex.Message });
             }
-            catch (KeyNotFoundException ex)
+            catch (global::System.Collections.Generic.KeyNotFoundException ex)
             {
                 return NotFound(new { Message = ex.Message });
             }
