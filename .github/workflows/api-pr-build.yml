@@ -45,9 +45,9 @@ jobs:
           install-dir: '${{ runner.temp }}\dotnet'
 
       - name: Restore WebAPI
-        shell: pwsh
+        shell: powershell
         run: dotnet restore src/SistemaSatHospitalario.WebAPI/SistemaSatHospitalario.WebAPI.csproj
 
       - name: Build WebAPI
-        shell: pwsh
+        shell: powershell
         run: dotnet build src/SistemaSatHospitalario.WebAPI/SistemaSatHospitalario.WebAPI.csproj --configuration Release --no-restore
