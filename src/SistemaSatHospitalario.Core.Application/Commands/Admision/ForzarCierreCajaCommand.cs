@@ -61,7 +61,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
 
             var pagos = recibos.SelectMany(r => r.DetallesPago).ToList();
             var calculados = CajaBolsillosCalculator.Calcular(catalogo, pagos, recibos);
-            var declaraciones = new System.Collections.Generic.List<CajaDeclaracionMetodo>();
+            var declaraciones = new global::System.Collections.Generic.List<CajaDeclaracionMetodo>();
 
             decimal esperadoUsd = 0m;
             decimal efectivoUsd = caja.MontoInicialDivisa;
