@@ -48,6 +48,7 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
                 _logger.LogInformation("Verificando datos iniciales (Seeds)...");
                 await SeedConfiguracionAsync();
                 await SeedTasaCambioAsync();
+                await EnsureCatalogoMetodosPagoGuardiaAsync();
                 await NormalizeAuditLogsAsync();
                 await SeedCategoriasInsumoAsync();
                 await ConsolidarCuentasPorCobrarDuplicadasAsync();
@@ -873,6 +874,36 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
                 _context.TasaCambio.Add(new TasaCambio(36.50m));
                 await _context.SaveChangesAsync();
             }
+        }
+
+        /// <summary>
+        /// Agrega los métodos institucionales requeridos por el reporte de guardia
+        /// sin modificar el esquema ni reactivar métodos que un administrador haya deshabilitado.
+        /// </summary>
+        private async Task EnsureCatalogoMetodosPagoGuardiaAsync()
+        {
+            var cambios = false;
+
+            var biopagoExiste = await _context.CatalogoMetodosPago
+                .AnyAsync(m => m.Valor.ToUpper() == "BIOPAGO" || m.Nombre.ToUpper().Contains("BIOPAGO"));
+            if (!biopagoExiste)
+            {
+                _context.CatalogoMetodosPago.Add(
+                    new CatalogoMetodoPago("BIOPAGO (Bs.)", "Biopago", 2, esVuelto: false, orden: 100));
+                cambios = true;
+            }
+
+            var binanceExiste = await _context.CatalogoMetodosPago
+                .AnyAsync(m => m.Valor.ToUpper() == "BINANCE" || m.Nombre.ToUpper().Contains("BINANCE"));
+            if (!binanceExiste)
+            {
+                _context.CatalogoMetodosPago.Add(
+                    new CatalogoMetodoPago("BINANCE ($)", "Binance", 1, esVuelto: false, orden: 110));
+                cambios = true;
+            }
+
+            if (cambios)
+                await _context.SaveChangesAsync();
         }
 
         private async Task SeedCategoriasInsumoAsync()

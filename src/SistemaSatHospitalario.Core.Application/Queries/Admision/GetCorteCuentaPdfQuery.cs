@@ -17,6 +17,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
     public class GetCorteCuentaPdfQuery : IRequest<CorteCuentaPdfDto?>
     {
         public Guid CuentaId { get; set; }
+        public string? Diagnostico { get; set; }
     }
 
     public class GetCorteCuentaPdfQueryHandler : IRequestHandler<GetCorteCuentaPdfQuery, CorteCuentaPdfDto?>
@@ -152,6 +153,56 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
             var fechaIngresoLocal = VenezuelaTimeHelper.ToVenezuelaTime(cuenta.FechaCarga);
             var numeroCorte = $"CC-{fechaIngresoLocal:yyyyMMdd}-{cuenta.Id.ToString()[..6].ToUpperInvariant()}";
 
+            var medicoTratanteNombre = cuenta.Medico?.Nombre;
+            if (string.IsNullOrWhiteSpace(medicoTratanteNombre))
+            {
+                medicoTratanteNombre = await _context.OrdenesCirugia
+                    .AsNoTracking()
+                    .Where(o => o.CuentaServicioId == cuenta.Id && o.Estado != EstadoCirugiaConstants.Cancelada)
+                    .OrderByDescending(o => o.FechaCreacion)
+                    .Select(o => o.Medico.Nombre)
+                    .FirstOrDefaultAsync(cancellationToken);
+            }
+
+            if (string.IsNullOrWhiteSpace(medicoTratanteNombre))
+            {
+                var detallesConMedico = cuenta.Detalles
+                    .Where(d => !d.IncluidoEnTarifaBase && d.MedicoResponsableId.HasValue)
+                    .OrderByDescending(d =>
+                        d.TipoServicioNav != null &&
+                        (d.TipoServicioNav.Nombre.ToUpper().Contains("MEDICO") ||
+                         d.TipoServicioNav.Nombre.ToUpper().Contains("MÉDICO") ||
+                         d.TipoServicioNav.Nombre.ToUpper().Contains("CONSULTA") ||
+                         d.TipoServicioNav.Nombre.ToUpper().Contains("HONORARIO")))
+                    .ThenByDescending(d => d.FechaCarga)
+                    .ToList();
+
+                var medicoIds = detallesConMedico
+                    .Select(d => d.MedicoResponsableId!.Value)
+                    .Distinct()
+                    .ToList();
+
+                if (medicoIds.Count > 0)
+                {
+                    var medicosPorId = await _context.Medicos
+                        .AsNoTracking()
+                        .Where(m => medicoIds.Contains(m.Id))
+                        .Select(m => new { m.Id, m.Nombre })
+                        .ToDictionaryAsync(m => m.Id, m => m.Nombre, cancellationToken);
+
+                    foreach (var detalle in detallesConMedico)
+                    {
+                        if (detalle.MedicoResponsableId.HasValue &&
+                            medicosPorId.TryGetValue(detalle.MedicoResponsableId.Value, out var nombre) &&
+                            !string.IsNullOrWhiteSpace(nombre))
+                        {
+                            medicoTratanteNombre = nombre;
+                            break;
+                        }
+                    }
+                }
+            }
+
             return new CorteCuentaPdfDto
             {
                 CuentaId = cuenta.Id,
@@ -165,8 +216,10 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     : null,
                 TipoIngreso = tipoIngresoTexto,
                 UbicacionCama = ubicacionCama,
-                MedicoTratante = cuenta.Medico?.Nombre ?? "MÉDICO TRATANTE GENERAL",
-                Diagnostico = "DIAGNÓSTICO GENERAL / CONTROL MÉDICO",
+                MedicoTratante = string.IsNullOrWhiteSpace(medicoTratanteNombre) ? "MÉDICO TRATANTE GENERAL" : medicoTratanteNombre,
+                Diagnostico = string.IsNullOrWhiteSpace(request.Diagnostico)
+                    ? "DIAGNÓSTICO GENERAL / CONTROL MÉDICO"
+                    : request.Diagnostico.Trim(),
                 ConvenioSeguro = cuenta.Convenio?.Nombre ?? "PARTICULAR",
                 ResponsableNombre = responsable?.NombresApellidos,
                 ResponsableCedula = responsable?.CedulaPasaporte,

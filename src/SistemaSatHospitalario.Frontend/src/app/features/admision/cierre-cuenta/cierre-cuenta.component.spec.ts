@@ -59,10 +59,18 @@ describe('CierreCuentaComponent', () => {
 
     mockRouter = jasmine.createSpyObj('Router', ['navigate']);
 
-    mockAdminBillingService = jasmine.createSpyObj('AdminBillingService', ['getCuentasAdministrativas', 'updateCuentaAdministrativa', 'actualizarCortesiaDetalle']);
+    mockAdminBillingService = jasmine.createSpyObj('AdminBillingService', [
+      'getCuentasAdministrativas',
+      'updateCuentaAdministrativa',
+      'actualizarCortesiaDetalle',
+      'actualizarMedicoTratante',
+      'descargarCorteCuentaPdf'
+    ]);
     mockAdminBillingService.getCuentasAdministrativas.and.returnValue(of(mockAccounts));
     mockAdminBillingService.updateCuentaAdministrativa.and.returnValue(of({ success: true }));
     mockAdminBillingService.actualizarCortesiaDetalle.and.returnValue(of({ message: 'ok' }));
+    mockAdminBillingService.actualizarMedicoTratante.and.returnValue(of({ success: true }));
+    mockAdminBillingService.descargarCorteCuentaPdf.and.returnValue(of(new Blob(['pdf'])));
 
     mockFacturacionService = jasmine.createSpyObj('FacturacionService', ['closeAccount']);
     mockFacturacionService.closeAccount.and.returnValue(of({ reciboId: 'recibo-1', id: 'recibo-1' }));
@@ -124,6 +132,32 @@ describe('CierreCuentaComponent', () => {
     expect(mockAdminBillingService.getCuentasAdministrativas).toHaveBeenCalledWith(undefined, 'Hospitalizacion', 'Abierta');
     expect(component.accounts()).toHaveSize(1);
     expect(component.accounts()[0].pacienteNombre).toBe('Marcus Elias');
+  });
+
+  it('no debe presentar un médico de detalle como si ya estuviera guardado en la cuenta', () => {
+    const cuenta = {
+      ...mockAccounts[0],
+      medicoId: null,
+      detalles: [{ ...mockAccounts[0].detalles[0], medicoResponsableId: 'doctor-detail-1' }]
+    };
+
+    component.selectAccount(cuenta);
+
+    expect(component.medicoTratanteId()).toBeNull();
+  });
+
+  it('debe persistir el médico tratante seleccionado y sincronizar la cuenta', async () => {
+    const cuenta = { ...mockAccounts[0], medicoId: null };
+    component.selectAccount(cuenta);
+
+    component.onMedicoTratanteChange('doctor-1');
+    await new Promise(resolve => setTimeout(resolve, 0));
+
+    expect(mockAdminBillingService.actualizarMedicoTratante)
+      .toHaveBeenCalledWith('account-1', { medicoId: 'doctor-1' });
+    expect(component.selectedAccount()?.medicoId).toBe('doctor-1');
+    expect(component.accounts()[0].medicoId).toBe('doctor-1');
+    expect(component.isSavingMedicoTratante()).toBeFalse();
   });
 
   it('debe filtrar pacientes por nombre o cédula en la antesala', () => {

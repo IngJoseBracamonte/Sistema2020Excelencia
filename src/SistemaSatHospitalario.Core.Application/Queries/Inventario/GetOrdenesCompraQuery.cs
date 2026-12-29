@@ -62,14 +62,18 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Inventario
                                              (o.NumeroFactura != null && EF.Functions.Like(o.NumeroFactura, $"%{term}%")));
                 }
 
+                // FechaEmision es un calendario local (LocalDateTimeZeroConverter), no un timestamp UTC.
+                // Se usa límite superior exclusivo para incluir cualquier hora del último día.
                 if (request.FechaDesde.HasValue)
                 {
-                    query = query.Where(o => o.FechaEmision >= request.FechaDesde.Value);
+                    var desdeLocal = DateTime.SpecifyKind(request.FechaDesde.Value.Date, DateTimeKind.Unspecified);
+                    query = query.Where(o => o.FechaEmision >= desdeLocal);
                 }
 
                 if (request.FechaHasta.HasValue)
                 {
-                    query = query.Where(o => o.FechaEmision <= request.FechaHasta.Value);
+                    var hastaExclusivoLocal = DateTime.SpecifyKind(request.FechaHasta.Value.Date.AddDays(1), DateTimeKind.Unspecified);
+                    query = query.Where(o => o.FechaEmision < hastaExclusivoLocal);
                 }
 
                 var ordenes = await query

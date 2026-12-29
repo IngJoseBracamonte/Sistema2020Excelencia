@@ -70,10 +70,10 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
             if (request.Hasta.Date < request.Desde.Date)
                 throw new InvalidOperationException("El rango de fechas del tablero es inválido.");
 
-            var desdeLocal = DateTime.SpecifyKind(request.Desde.Date, DateTimeKind.Unspecified);
-            var hastaLocal = DateTime.SpecifyKind(request.Hasta.Date.AddDays(1), DateTimeKind.Unspecified);
-            var desdeUtc = TimeZoneInfo.ConvertTimeToUtc(desdeLocal, TimeZoneInfo.Local);
-            var hastaUtc = TimeZoneInfo.ConvertTimeToUtc(hastaLocal, TimeZoneInfo.Local);
+            // Las fechas recibidas por el tablero representan días calendario de Venezuela (UTC-4).
+            // El límite superior es exclusivo para incluir las 24 horas del día seleccionado.
+            var desdeUtc = DateTime.SpecifyKind(request.Desde.Date, DateTimeKind.Utc).AddHours(4);
+            var hastaUtc = DateTime.SpecifyKind(request.Hasta.Date.AddDays(1), DateTimeKind.Utc).AddHours(4);
 
             var catalogo = await _context.CatalogoMetodosPago.AsNoTracking()
                 .Include(m => m.Moneda)
@@ -134,9 +134,11 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
             var creditoCxc = await _context.CuentasPorCobrar
                 .AsNoTracking()
                 .Where(c => c.FechaCreacion >= desdeUtc && c.FechaCreacion < hastaUtc
+                         && c.Estado != EstadoConstants.Cobrada
+                         && c.Estado != EstadoConstants.Anulada
                          && c.MontoPagadoBase <= 0.005m
-                         && c.SaldoPendienteBase > 0.005m)
-                .SumAsync(c => (decimal?)c.SaldoPendienteBase, cancellationToken) ?? 0m;
+                         && (c.MontoTotalBase - c.MontoPagadoBase) > 0.005m)
+                .SumAsync(c => (decimal?)(c.MontoTotalBase - c.MontoPagadoBase), cancellationToken) ?? 0m;
 
             var cajasQuery = _context.CajasDiarias.AsNoTracking()
                 .Include(c => c.DeclaracionesPorMetodo)

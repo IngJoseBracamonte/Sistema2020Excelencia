@@ -170,7 +170,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     SedeId = c.AreaClinica?.SedeId,
                     SedeNombre = c.AreaClinica?.Sede?.Nombre,
                     SubAreaClinica = c.SubAreaClinica,
-                    MedicoId = c.MedicoId ?? c.Detalles.FirstOrDefault(d => d.MedicoResponsableId.HasValue)?.MedicoResponsableId,
+                    MedicoId = c.MedicoId,
                     MedicoNombre = c.Medico?.Nombre,
                     Pagos = pagosPrevios,
                     Detalles = c.Detalles.Select(d => new CuentaAdministrativaDetailDto

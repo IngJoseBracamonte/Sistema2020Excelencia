@@ -58,6 +58,12 @@ export class CajasComponent implements OnInit {
   readonly cajaParaForzar = signal<TableroCajaTurnoDto | null>(null);
   readonly motivoAuditoria = signal('');
   readonly selectedCashier = signal('');
+  readonly guardiaPreset = signal<'nocturna' | 'diurna' | 'personalizada'>('nocturna');
+  readonly guardiaFechaHasta = signal(this.todayVenezuela());
+  readonly guardiaFechaDesde = signal(this.addCalendarDays(this.todayVenezuela(), -1));
+  readonly guardiaHoraDesde = signal('19:00');
+  readonly guardiaHoraHasta = signal('07:00');
+  readonly responsableGuardia = signal('');
 
   readonly isAdmin = computed(() => this.auth.isAdmin() || this.auth.isSupervisor());
   readonly expiredTurnCount = computed(() => this.dashboard()?.turnos.filter(c => c.estadoId === 4).length ?? 0);
@@ -87,6 +93,66 @@ export class CajasComponent implements OnInit {
 
   private todayVenezuela(): string {
     return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Caracas' });
+  }
+
+  private addCalendarDays(value: string, days: number): string {
+    const [year, month, day] = value.split('-').map(Number);
+    const date = new Date(Date.UTC(year, month - 1, day + days));
+    return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}-${String(date.getUTCDate()).padStart(2, '0')}`;
+  }
+
+  onGuardiaPresetChange(preset: 'nocturna' | 'diurna' | 'personalizada'): void {
+    this.guardiaPreset.set(preset);
+    const fechaCierre = this.guardiaFechaHasta();
+    if (preset === 'nocturna') {
+      this.guardiaFechaDesde.set(this.addCalendarDays(fechaCierre, -1));
+      this.guardiaHoraDesde.set('19:00');
+      this.guardiaHoraHasta.set('07:00');
+    } else if (preset === 'diurna') {
+      this.guardiaFechaDesde.set(fechaCierre);
+      this.guardiaHoraDesde.set('07:00');
+      this.guardiaHoraHasta.set('19:00');
+    }
+  }
+
+  onGuardiaFechaHastaChange(fecha: string): void {
+    this.guardiaFechaHasta.set(fecha);
+    if (this.guardiaPreset() !== 'personalizada') {
+      this.onGuardiaPresetChange(this.guardiaPreset());
+    }
+  }
+
+  exportarCierreGuardiaCaja(cajaId: string): void {
+    if (!cajaId) return;
+    this.isLoading.set(true);
+    this.clearMessages();
+    this.cajaService.exportCierreGuardia({ cajaId }).pipe(finalize(() => this.isLoading.set(false))).subscribe({
+      next: blob => triggerFileDownload(blob, `Cierre_Guardia_Caja_${cajaId}.xlsx`),
+      error: err => this.errorMessage.set(this.errorText(err, 'No se pudo exportar el cierre de guardia.'))
+    });
+  }
+
+  exportarCierreGuardiaRango(): void {
+    const fechaDesde = this.guardiaFechaDesde();
+    const fechaHasta = this.guardiaFechaHasta();
+    if (!fechaDesde || !fechaHasta) {
+      this.errorMessage.set('Debes indicar las fechas de la guardia.');
+      return;
+    }
+
+    this.isLoading.set(true);
+    this.clearMessages();
+    this.cajaService.exportCierreGuardia({
+      fechaDesde,
+      horaDesde: this.guardiaHoraDesde(),
+      fechaHasta,
+      horaHasta: this.guardiaHoraHasta(),
+      usuarioId: this.filtroUsuario() || undefined,
+      responsableGuardia: this.responsableGuardia().trim() || undefined
+    }).pipe(finalize(() => this.isLoading.set(false))).subscribe({
+      next: blob => triggerFileDownload(blob, `Cierre_Guardia_${fechaHasta}.xlsx`),
+      error: err => this.errorMessage.set(this.errorText(err, 'No se pudo exportar el cierre de guardia por rango.'))
+    });
   }
 
   getDeclaration(methodId: string): DeclarationValue {

@@ -223,6 +223,29 @@ export class CajaService {
     return this.http.get(`${environment.apiUrl}/api/Reports/cash-closing`, { params, responseType: 'blob' });
   }
 
+  exportCierreGuardia(options: {
+    cajaId?: string;
+    fechaDesde?: string;
+    horaDesde?: string;
+    fechaHasta?: string;
+    horaHasta?: string;
+    usuarioId?: string;
+    responsableGuardia?: string;
+  }): Observable<Blob> {
+    let params = new HttpParams();
+    if (options.cajaId) params = params.set('cajaId', options.cajaId);
+    if (options.fechaDesde) params = params.set('fechaDesde', options.fechaDesde);
+    if (options.horaDesde) params = params.set('horaDesde', options.horaDesde);
+    if (options.fechaHasta) params = params.set('fechaHasta', options.fechaHasta);
+    if (options.horaHasta) params = params.set('horaHasta', options.horaHasta);
+    if (options.usuarioId) params = params.set('usuarioId', options.usuarioId);
+    if (options.responsableGuardia) params = params.set('responsableGuardia', options.responsableGuardia);
+    return this.http.get(`${environment.apiUrl}/api/Reports/cierre-guardia`, {
+      params,
+      responseType: 'blob'
+    });
+  }
+
   obtenerResumenDiario(): Observable<any> {
     return this.http.get<any>(`${this.baseUrl}/Resumen`);
   }

@@ -13,7 +13,7 @@ import { SignalrService } from '../../../core/services/signalr.service';
 import { environment } from '../../../../environments/environment';
 import { parseNumeric as parseNumericUtil } from '../../../core/utils/currency.util';
 import { openBlobInNewTab } from '../../../core/utils/file-download.util';
-import { Subscription } from 'rxjs';
+import { Subscription, firstValueFrom } from 'rxjs';
 import { HttpClient } from '@angular/common/http';
 import { MedicoService, Medico } from '../../../core/services/medico.service';
 import { MultiSedeService, AreaClinica, SedeDto } from '../../../core/services/multi-sede.service';
@@ -442,6 +442,8 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
   // Medicos Catalog
   public medicos = signal<Medico[]>([]);
   public medicoTratanteId = signal<string | null>(null);
+  public isSavingMedicoTratante = signal<boolean>(false);
+  private medicoSavePromise: Promise<boolean> = Promise.resolve(true);
   // Wizard signals
   public selectedMedicoId = signal<string | null>(null);
   public selectedAreaClinicaId = signal<string | null>(null);
@@ -1046,8 +1048,11 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
     this.diagnostico.set('Diagnóstico General / Control Médico');
     this.destinoPaciente.set('Alta Médica');
     // Cargar médico tratante si la cuenta lo posee
-    const medicoIdEnCuenta = acc.medicoId || acc.detalles?.find((d: any) => d.medicoResponsableId || d.medicoId)?.medicoResponsableId || null;
-    this.medicoTratanteId.set(medicoIdEnCuenta);
+    // Solo seleccionar el médico guardado en CuentasServicios.MedicoId.
+    // Los médicos de detalles/cirugías son respaldo para el PDF, no asignación persistida de la cuenta.
+    this.medicoTratanteId.set(acc.medicoId ?? null);
+    this.medicoSavePromise = Promise.resolve(true);
+    this.isSavingMedicoTratante.set(false);
     this.mostrarSeccionPago.set(false);
     this.mostrarDetalleItems.set(false);
 
@@ -1531,22 +1536,78 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
     this.printService.print(content, `Reporte_Egreso_${acc.pacienteCedula}`);
   }
 
-  public imprimirCorteCuenta(): void {
+  public onMedicoTratanteChange(medicoId: string | null): void {
+    const normalizado = medicoId && medicoId !== 'null' ? medicoId : null;
+    this.medicoTratanteId.set(normalizado);
+
+    const acc = this.selectedAccount();
+    if (!acc?.cuentaId || (acc.medicoId ?? null) === normalizado) return;
+
+    // Serializar cambios rápidos para que la última selección sea la última que llegue al servidor.
+    this.medicoSavePromise = this.medicoSavePromise
+      .catch(() => false)
+      .then(() => this.persistirMedicoTratante(acc.cuentaId, normalizado));
+  }
+
+  private async persistirMedicoTratante(cuentaId: string, medicoId: string | null): Promise<boolean> {
+    this.isSavingMedicoTratante.set(true);
+    try {
+      await firstValueFrom(this.adminBillingService.actualizarMedicoTratante(cuentaId, { medicoId }));
+      const medicoNombre = medicoId
+        ? this.medicos().find(m => m.id === medicoId)?.nombre
+        : undefined;
+
+      this.accounts.update(items => items.map(item =>
+        item.cuentaId === cuentaId
+          ? { ...item, medicoId: medicoId ?? undefined, medicoNombre: medicoNombre ?? item.medicoNombre }
+          : item
+      ));
+      this.selectedAccount.update(current =>
+        current?.cuentaId === cuentaId
+          ? { ...current, medicoId: medicoId ?? undefined, medicoNombre: medicoNombre ?? current.medicoNombre }
+          : current
+      );
+      return true;
+    } catch (err: any) {
+      console.error('[CORTE-CUENTA] Error al guardar médico tratante:', err);
+      this.errorMessage.set(err?.error?.message || err?.error?.Message || 'No se pudo guardar el médico tratante de la cuenta.');
+      return false;
+    } finally {
+      this.isSavingMedicoTratante.set(false);
+    }
+  }
+
+  public async imprimirCorteCuenta(): Promise<void> {
     const acc = this.selectedAccount();
     if (!acc?.cuentaId) return;
 
     this.isGeneratingCorte.set(true);
-    this.adminBillingService.descargarCorteCuentaPdf(acc.cuentaId).subscribe({
-      next: (blob) => {
-        openBlobInNewTab(blob);
-        this.isGeneratingCorte.set(false);
-      },
-      error: (err) => {
-        console.error('[CORTE-CUENTA] Error al generar corte de cuenta PDF:', err);
-        this.errorMessage.set('No se pudo generar el documento de Corte de Cuenta en PDF.');
-        this.isGeneratingCorte.set(false);
+    try {
+      // Esperar cualquier PUT iniciado por el selector antes de pedir el PDF.
+      let guardado = await this.medicoSavePromise;
+      const cuentaActual = this.selectedAccount();
+      if (!cuentaActual?.cuentaId) return;
+
+      // Defensa adicional: sincronizar si el usuario cambió el valor justo antes de imprimir.
+      if ((cuentaActual.medicoId ?? null) !== this.medicoTratanteId()) {
+        guardado = await this.persistirMedicoTratante(cuentaActual.cuentaId, this.medicoTratanteId());
       }
-    });
+
+      if (!guardado) {
+        this.errorMessage.set('No se generó el corte porque no se pudo guardar el médico tratante.');
+        return;
+      }
+
+      const blob = await firstValueFrom(
+        this.adminBillingService.descargarCorteCuentaPdf(cuentaActual.cuentaId, this.diagnostico())
+      );
+      openBlobInNewTab(blob);
+    } catch (err) {
+      console.error('[CORTE-CUENTA] Error al generar corte de cuenta PDF:', err);
+      this.errorMessage.set('No se pudo generar el documento de Corte de Cuenta en PDF.');
+    } finally {
+      this.isGeneratingCorte.set(false);
+    }
   }
 
   private construirPagosFinales(acc: any): DetallePagoDto[] {

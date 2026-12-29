@@ -55,15 +55,17 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Inventario
                 );
             }
 
+            // FechaPago se almacena en UTC; los filtros son días calendario de Venezuela (UTC-4).
             if (request.FechaDesde.HasValue)
             {
-                query = query.Where(p => p.FechaPago >= request.FechaDesde.Value.Date);
+                var desdeUtc = DateTime.SpecifyKind(request.FechaDesde.Value.Date, DateTimeKind.Utc).AddHours(4);
+                query = query.Where(p => p.FechaPago >= desdeUtc);
             }
 
             if (request.FechaHasta.HasValue)
             {
-                var hastaFin = request.FechaHasta.Value.Date.AddDays(1).AddTicks(-1);
-                query = query.Where(p => p.FechaPago <= hastaFin);
+                var hastaExclusivoUtc = DateTime.SpecifyKind(request.FechaHasta.Value.Date.AddDays(1), DateTimeKind.Utc).AddHours(4);
+                query = query.Where(p => p.FechaPago < hastaExclusivoUtc);
             }
 
             var pagos = await query

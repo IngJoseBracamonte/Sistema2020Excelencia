@@ -1127,18 +1127,20 @@
                     <div class="flex justify-between py-1.5 border-b border-white/[0.02] items-center">
                         <span class="text-slate-500">Médico Tratante</span>
                         <select aria-label="MedicoTratanteId()" *ngIf="canCollectAndClose()"
-                            [ngModel]="medicoTratanteId()" (ngModelChange)="medicoTratanteId.set($event)"
+                            [ngModel]="medicoTratanteId()" (ngModelChange)="onMedicoTratanteChange($event)"
+                            [disabled]="isSavingMedicoTratante()"
                             class="bg-black/30 border border-white/10 px-2 py-1 rounded text-white text-[11px] font-bold outline-none focus:border-primary max-w-[150px] truncate">
-                            <option [value]="null">NO ASIGNADO</option>
-                            <option *ngFor="let m of medicos()" [value]="m.id">{{ m.nombre | uppercase }}</option>
+                            <option [ngValue]="null">NO ASIGNADO</option>
+                            <option *ngFor="let m of medicos()" [ngValue]="m.id">{{ m.nombre | uppercase }}</option>
                         </select>
+                        <span *ngIf="isSavingMedicoTratante()" class="text-[9px] text-amber-300">Guardando...</span>
                         <span *ngIf="!canCollectAndClose()"
                             class="text-white text-[11px] font-bold uppercase truncate max-w-[150px]">{{
                             obtenerNombreMedico(medicoTratanteId()) }}</span>
                     </div>
                     <div class="flex flex-col gap-1.5 pt-2">
                         <span class="text-slate-500">Diagnóstico Principal</span>
-                        <textarea aria-label="Diagnostico" *ngIf="canCollectAndClose()" [(ngModel)]="diagnostico"
+                        <textarea aria-label="Diagnostico" *ngIf="canCollectAndClose()" [ngModel]="diagnostico()" (ngModelChange)="diagnostico.set($event)"
                             class="w-full bg-black/40 border border-white/10 px-3 py-2 rounded-xl text-[10px] font-black text-white outline-none focus:border-primary h-20 uppercase"></textarea>
                         <p *ngIf="!canCollectAndClose()"
                             class="text-white text-[11px] font-bold uppercase bg-black/25 border border-white/5 px-3 py-2 rounded-xl min-h-[40px]">

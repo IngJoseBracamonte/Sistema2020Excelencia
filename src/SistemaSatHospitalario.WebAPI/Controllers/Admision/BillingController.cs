@@ -397,9 +397,13 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
         [Authorize(Roles = "Admin,Administrador,Supervisor,Asistente Particular,Asistente Seguro,Asistente de Seguros,Asistente Hospitalario,Asistente de Emergencia,Enfermera,Enfermero,Enfermeria,Cajero")]
         [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
-        public async Task<IActionResult> DescargarCorteCuentaPdf(Guid cuentaId)
+        public async Task<IActionResult> DescargarCorteCuentaPdf(Guid cuentaId, [FromQuery] string? diagnostico = null)
         {
-            var data = await _mediator.Send(new GetCorteCuentaPdfQuery { CuentaId = cuentaId });
+            var data = await _mediator.Send(new GetCorteCuentaPdfQuery
+            {
+                CuentaId = cuentaId,
+                Diagnostico = diagnostico
+            });
             if (data == null)
             {
                 return NotFound(new { Message = "La cuenta clínica solicitada no existe." });
