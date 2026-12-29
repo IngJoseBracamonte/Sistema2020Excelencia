@@ -18,7 +18,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
     {
         public Guid CajaId { get; set; }
         public string Estado { get; set; } = string.Empty;
-        public System.Collections.Generic.List<CajaTransaccionDto> Transacciones { get; set; } = new();
+        public global::System.Collections.Generic.List<CajaTransaccionDto> Transacciones { get; set; } = new();
     }
 
     public class CajaTransaccionDto

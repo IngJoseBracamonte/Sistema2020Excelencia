@@ -30,7 +30,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
         public decimal? TotalEsperadoBaseUsd { get; set; }
         public decimal? EfectivoEsperadoUsd { get; set; }
         public decimal? EfectivoEsperadoBs { get; set; }
-        public System.Collections.Generic.List<MiTurnoMetodoDto> Metodos { get; set; } = new();
+        public global::System.Collections.Generic.List<MiTurnoMetodoDto> Metodos { get; set; } = new();
     }
 
     public class MiTurnoMetodoDto

@@ -167,33 +167,142 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
 
                 // Conciliación Migración Inicial (20260911160227_NombreDeLaMigracion)
                 await SyncMigrationIfItemExistsAsync(
-                    "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'AbonosRecibos';",
+                    "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND LOWER(TABLE_NAME) = LOWER('AbonosRecibos');",
                     "20260911160227_NombreDeLaMigracion");
 
                 // Conciliación IVA y Retenciones en OrdenesCompraInventario (20260925050343_AddIvaAndRetencionesToOrdenCompraInventario)
                 await SyncMigrationIfItemExistsAsync(
-                    "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'OrdenesCompraInventario' AND COLUMN_NAME = 'MontoBaseImponibleUSD';",
+                    "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND LOWER(TABLE_NAME) = LOWER('OrdenesCompraInventario') AND LOWER(COLUMN_NAME) = LOWER('MontoBaseImponibleUSD');",
                     "20260925050343_AddIvaAndRetencionesToOrdenCompraInventario");
 
                 // Conciliación TasaCambio en OrdenesCompraInventario (20260928173433_AddTasaCambioToOrdenCompraInventario)
                 await SyncMigrationIfItemExistsAsync(
-                    "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'OrdenesCompraInventario' AND COLUMN_NAME = 'TasaCambio';",
+                    "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND LOWER(TABLE_NAME) = LOWER('OrdenesCompraInventario') AND LOWER(COLUMN_NAME) = LOWER('TasaCambio');",
                     "20260928173433_AddTasaCambioToOrdenCompraInventario");
 
                 // Conciliación PorcentajeRetencionIva en Proveedores (20260928180607_AddPorcentajeRetencionIvaToProveedor)
                 await SyncMigrationIfItemExistsAsync(
-                    "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'Proveedores' AND COLUMN_NAME = 'PorcentajeRetencionIva';",
+                    "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND LOWER(TABLE_NAME) = LOWER('Proveedores') AND LOWER(COLUMN_NAME) = LOWER('PorcentajeRetencionIva');",
                     "20260928180607_AddPorcentajeRetencionIvaToProveedor");
 
                 // Conciliación MostrarEnCompromiso y MontoDescuentoUSD (20261013181342_AddMostrarEnCompromisoAndMontoDescuento)
                 await SyncMigrationIfItemExistsAsync(
-                    "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND ((TABLE_NAME = 'ServiciosClinicos' AND COLUMN_NAME = 'MostrarEnCompromiso') OR (TABLE_NAME = 'OrdenesCompraInventario' AND COLUMN_NAME = 'MontoDescuentoUSD'));",
+                    @"SELECT IF(
+                        EXISTS (SELECT 1 FROM information_schema.COLUMNS
+                                WHERE TABLE_SCHEMA = DATABASE()
+                                  AND LOWER(TABLE_NAME) = LOWER('ServiciosClinicos')
+                                  AND LOWER(COLUMN_NAME) = LOWER('MostrarEnCompromiso'))
+                        AND EXISTS (SELECT 1 FROM information_schema.COLUMNS
+                                    WHERE TABLE_SCHEMA = DATABASE()
+                                      AND LOWER(TABLE_NAME) = LOWER('OrdenesCompraInventario')
+                                      AND LOWER(COLUMN_NAME) = LOWER('MontoDescuentoUSD')),
+                        1, 0);",
                     "20261013181342_AddMostrarEnCompromisoAndMontoDescuento");
+
+                // Conciliación de ResponsableIngreso cuando la tabla ya fue creada por una instalación anterior.
+                await SyncMigrationIfItemExistsAsync(
+                    "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND LOWER(TABLE_NAME) = LOWER('ResponsablesIngreso');",
+                    "20261018190544_AddResponsableIngresoEntity");
 
                 // Conciliación Anulación Reversible de Pagos Duplicados (20261129001804_AddAnulacionPagosDuplicados3FN)
                 await SyncMigrationIfItemExistsAsync(
-                    "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'DetallesPago' AND COLUMN_NAME = 'Anulado';",
+                    "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND LOWER(TABLE_NAME) = LOWER('DetallesPago') AND LOWER(COLUMN_NAME) = LOWER('Anulado');",
                     "20261129001804_AddAnulacionPagosDuplicados3FN");
+
+                // AddTipoIngresoToSede debe quedar registrada solamente después de completar índice y FK.
+                try
+                {
+                    async Task<int> ScalarIntAsync(string sql)
+                    {
+                        using var command = connection.CreateCommand();
+                        command.CommandText = sql;
+                        return Convert.ToInt32(await command.ExecuteScalarAsync());
+                    }
+
+                    async Task ExecuteAsync(string sql)
+                    {
+                        using var command = connection.CreateCommand();
+                        command.CommandText = sql;
+                        await command.ExecuteNonQueryAsync();
+                    }
+
+                    var sedeColumnExists = await ScalarIntAsync(@"
+                        SELECT COUNT(*) FROM information_schema.COLUMNS
+                        WHERE TABLE_SCHEMA = DATABASE()
+                          AND LOWER(TABLE_NAME) = LOWER('Sedes')
+                          AND LOWER(COLUMN_NAME) = LOWER('TipoIngresoId');") > 0;
+                    var tiposIngresoTableExists = await ScalarIntAsync(@"
+                        SELECT COUNT(*) FROM information_schema.TABLES
+                        WHERE TABLE_SCHEMA = DATABASE()
+                          AND LOWER(TABLE_NAME) = LOWER('TiposIngreso');") > 0;
+                    var seedTypesExist = tiposIngresoTableExists &&
+                        await ScalarIntAsync("SELECT COUNT(*) FROM TiposIngreso WHERE Id IN (3, 4, 5);") == 3;
+
+                    if (sedeColumnExists && seedTypesExist)
+                    {
+                        await ExecuteAsync(@"
+                            UPDATE Sedes SET TipoIngresoId = 4
+                            WHERE Id = '10000000-0000-0000-0000-000000000002' AND TipoIngresoId IS NULL;");
+                        await ExecuteAsync(@"
+                            UPDATE Sedes SET TipoIngresoId = 3
+                            WHERE Id = '10000000-0000-0000-0000-000000000003' AND TipoIngresoId IS NULL;");
+                        await ExecuteAsync(@"
+                            UPDATE Sedes SET TipoIngresoId = 5
+                            WHERE Id = '10000000-0000-0000-0000-000000000004' AND TipoIngresoId IS NULL;");
+
+                        var indexExists = await ScalarIntAsync(@"
+                            SELECT COUNT(*) FROM information_schema.STATISTICS
+                            WHERE TABLE_SCHEMA = DATABASE()
+                              AND LOWER(TABLE_NAME) = LOWER('Sedes')
+                              AND LOWER(INDEX_NAME) = LOWER('IX_Sedes_TipoIngresoId');") > 0;
+                        if (!indexExists)
+                        {
+                            await ExecuteAsync("ALTER TABLE Sedes ADD INDEX IX_Sedes_TipoIngresoId (TipoIngresoId);");
+                        }
+
+                        var foreignKeyExists = await ScalarIntAsync(@"
+                            SELECT COUNT(*) FROM information_schema.TABLE_CONSTRAINTS
+                            WHERE CONSTRAINT_SCHEMA = DATABASE()
+                              AND LOWER(TABLE_NAME) = LOWER('Sedes')
+                              AND LOWER(CONSTRAINT_NAME) = LOWER('FK_Sedes_TiposIngreso_TipoIngresoId')
+                              AND CONSTRAINT_TYPE = 'FOREIGN KEY';") > 0;
+                        if (!foreignKeyExists)
+                        {
+                            var orphanSedeTypes = await ScalarIntAsync(@"
+                                SELECT COUNT(*)
+                                FROM Sedes s
+                                LEFT JOIN TiposIngreso ti ON ti.Id = s.TipoIngresoId
+                                WHERE s.TipoIngresoId IS NOT NULL AND ti.Id IS NULL;");
+
+                            if (orphanSedeTypes == 0)
+                            {
+                                await ExecuteAsync(@"
+                                    ALTER TABLE Sedes
+                                    ADD CONSTRAINT FK_Sedes_TiposIngreso_TipoIngresoId
+                                    FOREIGN KEY (TipoIngresoId) REFERENCES TiposIngreso (Id)
+                                    ON DELETE RESTRICT;");
+                                foreignKeyExists = true;
+                            }
+                        }
+
+                        if (foreignKeyExists)
+                        {
+                            await ExecuteAsync(@"
+                                INSERT IGNORE INTO __EFMigrationsHistory (MigrationId, ProductVersion)
+                                VALUES ('20261126022000_AddTipoIngresoToSede', '9.0.2');");
+                        }
+                        else
+                        {
+                            _logger.LogWarning(
+                                "No se registró AddTipoIngresoToSede porque Sedes contiene TipoIngresoId sin correspondencia en TiposIngreso.");
+                        }
+                    }
+                }
+                catch (Exception exTipoIngreso)
+                {
+                    _logger.LogWarning(exTipoIngreso,
+                        "Aviso conciliando esquema e historial de AddTipoIngresoToSede.");
+                }
 
                 _logger.LogInformation("✅ Política de sesión y conciliación de migraciones base ejecutadas correctamente.");
             }
@@ -291,7 +400,7 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
                     await EnsureColumnExistsAsync("CuentasPorCobrar", "Cuotas");
                     await EnsureColumnExistsAsync("CuentasPorCobrar", "FechaCompromiso");
                     await EnsureColumnExistsAsync("CuentasPorCobrar", "FechaVencimiento");
-                    await EnsureColumnExistsAsync("Sedes", "TipoIngresoId");
+                    // TipoIngresoId se administra mediante la migración oficial y su conciliación previa.
                     await EnsureColumnExistsAsync("DetallesPago", "Anulado");
                     await EnsureColumnExistsAsync("DetallesPago", "FechaAnulacion");
                     await EnsureColumnExistsAsync("DetallesPago", "UsuarioAnulacionId");
@@ -320,8 +429,8 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
                         await _context.Database.ExecuteSqlRawAsync(@"
                             SET @col_exists = (SELECT COUNT(*) FROM information_schema.COLUMNS 
                                 WHERE TABLE_SCHEMA = DATABASE() 
-                                AND TABLE_NAME = 'TransferenciasReposicionStock' 
-                                AND COLUMN_NAME = 'GrupoOperacionId');
+                                AND LOWER(TABLE_NAME) = LOWER('TransferenciasReposicionStock')
+                                AND LOWER(COLUMN_NAME) = LOWER('GrupoOperacionId'));
                             SET @sql = IF(@col_exists = 0, 
                                 'ALTER TABLE TransferenciasReposicionStock ADD COLUMN GrupoOperacionId CHAR(36) NULL DEFAULT NULL, ADD INDEX IX_TransferenciasReposicionStock_GrupoOperacionId (GrupoOperacionId);', 
                                 'SELECT 1;');
@@ -427,7 +536,7 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
                     {
                         await _context.Database.ExecuteSqlRawAsync(@"
                             CREATE TABLE IF NOT EXISTS `LiquidacionesLoteCxC` (
-                                `Id` char(36) NOT NULL,
+                                `Id` char(36) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL,
                                 `CodigoLote` varchar(40) NOT NULL,
                                 `FechaLiquidacion` datetime(6) NOT NULL,
                                 `TipoAgrupacion` varchar(30) NOT NULL DEFAULT 'PACIENTE',
@@ -440,10 +549,10 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
                                 `CantidadCuentas` int NOT NULL DEFAULT 0,
                                 `ReferenciaPrincipal` varchar(150) NULL,
                                 `Observaciones` varchar(500) NULL,
-                                `UsuarioId` char(36) NULL,
+                                `UsuarioId` char(36) CHARACTER SET ascii COLLATE ascii_general_ci NULL,
                                 `Anulado` tinyint(1) NOT NULL DEFAULT 0,
                                 `FechaAnulacion` datetime(6) NULL,
-                                `UsuarioAnulacionId` char(36) NULL,
+                                `UsuarioAnulacionId` char(36) CHARACTER SET ascii COLLATE ascii_general_ci NULL,
                                 `MotivoAnulacion` varchar(500) NULL,
                                 PRIMARY KEY (`Id`),
                                 UNIQUE KEY `IX_LiquidacionesLoteCxC_CodigoLote` (`CodigoLote`)
@@ -452,9 +561,9 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
 
                         await _context.Database.ExecuteSqlRawAsync(@"
                             CREATE TABLE IF NOT EXISTS `LiquidacionesLoteInstrumentos` (
-                                `Id` char(36) NOT NULL,
-                                `LiquidacionLoteId` char(36) NOT NULL,
-                                `MetodoPagoId` char(36) NULL,
+                                `Id` char(36) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL,
+                                `LiquidacionLoteId` char(36) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL,
+                                `MetodoPagoId` char(36) CHARACTER SET ascii COLLATE ascii_general_ci NULL,
                                 `MetodoPagoNombre` varchar(120) NOT NULL,
                                 `GrupoMoneda` int NOT NULL DEFAULT 1,
                                 `ReferenciaBancaria` varchar(150) NOT NULL DEFAULT 'S/R',
@@ -472,7 +581,7 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
                                 AND LOWER(TABLE_NAME) = 'detallespago'
                                 AND LOWER(COLUMN_NAME) = 'liquidacionloteid');
                             SET @sql_lote = IF(@col_lote_exists = 0,
-                                'ALTER TABLE DetallesPago ADD COLUMN LiquidacionLoteId CHAR(36) NULL DEFAULT NULL, ADD INDEX IX_DetallesPago_LiquidacionLoteId (LiquidacionLoteId);',
+                                'ALTER TABLE DetallesPago ADD COLUMN LiquidacionLoteId CHAR(36) CHARACTER SET ascii COLLATE ascii_general_ci NULL DEFAULT NULL, ADD INDEX IX_DetallesPago_LiquidacionLoteId (LiquidacionLoteId);',
                                 'SELECT 1;');
                             PREPARE stmt_lote FROM @sql_lote;
                             EXECUTE stmt_lote;
@@ -517,6 +626,7 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
             }
             catch (Exception ex)
             {
+                _context.ChangeTracker.Clear();
                 _logger.LogWarning(ex, "Advertencia: no se pudo normalizar los logs históricos de auditoría.");
             }
         }
@@ -578,7 +688,9 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
 
         private async Task SeedConfiguracionAsync()
         {
-            var existing = await _context.ConfiguracionGeneral.FirstOrDefaultAsync();
+            var existing = await _context.ConfiguracionGeneral
+                .OrderBy(c => c.Id)
+                .FirstOrDefaultAsync();
             if (existing == null)
             {
                 _context.ConfiguracionGeneral.Add(
@@ -658,6 +770,7 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
             }
             catch (Exception ex)
             {
+                _context.ChangeTracker.Clear();
                 _logger.LogWarning(ex, "Aviso durante la verificación/siembra de CategoriasInsumo.");
             }
         }
@@ -700,6 +813,7 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
             }
             catch (Exception ex)
             {
+                _context.ChangeTracker.Clear();
                 _logger.LogWarning(ex, "Aviso durante la consolidación de CuentasPorCobrar duplicadas.");
             }
         }
@@ -819,8 +933,8 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
                     checkCmd.CommandText = @"
                         SELECT COUNT(*) FROM information_schema.COLUMNS 
                         WHERE TABLE_SCHEMA = DATABASE() 
-                        AND TABLE_NAME = @tableName 
-                        AND COLUMN_NAME = @columnName;";
+                        AND LOWER(TABLE_NAME) = LOWER(@tableName)
+                        AND LOWER(COLUMN_NAME) = LOWER(@columnName);";
 
                     var pTable = checkCmd.CreateParameter();
                     pTable.ParameterName = "@tableName";
@@ -877,8 +991,8 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
                     checkCmd.CommandText = @"
                         SELECT COUNT(*) FROM information_schema.COLUMNS 
                         WHERE TABLE_SCHEMA = DATABASE() 
-                        AND TABLE_NAME = @tableName 
-                        AND COLUMN_NAME = @columnName;";
+                        AND LOWER(TABLE_NAME) = LOWER(@tableName)
+                        AND LOWER(COLUMN_NAME) = LOWER(@columnName);";
 
                     var pTable = checkCmd.CreateParameter();
                     pTable.ParameterName = "@tableName";
@@ -913,6 +1027,7 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
             try
             {
                 var cirugiaSede = await _context.Sedes
+                    .IgnoreQueryFilters()
                     .FirstOrDefaultAsync(s => s.Id == SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.SedeId_Cirugia);
 
                 if (cirugiaSede == null)
@@ -922,33 +1037,45 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
                     await _context.SaveChangesAsync();
                 }
 
-                var qxExistente = await _context.AreasClinicas
-                    .AnyAsync(a => a.SedeId == SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.SedeId_Cirugia && a.Activo);
+                var areasClinicas = _context.AreasClinicas.IgnoreQueryFilters();
+                var qx1Existe = await areasClinicas.AnyAsync(a =>
+                    a.Id == SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.AreaId_Cirugia ||
+                    (a.SedeId == SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.SedeId_Cirugia &&
+                     a.Codigo.ToUpper() == "QX-1"));
+                var qx2Existe = await areasClinicas.AnyAsync(a =>
+                    a.SedeId == SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.SedeId_Cirugia &&
+                    a.Codigo.ToUpper() == "QX-2");
 
-                if (!qxExistente)
+                if (!qx1Existe)
                 {
-                    var qx1 = new AreaClinica(
+                    _context.AreasClinicas.Add(new AreaClinica(
                         SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.SedeId_Cirugia,
                         "QX-1",
                         "Quirófano 1 (Cirugía Mayor)",
                         esAreaAdmision: false,
                         id: SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.AreaId_Cirugia,
-                        clasificacionId: SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.ClasificacionId_Quirofano);
+                        clasificacionId: SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.ClasificacionId_Quirofano));
+                }
 
-                    var qx2 = new AreaClinica(
+                if (!qx2Existe)
+                {
+                    _context.AreasClinicas.Add(new AreaClinica(
                         SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.SedeId_Cirugia,
                         "QX-2",
                         "Quirófano 2 (Cirugía Ambulatoria)",
                         esAreaAdmision: false,
-                        clasificacionId: SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.ClasificacionId_Quirofano);
+                        clasificacionId: SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.ClasificacionId_Quirofano));
+                }
 
-                    _context.AreasClinicas.AddRange(qx1, qx2);
+                if (!qx1Existe || !qx2Existe)
+                {
                     await _context.SaveChangesAsync();
-                    _logger.LogInformation("Garantizadas áreas clínicas base de Quirófano en Sede Cirugía.");
+                    _logger.LogInformation("Áreas clínicas base de Quirófano verificadas sin sobrescribir cambios administrativos.");
                 }
             }
             catch (Exception ex)
             {
+                _context.ChangeTracker.Clear();
                 _logger.LogWarning(ex, "Aviso al asegurar quirófanos base en SystemDbInitializer.");
             }
         }
@@ -958,6 +1085,7 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
             try
             {
                 var emergenciaSede = await _context.Sedes
+                    .IgnoreQueryFilters()
                     .FirstOrDefaultAsync(s => s.Id == SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.SedeId_Emergencia);
 
                 if (emergenciaSede == null)
@@ -972,12 +1100,12 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
                 }
 
                 var traumashockExiste = await _context.AreasClinicas
+                    .IgnoreQueryFilters()
                     .AnyAsync(a =>
-                        a.SedeId == SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.SedeId_Emergencia &&
-                        a.Activo &&
-                        (a.Id == SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.UbicacionId_Traumashock ||
-                         a.Codigo.ToUpper() == "TRAUMASHOCK" ||
-                         a.Nombre.ToUpper().Contains("TRAUMASHOCK")));
+                        a.Id == SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.UbicacionId_Traumashock ||
+                        (a.SedeId == SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.SedeId_Emergencia &&
+                         (a.Codigo.ToUpper() == "TRAUMASHOCK" ||
+                          a.Nombre.ToUpper().Contains("TRAUMASHOCK"))));
 
                 if (!traumashockExiste)
                 {
@@ -996,6 +1124,7 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
             }
             catch (Exception ex)
             {
+                _context.ChangeTracker.Clear();
                 _logger.LogWarning(ex, "Aviso al asegurar ubicación Traumashock en SystemDbInitializer.");
             }
         }

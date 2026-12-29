@@ -433,7 +433,8 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Contexts
                 entity.HasMany(l => l.Instrumentos)
                     .WithOne(i => i.LiquidacionLote)
                     .HasForeignKey(i => i.LiquidacionLoteId)
-                    .OnDelete(DeleteBehavior.Cascade);
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("FK_LoteInstrumentos_LiquidacionLoteCxC");
             });
 
             builder.Entity<LiquidacionLoteInstrumento>(entity =>
