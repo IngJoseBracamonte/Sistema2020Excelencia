@@ -143,8 +143,15 @@ export class AdminBillingService {
     return this.http.post(`${this.apiUrl}/devolver-insumo-cirugia`, { cuentaId, insumoId, cantidadRestar });
   }
 
-  descargarCorteCuentaPdf(cuentaId: string): Observable<Blob> {
+  actualizarMedicoTratante(cuentaId: string, payload: { medicoId: string | null }): Observable<any> {
+    return this.http.put(`${this.apiUrl}/cuentas-administrativas/${cuentaId}/medico-tratante`, payload);
+  }
+
+  descargarCorteCuentaPdf(cuentaId: string, diagnostico?: string): Observable<Blob> {
+    let params = new HttpParams();
+    if (diagnostico?.trim()) params = params.set('diagnostico', diagnostico.trim());
     return this.http.get(`${this.apiUrl}/cuentas-administrativas/${cuentaId}/corte-pdf`, {
+      params,
       responseType: 'blob'
     });
   }
