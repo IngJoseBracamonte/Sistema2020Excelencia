@@ -15,11 +15,28 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
 
+      - name: Identify self-hosted runner
+        shell: powershell
+        run: |
+          Write-Host "Runner: $env:RUNNER_NAME"
+          Write-Host "Machine: $env:COMPUTERNAME"
+          Write-Host "OS: $env:RUNNER_OS"
+          Write-Host "Architecture: $env:RUNNER_ARCH"
+
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
+        env:
+          DOTNET_INSTALL_DIR: '${{ runner.temp }}\.dotnet'
         with:
           global-json-file: global.json
-          install-dir: '${{ runner.temp }}\dotnet'
+
+      - name: Verify .NET SDK
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Write-Host "DOTNET_INSTALL_DIR: $env:DOTNET_INSTALL_DIR"
+          dotnet --info
+          dotnet --version
 
       - name: Restore dependencies
         shell: powershell
@@ -55,6 +72,13 @@ jobs:
         shell: powershell
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+
+      - name: Identify self-hosted runner
+        run: |
+          Write-Host "Runner: $env:RUNNER_NAME"
+          Write-Host "Machine: $env:COMPUTERNAME"
+          Write-Host "OS: $env:RUNNER_OS"
+          Write-Host "Architecture: $env:RUNNER_ARCH"
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
