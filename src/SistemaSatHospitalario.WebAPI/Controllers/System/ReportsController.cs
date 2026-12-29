@@ -84,6 +84,66 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.System
             return File(fileBytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
         }
 
+        [HttpGet("cierre-guardia")]
+        public async Task<IActionResult> ExportCierreGuardia(
+            [FromQuery] Guid? cajaId = null,
+            [FromQuery] DateTime? fechaDesde = null,
+            [FromQuery] TimeSpan? horaDesde = null,
+            [FromQuery] DateTime? fechaHasta = null,
+            [FromQuery] TimeSpan? horaHasta = null,
+            [FromQuery] Guid? usuarioId = null,
+            [FromQuery] string? responsableGuardia = null)
+        {
+            var puedeConsultarGlobal = User.IsInRole(AuthorizationConstants.Admin) ||
+                                      User.IsInRole(AuthorizationConstants.Administrador) ||
+                                      User.IsInRole("Supervisor");
+
+            Guid? usuarioEfectivo = usuarioId;
+            if (!puedeConsultarGlobal)
+            {
+                var claimUsuario = User.FindFirstValue(ClaimTypes.NameIdentifier);
+                if (!Guid.TryParse(claimUsuario, out var usuarioAutenticado))
+                    return Unauthorized(new { Message = "No se pudo identificar el usuario autenticado." });
+
+                // Un cajero nunca puede sustituir su identidad por un usuario enviado en query string.
+                usuarioEfectivo = usuarioAutenticado;
+            }
+
+            try
+            {
+                var bytes = await _mediator.Send(new ExportCierreGuardiaQuery
+                {
+                    CajaId = cajaId,
+                    FechaDesde = fechaDesde,
+                    HoraDesde = horaDesde,
+                    FechaHasta = fechaHasta,
+                    HoraHasta = horaHasta,
+                    UsuarioId = usuarioEfectivo,
+                    ResponsableGuardia = responsableGuardia
+                });
+
+                var etiqueta = cajaId.HasValue ? cajaId.Value.ToString("N")[..8] : "Rango";
+                var nombreArchivo = $"Cierre_Guardia_{etiqueta}_{DateTime.UtcNow:yyyyMMdd_HHmm}.xlsx";
+                return File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", nombreArchivo);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return Forbid(ex.Message);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(new { Message = ex.Message });
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { Message = ex.Message });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { Message = ex.Message });
+            }
+        }
+
         [HttpGet("appointments")]
         public async Task<IActionResult> ExportAppointments([FromQuery] DateTime? date, [FromQuery] bool auditMode = false)
         {
