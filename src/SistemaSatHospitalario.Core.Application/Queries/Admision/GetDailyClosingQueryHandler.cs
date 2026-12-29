@@ -49,7 +49,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
 
             var cajaIds = cajasDelDia.Select(c => c.Id).ToList();
             var recibos = cajaIds.Count == 0
-                ? new System.Collections.Generic.List<SistemaSatHospitalario.Core.Domain.Entities.Admision.ReciboFactura>()
+                ? new global::System.Collections.Generic.List<SistemaSatHospitalario.Core.Domain.Entities.Admision.ReciboFactura>()
                 : await _context.RecibosFactura.AsNoTracking()
                     .Include(r => r.DetallesPago).ThenInclude(p => p.MetodoPagoNav)
                     .Where(r => r.CajaDiariaId.HasValue && cajaIds.Contains(r.CajaDiariaId.Value)
