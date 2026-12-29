@@ -6037,6 +6037,18 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
                     b.Navigation("Detalles");
                 });
 
+            modelBuilder.Entity("SistemaSatHospitalario.Core.Domain.Entities.Admision.LiquidacionLoteInstrumento", b =>
+                {
+                    b.HasOne("SistemaSatHospitalario.Core.Domain.Entities.Admision.LiquidacionLoteCxC", "LiquidacionLote")
+                        .WithMany("Instrumentos")
+                        .HasForeignKey("LiquidacionLoteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("FK_LoteInstrumentos_LiquidacionLoteCxC")
+                        .IsRequired();
+
+                    b.Navigation("LiquidacionLote");
+                });
+
             modelBuilder.Entity("SistemaSatHospitalario.Core.Domain.Entities.Admision.LiquidacionLoteCxC", b =>
                 {
                     b.Navigation("DetallesPago");
@@ -6060,17 +6072,7 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
                     b.Navigation("Valoraciones");
                 });
 
-            modelBuilder.Entity("SistemaSatHospitalario.Core.Domain.Entities.Admision.LiquidacionLoteInstrumento", b =>
-                {
-                    b.HasOne("SistemaSatHospitalario.Core.Domain.Entities.Admision.LiquidacionLoteCxC", "LiquidacionLote")
-                        .WithMany("Instrumentos")
-                        .HasForeignKey("LiquidacionLoteId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .HasConstraintName("FK_LoteInstrumentos_LiquidacionLoteCxC")
-                        .IsRequired();
 
-                    b.Navigation("LiquidacionLote");
-                });
 
             modelBuilder.Entity("SistemaSatHospitalario.Core.Domain.Entities.Admision.DetalleServicioCuenta", b =>
                 {
