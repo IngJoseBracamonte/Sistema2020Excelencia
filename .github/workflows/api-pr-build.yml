@@ -30,6 +30,8 @@ permissions:
 
 jobs:
   api-build:
+    # Self-hosted runner: never execute code from forked PRs on the private server.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     name: Build WebAPI (.NET 9)
     runs-on: [self-hosted, Windows, X64]
     steps:
