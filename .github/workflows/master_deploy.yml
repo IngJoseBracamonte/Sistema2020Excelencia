@@ -1,4 +1,5 @@
 name: master_deploy_orchestration
+
 on:
   push:
     branches: [ main, master ]
@@ -8,42 +9,61 @@ on:
 jobs:
   build_backend:
     name: Build & Test .NET API
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Windows, X64]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
+
       - name: Restore dependencies
+        shell: pwsh
         run: dotnet restore src/SistemaSatHospitalario.WebAPI/SistemaSatHospitalario.WebAPI.csproj
+
       - name: Build
-        run: dotnet build src/SistemaSatHospitalario.WebAPI/SistemaSatHospitalario.WebAPI.csproj --no-restore -c Release
+        shell: pwsh
+        run: dotnet build src/SistemaSatHospitalario.WebAPI/SistemaSatHospitalario.WebAPI.csproj --no-restore --configuration Release
+
       - name: Trigger Render Deploy
         if: github.event_name == 'push'
+        shell: pwsh
         env:
           RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
         run: |
-          curl --fail --request POST "$RENDER_DEPLOY_HOOK_URL"
+          $ErrorActionPreference = 'Stop'
+
+          if ([string]::IsNullOrWhiteSpace($env:RENDER_DEPLOY_HOOK_URL)) {
+            throw 'The RENDER_DEPLOY_HOOK_URL secret is not configured.'
+          }
+
+          Invoke-RestMethod -Uri $env:RENDER_DEPLOY_HOOK_URL -Method Post -ErrorAction Stop | Out-Null
+          Write-Host 'Render deploy hook triggered successfully.'
 
   build_frontend:
     name: Build Angular Frontend
     if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Windows, X64]
     defaults:
       run:
         working-directory: src/SistemaSatHospitalario.Frontend
+        shell: pwsh
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: npm
           cache-dependency-path: src/SistemaSatHospitalario.Frontend/package-lock.json
+
       - name: Install dependencies
         run: npm ci --ignore-scripts --prefer-offline --no-audit --legacy-peer-deps
+
       - name: Test unique build version generation
         run: npm run test:version
+
       - name: Build Angular frontend
         run: npm run build
