@@ -328,11 +328,13 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
                   );
                   SET @fk_exists = (
                       SELECT COUNT(*)
-                      FROM information_schema.TABLE_CONSTRAINTS
+                      FROM information_schema.KEY_COLUMN_USAGE
                       WHERE CONSTRAINT_SCHEMA = DATABASE()
+                        AND REFERENCED_TABLE_SCHEMA = DATABASE()
                         AND LOWER(TABLE_NAME) = LOWER('{0}')
-                        AND LOWER(CONSTRAINT_NAME) = LOWER('{2}')
-                        AND CONSTRAINT_TYPE = 'FOREIGN KEY'
+                        AND LOWER(COLUMN_NAME) = LOWER('{3}')
+                        AND LOWER(REFERENCED_TABLE_NAME) = LOWER('{1}')
+                        AND LOWER(REFERENCED_COLUMN_NAME) = LOWER('{4}')
                   );
                   SET @ddl = IF(
                       @dependent_table IS NOT NULL
