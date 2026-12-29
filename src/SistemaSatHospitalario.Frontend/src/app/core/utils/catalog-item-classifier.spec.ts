@@ -59,6 +59,18 @@ describe('CatalogItemClassifier', () => {
     })).toBe('Medicamento');
   });
 
+  it('no clasifica TipoServicioId 5 como consulta aunque el flag de inventario esté desactivado', () => {
+    const item = {
+      tipo: 'SERVICIO',
+      tipoServicioId: 5,
+      categoryId: 0,
+      requiereInventario: false
+    };
+
+    expect(CatalogItemClassifier.isConsultationItem(item)).toBeFalse();
+    expect(CatalogItemClassifier.classifyCatalogItem(item)).toBe('Medicamento');
+  });
+
   it('no confunde la receta interna de un insumo directo con un combo BOM', () => {
     const inventoryItem = {
       tipo: 'MEDICAMENTO',
