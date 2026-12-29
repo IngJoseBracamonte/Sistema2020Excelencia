@@ -597,6 +597,7 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
             }
             catch (Exception ex)
             {
+                _context.ChangeTracker.Clear();
                 _logger.LogWarning(ex, "Advertencia: no se pudo normalizar los logs históricos de auditoría.");
             }
         }
@@ -740,6 +741,7 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
             }
             catch (Exception ex)
             {
+                _context.ChangeTracker.Clear();
                 _logger.LogWarning(ex, "Aviso durante la verificación/siembra de CategoriasInsumo.");
             }
         }
@@ -782,6 +784,7 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
             }
             catch (Exception ex)
             {
+                _context.ChangeTracker.Clear();
                 _logger.LogWarning(ex, "Aviso durante la consolidación de CuentasPorCobrar duplicadas.");
             }
         }
@@ -995,6 +998,7 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
             try
             {
                 var cirugiaSede = await _context.Sedes
+                    .IgnoreQueryFilters()
                     .FirstOrDefaultAsync(s => s.Id == SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.SedeId_Cirugia);
 
                 if (cirugiaSede == null)
@@ -1004,33 +1008,45 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
                     await _context.SaveChangesAsync();
                 }
 
-                var qxExistente = await _context.AreasClinicas
-                    .AnyAsync(a => a.SedeId == SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.SedeId_Cirugia && a.Activo);
+                var areasClinicas = _context.AreasClinicas.IgnoreQueryFilters();
+                var qx1Existe = await areasClinicas.AnyAsync(a =>
+                    a.Id == SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.AreaId_Cirugia ||
+                    (a.SedeId == SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.SedeId_Cirugia &&
+                     a.Codigo.ToUpper() == "QX-1"));
+                var qx2Existe = await areasClinicas.AnyAsync(a =>
+                    a.SedeId == SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.SedeId_Cirugia &&
+                    a.Codigo.ToUpper() == "QX-2");
 
-                if (!qxExistente)
+                if (!qx1Existe)
                 {
-                    var qx1 = new AreaClinica(
+                    _context.AreasClinicas.Add(new AreaClinica(
                         SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.SedeId_Cirugia,
                         "QX-1",
                         "Quirófano 1 (Cirugía Mayor)",
                         esAreaAdmision: false,
                         id: SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.AreaId_Cirugia,
-                        clasificacionId: SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.ClasificacionId_Quirofano);
+                        clasificacionId: SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.ClasificacionId_Quirofano));
+                }
 
-                    var qx2 = new AreaClinica(
+                if (!qx2Existe)
+                {
+                    _context.AreasClinicas.Add(new AreaClinica(
                         SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.SedeId_Cirugia,
                         "QX-2",
                         "Quirófano 2 (Cirugía Ambulatoria)",
                         esAreaAdmision: false,
-                        clasificacionId: SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.ClasificacionId_Quirofano);
+                        clasificacionId: SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.ClasificacionId_Quirofano));
+                }
 
-                    _context.AreasClinicas.AddRange(qx1, qx2);
+                if (!qx1Existe || !qx2Existe)
+                {
                     await _context.SaveChangesAsync();
-                    _logger.LogInformation("Garantizadas áreas clínicas base de Quirófano en Sede Cirugía.");
+                    _logger.LogInformation("Áreas clínicas base de Quirófano verificadas sin sobrescribir cambios administrativos.");
                 }
             }
             catch (Exception ex)
             {
+                _context.ChangeTracker.Clear();
                 _logger.LogWarning(ex, "Aviso al asegurar quirófanos base en SystemDbInitializer.");
             }
         }
@@ -1040,6 +1056,7 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
             try
             {
                 var emergenciaSede = await _context.Sedes
+                    .IgnoreQueryFilters()
                     .FirstOrDefaultAsync(s => s.Id == SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.SedeId_Emergencia);
 
                 if (emergenciaSede == null)
@@ -1054,12 +1071,12 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
                 }
 
                 var traumashockExiste = await _context.AreasClinicas
+                    .IgnoreQueryFilters()
                     .AnyAsync(a =>
-                        a.SedeId == SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.SedeId_Emergencia &&
-                        a.Activo &&
-                        (a.Id == SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.UbicacionId_Traumashock ||
-                         a.Codigo.ToUpper() == "TRAUMASHOCK" ||
-                         a.Nombre.ToUpper().Contains("TRAUMASHOCK")));
+                        a.Id == SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.UbicacionId_Traumashock ||
+                        (a.SedeId == SistemaSatHospitalario.Core.Domain.Constants.SeedConstants.SedeId_Emergencia &&
+                         (a.Codigo.ToUpper() == "TRAUMASHOCK" ||
+                          a.Nombre.ToUpper().Contains("TRAUMASHOCK"))));
 
                 if (!traumashockExiste)
                 {
@@ -1078,6 +1095,7 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
             }
             catch (Exception ex)
             {
+                _context.ChangeTracker.Clear();
                 _logger.LogWarning(ex, "Aviso al asegurar ubicación Traumashock en SystemDbInitializer.");
             }
         }
