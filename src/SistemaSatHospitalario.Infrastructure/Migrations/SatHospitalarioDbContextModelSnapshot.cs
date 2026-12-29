@@ -1165,6 +1165,9 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("varchar(40)");
 
+                    b.Property<bool>("EsTasaFija")
+                        .HasColumnType("tinyint(1)");
+
                     b.Property<int>("CantidadCuentas")
                         .HasColumnType("int");
 
