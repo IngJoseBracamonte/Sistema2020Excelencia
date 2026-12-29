@@ -22,16 +22,16 @@ jobs:
           install-dir: '${{ runner.temp }}\dotnet'
 
       - name: Restore dependencies
-        shell: pwsh
+        shell: powershell
         run: dotnet restore src/SistemaSatHospitalario.WebAPI/SistemaSatHospitalario.WebAPI.csproj
 
       - name: Build
-        shell: pwsh
+        shell: powershell
         run: dotnet build src/SistemaSatHospitalario.WebAPI/SistemaSatHospitalario.WebAPI.csproj --no-restore --configuration Release
 
       - name: Trigger Render Deploy
         if: github.event_name == 'push'
-        shell: pwsh
+        shell: powershell
         env:
           RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
         run: |
@@ -52,7 +52,7 @@ jobs:
     defaults:
       run:
         working-directory: src/SistemaSatHospitalario.Frontend
-        shell: pwsh
+        shell: powershell
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
 
