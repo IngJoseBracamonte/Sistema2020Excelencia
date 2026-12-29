@@ -740,5 +740,190 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                 }
             }
         }
+
+        public byte[] GenerateCierreGuardiaReport(CierreGuardiaReportDto data)
+        {
+            if (data == null) throw new ArgumentNullException(nameof(data));
+
+            using var workbook = new XLWorkbook();
+            var worksheet = workbook.Worksheets.Add("Cierre de Guardia");
+            worksheet.Style.Font.FontName = "Arial";
+            worksheet.Style.Font.FontSize = 9;
+
+            worksheet.Cell("A1").Value = "FECHA DEL REPORTE";
+            worksheet.Cell("A1").Style.Font.Bold = true;
+            worksheet.Cell("A1").Style.Font.FontSize = 11;
+            worksheet.Cell("A2").Value = data.FechaReporte;
+            worksheet.Cell("A2").Style.DateFormat.Format = "dd/MM/yyyy";
+            worksheet.Cell("A2").Style.Font.Bold = true;
+            worksheet.Cell("A2").Style.Font.FontSize = 14;
+            worksheet.Cell("A3").Value = data.Ventana;
+            worksheet.Cell("A3").Style.Font.Italic = true;
+            worksheet.Range("A1:B1").Merge();
+            worksheet.Range("A2:B2").Merge();
+            worksheet.Range("A3:B3").Merge();
+
+            var logoBytes = DefaultClinicaLogo.Bytes;
+            if (logoBytes != null && logoBytes.Length > 0)
+            {
+                using var logoStream = new MemoryStream(logoBytes);
+                worksheet.AddPicture(logoStream, "LogoLaExcelencia")
+                    .MoveTo(worksheet.Cell("A5"))
+                    .WithSize(130, 72);
+            }
+
+            worksheet.Cell("C1").Value = "CIERRE DE CAJA";
+            worksheet.Cell("D1").Value = "TOTAL";
+            worksheet.Range("C1:D1").Style.Font.Bold = true;
+            worksheet.Range("C1:D1").Style.Font.FontColor = XLColor.White;
+            worksheet.Range("C1:D1").Style.Fill.BackgroundColor = XLColor.FromHtml("#1F2937");
+            worksheet.Range("C1:D1").Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+
+            var resumen = new (string Etiqueta, decimal Monto, string Moneda, string Color)[]
+            {
+                ("TOTAL DIVISAS", data.TotalDivisasUsd, "USD", "#C6E0B4"),
+                ("TOTAL PUNTO DE VENTA", data.TotalPuntoVentaBs, "VES", "#F4CCCC"),
+                ("TOTAL PAGO MOVIL", data.TotalPagoMovilBs, "VES", "#FFF2CC"),
+                ("TOTAL COMPROMISO DE PAGO", data.TotalCompromisoPagoBs, "VES", "#D9D2E9"),
+                ("TOTAL CONSUMO PERSONAL CLINICA", data.TotalConsumoPersonalBs, "VES", "#CFE2F3"),
+                ("TOTAL FACTURADO A SEGURO", data.TotalFacturadoSeguroBs, "VES", "#FCE5CD"),
+                ("TRANSFERENCIA", data.TotalTransferenciaBs, "VES", "#31869B"),
+                ("TOTAL ZELLE", data.TotalZelleUsd, "USD", "#6D9EEB"),
+                ("BIOPAGO", data.TotalBiopagoBs, "VES", "#2F75B5"),
+                ("BINANCE", data.TotalBinanceUsd, "USD", "#FF9900")
+            };
+
+            var fila = 2;
+            foreach (var item in resumen)
+            {
+                worksheet.Cell(fila, 3).Value = item.Etiqueta;
+                worksheet.Cell(fila, 3).Style.Fill.BackgroundColor = XLColor.FromHtml(item.Color);
+                worksheet.Cell(fila, 3).Style.Font.Bold = true;
+                worksheet.Cell(fila, 3).Style.Font.FontColor =
+                    item.Color == "#31869B" || item.Color == "#2F75B5" ? XLColor.White : XLColor.Black;
+
+                if (item.Monto != 0m)
+                {
+                    worksheet.Cell(fila, 4).Value = item.Monto;
+                    worksheet.Cell(fila, 4).Style.NumberFormat.Format =
+                        item.Moneda == "USD" ? "$ #,##0.00;[Red]-$ #,##0.00" : "Bs. #,##0.00;[Red]-Bs. #,##0.00";
+                }
+                fila++;
+            }
+
+            foreach (var metodo in data.MetodosDinamicos ?? new List<CierreGuardiaMetodoTotalDto>())
+            {
+                worksheet.Cell(fila, 3).Value = string.IsNullOrWhiteSpace(metodo.Nombre)
+                    ? "OTRO METODO"
+                    : metodo.Nombre.Trim().ToUpperInvariant();
+                worksheet.Cell(fila, 3).Style.Fill.BackgroundColor = XLColor.FromHtml("#D9EAD3");
+                worksheet.Cell(fila, 3).Style.Font.Bold = true;
+                if (metodo.Total != 0m)
+                {
+                    worksheet.Cell(fila, 4).Value = metodo.Total;
+                    worksheet.Cell(fila, 4).Style.NumberFormat.Format =
+                        string.Equals(metodo.MonedaCodigo, "USD", StringComparison.OrdinalIgnoreCase)
+                            ? "$ #,##0.00;[Red]-$ #,##0.00"
+                            : "Bs. #,##0.00;[Red]-Bs. #,##0.00";
+                }
+                fila++;
+            }
+
+            var resumenFinal = fila - 1;
+            worksheet.Range(1, 3, resumenFinal, 4).Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+            worksheet.Range(1, 3, resumenFinal, 4).Style.Border.InsideBorder = XLBorderStyleValues.Thin;
+            worksheet.Column(3).Width = 34;
+            worksheet.Column(4).Width = 20;
+
+            var responsableRow = Math.Max(13, resumenFinal + 2);
+            worksheet.Cell(responsableRow, 1).Value = "RESPONSABLE DE GUARDIA:";
+            worksheet.Cell(responsableRow, 1).Style.Font.Bold = true;
+            worksheet.Cell(responsableRow, 1).Style.Font.FontColor = XLColor.White;
+            worksheet.Cell(responsableRow, 1).Style.Fill.BackgroundColor = XLColor.FromHtml("#1F2937");
+            worksheet.Range(responsableRow, 2, responsableRow, 9).Merge();
+            worksheet.Cell(responsableRow, 2).Value = (data.ResponsableGuardia ?? string.Empty).ToUpperInvariant();
+            worksheet.Cell(responsableRow, 2).Style.Font.Bold = true;
+            worksheet.Cell(responsableRow, 2).Style.Font.FontSize = 11;
+            worksheet.Cell(responsableRow, 2).Style.Fill.BackgroundColor = XLColor.FromHtml("#E2F0D9");
+
+            var headerRow = responsableRow + 2;
+            var headers = new[]
+            {
+                "HORA", "NOMBRE PX", "CEDULA", "SERVICIO", "MEDICO",
+                "METODO / CONVENIO", "MONTO ($)", "MONTO (Bs.)", "REFERENCIA / OBS."
+            };
+            for (var col = 1; col <= headers.Length; col++)
+            {
+                worksheet.Cell(headerRow, col).Value = headers[col - 1];
+            }
+
+            var header = worksheet.Range(headerRow, 1, headerRow, headers.Length);
+            header.Style.Fill.BackgroundColor = XLColor.Yellow;
+            header.Style.Font.Bold = true;
+            header.Style.Font.FontColor = XLColor.Black;
+            header.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+            header.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
+            header.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+            header.Style.Border.InsideBorder = XLBorderStyleValues.Thin;
+            worksheet.Row(headerRow).Height = 24;
+
+            var row = headerRow + 1;
+            foreach (var item in data.Detalles ?? new List<CierreGuardiaDetalleDto>())
+            {
+                worksheet.Cell(row, 1).Value = item.Hora;
+                worksheet.Cell(row, 1).Style.DateFormat.Format = "HH:mm";
+                worksheet.Cell(row, 2).Value = item.NombrePaciente;
+                worksheet.Cell(row, 3).Value = item.Cedula;
+                worksheet.Cell(row, 4).Value = item.Servicio;
+                worksheet.Cell(row, 5).Value = item.Medico;
+                worksheet.Cell(row, 6).Value = item.MetodoConvenio;
+                if (item.MontoUsd != 0m)
+                {
+                    worksheet.Cell(row, 7).Value = item.MontoUsd;
+                    worksheet.Cell(row, 7).Style.NumberFormat.Format = "$ #,##0.00;[Red]-$ #,##0.00";
+                }
+                if (item.MontoBs != 0m)
+                {
+                    worksheet.Cell(row, 8).Value = item.MontoBs;
+                    worksheet.Cell(row, 8).Style.NumberFormat.Format = "Bs. #,##0.00;[Red]-Bs. #,##0.00";
+                }
+                worksheet.Cell(row, 9).Value = item.ReferenciaObservacion;
+                row++;
+            }
+
+            if (row == headerRow + 1)
+            {
+                worksheet.Cell(row, 1).Value = "SIN MOVIMIENTOS REGISTRADOS EN LA VENTANA SELECCIONADA";
+                worksheet.Range(row, 1, row, 9).Merge();
+                worksheet.Cell(row, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+                worksheet.Cell(row, 1).Style.Font.Italic = true;
+            }
+
+            var lastRow = Math.Max(row - 1, headerRow + 1);
+            var table = worksheet.Range(headerRow, 1, lastRow, 9);
+            table.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+            table.Style.Border.InsideBorder = XLBorderStyleValues.Thin;
+            table.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
+            worksheet.Column(1).Width = 10;
+            worksheet.Column(2).Width = 26;
+            worksheet.Column(3).Width = 16;
+            worksheet.Column(4).Width = 30;
+            worksheet.Column(5).Width = 24;
+            worksheet.Column(6).Width = 28;
+            worksheet.Column(7).Width = 16;
+            worksheet.Column(8).Width = 18;
+            worksheet.Column(9).Width = 34;
+            worksheet.SheetView.FreezeRows(headerRow);
+            worksheet.PageSetup.PageOrientation = XLPageOrientation.Landscape;
+            worksheet.PageSetup.FitToPages(1, 0);
+            worksheet.PageSetup.Margins.Top = 0.35;
+            worksheet.PageSetup.Margins.Bottom = 0.35;
+            worksheet.PageSetup.Margins.Left = 0.25;
+            worksheet.PageSetup.Margins.Right = 0.25;
+
+            using var output = new MemoryStream();
+            workbook.SaveAs(output);
+            return output.ToArray();
+        }
     }
 }
