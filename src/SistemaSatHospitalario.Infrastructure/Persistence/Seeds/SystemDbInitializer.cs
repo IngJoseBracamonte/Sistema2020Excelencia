@@ -187,7 +187,16 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
 
                 // Conciliación MostrarEnCompromiso y MontoDescuentoUSD (20261013181342_AddMostrarEnCompromisoAndMontoDescuento)
                 await SyncMigrationIfItemExistsAsync(
-                    "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND ((LOWER(TABLE_NAME) = LOWER('ServiciosClinicos') AND LOWER(COLUMN_NAME) = LOWER('MostrarEnCompromiso')) OR (LOWER(TABLE_NAME) = LOWER('OrdenesCompraInventario') AND LOWER(COLUMN_NAME) = LOWER('MontoDescuentoUSD')));",
+                    @"SELECT IF(
+                        EXISTS (SELECT 1 FROM information_schema.COLUMNS
+                                WHERE TABLE_SCHEMA = DATABASE()
+                                  AND LOWER(TABLE_NAME) = LOWER('ServiciosClinicos')
+                                  AND LOWER(COLUMN_NAME) = LOWER('MostrarEnCompromiso'))
+                        AND EXISTS (SELECT 1 FROM information_schema.COLUMNS
+                                    WHERE TABLE_SCHEMA = DATABASE()
+                                      AND LOWER(TABLE_NAME) = LOWER('OrdenesCompraInventario')
+                                      AND LOWER(COLUMN_NAME) = LOWER('MontoDescuentoUSD')),
+                        1, 0);",
                     "20261013181342_AddMostrarEnCompromisoAndMontoDescuento");
 
                 // Conciliación de ResponsableIngreso cuando la tabla ya fue creada por una instalación anterior.
@@ -233,9 +242,11 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
                     {
                         await ExecuteAsync(@"
                             UPDATE Sedes SET TipoIngresoId = 4
-                            WHERE Id = '10000000-0000-0000-0000-000000000002' AND TipoIngresoId IS NULL;
+                            WHERE Id = '10000000-0000-0000-0000-000000000002' AND TipoIngresoId IS NULL;");
+                        await ExecuteAsync(@"
                             UPDATE Sedes SET TipoIngresoId = 3
-                            WHERE Id = '10000000-0000-0000-0000-000000000003' AND TipoIngresoId IS NULL;
+                            WHERE Id = '10000000-0000-0000-0000-000000000003' AND TipoIngresoId IS NULL;");
+                        await ExecuteAsync(@"
                             UPDATE Sedes SET TipoIngresoId = 5
                             WHERE Id = '10000000-0000-0000-0000-000000000004' AND TipoIngresoId IS NULL;");
 
@@ -257,16 +268,34 @@ namespace SistemaSatHospitalario.Infrastructure.Persistence.Seeds
                               AND CONSTRAINT_TYPE = 'FOREIGN KEY';") > 0;
                         if (!foreignKeyExists)
                         {
-                            await ExecuteAsync(@"
-                                ALTER TABLE Sedes
-                                ADD CONSTRAINT FK_Sedes_TiposIngreso_TipoIngresoId
-                                FOREIGN KEY (TipoIngresoId) REFERENCES TiposIngreso (Id)
-                                ON DELETE RESTRICT;");
+                            var orphanSedeTypes = await ScalarIntAsync(@"
+                                SELECT COUNT(*)
+                                FROM Sedes s
+                                LEFT JOIN TiposIngreso ti ON ti.Id = s.TipoIngresoId
+                                WHERE s.TipoIngresoId IS NOT NULL AND ti.Id IS NULL;");
+
+                            if (orphanSedeTypes == 0)
+                            {
+                                await ExecuteAsync(@"
+                                    ALTER TABLE Sedes
+                                    ADD CONSTRAINT FK_Sedes_TiposIngreso_TipoIngresoId
+                                    FOREIGN KEY (TipoIngresoId) REFERENCES TiposIngreso (Id)
+                                    ON DELETE RESTRICT;");
+                                foreignKeyExists = true;
+                            }
                         }
 
-                        await ExecuteAsync(@"
-                            INSERT IGNORE INTO __EFMigrationsHistory (MigrationId, ProductVersion)
-                            VALUES ('20261126022000_AddTipoIngresoToSede', '9.0.2');");
+                        if (foreignKeyExists)
+                        {
+                            await ExecuteAsync(@"
+                                INSERT IGNORE INTO __EFMigrationsHistory (MigrationId, ProductVersion)
+                                VALUES ('20261126022000_AddTipoIngresoToSede', '9.0.2');");
+                        }
+                        else
+                        {
+                            _logger.LogWarning(
+                                "No se registró AddTipoIngresoToSede porque Sedes contiene TipoIngresoId sin correspondencia en TiposIngreso.");
+                        }
                     }
                 }
                 catch (Exception exTipoIngreso)
