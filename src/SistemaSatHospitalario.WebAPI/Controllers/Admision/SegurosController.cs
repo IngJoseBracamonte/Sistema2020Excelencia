@@ -114,7 +114,36 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
                 }
             }
 
-            dto.AbonosReconocidos = abonos.OrderBy(a => a.FechaPago).ToList();
+            // La suma del detalle histórico nunca debe superar el abono contabilizado en CxC.
+            // Esto también protege contra vueltos heredados que no quedaron asociados al recibo correcto.
+            var montoDisponibleParaReconocer = Math.Max(0m, dto.MontoAbonado);
+            var abonosAjustados = new List<AbonoReconocidoCompromisoDto>();
+            foreach (var abono in abonos.OrderBy(a => a.FechaPago))
+            {
+                if (montoDisponibleParaReconocer <= 0m)
+                {
+                    break;
+                }
+
+                var montoReconocido = Math.Min(abono.MontoEquivalenteUSD, montoDisponibleParaReconocer);
+                if (montoReconocido <= 0m)
+                {
+                    continue;
+                }
+
+                abonosAjustados.Add(new AbonoReconocidoCompromisoDto
+                {
+                    FechaPago = abono.FechaPago,
+                    MetodoPago = abono.MetodoPago,
+                    Referencia = abono.Referencia,
+                    MontoEquivalenteUSD = Math.Round(montoReconocido, 2, MidpointRounding.AwayFromZero)
+                });
+                montoDisponibleParaReconocer = Math.Max(
+                    0m,
+                    Math.Round(montoDisponibleParaReconocer - montoReconocido, 2, MidpointRounding.AwayFromZero));
+            }
+
+            dto.AbonosReconocidos = abonosAjustados;
 
             var detallesCuenta = cxcs
                 .Where(c => c.Cuenta != null)
