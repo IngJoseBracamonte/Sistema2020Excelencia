@@ -248,7 +248,7 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                         bool esMismoPaciente = (data.NombreResponsable ?? "").Trim().Equals((data.NombrePaciente ?? "").Trim(), StringComparison.OrdinalIgnoreCase);
 
                         ComponerTablaDatosSujetos(column, data, esGarante: false, esMismoPaciente: esMismoPaciente);
-                        ComponerResumenEconomicoCompromiso(column, data, montoTotal, montoAbonado, saldoPendiente);
+                        ComponerResumenEconomicoCompromiso(column, data, montoTotal, montoAbonado, saldoPendiente, esPagoCompletado);
 
                         column.Item().PaddingBottom(10).DefaultTextStyle(x => x.FontSize(9.5f)).Text(text =>
                         {
@@ -714,7 +714,8 @@ namespace SistemaSatHospitalario.Infrastructure.Services
             CompromisoPagoDto data,
             decimal montoTotal,
             decimal montoAbonado,
-            decimal saldoPendiente)
+            decimal saldoPendiente,
+            bool esPagoCompletado)
         {
             column.Item().PaddingBottom(7).Border(0.6f).BorderColor(Colors.Grey.Lighten2).Row(row =>
             {
@@ -738,7 +739,7 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                     cell.Item().AlignCenter().DefaultTextStyle(x => x.FontSize(8).Bold().FontColor(Colors.Blue.Darken4))
                         .Text("SALDO PENDIENTE A PAGAR");
                     cell.Item().PaddingTop(2).AlignCenter().DefaultTextStyle(x => x.FontSize(10.5f).Bold()
-                        .FontColor(saldoPendiente <= 0m ? Colors.Green.Darken3 : Colors.Blue.Darken4))
+                        .FontColor(esPagoCompletado || saldoPendiente <= 0m ? Colors.Green.Darken3 : Colors.Blue.Darken4))
                         .Text("$" + saldoPendiente.ToString("N2"));
                 });
             });

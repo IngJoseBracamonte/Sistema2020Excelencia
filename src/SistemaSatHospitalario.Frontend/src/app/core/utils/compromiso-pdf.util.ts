@@ -136,11 +136,16 @@ export function buildCompromisoDto(params: {
   const descGarantias = validGarantias.map(g => g.descripcion).join(', ');
 
   const montoTotal = Math.max(0, Number((params.montoTotal ?? 0).toFixed(2)));
-  const montoAbonadoEntrada = params.montoAbonado !== undefined
-    ? Math.min(montoTotal, Math.max(0, Number(params.montoAbonado.toFixed(2))))
-    : params.saldoPendiente !== undefined
-      ? Math.min(montoTotal, Math.max(0, Number((montoTotal - params.saldoPendiente).toFixed(2))))
-      : 0;
+  const pagoCompletadoSinDesglose = params.esPagoCompletado === true &&
+    (params.montoAbonado ?? 0) <= 0 &&
+    (params.saldoPendiente === undefined || params.saldoPendiente <= 0);
+  const montoAbonadoEntrada = pagoCompletadoSinDesglose
+    ? montoTotal
+    : params.montoAbonado !== undefined
+      ? Math.min(montoTotal, Math.max(0, Number(params.montoAbonado.toFixed(2))))
+      : params.saldoPendiente !== undefined
+        ? Math.min(montoTotal, Math.max(0, Number((montoTotal - params.saldoPendiente).toFixed(2))))
+        : 0;
   const diff = montoTotal - montoAbonadoEntrada;
   const saldoPendiente = params.esPagoCompletado ? 0 : (diff <= 0.005 ? 0 : Number(diff.toFixed(2)));
   const montoAbonado = params.esPagoCompletado && diff <= 0.005
