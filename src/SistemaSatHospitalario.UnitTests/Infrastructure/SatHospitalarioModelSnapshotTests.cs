@@ -14,7 +14,7 @@ namespace SistemaSatHospitalario.UnitTests.Infrastructure
             var options = new DbContextOptionsBuilder<SatHospitalarioDbContext>()
                 .UseMySql(
                     "Server=127.0.0.1;Port=3306;Database=SatHospitalario_ModelSnapshot_Test;User=root;Password=not-used;",
-                    new MySqlServerVersion(new Version(8, 0, 36)))
+                    new MySqlServerVersion(new Version(8, 0, 21)))
                 .Options;
 
             using var context = new SatHospitalarioDbContext(options);
