@@ -1,4 +1,10 @@
-import { CatalogItemClassifier } from '../utils/catalog-item-classifier';
+import {
+  CatalogItemClassifier,
+  extractBomRecipe,
+  isBomComboItem,
+  requiresInventoryDeduction,
+  isConsultationCatalogItem
+} from '../utils/catalog-item-classifier';
 
 export abstract class BasePricedItem {
   id: string;
@@ -19,6 +25,8 @@ export abstract class BasePricedItem {
   requiereInventario?: boolean;
   esInventariable?: boolean;
   esComboBom?: boolean;
+  /** Preserve an explicit false returned by the API without colliding with the computed getter. */
+  isConsultationBackend?: boolean;
   servicioInformeId?: string;
   esServicioInforme?: boolean;
   requiereInforme?: boolean;
@@ -107,22 +115,17 @@ export abstract class BasePricedItem {
     this.activo = data.activo ?? data.Activo ?? true;
     this.mostrarEnCompromiso = data.mostrarEnCompromiso ?? data.MostrarEnCompromiso ?? false;
     this.honorarioBase = data.honorarioBase ?? data.HonorarioBase ?? 0;
-    const recipeCandidates = [
-      data.recetaInsumos, data.RecetaInsumos,
-      data.receta, data.Receta,
-      data.insumosReceta, data.InsumosReceta
-    ];
-    this.recetaInsumos = (recipeCandidates.find(value => Array.isArray(value) && value.length > 0)
-      ?? recipeCandidates.find(Array.isArray)
-      ?? []) as any[];
-    const explicitBomFlag = data.esComboBom ?? data.EsComboBom;
-    const typeId = Number(data.tipoServicioId ?? data.TipoServicioId ?? 0);
-    const categoryId = Number(data.categoryId ?? data.CategoryId ?? 0);
-    this.esComboBom = explicitBomFlag !== undefined && explicitBomFlag !== null
-      ? Boolean(explicitBomFlag)
-      : this.recetaInsumos.length > 0 && typeId !== 5 && categoryId !== 4;
-    this.requiereInventario = Boolean(data.requiereInventario || data.RequiereInventario || this.esComboBom);
+    this.recetaInsumos = extractBomRecipe(data) as any[];
+    this.esComboBom = isBomComboItem({ ...data, recetaInsumos: this.recetaInsumos });
+    this.requiereInventario = requiresInventoryDeduction({
+      ...data,
+      esComboBom: this.esComboBom,
+      recetaInsumos: this.recetaInsumos
+    });
     this.esInventariable = Boolean(data.esInventariable || data.EsInventariable || this.requiereInventario);
+    const explicitConsultation = data.IsConsultation
+      ?? (Object.prototype.hasOwnProperty.call(data, 'isConsultation') ? data.isConsultation : undefined);
+    this.isConsultationBackend = explicitConsultation === false ? false : undefined;
     this.servicioInformeId = data.servicioInformeId ?? data.ServicioInformeId;
     this.esServicioInforme = data.esServicioInforme ?? data.EsServicioInforme ?? false;
     this.sugerenciasIds = data.sugerenciasIds ?? data.SugerenciasIds ?? [];
@@ -183,22 +186,22 @@ export abstract class BasePricedItem {
     return val > 0 ? val : (this.precioBs ?? this.precio);
   }
 
-  get priceBs(): number {
-    return this.precioBs ?? this.precio;
-  }
-
   get displayPriceBs(): string {
-     const val = this.precioBs ?? this.precio;
-     return val.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const val = this.precioBs ?? this.precio;
+    return val.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
 
   get displayPriceUsd(): string {
-     const val = this.precioUsd ?? 0;
-     return val.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const val = this.precioUsd ?? 0;
+    return val.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  isConsultationItem(): boolean {
+    return isConsultationCatalogItem(this);
   }
 
   get isConsultation(): boolean {
-    return isConsultationItem(this);
+    return this.isConsultationItem();
   }
 
   get isImagingStudy(): boolean {
@@ -213,5 +216,5 @@ export class CatalogItem extends BasePricedItem {}
  * Elimina la búsqueda ambigua por prefijos ('CONS', 'MEDI', etc.) respetando principios DB-Driven.
  */
 export function isConsultationItem(item: any): boolean {
-  return CatalogItemClassifier.isConsultationItem(item);
+  return isConsultationCatalogItem(item);
 }

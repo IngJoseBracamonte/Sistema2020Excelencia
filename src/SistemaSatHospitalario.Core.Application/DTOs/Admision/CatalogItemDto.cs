@@ -43,9 +43,9 @@ namespace SistemaSatHospitalario.Core.Application.DTOs.Admision
             Enum.IsDefined(typeof(ServiceCategoryConstants), CategoryId)
                 ? (ServiceCategoryConstants)CategoryId
                 : ServiceCategoryConstants.Other,
-            EditorType ?? Tipo,
+            Tipo ?? EditorType,
             TipoServicioId,
-            EsComboBom || (RecetaInsumos?.Count ?? 0) > 0,
+            EsComboBom || (RecetaInsumos?.Count ?? 0) > 0 || (Receta?.Count ?? 0) > 0 || (InsumosReceta?.Count ?? 0) > 0,
             RequiereInventario || EsInventariable);
 
         public void CalculatePrices(decimal tasa)
