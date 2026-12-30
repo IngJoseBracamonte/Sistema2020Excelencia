@@ -48,11 +48,17 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
                 ? await _serverTime.GetNowAsync(cancellationToken)
                 : VenezuelaTimeHelper.Now();
             var fechaOperativa = ahora.Date;
+            var desdeUtc = DateTime.SpecifyKind(fechaOperativa, DateTimeKind.Utc).AddHours(4);
+            var hastaUtc = DateTime.SpecifyKind(fechaOperativa.AddDays(1), DateTimeKind.Utc).AddHours(4);
 
-            // La selección se basa en el día operativo local, no en el día UTC de FechaApertura.
+            // Incluye turnos del día operativo actual, turnos cerrados/consolidados hoy (p. ej. guardia nocturna)
+            // y cualquier cierre de cajero aún pendiente de consolidar en bóveda.
             var cajasHoy = await _context.CajasDiarias
                 .Include(c => c.DeclaracionesPorMetodo)
-                .Where(c => c.FechaOperativa == fechaOperativa)
+                .Where(c => c.FechaOperativa == fechaOperativa
+                         || c.EstadoId == EstadoCajaConstants.CerradaPorAsistenteId
+                         || (c.FechaCierre.HasValue && c.FechaCierre.Value >= desdeUtc && c.FechaCierre.Value < hastaUtc)
+                         || (c.FechaConsolidacion.HasValue && c.FechaConsolidacion.Value >= desdeUtc && c.FechaConsolidacion.Value < hastaUtc))
                 .ToListAsync(cancellationToken);
 
             var cajasPorConsolidar = cajasHoy

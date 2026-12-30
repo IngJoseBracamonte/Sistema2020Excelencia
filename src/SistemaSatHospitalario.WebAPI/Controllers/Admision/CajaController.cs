@@ -58,7 +58,11 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
             {
                 // Compatibilidad con el formulario anterior, que enviaba directamente una lista.
                 var legacy = JsonSerializer.Deserialize<List<MetodoDeclaradoDto>>(payload.GetRawText(), options) ?? new List<MetodoDeclaradoDto>();
-                command = new CerrarCajaCommand { Declaraciones = legacy };
+                command = new CerrarCajaCommand
+                {
+                    Declaraciones = legacy,
+                    Observaciones = "Arqueo registrado mediante formato compatible."
+                };
             }
             else
             {

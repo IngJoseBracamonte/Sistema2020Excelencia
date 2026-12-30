@@ -28,10 +28,15 @@ export class CajasComponent implements OnInit {
   readonly auth = inject(AuthService);
   private readonly cajaService = inject(CajaService);
 
+  private loadedCajaId: string | null = null;
+  private readonly editedMethods = new Set<string>();
+
   readonly icons = {
     DollarSign, CreditCard, RefreshCcw, AlertCircle, Check, LayoutDashboard,
     Users, Lock, TrendingUp, TrendingDown, Eye, FileSpreadsheet, FileText, Clock, Wallet, Landmark
   };
+
+  readonly pockets = ['EFECTIVO_FISICO', 'BANCO_DIVISA', 'BANCO_VES'] as const;
 
   readonly activeTab = signal<CajaTab>('turno');
   readonly isLoading = signal(false);
@@ -41,13 +46,15 @@ export class CajasComponent implements OnInit {
   readonly dashboard = signal<TableroAdminCajaDto | null>(null);
   readonly transactions = signal<CajaTransaccionesDto | null>(null);
   readonly selectedCajaId = signal<string | null>(null);
+  readonly ultimoTurnoCerradoId = signal<string | null>(null);
+  readonly mostrarTodosMetodos = signal(false);
 
   readonly montoInicialUsd = signal(0);
   readonly montoInicialBs = signal(0);
   readonly sedeId = signal('');
   readonly tasaReferencia = signal(0);
   readonly observaciones = signal('');
-  readonly consolidarInmediatamente = signal(false);
+  readonly consolidarInmediatamente = signal(true);
   readonly declarations = signal<Record<string, DeclarationValue>>({});
   readonly denominations = signal<Record<number, number>>({ 100: 0, 50: 0, 20: 0, 10: 0, 5: 0, 1: 0 });
 
@@ -58,21 +65,36 @@ export class CajasComponent implements OnInit {
   readonly cajaParaForzar = signal<TableroCajaTurnoDto | null>(null);
   readonly motivoAuditoria = signal('');
   readonly selectedCashier = signal('');
-  readonly guardiaPreset = signal<'nocturna' | 'diurna' | 'personalizada'>('nocturna');
+  readonly guardiaPreset = signal<'nocturna' | 'diurna' | 'personalizada'>('diurna');
   readonly guardiaFechaHasta = signal(this.todayVenezuela());
-  readonly guardiaFechaDesde = signal(this.addCalendarDays(this.todayVenezuela(), -1));
-  readonly guardiaHoraDesde = signal('19:00');
-  readonly guardiaHoraHasta = signal('07:00');
+  readonly guardiaFechaDesde = signal(this.todayVenezuela());
+  readonly guardiaHoraDesde = signal('07:00');
+  readonly guardiaHoraHasta = signal('19:00');
   readonly responsableGuardia = signal('');
 
   readonly isAdmin = computed(() => this.auth.isAdmin() || this.auth.isSupervisor());
   readonly expiredTurnCount = computed(() => this.dashboard()?.turnos.filter(c => c.estadoId === 4).length ?? 0);
   readonly hasExpiredTurns = computed(() => this.expiredTurnCount() > 0);
+  readonly pendingConsolidationCount = computed(() =>
+    this.dashboard()?.cierresPendientesConsolidarCount
+    ?? this.dashboard()?.turnos.filter(c => c.estadoId === 2).length
+    ?? 0
+  );
   readonly turnoActivo = computed(() => !!this.miTurno()?.cajaId && this.miTurno()?.estadoId === 1);
   readonly turnoVencido = computed(() => this.miTurno()?.estadoId === 4);
   readonly puedeVerEsperado = computed(() => this.miTurno()?.puedeVerEsperado === true);
   readonly totalBilletesUsd = computed(() =>
     Object.entries(this.denominations()).reduce((sum, [value, count]) => sum + Number(value) * Number(count || 0), 0)
+  );
+  readonly metodosActivosCount = computed(() =>
+    (this.miTurno()?.metodos || []).filter(m => this.methodHasActivity(m)).length
+  );
+  readonly metodosOcultosEnCeroCount = computed(() => {
+    const total = this.miTurno()?.metodos?.length ?? 0;
+    return Math.max(0, total - this.metodosActivosCount());
+  });
+  readonly visiblePockets = computed(() =>
+    this.pockets.filter(p => this.hasVisibleMethodsInPocket(p))
   );
   readonly diferenciaVisible = computed(() => {
     const turn = this.miTurno();
@@ -86,13 +108,53 @@ export class CajasComponent implements OnInit {
     return declaredBase - turn.totalEsperadoBaseUsd;
   });
 
+  constructor() {
+    this.initDefaultGuardiaWindow();
+  }
+
   ngOnInit(): void {
+    this.consolidarInmediatamente.set(this.isAdmin());
     this.cargarMiTurno();
     if (this.isAdmin()) this.cargarTablero();
   }
 
   private todayVenezuela(): string {
     return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Caracas' });
+  }
+
+  private currentHourVenezuela(): number {
+    const hourText = new Date().toLocaleTimeString('en-GB', {
+      timeZone: 'America/Caracas',
+      hour: '2-digit',
+      hour12: false
+    });
+    const parsed = Number.parseInt(hourText, 10);
+    return Number.isFinite(parsed) ? parsed : 12;
+  }
+
+  private initDefaultGuardiaWindow(): void {
+    const today = this.todayVenezuela();
+    const hour = this.currentHourVenezuela();
+    if (hour >= 7 && hour < 19) {
+      this.guardiaPreset.set('diurna');
+      this.guardiaFechaDesde.set(today);
+      this.guardiaFechaHasta.set(today);
+      this.guardiaHoraDesde.set('07:00');
+      this.guardiaHoraHasta.set('19:00');
+    } else if (hour >= 19) {
+      const tomorrow = this.addCalendarDays(today, 1);
+      this.guardiaPreset.set('nocturna');
+      this.guardiaFechaDesde.set(today);
+      this.guardiaFechaHasta.set(tomorrow);
+      this.guardiaHoraDesde.set('19:00');
+      this.guardiaHoraHasta.set('07:00');
+    } else {
+      this.guardiaPreset.set('nocturna');
+      this.guardiaFechaDesde.set(this.addCalendarDays(today, -1));
+      this.guardiaFechaHasta.set(today);
+      this.guardiaHoraDesde.set('19:00');
+      this.guardiaHoraHasta.set('07:00');
+    }
   }
 
   private addCalendarDays(value: string, days: number): string {
@@ -120,6 +182,72 @@ export class CajasComponent implements OnInit {
     if (this.guardiaPreset() !== 'personalizada') {
       this.onGuardiaPresetChange(this.guardiaPreset());
     }
+  }
+
+  toggleMostrarTodosMetodos(): void {
+    this.mostrarTodosMetodos.update(v => !v);
+  }
+
+  methodHasActivity(method: MiTurnoMetodoDto): boolean {
+    if (method.tieneMovimientos === true) return true;
+    const espIngreso = Math.abs(Number(method.esperadoIngresoOriginal ?? 0));
+    const espVuelto = Math.abs(Number(method.esperadoVueltosOriginal ?? 0));
+    const espNeto = Math.abs(Number(method.esperadoNetoOriginal ?? 0));
+    if (espIngreso > 0.0001 || espVuelto > 0.0001 || espNeto > 0.0001) return true;
+
+    const decl = this.declarations()[method.metodoPagoId];
+    if (decl && (Math.abs(Number(decl.montoIngreso || 0)) > 0.0001 || Math.abs(Number(decl.montoVueltos || 0)) > 0.0001)) {
+      return true;
+    }
+    return false;
+  }
+
+  isMethodVisibleInPocket(method: MiTurnoMetodoDto, pocket: string): boolean {
+    if (!this.isMethodInPocket(method, pocket)) return false;
+    return this.mostrarTodosMetodos() || this.methodHasActivity(method);
+  }
+
+  hasVisibleMethodsInPocket(pocket: string): boolean {
+    return (this.miTurno()?.metodos || []).some(m => this.isMethodVisibleInPocket(m, pocket));
+  }
+
+  trasladarEsperadoADeclarado(): void {
+    const turn = this.miTurno();
+    if (!turn?.puedeVerEsperado) return;
+    const tasa = this.tasaReferencia() || turn.tasaReferenciaCierre || 0;
+    const next: Record<string, DeclarationValue> = {};
+    for (const method of turn.metodos || []) {
+      const prev = this.getDeclaration(method.metodoPagoId);
+      next[method.metodoPagoId] = this.buildDefaultDeclaration(method, true, tasa, prev);
+    }
+    this.editedMethods.clear();
+    this.declarations.set(next);
+  }
+
+  private buildDefaultDeclaration(
+    method: MiTurnoMetodoDto,
+    puedeVerEsperado: boolean,
+    tasaBase: number,
+    prev?: DeclarationValue
+  ): DeclarationValue {
+    const defaultRate = method.monedaCodigo === 'USD' ? 1 : (prev?.tasaCambioAplicada || tasaBase || 0);
+    if (!puedeVerEsperado) {
+      return {
+        montoIngreso: prev?.montoIngreso ?? 0,
+        montoVueltos: prev?.montoVueltos ?? 0,
+        tasaCambioAplicada: defaultRate,
+        numeroLoteReferencia: prev?.numeroLoteReferencia ?? '',
+        observacion: prev?.observacion ?? ''
+      };
+    }
+
+    return {
+      montoIngreso: method.esVuelto ? 0 : Math.max(0, Number(method.esperadoIngresoOriginal ?? 0)),
+      montoVueltos: method.esVuelto ? Math.max(0, Number(method.esperadoVueltosOriginal ?? 0)) : 0,
+      tasaCambioAplicada: defaultRate,
+      numeroLoteReferencia: prev?.numeroLoteReferencia ?? '',
+      observacion: prev?.observacion ?? ''
+    };
   }
 
   exportarCierreGuardiaCaja(cajaId: string): void {
@@ -166,6 +294,7 @@ export class CajasComponent implements OnInit {
   }
 
   updateDeclaration(methodId: string, field: keyof DeclarationValue, value: string | number): void {
+    this.editedMethods.add(methodId);
     this.declarations.update(current => ({
       ...current,
       [methodId]: {
@@ -184,15 +313,30 @@ export class CajasComponent implements OnInit {
     this.isLoading.set(true);
     this.cajaService.getMiTurno().pipe(finalize(() => this.isLoading.set(false))).subscribe({
       next: turn => {
+        const incomingCajaId = turn.cajaId ?? null;
+        const isNewTurnContext = incomingCajaId !== this.loadedCajaId;
+        if (isNewTurnContext) {
+          this.loadedCajaId = incomingCajaId;
+          this.editedMethods.clear();
+          this.mostrarTodosMetodos.set(false);
+          this.observaciones.set('');
+        }
+
         this.miTurno.set(turn);
         this.cajaService.isCajaAbierta.set(turn.estadoId === 1);
-        this.tasaReferencia.set(turn.tasaReferenciaCierre || 0);
+        const tasa = turn.tasaReferenciaCierre || 0;
+        this.tasaReferencia.set(tasa);
+
         const next: Record<string, DeclarationValue> = {};
         for (const method of turn.metodos || []) {
-          next[method.metodoPagoId] = this.getDeclaration(method.metodoPagoId);
+          const prev = isNewTurnContext ? undefined : this.declarations()[method.metodoPagoId];
+          if (!isNewTurnContext && this.editedMethods.has(method.metodoPagoId) && prev) {
+            next[method.metodoPagoId] = prev;
+          } else {
+            next[method.metodoPagoId] = this.buildDefaultDeclaration(method, turn.puedeVerEsperado === true, tasa, prev);
+          }
         }
         this.declarations.set(next);
-        this.observaciones.set('');
       },
       error: err => this.errorMessage.set(this.errorText(err, 'No se pudo consultar el turno de caja.'))
     });
@@ -201,6 +345,7 @@ export class CajasComponent implements OnInit {
   abrirMiTurno(): void {
     this.isLoading.set(true);
     this.clearMessages();
+    this.ultimoTurnoCerradoId.set(null);
     this.cajaService.abrirCaja({
       montoInicialDivisa: Math.max(0, Number(this.montoInicialUsd() || 0)),
       montoInicialBs: Math.max(0, Number(this.montoInicialBs() || 0)),
@@ -219,6 +364,7 @@ export class CajasComponent implements OnInit {
     const turn = this.miTurno();
     if (!turn?.cajaId) return;
 
+    const closedId = turn.cajaId;
     const declaraciones = (turn.metodos || []).map(method => {
       const value = this.getDeclaration(method.metodoPagoId);
       return {
@@ -234,21 +380,34 @@ export class CajasComponent implements OnInit {
 
     this.isLoading.set(true);
     this.clearMessages();
+    const consolidado = this.consolidarInmediatamente() && this.isAdmin();
     this.cajaService.cerrarCaja({
-      cajaId: turn.cajaId,
+      cajaId: closedId,
       declaraciones,
       denominacionesUsd: this.denominations(),
       tasaReferenciaCierre: this.tasaReferencia() || turn.tasaReferenciaCierre,
       observaciones: this.observaciones(),
-      consolidarInmediatamente: this.consolidarInmediatamente() && this.isAdmin()
+      consolidarInmediatamente: consolidado
     }).pipe(finalize(() => this.isLoading.set(false))).subscribe({
       next: result => {
-        this.actionMessage.set(`Arqueo registrado. Diferencia: $${Number(result.diferenciaBaseUSD || 0).toFixed(2)} USD.`);
+        this.ultimoTurnoCerradoId.set(result?.cajaId || closedId);
+        const totalDeclarado = Number(result?.totalDeclaradoBaseUSD ?? result?.totalIngresosUSD ?? 0).toFixed(2);
+        const diferencia = Number(result?.diferenciaBaseUSD ?? 0).toFixed(2);
+        const destino = consolidado ? 'consolidado en bóveda' : 'trasladado al tablero administrativo';
+        this.actionMessage.set(
+          `Cierre de turno registrado y ${destino}. Declarado: $${totalDeclarado} USD · Diferencia: $${diferencia} USD.`
+        );
         this.cargarMiTurno();
         if (this.isAdmin()) this.cargarTablero();
       },
       error: err => this.errorMessage.set(this.errorText(err, 'No se pudo registrar el arqueo.'))
     });
+  }
+
+  irATablero(): void {
+    if (!this.isAdmin()) return;
+    this.activeTab.set('tablero');
+    this.cargarTablero();
   }
 
   cargarTablero(): void {
@@ -280,10 +439,24 @@ export class CajasComponent implements OnInit {
     this.clearMessages();
     this.cajaService.consolidarCaja(caja.cajaId).pipe(finalize(() => this.isLoading.set(false))).subscribe({
       next: () => {
-        this.actionMessage.set(`Turno de ${caja.usuario} consolidado correctamente.`);
+        this.actionMessage.set(`Turno de ${caja.usuario} consolidado en bóveda correctamente.`);
         this.cargarTablero();
       },
       error: err => this.errorMessage.set(this.errorText(err, 'No se pudo consolidar el turno.'))
+    });
+  }
+
+  consolidarTodosPendientes(): void {
+    if (!this.isAdmin()) return;
+    this.isLoading.set(true);
+    this.clearMessages();
+    this.cajaService.consolidarTodasLasCajas().pipe(finalize(() => this.isLoading.set(false))).subscribe({
+      next: res => {
+        const boveda = Number(res?.efectivoEnBoveda ?? 0).toFixed(2);
+        this.actionMessage.set(`Turnos pendientes consolidados en bóveda. Efectivo acumulado en bóveda: $${boveda} USD.`);
+        this.cargarTablero();
+      },
+      error: err => this.errorMessage.set(this.errorText(err, 'No se pudieron consolidar los turnos pendientes.'))
     });
   }
 
@@ -333,8 +506,14 @@ export class CajasComponent implements OnInit {
   }
 
   abrirActaDesdeMiTurno(): void {
-    const cajaId = this.miTurno()?.cajaId;
+    const cajaId = this.miTurno()?.cajaId || this.ultimoTurnoCerradoId();
     if (cajaId) this.descargarActa(cajaId);
+  }
+
+  pocketTitle(pocket: string): string {
+    if (pocket === 'EFECTIVO_FISICO') return '1 · Efectivo físico';
+    if (pocket === 'BANCO_DIVISA') return '2 · Bancos y medios digitales USD';
+    return '3 · Bancos y medios digitales VES';
   }
 
   currencyLabel(code: string): string {

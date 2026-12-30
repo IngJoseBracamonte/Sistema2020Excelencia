@@ -41,6 +41,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
         public string MonedaCodigo { get; set; } = "USD";
         public string CategoriaBolsillo { get; set; } = CajaBolsillosCalculator.BancoDivisa;
         public bool EsVuelto { get; set; }
+        public bool TieneMovimientos { get; set; }
         public decimal? EsperadoIngresoOriginal { get; set; }
         public decimal? EsperadoVueltosOriginal { get; set; }
         public decimal? EsperadoNetoOriginal { get; set; }
@@ -74,13 +75,17 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
             bool arqueoCiego = _configuration.GetValue<bool?>("Caja:ArqueoCiegoCajeros") ?? true;
             bool puedeVerEsperado = esAdminSupervisor || !arqueoCiego;
 
-            var caja = await _context.CajasDiarias
+            var cajasUsuario = await _context.CajasDiarias
                 .AsNoTracking()
                 .Where(c => c.UsuarioIdentityId == _currentUser.UserId.Value
                          && (c.EstadoId == EstadoCajaConstants.AbiertaId
                           || c.EstadoId == EstadoCajaConstants.VencidaPendienteArqueoId))
-                .OrderByDescending(c => c.FechaApertura)
-                .FirstOrDefaultAsync(cancellationToken);
+                .ToListAsync(cancellationToken);
+
+            var caja = cajasUsuario
+                .OrderByDescending(c => c.EstadoId == EstadoCajaConstants.VencidaPendienteArqueoId)
+                .ThenByDescending(c => c.FechaApertura)
+                .FirstOrDefault();
 
             if (caja == null)
                 return new MiTurnoCajaDto { PuedeArquear = false, ModoCiego = arqueoCiego && !esAdminSupervisor, PuedeVerEsperado = puedeVerEsperado };
@@ -138,6 +143,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     MonedaCodigo = m.MonedaCodigo,
                     CategoriaBolsillo = m.CategoriaBolsillo,
                     EsVuelto = m.EsVuelto,
+                    TieneMovimientos = Math.Abs(m.EsperadoIngresoOriginal) > 0.0001m || Math.Abs(m.EsperadoVueltosOriginal) > 0.0001m,
                     EsperadoIngresoOriginal = puedeVerEsperado ? m.EsperadoIngresoOriginal : null,
                     EsperadoVueltosOriginal = puedeVerEsperado ? m.EsperadoVueltosOriginal : null,
                     EsperadoNetoOriginal = puedeVerEsperado ? m.EsperadoNetoOriginal : null,

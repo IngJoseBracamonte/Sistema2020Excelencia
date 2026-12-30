@@ -16,6 +16,7 @@ export interface MiTurnoMetodoDto {
   monedaCodigo: string;
   categoriaBolsillo: string;
   esVuelto: boolean;
+  tieneMovimientos?: boolean;
   esperadoIngresoOriginal?: number | null;
   esperadoVueltosOriginal?: number | null;
   esperadoNetoOriginal?: number | null;
@@ -68,6 +69,8 @@ export interface TableroAdminCajaDto {
   facturadoCreditoCxCUsd: number;
   pagosAnuladosCount: number;
   recibosSinTurnoCount: number;
+  cierresPendientesConsolidarCount?: number;
+  cierresConsolidadosCount?: number;
   turnos: TableroCajaTurnoDto[];
 }
 
