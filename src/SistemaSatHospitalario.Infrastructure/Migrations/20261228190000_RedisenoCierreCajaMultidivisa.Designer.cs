@@ -284,6 +284,7 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
                     b.Property<int>("EstadoId").HasColumnType("int");
                     b.Property<DateTime>("FechaOperativa").HasColumnType("datetime(6)").HasDefaultValue(new DateTime(1970, 1, 1));
                     b.Property<DateTime>("FechaApertura").HasColumnType("datetime(6)");
+                    b.Property<DateTime?>("FechaCierre").HasColumnType("datetime(6)");
                     b.Property<decimal>("TasaReferenciaCierre").HasPrecision(18, 4).HasColumnType("decimal(18,4)").HasDefaultValue(0m);
                     b.Property<decimal>("TotalEsperadoBaseUsd").HasPrecision(18, 2).HasColumnType("decimal(18,2)").HasDefaultValue(0m);
                     b.Property<decimal>("TotalDeclaradoBaseUsd").HasPrecision(18, 2).HasColumnType("decimal(18,2)").HasDefaultValue(0m);
