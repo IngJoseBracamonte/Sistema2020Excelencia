@@ -36,6 +36,8 @@ namespace SistemaSatHospitalario.Infrastructure.Migrations
                 "char(36) CHARACTER SET ascii COLLATE ascii_general_ci NULL DEFAULT NULL", "stmtCajaConsolidadoPor");
             EnsureColumn(migrationBuilder, "CajasDiarias", "FechaConsolidacion",
                 "datetime(6) NULL DEFAULT NULL", "stmtCajaFechaConsolidacion");
+            EnsureColumn(migrationBuilder, "CajasDiarias", "FechaCierre",
+                "datetime(6) NULL DEFAULT NULL", "stmtCajaFechaCierre");
 
             EnsureColumn(migrationBuilder, "CajaDeclaracionesMetodos", "GrupoMoneda",
                 "int NOT NULL DEFAULT 1", "stmtDeclaracionGrupoMoneda");
