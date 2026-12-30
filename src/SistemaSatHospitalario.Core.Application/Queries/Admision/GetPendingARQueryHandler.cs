@@ -514,6 +514,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     EsTasaFija = esTasaFija,
                     TasaFijaBs = tasaFija,
                     MontoTotal = montoTotalEfectivo,
+                    MontoAbonado = Math.Min(montoTotalEfectivo, Math.Max(0m, montoPagadoEfectivo)),
                     SaldoPendiente = saldoPendiente,
                     MontoTotalBs = esTasaFija ? Math.Round(montoTotalEfectivo * tasaFija!.Value, 2) : null,
                     MontoAbonadoBs = esTasaFija ? Math.Round(montoPagadoEfectivo * tasaFija!.Value, 2) : null,

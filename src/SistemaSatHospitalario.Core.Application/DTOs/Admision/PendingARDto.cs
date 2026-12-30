@@ -27,6 +27,7 @@ namespace SistemaSatHospitalario.Core.Application.DTOs.Admision
         public string? SubAreaClinica { get; set; }
         public string SeguroNombre { get; set; } = string.Empty;
         public decimal MontoTotal { get; set; }
+        public decimal MontoAbonado { get; set; }
         public decimal SaldoPendiente { get; set; }
         public DateTime FechaEmision { get; set; }
         public string Estado { get; set; } = string.Empty;

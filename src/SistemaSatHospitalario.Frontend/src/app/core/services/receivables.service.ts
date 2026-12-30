@@ -45,6 +45,7 @@ export interface PendingAR {
   subAreaClinica?: string;
   seguroNombre: string;
   montoTotal: number;
+  montoAbonado?: number;
   saldoPendiente: number;
   fechaEmision: string;
   estado: string;
