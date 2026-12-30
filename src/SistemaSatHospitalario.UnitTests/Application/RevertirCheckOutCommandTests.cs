@@ -1,4 +1,5 @@
 using System;
+using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Threading;
 using System.Threading.Tasks;
@@ -85,6 +86,44 @@ namespace SistemaSatHospitalario.UnitTests.Application
 
             Assert.IsType<OkObjectResult>(result.ActionResult);
             Assert.Equal("Sistema", result.UsuarioReversion);
+        }
+
+        [Fact]
+        public async Task Controller_Should_Prefer_Name_Claim_Over_Identifiers()
+        {
+            const string displayName = "Cajero Uno";
+            var userId = Guid.NewGuid().ToString();
+            var result = await ExecuteAsUserAsync(new ClaimsPrincipal(new ClaimsIdentity(
+                new[]
+                {
+                    new Claim(ClaimTypes.NameIdentifier, userId),
+                    new Claim(ClaimTypes.Name, displayName)
+                },
+                authenticationType: "Bearer")));
+
+            Assert.Equal(displayName, result.UsuarioReversion);
+        }
+
+        [Fact]
+        public async Task Controller_Should_Use_Sub_When_NameIdentifier_Is_Missing()
+        {
+            const string subject = "external-subject-123";
+            var result = await ExecuteAsUserAsync(new ClaimsPrincipal(new ClaimsIdentity(
+                new[] { new Claim(JwtRegisteredClaimNames.Sub, subject) },
+                authenticationType: "Bearer")));
+
+            Assert.Equal(subject, result.UsuarioReversion);
+        }
+
+        [Fact]
+        public async Task Controller_Should_Use_Jwt_Email_When_Email_Claim_Is_Missing()
+        {
+            const string email = "jwt-cajero@hospital.test";
+            var result = await ExecuteAsUserAsync(new ClaimsPrincipal(new ClaimsIdentity(
+                new[] { new Claim(JwtRegisteredClaimNames.Email, email) },
+                authenticationType: "Bearer")));
+
+            Assert.Equal(email, result.UsuarioReversion);
         }
 
         [Fact]
