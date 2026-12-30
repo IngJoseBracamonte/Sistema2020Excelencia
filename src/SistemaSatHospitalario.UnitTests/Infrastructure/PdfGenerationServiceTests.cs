@@ -44,9 +44,7 @@ namespace SistemaSatHospitalario.UnitTests.Infrastructure
             Assert.NotNull(pdfBytes);
             Assert.NotEmpty(pdfBytes);
 
-            var scratchDir = @"C:\Users\J_Bra\.gemini\antigravity-ide\brain\0d302b59-928b-45a0-a807-0f644be9eefd\scratch";
-            Directory.CreateDirectory(scratchDir);
-            File.WriteAllBytes(Path.Combine(scratchDir, "recibo_standard.pdf"), pdfBytes);
+            SavePdfForInspection("recibo_standard.pdf", pdfBytes);
         }
 
         [Fact]
@@ -79,9 +77,7 @@ namespace SistemaSatHospitalario.UnitTests.Infrastructure
             Assert.NotNull(pdfBytes);
             Assert.NotEmpty(pdfBytes);
 
-            var scratchDir = @"C:\Users\J_Bra\.gemini\antigravity-ide\brain\0d302b59-928b-45a0-a807-0f644be9eefd\scratch";
-            Directory.CreateDirectory(scratchDir);
-            File.WriteAllBytes(Path.Combine(scratchDir, "recibo_max_capacity.pdf"), pdfBytes);
+            SavePdfForInspection("recibo_max_capacity.pdf", pdfBytes);
         }
 
         [Fact]
@@ -113,9 +109,7 @@ namespace SistemaSatHospitalario.UnitTests.Infrastructure
             Assert.NotNull(pdfBytes);
             Assert.NotEmpty(pdfBytes);
 
-            var scratchDir = @"C:\Users\J_Bra\.gemini\antigravity-ide\brain\10baf212-836b-4ec5-8fd5-ef16adc6bdf6\scratch";
-            Directory.CreateDirectory(scratchDir);
-            File.WriteAllBytes(Path.Combine(scratchDir, "recibo_julio_gonzalez_service.pdf"), pdfBytes);
+            SavePdfForInspection("recibo_julio_gonzalez_service.pdf", pdfBytes);
         }
 
         [Fact]
@@ -150,9 +144,7 @@ namespace SistemaSatHospitalario.UnitTests.Infrastructure
             Assert.NotNull(pdfBytes);
             Assert.NotEmpty(pdfBytes);
 
-            var scratchDir = @"C:\Users\J_Bra\.gemini\antigravity-ide\brain\10baf212-836b-4ec5-8fd5-ef16adc6bdf6\scratch";
-            Directory.CreateDirectory(scratchDir);
-            File.WriteAllBytes(Path.Combine(scratchDir, "recibo_hospitalizacion_julio_gonzalez_bs.pdf"), pdfBytes);
+            SavePdfForInspection("recibo_hospitalizacion_julio_gonzalez_bs.pdf", pdfBytes);
         }
 
         [Fact]
@@ -238,20 +230,31 @@ namespace SistemaSatHospitalario.UnitTests.Infrastructure
             Assert.NotNull(pdfBytes);
             Assert.NotEmpty(pdfBytes);
 
-            // Guardar para inspección visual
-            var scratchDir = @"C:\Users\J_Bra\.gemini\antigravity\brain\cf03aef4-3d6f-4674-97f2-07b3f382a241\scratch";
-            Directory.CreateDirectory(scratchDir);
-            File.WriteAllBytes(Path.Combine(scratchDir, "corte_cuenta_victor_garcia.pdf"), pdfBytes);
+            SavePdfForInspection("corte_cuenta_victor_garcia.pdf", pdfBytes);
 
-            // Generar imagen PNG para arquitectura y documentación
-            var images = service.GenerarCorteCuentaImagenes(dto);
-            var firstPage = System.Linq.Enumerable.FirstOrDefault(images);
-            if (firstPage != null)
+            // La generación de imágenes se reserva para inspección manual optativa.
+            var outputDirectory = Environment.GetEnvironmentVariable("PDF_TEST_OUTPUT_DIR");
+            if (!string.IsNullOrWhiteSpace(outputDirectory))
             {
-                var docDir = @"c:\Src\src\Sistema2020Excelencia\docs\architecture";
-                Directory.CreateDirectory(docDir);
-                File.WriteAllBytes(Path.Combine(docDir, "corte_cuenta_victor_garcia.png"), firstPage);
+                var firstPage = System.Linq.Enumerable.FirstOrDefault(service.GenerarCorteCuentaImagenes(dto));
+                if (firstPage != null)
+                {
+                    Directory.CreateDirectory(outputDirectory);
+                    File.WriteAllBytes(Path.Combine(outputDirectory, "corte_cuenta_victor_garcia.png"), firstPage);
+                }
             }
+        }
+
+        private static void SavePdfForInspection(string fileName, byte[] pdfBytes)
+        {
+            var outputDirectory = Environment.GetEnvironmentVariable("PDF_TEST_OUTPUT_DIR");
+            if (string.IsNullOrWhiteSpace(outputDirectory))
+            {
+                return;
+            }
+
+            Directory.CreateDirectory(outputDirectory);
+            File.WriteAllBytes(Path.Combine(outputDirectory, fileName), pdfBytes);
         }
     }
 }
