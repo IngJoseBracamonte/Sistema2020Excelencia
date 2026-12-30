@@ -326,8 +326,9 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
     return this.expandedRows().has(id);
   }
 
-  montoAbonado(ar: Pick<PendingAR, 'montoTotal' | 'saldoPendiente'>): number {
-    return Math.max(0, Math.round((ar.montoTotal - ar.saldoPendiente) * 100) / 100);
+  montoAbonado(ar: Pick<PendingAR, 'montoTotal' | 'saldoPendiente' | 'montoAbonado'>): number {
+    const monto = ar.montoAbonado ?? (ar.montoTotal - ar.saldoPendiente);
+    return Math.max(0, Math.round(monto * 100) / 100);
   }
 
   // Modal Settlement Premium (Refactored to Signals for Reactivity)
@@ -765,7 +766,7 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
     const saldoPendiente = ar.estado === 'Cobrada'
       ? 0
       : Number((ar.saldoPendiente ?? montoTotal).toFixed(2));
-    const montoAbonado = Math.max(0, Number((montoTotal - saldoPendiente).toFixed(2)));
+    const montoAbonado = Math.min(montoTotal, Math.max(0, Number((ar.montoAbonado ?? (montoTotal - saldoPendiente)).toFixed(2))));
     const abonosReconocidos = (ar.pagos || [])
       .filter(p => Number(p.montoBase) > 0)
       .map(p => ({
@@ -973,7 +974,7 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
     const saldoPendiente = ar.estado === 'Cobrada'
       ? 0
       : Number((ar.saldoPendiente ?? montoTotal).toFixed(2));
-    const montoAbonado = Math.max(0, Number((montoTotal - saldoPendiente).toFixed(2)));
+    const montoAbonado = Math.min(montoTotal, Math.max(0, Number((ar.montoAbonado ?? (montoTotal - saldoPendiente)).toFixed(2))));
     const abonosReconocidos = (ar.pagos || [])
       .filter(p => Number(p.montoBase) > 0)
       .map(p => ({
