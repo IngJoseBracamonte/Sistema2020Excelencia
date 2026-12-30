@@ -72,6 +72,13 @@ namespace SistemaSatHospitalario.Core.Application.Common.Helpers
             }
 
             var nombreOriginal = string.IsNullOrWhiteSpace(nombreMetodo) ? "OTRO METODO" : nombreMetodo.Trim();
+            if (nombreOriginal.StartsWith("VUELTO ", StringComparison.OrdinalIgnoreCase))
+            {
+                var baseNombre = nombreOriginal[7..].Trim();
+                if (!string.IsNullOrWhiteSpace(baseNombre))
+                    nombreOriginal = baseNombre;
+            }
+
             var key = $"{nombreOriginal}|{codigoMoneda}";
             if (!dinamicos.TryGetValue(key, out var registro))
             {

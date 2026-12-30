@@ -47,11 +47,14 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
             DateTime desdeLocal;
             DateTime hastaLocal;
             CajaDiaria? caja = null;
+            var cajasCerradasGuardia = new List<CajaDiaria>();
 
             if (request.CajaId.HasValue)
             {
                 caja = await _context.CajasDiarias
                     .AsNoTracking()
+                    .Include(c => c.DeclaracionesPorMetodo)
+                        .ThenInclude(d => d.MetodoPago)
                     .FirstOrDefaultAsync(c => c.Id == request.CajaId.Value, cancellationToken);
 
                 if (caja == null)
@@ -64,10 +67,16 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 desdeUtc = DateTime.SpecifyKind(caja.FechaApertura, DateTimeKind.Utc);
                 hastaUtc = DateTime.SpecifyKind(caja.FechaCierre ?? DateTime.UtcNow, DateTimeKind.Utc);
                 if (hastaUtc < desdeUtc)
-                    throw new InvalidOperationException("La ventana del turno de caja es inválida.");
+                    hastaUtc = DateTime.UtcNow > desdeUtc ? DateTime.UtcNow : desdeUtc;
 
                 desdeLocal = CierreGuardiaDateRange.ToVenezuelaTime(desdeUtc);
                 hastaLocal = CierreGuardiaDateRange.ToVenezuelaTime(hastaUtc);
+
+                if (caja.EstadoId == EstadoCajaConstants.CerradaPorAsistenteId
+                    || caja.EstadoId == EstadoCajaConstants.CerradaId)
+                {
+                    cajasCerradasGuardia.Add(caja);
+                }
             }
             else
             {
@@ -86,12 +95,34 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 hastaLocal = rango.HastaLocal;
                 desdeUtc = rango.DesdeUtc;
                 hastaUtc = rango.HastaUtc;
+
+                // Consultar turnos cerrados que solapen con esta guardia para trasladar sus declaraciones de cierre.
+                var margenInicioUtc = desdeUtc.AddHours(-4);
+                var margenFinUtc = hastaUtc.AddHours(4);
+                var cajasCandidatasQuery = _context.CajasDiarias
+                    .AsNoTracking()
+                    .Include(c => c.DeclaracionesPorMetodo)
+                        .ThenInclude(d => d.MetodoPago)
+                    .Where(c => (c.EstadoId == EstadoCajaConstants.CerradaPorAsistenteId
+                              || c.EstadoId == EstadoCajaConstants.CerradaId)
+                             && c.FechaCierre.HasValue
+                             && c.FechaApertura <= margenFinUtc
+                             && c.FechaCierre.Value >= margenInicioUtc);
+
+                if (request.UsuarioId.HasValue)
+                    cajasCandidatasQuery = cajasCandidatasQuery.Where(c => c.UsuarioIdentityId == request.UsuarioId.Value);
+
+                var candidatas = await cajasCandidatasQuery.ToListAsync(cancellationToken);
+                cajasCerradasGuardia = candidatas
+                    .Where(c => PerteneceAGuardia(c, desdeUtc, hastaUtc))
+                    .ToList();
             }
+
+            var cajasCerradasIds = cajasCerradasGuardia.Select(c => c.Id).ToList();
 
             var recibosQuery = _context.RecibosFactura
                 .AsNoTracking()
                 .Where(r => r.EstadoFiscalId != EstadoFiscalConstants.AnuladaId)
-                .Where(r => r.FechaEmision >= desdeUtc && r.FechaEmision <= hastaUtc)
                 .Include(r => r.DetallesPago)
                     .ThenInclude(p => p.MetodoPagoNav)
                 .Include(r => r.CuentaServicio)
@@ -109,13 +140,28 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
 
             if (request.CajaId.HasValue)
             {
+                // Por CajaId se exportan todos los recibos vinculados al turno sin recortar por reloj.
                 recibosQuery = recibosQuery.Where(r => r.CajaDiariaId == request.CajaId.Value);
             }
-            else if (request.UsuarioId.HasValue)
+            else
             {
-                recibosQuery = recibosQuery.Where(r =>
-                    r.CajaDiariaId.HasValue &&
-                    r.CajaDiaria.UsuarioIdentityId == request.UsuarioId.Value);
+                if (cajasCerradasIds.Count > 0)
+                {
+                    recibosQuery = recibosQuery.Where(r =>
+                        (r.FechaEmision >= desdeUtc && r.FechaEmision <= hastaUtc)
+                        || (r.CajaDiariaId.HasValue && cajasCerradasIds.Contains(r.CajaDiariaId.Value)));
+                }
+                else
+                {
+                    recibosQuery = recibosQuery.Where(r => r.FechaEmision >= desdeUtc && r.FechaEmision <= hastaUtc);
+                }
+
+                if (request.UsuarioId.HasValue)
+                {
+                    recibosQuery = recibosQuery.Where(r =>
+                        r.CajaDiariaId.HasValue &&
+                        r.CajaDiaria.UsuarioIdentityId == request.UsuarioId.Value);
+                }
             }
 
             var recibos = await recibosQuery
@@ -127,19 +173,31 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 .AsNoTracking()
                 .Include(c => c.Cuenta)
                     .ThenInclude(c => c.Convenio)
-                .Where(c => c.FechaCreacion >= desdeUtc && c.FechaCreacion <= hastaUtc);
+                .AsQueryable();
 
-            if (request.CajaId.HasValue || request.UsuarioId.HasValue)
+            if (request.CajaId.HasValue)
             {
-                // Nunca abrir el alcance al resto de cuentas cuando un turno no tiene recibos.
+                // En exportación por turno se incluyen las CxC de las cuentas atendidas en ese turno.
                 cuentasPorCobrarQuery = cuentasIds.Count > 0
                     ? cuentasPorCobrarQuery.Where(c => cuentasIds.Contains(c.CuentaServicioId))
                     : cuentasPorCobrarQuery.Where(c => false);
+            }
+            else
+            {
+                cuentasPorCobrarQuery = cuentasPorCobrarQuery.Where(c => c.FechaCreacion >= desdeUtc && c.FechaCreacion <= hastaUtc);
+                if (request.UsuarioId.HasValue)
+                {
+                    cuentasPorCobrarQuery = cuentasIds.Count > 0
+                        ? cuentasPorCobrarQuery.Where(c => cuentasIds.Contains(c.CuentaServicioId))
+                        : cuentasPorCobrarQuery.Where(c => false);
+                }
             }
 
             var cuentasPorCobrar = await cuentasPorCobrarQuery.ToListAsync(cancellationToken);
 
             var tasaActual = caja?.TasaReferenciaCierre ?? 0m;
+            if (tasaActual <= 0m)
+                tasaActual = cajasCerradasGuardia.Select(c => c.TasaReferenciaCierre).FirstOrDefault(t => t > 0m);
             if (tasaActual <= 0m)
             {
                 tasaActual = await _context.TasaCambio
@@ -154,6 +212,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 tasaActual = 1m;
 
             var movimientosPorMetodo = new Dictionary<string, CierreGuardiaMetodoTotalDto>(StringComparer.OrdinalIgnoreCase);
+            var clasificadoPorCajaMetodo = new Dictionary<(Guid CajaId, Guid MetodoPagoId), decimal>();
             var reporte = new CierreGuardiaReportDto
             {
                 FechaReporte = hastaLocal.Date,
@@ -196,7 +255,9 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 {
                     var metodo = pago.MetodoPagoNav;
                     var nombreMetodo = metodo?.Nombre ?? "PAGO";
-                    var moneda = metodo?.EsUSD == true ? "USD" : "VES";
+                    var moneda = metodo != null
+                        ? CajaBolsillosCalculator.ObtenerMonedaCodigo(metodo)
+                        : "VES";
                     var signo = metodo?.EsVuelto == true ? -1m : 1m;
                     var montoOriginal = Math.Abs(pago.MontoAbonadoMoneda) * signo;
                     var montoBaseUsd = Math.Abs(pago.EquivalenteAbonadoBase) * signo;
@@ -211,6 +272,13 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                         moneda,
                         montoOriginal,
                         metodo?.EsVuelto == true);
+
+                    if (recibo.CajaDiariaId.HasValue && pago.MetodoPagoId.HasValue)
+                    {
+                        var clave = (recibo.CajaDiariaId.Value, pago.MetodoPagoId.Value);
+                        clasificadoPorCajaMetodo.TryGetValue(clave, out var acumulado);
+                        clasificadoPorCajaMetodo[clave] = acumulado + montoOriginal;
+                    }
 
                     var metodoConvenio = string.IsNullOrWhiteSpace(convenio)
                         ? nombreMetodo
@@ -227,6 +295,58 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                         MontoUsd = montoUsd,
                         MontoBs = montoBs,
                         ReferenciaObservacion = pago.ReferenciaBancaria ?? recibo.NumeroComprobante ?? recibo.NumeroRecibo
+                    });
+                }
+            }
+
+            // Conciliar montos declarados en los arqueos cerrados de la guardia para que cualquier monto
+            // declarado al confirmar el cierre de turno se traslade fielmente al Excel de Guardia.
+            foreach (var cajaCerrada in cajasCerradasGuardia)
+            {
+                var tasaCaja = cajaCerrada.TasaReferenciaCierre > 0m ? cajaCerrada.TasaReferenciaCierre : tasaActual;
+                var horaCierreLocal = CierreGuardiaDateRange.ToVenezuelaTime(
+                    DateTime.SpecifyKind(cajaCerrada.FechaCierre ?? cajaCerrada.FechaApertura, DateTimeKind.Utc));
+
+                foreach (var decl in cajaCerrada.DeclaracionesPorMetodo)
+                {
+                    var declaradoNeto = decl.MontoIngresado - decl.MontoVueltos;
+                    clasificadoPorCajaMetodo.TryGetValue((cajaCerrada.Id, decl.MetodoPagoId), out var yaClasificado);
+                    var diferenciaNoReflejada = declaradoNeto - yaClasificado;
+
+                    if (Math.Abs(diferenciaNoReflejada) <= 0.005m)
+                        continue;
+
+                    var nombreMetodo = decl.MetodoPago?.Nombre ?? decl.MetodoPago?.Valor ?? "ARQUEO DE CAJA";
+                    var moneda = string.Equals(decl.MonedaCodigo, "USD", StringComparison.OrdinalIgnoreCase)
+                        ? "USD"
+                        : "VES";
+
+                    CierreGuardiaClassifier.ClasificarMetodo(
+                        reporte,
+                        movimientosPorMetodo,
+                        nombreMetodo,
+                        moneda,
+                        Math.Abs(diferenciaNoReflejada),
+                        esVuelto: diferenciaNoReflejada < 0m);
+
+                    var montoUsd = moneda == "USD"
+                        ? diferenciaNoReflejada
+                        : Math.Round(diferenciaNoReflejada / tasaCaja, 2);
+                    var montoBs = moneda == "USD"
+                        ? Math.Round(diferenciaNoReflejada * tasaCaja, 2)
+                        : diferenciaNoReflejada;
+
+                    reporte.Detalles.Add(new CierreGuardiaDetalleDto
+                    {
+                        Hora = horaCierreLocal,
+                        NombrePaciente = "ARQUEO / CIERRE DE CAJA",
+                        Cedula = "TURNO",
+                        Servicio = diferenciaNoReflejada > 0m ? "MONTO DECLARADO EN CIERRE DE TURNO" : "AJUSTE / SALIDA EN CIERRE DE TURNO",
+                        Medico = string.Empty,
+                        MetodoConvenio = nombreMetodo,
+                        MontoUsd = montoUsd,
+                        MontoBs = montoBs,
+                        ReferenciaObservacion = decl.NumeroLoteReferencia ?? decl.Observacion ?? cajaCerrada.ObservacionesCierre ?? "CIERRE DE CAJA"
                     });
                 }
             }
@@ -279,5 +399,27 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
             return _excelService.GenerateCierreGuardiaReport(reporte);
         }
 
+        private static bool PerteneceAGuardia(CajaDiaria caja, DateTime desdeUtc, DateTime hastaUtc)
+        {
+            if (!caja.FechaCierre.HasValue)
+                return false;
+
+            var inicio = DateTime.SpecifyKind(caja.FechaApertura, DateTimeKind.Utc);
+            var fin = DateTime.SpecifyKind(caja.FechaCierre.Value, DateTimeKind.Utc);
+            if (fin < inicio)
+                return false;
+
+            var solapeInicio = inicio > desdeUtc ? inicio : desdeUtc;
+            var solapeFin = fin < hastaUtc ? fin : hastaUtc;
+            if (solapeFin < solapeInicio)
+                return false;
+
+            var duracionTurno = fin - inicio;
+            if (duracionTurno <= TimeSpan.FromMinutes(1))
+                return inicio >= desdeUtc && inicio <= hastaUtc;
+
+            var duracionSolape = solapeFin - solapeInicio;
+            return duracionSolape.TotalSeconds >= (duracionTurno.TotalSeconds * 0.5);
+        }
     }
 }

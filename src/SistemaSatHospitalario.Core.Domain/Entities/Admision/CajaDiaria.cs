@@ -89,8 +89,8 @@ namespace SistemaSatHospitalario.Core.Domain.Entities.Admision
         public void RegistrarArqueo(decimal tasaReferencia, decimal totalEsperadoBaseUsd, decimal totalDeclaradoBaseUsd,
             decimal efectivoFisicoUsd, decimal efectivoFisicoBs, string? observaciones)
         {
-            if (tasaReferencia < 0m || totalEsperadoBaseUsd < 0m || totalDeclaradoBaseUsd < 0m || efectivoFisicoUsd < 0m || efectivoFisicoBs < 0m)
-                throw new ArgumentOutOfRangeException(nameof(totalDeclaradoBaseUsd), "Los importes del arqueo no pueden ser negativos.");
+            if (tasaReferencia < 0m)
+                throw new ArgumentOutOfRangeException(nameof(tasaReferencia), "La tasa de referencia del arqueo no puede ser negativa.");
             TasaReferenciaCierre = tasaReferencia;
             TotalEsperadoBaseUsd = totalEsperadoBaseUsd;
             TotalDeclaradoBaseUsd = totalDeclaradoBaseUsd;

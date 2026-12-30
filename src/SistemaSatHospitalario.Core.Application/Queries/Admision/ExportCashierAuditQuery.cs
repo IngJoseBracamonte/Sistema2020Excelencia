@@ -41,6 +41,8 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
         public async Task<byte[]> Handle(ExportCashierAuditQuery request, CancellationToken cancellationToken)
         {
             var fecha = request.Date.Date;
+            var desdeUtc = DateTime.SpecifyKind(fecha, DateTimeKind.Utc).AddHours(4);
+            var hastaUtc = DateTime.SpecifyKind(fecha.AddDays(1), DateTimeKind.Utc).AddHours(4);
             var users = await _identityService.GetUsersAsync();
             var userMap = users.ToDictionary(
                 u => u.Id.ToString(),
@@ -48,7 +50,8 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
             var usernameMap = users.ToDictionary(u => u.Id.ToString(), u => u.Username);
 
             var cajasQuery = _context.CajasDiarias.AsNoTracking()
-                .Where(c => c.FechaOperativa == fecha);
+                .Where(c => c.FechaOperativa == fecha
+                         || (c.FechaCierre.HasValue && c.FechaCierre.Value >= desdeUtc && c.FechaCierre.Value < hastaUtc));
 
             if (!string.IsNullOrWhiteSpace(request.UserId))
             {

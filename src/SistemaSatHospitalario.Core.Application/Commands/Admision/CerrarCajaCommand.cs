@@ -75,10 +75,13 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             }
             else
             {
-                caja = await cajasQuery
+                var candidatas = await cajasQuery
                     .Where(c => c.UsuarioIdentityId == usuarioId)
-                    .OrderByDescending(c => c.FechaApertura)
-                    .FirstOrDefaultAsync(cancellationToken);
+                    .ToListAsync(cancellationToken);
+                caja = candidatas
+                    .OrderByDescending(c => c.EstadoId == EstadoCajaConstants.VencidaPendienteArqueoId)
+                    .ThenByDescending(c => c.FechaApertura)
+                    .FirstOrDefault();
             }
 
             if (caja == null)
@@ -181,8 +184,8 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
             decimal totalDeclaradoBaseUsd = 0m;
             decimal totalEsperadoBaseUsd = 0m;
             decimal totalVueltosBaseUsd = 0m;
-            decimal efectivoUsd = 0m;
-            decimal efectivoBs = 0m;
+            decimal efectivoUsd = caja.MontoInicialDivisa;
+            decimal efectivoBs = caja.MontoInicialBs;
             decimal ingresosBs = 0m;
 
             foreach (var calc in calculados)

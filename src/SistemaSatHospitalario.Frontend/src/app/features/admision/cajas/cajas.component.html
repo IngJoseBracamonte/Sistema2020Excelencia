@@ -10,8 +10,25 @@
     </a>
   </header>
 
-  <div *ngIf="actionMessage()" class="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-5 py-4 text-sm text-emerald-300">
-    {{ actionMessage() }}
+  <div *ngIf="actionMessage()" class="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-5 py-4 text-sm text-emerald-300 space-y-3">
+    <p>{{ actionMessage() }}</p>
+    <div *ngIf="ultimoTurnoCerradoId() as closedCajaId" class="flex flex-wrap gap-2 pt-1">
+      <button type="button" (click)="exportarCierreGuardiaCaja(closedCajaId)" [disabled]="isLoading()"
+        class="inline-flex items-center gap-2 rounded-lg border border-emerald-400/40 bg-emerald-500/20 px-4 py-2 text-xs font-black uppercase text-emerald-200 hover:bg-emerald-500/30 disabled:opacity-40">
+        <lucide-icon [name]="icons.FileSpreadsheet" class="w-4 h-4"></lucide-icon>
+        Excel Guardia del turno cerrado
+      </button>
+      <button type="button" (click)="descargarActa(closedCajaId)" [disabled]="isLoading()"
+        class="inline-flex items-center gap-2 rounded-lg border border-white/20 bg-white/10 px-4 py-2 text-xs font-black uppercase text-white hover:bg-white/20 disabled:opacity-40">
+        <lucide-icon [name]="icons.FileText" class="w-4 h-4"></lucide-icon>
+        Descargar Acta PDF
+      </button>
+      <button *ngIf="isAdmin()" type="button" (click)="irATablero()"
+        class="inline-flex items-center gap-2 rounded-lg bg-rose-500 px-4 py-2 text-xs font-black uppercase text-white hover:bg-rose-600">
+        <lucide-icon [name]="icons.LayoutDashboard" class="w-4 h-4"></lucide-icon>
+        Ver en Tablero y Bóveda
+      </button>
+    </div>
   </div>
   <div *ngIf="errorMessage()" class="rounded-xl border border-rose-500/30 bg-rose-500/10 px-5 py-4 text-sm text-rose-300">
     {{ errorMessage() }}
@@ -68,7 +85,21 @@
           <p class="text-sm font-bold text-slate-300">Bs. {{ turn.montoInicialBs | number:'1.2-2' }}</p>
         </div>
       </div>
-      <div *ngIf="turn.cajaId" class="flex justify-end">
+      <div *ngIf="turn.cajaId" class="flex flex-wrap justify-end gap-2">
+        <button *ngIf="metodosOcultosEnCeroCount() > 0 || mostrarTodosMetodos()" type="button"
+          (click)="toggleMostrarTodosMetodos()"
+          data-testid="toggle-metodos-cero"
+          class="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-5 py-3 text-xs font-black uppercase text-slate-200 hover:bg-white/10">
+          <lucide-icon [name]="icons.Eye" class="w-4 h-4"></lucide-icon>
+          {{ mostrarTodosMetodos() ? 'Solo diferentes de 0' : ('Ver todos los métodos (' + metodosOcultosEnCeroCount() + ' en 0)') }}
+        </button>
+        <button *ngIf="turn.puedeVerEsperado" type="button"
+          (click)="trasladarEsperadoADeclarado()"
+          data-testid="btn-trasladar-esperado"
+          class="inline-flex items-center gap-2 rounded-xl border border-cyan-500/30 bg-cyan-500/10 px-5 py-3 text-xs font-black uppercase text-cyan-300 hover:bg-cyan-500/20">
+          <lucide-icon [name]="icons.RefreshCcw" class="w-4 h-4"></lucide-icon>
+          Igualar al esperado
+        </button>
         <button type="button" (click)="exportarCierreGuardiaCaja(turn.cajaId!)" [disabled]="isLoading()"
           class="inline-flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-5 py-3 text-xs font-black uppercase text-emerald-300 disabled:opacity-40">
           <lucide-icon [name]="icons.FileSpreadsheet" class="w-4 h-4"></lucide-icon>
@@ -108,7 +139,9 @@
         <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
           <div>
             <h2 class="text-xl font-black uppercase text-white">Arqueo de mi turno</h2>
-            <p class="text-xs text-slate-400 mt-1">Declara los montos en su moneda nativa. Cada vuelto se registra en el medio desde el que salió.</p>
+            <p class="text-xs text-slate-400 mt-1">
+              {{ mostrarTodosMetodos() ? 'Mostrando todos los métodos del catálogo.' : 'Vista dinámica: mostrando solo los métodos con movimientos distintos de 0.' }}
+            </p>
           </div>
           <span *ngIf="turn.modoCiego" class="rounded-full border border-amber-500/30 bg-amber-500/10 px-4 py-2 text-[10px] font-black uppercase tracking-widest text-amber-300">
             Modo ciego: esperado oculto
@@ -136,9 +169,22 @@
           </div>
         </div>
 
-        <div *ngFor="let pocket of ['EFECTIVO_FISICO','BANCO_DIVISA','BANCO_VES']" class="rounded-2xl border border-white/10 bg-surface-card p-5 space-y-4">
+        <div *ngIf="visiblePockets().length === 0"
+          data-testid="empty-dynamic-methods"
+          class="rounded-2xl border border-white/10 bg-surface-card p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div>
+            <h3 class="text-sm font-black uppercase tracking-wider text-white">Sin métodos con movimientos distintos de 0</h3>
+            <p class="text-xs text-slate-400 mt-1">Aún no se han registrado cobros ni vueltos en este turno. Si deseas declarar un monto manualmente, despliega todos los métodos.</p>
+          </div>
+          <button type="button" (click)="mostrarTodosMetodos.set(true)"
+            class="shrink-0 rounded-xl border border-white/15 bg-white/10 px-5 py-3 text-xs font-black uppercase text-white hover:bg-white/20">
+            Ver todos los métodos
+          </button>
+        </div>
+
+        <div *ngFor="let pocket of visiblePockets()" class="rounded-2xl border border-white/10 bg-surface-card p-5 space-y-4">
           <h3 class="text-sm font-black uppercase tracking-widest text-white">
-            {{ pocket === 'EFECTIVO_FISICO' ? '1 · Efectivo físico' : pocket === 'BANCO_DIVISA' ? '2 · Bancos y medios digitales USD' : '3 · Bancos y medios digitales VES' }}
+            {{ pocketTitle(pocket) }}
           </h3>
           <div class="overflow-x-auto">
             <table class="w-full min-w-[760px] text-left">
@@ -152,38 +198,40 @@
                 </tr>
               </thead>
               <tbody>
-                <tr *ngFor="let method of turn.metodos" [hidden]="!isMethodInPocket(method, pocket)" class="border-t border-white/5">
-                  <td class="py-3 pr-3">
-                    <p class="text-sm font-bold text-white">{{ method.nombre }}</p>
-                    <p class="text-xs text-slate-500">{{ method.monedaCodigo }}</p>
-                  </td>
-                  <td class="py-3 pr-3 text-xs" [ngClass]="method.esVuelto ? 'text-amber-300' : 'text-slate-400'">
-                    {{ method.esVuelto ? 'Salida / vuelto' : 'Ingreso' }}
-                  </td>
-                  <td class="py-3 pr-3 text-sm font-mono text-slate-200">
-                    <span *ngIf="turn.puedeVerEsperado">
-                      {{ currencyLabel(method.monedaCodigo) }} {{ (method.esVuelto ? method.esperadoVueltosOriginal : method.esperadoIngresoOriginal) | number:'1.2-2' }}
-                    </span>
-                    <span *ngIf="!turn.puedeVerEsperado" class="text-slate-600">Oculto</span>
-                  </td>
-                  <td class="py-3 pr-3">
-                    <input type="number" min="0" step="0.01"
-                      [ngModel]="method.esVuelto ? getDeclaration(method.metodoPagoId).montoVueltos : getDeclaration(method.metodoPagoId).montoIngreso"
-                      (ngModelChange)="updateDeclaration(method.metodoPagoId, method.esVuelto ? 'montoVueltos' : 'montoIngreso', $event)"
-                      class="w-36 rounded-lg border border-white/10 bg-black/30 p-2 font-mono text-sm text-white outline-none focus:border-rose-500">
-                  </td>
-                  <td class="py-3 pr-3">
-                    <input type="text" [ngModel]="getDeclaration(method.metodoPagoId).numeroLoteReferencia"
-                      (ngModelChange)="updateDeclaration(method.metodoPagoId, 'numeroLoteReferencia', $event)"
-                      placeholder="Lote POS / referencia"
-                      class="w-48 rounded-lg border border-white/10 bg-black/30 p-2 text-xs text-white outline-none focus:border-rose-500">
-                    <input type="number" *ngIf="method.monedaCodigo !== 'USD'" min="0" step="0.0001"
-                      [ngModel]="getDeclaration(method.metodoPagoId).tasaCambioAplicada"
-                      (ngModelChange)="updateDeclaration(method.metodoPagoId, 'tasaCambioAplicada', $event)"
-                      placeholder="Tasa aplicada"
-                      class="mt-2 w-48 rounded-lg border border-white/10 bg-black/30 p-2 text-xs text-white outline-none focus:border-rose-500">
-                  </td>
-                </tr>
+                <ng-container *ngFor="let method of turn.metodos">
+                  <tr *ngIf="isMethodVisibleInPocket(method, pocket)" class="border-t border-white/5">
+                    <td class="py-3 pr-3">
+                      <p class="text-sm font-bold text-white">{{ method.nombre }}</p>
+                      <p class="text-xs text-slate-500">{{ method.monedaCodigo }}</p>
+                    </td>
+                    <td class="py-3 pr-3 text-xs" [ngClass]="method.esVuelto ? 'text-amber-300' : 'text-slate-400'">
+                      {{ method.esVuelto ? 'Salida / vuelto' : 'Ingreso' }}
+                    </td>
+                    <td class="py-3 pr-3 text-sm font-mono text-slate-200">
+                      <span *ngIf="turn.puedeVerEsperado">
+                        {{ currencyLabel(method.monedaCodigo) }} {{ (method.esVuelto ? method.esperadoVueltosOriginal : method.esperadoIngresoOriginal) | number:'1.2-2' }}
+                      </span>
+                      <span *ngIf="!turn.puedeVerEsperado" class="text-slate-600">Oculto</span>
+                    </td>
+                    <td class="py-3 pr-3">
+                      <input type="number" min="0" step="0.01"
+                        [ngModel]="method.esVuelto ? getDeclaration(method.metodoPagoId).montoVueltos : getDeclaration(method.metodoPagoId).montoIngreso"
+                        (ngModelChange)="updateDeclaration(method.metodoPagoId, method.esVuelto ? 'montoVueltos' : 'montoIngreso', $event)"
+                        class="w-36 rounded-lg border border-white/10 bg-black/30 p-2 font-mono text-sm text-white outline-none focus:border-rose-500">
+                    </td>
+                    <td class="py-3 pr-3">
+                      <input type="text" [ngModel]="getDeclaration(method.metodoPagoId).numeroLoteReferencia"
+                        (ngModelChange)="updateDeclaration(method.metodoPagoId, 'numeroLoteReferencia', $event)"
+                        placeholder="Lote POS / referencia"
+                        class="w-48 rounded-lg border border-white/10 bg-black/30 p-2 text-xs text-white outline-none focus:border-rose-500">
+                      <input type="number" *ngIf="method.monedaCodigo !== 'USD'" min="0" step="0.0001"
+                        [ngModel]="getDeclaration(method.metodoPagoId).tasaCambioAplicada"
+                        (ngModelChange)="updateDeclaration(method.metodoPagoId, 'tasaCambioAplicada', $event)"
+                        placeholder="Tasa aplicada"
+                        class="mt-2 w-48 rounded-lg border border-white/10 bg-black/30 p-2 text-xs text-white outline-none focus:border-rose-500">
+                    </td>
+                  </tr>
+                </ng-container>
               </tbody>
             </table>
           </div>
@@ -277,12 +325,19 @@
       </div>
 
       <div class="rounded-2xl border border-white/10 bg-surface-card p-5">
-        <div class="flex items-center justify-between gap-4 mb-4">
+        <div class="flex flex-wrap items-center justify-between gap-4 mb-4">
           <h2 class="text-lg font-black uppercase text-white">Turnos y consolidación</h2>
-          <button type="button" (click)="exportarAuditoria()" class="inline-flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-xs font-black uppercase text-emerald-300">
-            <lucide-icon [name]="icons.FileSpreadsheet" class="w-4 h-4"></lucide-icon>
-            Exportar Excel
-          </button>
+          <div class="flex flex-wrap gap-2">
+            <button *ngIf="pendingConsolidationCount() > 0" type="button" (click)="consolidarTodosPendientes()" [disabled]="isLoading()"
+              class="inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-4 py-2 text-xs font-black uppercase text-white hover:bg-emerald-600 disabled:opacity-40">
+              <lucide-icon [name]="icons.Check" class="w-4 h-4"></lucide-icon>
+              Consolidar pendientes en bóveda ({{ pendingConsolidationCount() }})
+            </button>
+            <button type="button" (click)="exportarAuditoria()" class="inline-flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-xs font-black uppercase text-emerald-300">
+              <lucide-icon [name]="icons.FileSpreadsheet" class="w-4 h-4"></lucide-icon>
+              Exportar Excel
+            </button>
+          </div>
         </div>
 
         <div class="mb-5 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-3 rounded-xl border border-white/10 bg-black/20 p-4 items-end">
