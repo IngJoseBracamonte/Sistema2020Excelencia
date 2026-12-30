@@ -340,16 +340,45 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
             return BadRequest(new { Error = "No se pudo actualizar el estado de cortesía." });
         }
 
+        private static string ResolverUsuarioReversion(ClaimsPrincipal principal)
+        {
+            var nombreIdentity = principal.Identity?.Name;
+            if (!string.IsNullOrWhiteSpace(nombreIdentity))
+            {
+                return nombreIdentity.Trim();
+            }
+
+            var claimTypes = new[]
+            {
+                ClaimTypes.Name,
+                JwtRegisteredClaimNames.UniqueName,
+                ClaimTypes.NameIdentifier,
+                JwtRegisteredClaimNames.Sub,
+                ClaimTypes.Email,
+                JwtRegisteredClaimNames.Email
+            };
+
+            foreach (var claimType in claimTypes)
+            {
+                var valor = principal.FindFirstValue(claimType);
+                if (!string.IsNullOrWhiteSpace(valor))
+                {
+                    return valor.Trim();
+                }
+            }
+
+            return "Sistema";
+        }
+
         [HttpPost("revertir-checkout")]
         public async Task<IActionResult> RevertirCheckOut([FromBody] RevertirCheckOutCommand command)
         {
-            var usuario = User.GetUserName() ?? User.Identity?.Name;
-            if (string.IsNullOrWhiteSpace(usuario))
+            if (User.Identity?.IsAuthenticated != true)
             {
                 return Unauthorized(new { Message = "Sesión inválida o usuario no autenticado para revertir el check-out." });
             }
 
-            command.UsuarioReversion = usuario;
+            command.UsuarioReversion = ResolverUsuarioReversion(User);
             var result = await _mediator.Send(command);
             if (result) return Ok(new { Message = "Check-Out revertido con éxito. La cuenta ha sido reabierta." });
             return BadRequest(new { Error = "No se pudo revertir el check-out." });

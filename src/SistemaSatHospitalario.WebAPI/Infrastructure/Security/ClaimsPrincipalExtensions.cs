@@ -12,7 +12,8 @@ namespace SistemaSatHospitalario.WebAPI.Infrastructure.Security
     {
         public static string GetUserName(this ClaimsPrincipal user)
         {
-            return user.FindFirstValue(ClaimTypes.Name) ?? "Sistama";
+            var nombre = user.FindFirstValue(ClaimTypes.Name);
+            return string.IsNullOrWhiteSpace(nombre) ? "Sistema" : nombre.Trim();
         }
 
         public static string GetUserId(this ClaimsPrincipal user)
