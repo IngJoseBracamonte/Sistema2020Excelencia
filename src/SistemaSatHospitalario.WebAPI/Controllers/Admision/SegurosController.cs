@@ -449,7 +449,9 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
                     PacienteId = c.Cuenta.Paciente.Id,
                     c.MontoTotalBase,
                     c.MontoPagadoBase,
-                    SaldoPendienteBase = Math.Max(0m, c.MontoTotalBase - c.MontoPagadoBase),
+                    SaldoPendienteBase = c.MontoTotalBase > c.MontoPagadoBase
+                        ? c.MontoTotalBase - c.MontoPagadoBase
+                        : 0m,
                     SeguroNombre = "Convenio #" + c.Cuenta.ConvenioId,
                     c.CompromisoGenerado,
                     c.GarantiaGenerada,
