@@ -3,6 +3,14 @@ using System.Collections.Generic;
 
 namespace SistemaSatHospitalario.Core.Application.DTOs.Admision
 {
+    public class AbonoReconocidoCompromisoDto
+    {
+        public DateTime FechaPago { get; set; }
+        public string MetodoPago { get; set; } = string.Empty;
+        public string? Referencia { get; set; }
+        public decimal MontoEquivalenteUSD { get; set; }
+    }
+
     public class CompromisoPagoDto
     {
         public string NombreResponsable { get; set; }
@@ -22,6 +30,9 @@ namespace SistemaSatHospitalario.Core.Application.DTOs.Admision
         public string? TelefonoPaciente { get; set; }
         
         public decimal MontoTotal { get; set; }
+        public decimal MontoAbonado { get; set; }
+        public decimal? SaldoPendiente { get; set; }
+        public List<AbonoReconocidoCompromisoDto> AbonosReconocidos { get; set; } = new();
         public int DiasLiquidar { get; set; }
         public int Cuotas { get; set; }
         // [V12.8] Campos legacy – se mantienen por retrocompatibilidad

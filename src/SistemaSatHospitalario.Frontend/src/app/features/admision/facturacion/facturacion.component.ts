@@ -2046,6 +2046,23 @@ export class FacturacionComponent {
       ? formatTelefonoVenezolano(meta.codigoCelularTitular || '0414', meta.telefonoTitular)
       : pInfo.telefonoFormateado;
 
+    const montoTotal = this.totalCargadoUSD() > 0
+      ? this.totalCargadoUSD()
+      : Number(res?.montoTotal || 0);
+    const pagosFac = this.billingFacade.pagos();
+    const montoAbonado = this.billingFacade.totalFacturadoUSD() > 0
+      ? this.billingFacade.totalFacturadoUSD()
+      : Number(res?.totalPagado ?? 0);
+    const saldoPendiente = Math.max(0, Number((montoTotal - montoAbonado).toFixed(2)));
+    const abonosReconocidos = pagosFac
+      .filter(p => Number(p.equivalenteAbonadoBase) > 0)
+      .map(p => ({
+        fechaPago: (p as any).fechaPago || (p as any).FechaPago || new Date().toISOString(),
+        metodoPago: p.metodoPago || 'Método no especificado',
+        referencia: p.referenciaBancaria || undefined,
+        montoEquivalenteUSD: Number(p.equivalenteAbonadoBase)
+      }));
+
     const dto = buildCompromisoDto({
       cuentaPorCobrarId: res?.cuentaPorCobrarId || null,
       patient: {
@@ -2065,14 +2082,17 @@ export class FacturacionComponent {
         telefonoResp: respInfo.telefonoResp
       },
       conceptosTexto: conceptosStr,
-      montoTotal: this.totalCargadoUSD() > 0 ? this.totalCargadoUSD() : (res?.montoTotal || 0),
+      montoTotal,
+      montoAbonado,
+      saldoPendiente,
+      abonosReconocidos,
       diasLiquidar: dias,
       fechaVencimiento: this.getFechaVencimientoValue(),
       cuotas: cuotas,
       quienAutorizo: meta.quienAutorizo,
       doctorProcedimiento: meta.doctorProcedimiento,
       informacionAdicional: meta.informacionAdicional,
-      esPagoCompletado: (this.lastBillResult()?.totalPagado ?? 0) >= (this.lastBillResult()?.montoTotal ?? 1),
+      esPagoCompletado: montoTotal > 0 && saldoPendiente <= 0.005,
       garantias: validItems,
       anexarGarantia: this.tipoIngreso() === 'Particular' && this.anexarGarantia()
     });

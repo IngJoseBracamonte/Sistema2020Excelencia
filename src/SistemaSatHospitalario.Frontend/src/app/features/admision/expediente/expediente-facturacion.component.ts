@@ -141,13 +141,17 @@ export class ExpedienteFacturacionComponent implements OnInit {
       cedulaPaciente: row.pacienteCedula,
       direccionPaciente: 'No especificada',
       telefonoPaciente: formatTelefonoVenezolano(undefined, row.pacienteTelefono),
-      montoTotal: row.montoUSD,
+      montoTotal: row.cuentaMontoTotalUSD ?? row.montoUSD,
+      montoAbonado: row.cuentaMontoAbonadoUSD ?? 0,
+      saldoPendiente: row.cuentaSaldoPendienteUSD ?? undefined,
       diasLiquidar: dias,
       cuotas: cuotas,
       quienAutorizo: row.quienAutorizo || 'No especificado',
       doctorProcedimiento: row.doctorProcedimiento || 'No especificado',
       informacionAdicional: row.informacionAdicional || '',
-      esPagoCompletado: row.metodoPago !== 'CRÉDITO' && row.metodoPago !== 'CREDITO',
+      esPagoCompletado: row.cuentaSaldoPendienteUSD !== null && row.cuentaSaldoPendienteUSD !== undefined
+        ? row.cuentaSaldoPendienteUSD <= 0.005
+        : row.metodoPago !== 'CRÉDITO' && row.metodoPago !== 'CREDITO',
       fechaCompromiso: fechaBaseStr,
       fechaVencimiento: (!Number.isNaN(fechaVenc.getTime()) ? fechaVenc : new Date()).toISOString()
     };

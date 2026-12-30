@@ -162,6 +162,13 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     SeguroNombre = x.sm?.Nombre ?? "PARTICULAR",
                     MetodoPago = metodo,
                     MontoUSD = x.d.Precio * x.d.Cantidad,
+                    CuentaMontoTotalUSD = x.ar?.MontoTotalBase,
+                    CuentaMontoAbonadoUSD = x.ar?.MontoPagadoBase,
+                    CuentaSaldoPendienteUSD = x.ar == null
+                        ? (decimal?)null
+                        : ((x.ar.MontoTotalBase - x.ar.MontoPagadoBase) > 0.005m
+                            ? x.ar.MontoTotalBase - x.ar.MontoPagadoBase
+                            : 0m),
                     FacturadoPor = facturadorInfo,
                     Estado = estadoFacturacion,
                     TipoServicio = x.d.TipoServicioNav?.Nombre ?? "Servicio",

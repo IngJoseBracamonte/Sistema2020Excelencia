@@ -18,6 +18,9 @@ export interface ExpedienteFacturacionRow {
   estado: string;
   tipoServicio: string;
   cuentaPorCobrarId?: string;
+  cuentaMontoTotalUSD?: number;
+  cuentaMontoAbonadoUSD?: number;
+  cuentaSaldoPendienteUSD?: number;
   quienAutorizo?: string;
   doctorProcedimiento?: string;
   informacionAdicional?: string;

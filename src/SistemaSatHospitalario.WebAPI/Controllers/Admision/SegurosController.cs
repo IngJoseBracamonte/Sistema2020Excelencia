@@ -42,6 +42,138 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
             return cxcIds;
         }
 
+
+        /// <summary>
+        /// Hidrata los importes del compromiso desde CxC. Los importes de cuenta son
+        /// la fuente autoritativa; los detalles de pago se usan para trazabilidad.
+        /// </summary>
+        private async Task SincronizarMontosRealesDesdeCuentasAsync(CompromisoPagoDto dto)
+        {
+            var cxcIds = ObtenerCxcIds(dto).Distinct().ToList();
+            if (cxcIds.Count == 0)
+            {
+                return;
+            }
+
+            var cxcs = await _context.CuentasPorCobrar
+                .AsNoTracking()
+                .Include(c => c.Cuenta)
+                    .ThenInclude(c => c.Detalles)
+                .Where(c => cxcIds.Contains(c.Id))
+                .ToListAsync();
+
+            if (cxcs.Count == 0)
+            {
+                return;
+            }
+
+            dto.MontoTotal = Math.Round(cxcs.Sum(c => c.MontoTotalBase), 2, MidpointRounding.AwayFromZero);
+            dto.MontoAbonado = Math.Round(cxcs.Sum(c => c.MontoPagadoBase), 2, MidpointRounding.AwayFromZero);
+            dto.SaldoPendiente = Math.Round(cxcs.Sum(c => c.SaldoPendienteBase), 2, MidpointRounding.AwayFromZero);
+
+            var cuentaServicioIds = cxcs.Select(c => c.CuentaServicioId).Distinct().ToList();
+            var pagos = await _context.DetallesPago
+                .AsNoTracking()
+                .Include(dp => dp.MetodoPagoNav)
+                .Include(dp => dp.ReciboFactura)
+                .Where(dp =>
+                    !dp.Anulado &&
+                    cuentaServicioIds.Contains(dp.ReciboFactura.CuentaServicioId) &&
+                    dp.ReciboFactura.EstadoFiscalId != EstadoFiscalConstants.AnuladaId)
+                .OrderBy(dp => dp.FechaPago)
+                .ToListAsync();
+
+            var abonos = new List<AbonoReconocidoCompromisoDto>();
+            foreach (var reciboGroup in pagos.GroupBy(dp => dp.ReciboFacturaId))
+            {
+                var recibo = reciboGroup.First().ReciboFactura;
+                var vueltoEnDetalles = reciboGroup
+                    .Where(dp => dp.MetodoPagoNav?.EsVuelto == true)
+                    .Sum(dp => Math.Abs(dp.EquivalenteAbonadoBase));
+                var vueltoRegistrado = Math.Max(vueltoEnDetalles, recibo?.MontoVueltoUSD ?? 0m);
+                var pendientePorDescontar = vueltoRegistrado;
+
+                foreach (var pago in reciboGroup
+                    .Where(dp => dp.MetodoPagoNav?.EsVuelto != true && dp.EquivalenteAbonadoBase > 0m)
+                    .OrderBy(dp => dp.FechaPago))
+                {
+                    var montoBruto = pago.EquivalenteAbonadoBase;
+                    var montoDescontado = Math.Min(montoBruto, pendientePorDescontar);
+                    var montoNeto = Math.Round(montoBruto - montoDescontado, 2, MidpointRounding.AwayFromZero);
+                    pendientePorDescontar = Math.Max(0m, pendientePorDescontar - montoDescontado);
+
+                    if (montoNeto <= 0m) continue;
+
+                    abonos.Add(new AbonoReconocidoCompromisoDto
+                    {
+                        FechaPago = pago.FechaPago,
+                        MetodoPago = pago.MetodoPagoNav?.Nombre ?? "Método no especificado",
+                        Referencia = string.IsNullOrWhiteSpace(pago.ReferenciaBancaria) ? null : pago.ReferenciaBancaria,
+                        MontoEquivalenteUSD = montoNeto
+                    });
+                }
+            }
+
+            // La suma del detalle histórico nunca debe superar el abono contabilizado en CxC.
+            // Esto también protege contra vueltos heredados que no quedaron asociados al recibo correcto.
+            var montoDisponibleParaReconocer = Math.Max(0m, dto.MontoAbonado);
+            var abonosAjustados = new List<AbonoReconocidoCompromisoDto>();
+            foreach (var abono in abonos.OrderBy(a => a.FechaPago))
+            {
+                if (montoDisponibleParaReconocer <= 0m)
+                {
+                    break;
+                }
+
+                var montoReconocido = Math.Min(abono.MontoEquivalenteUSD, montoDisponibleParaReconocer);
+                if (montoReconocido <= 0m)
+                {
+                    continue;
+                }
+
+                abonosAjustados.Add(new AbonoReconocidoCompromisoDto
+                {
+                    FechaPago = abono.FechaPago,
+                    MetodoPago = abono.MetodoPago,
+                    Referencia = abono.Referencia,
+                    MontoEquivalenteUSD = Math.Round(montoReconocido, 2, MidpointRounding.AwayFromZero)
+                });
+                montoDisponibleParaReconocer = Math.Max(
+                    0m,
+                    Math.Round(montoDisponibleParaReconocer - montoReconocido, 2, MidpointRounding.AwayFromZero));
+            }
+
+            dto.AbonosReconocidos = abonosAjustados;
+
+            var detallesCuenta = cxcs
+                .Where(c => c.Cuenta != null)
+                .SelectMany(c => c.Cuenta.Detalles)
+                .GroupBy(d => d.Id)
+                .Select(g => g.First())
+                .ToList();
+            var detallesMarcados = detallesCuenta.Where(d => d.MostrarEnCompromiso).ToList();
+            var detallesParaCompromiso = detallesMarcados.Count > 0 ? detallesMarcados : detallesCuenta;
+
+            if (detallesParaCompromiso.Count > 0)
+            {
+                var conceptosEsperados = detallesParaCompromiso
+                    .Select(d => d.Descripcion)
+                    .Where(d => !string.IsNullOrWhiteSpace(d))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+                var conceptosActuales = (dto.Conceptos ?? string.Empty)
+                    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                var faltaAlgunConcepto = conceptosEsperados.Any(esperado =>
+                    !conceptosActuales.Contains(esperado, StringComparer.OrdinalIgnoreCase));
+
+                if (conceptosActuales.Length == 0 ||
+                    (conceptosEsperados.Count > 1 && faltaAlgunConcepto))
+                {
+                    dto.Conceptos = string.Join(", ", conceptosEsperados);
+                }
+            }
+        }
+
         private async Task ProcesarCuentasDocumentoAsync(
             CompromisoPagoDto dto,
             string tipoDocumento,
@@ -135,6 +267,8 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
                 await PersistirGarantiasItemsAsync(cxc.Id, dto.GarantiasItems);
             });
 
+            await SincronizarMontosRealesDesdeCuentasAsync(dto);
+
             dto.DiasLiquidar = dto.DiasLiquidar > 0 ? dto.DiasLiquidar : 21;
             dto.Cuotas = dto.Cuotas > 0 ? dto.Cuotas : 1;
             if (dto.FechaCompromiso == default) dto.FechaCompromiso = VenezuelaTimeHelper.Today();
@@ -146,6 +280,7 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
             // [V12.8] Si hay ítems, calcular MontoGarantia agregado para el PDF
             SincronizarMontoGarantiaDesdeItems(dto);
 
+            CompromisoPagoMontosHelper.NormalizarMontos(dto);
             var pdfBytes = _pdfService.GenerarCompromisoPagoPdf(dto, logoBase64);
             return File(pdfBytes, "application/pdf", $"Compromiso_Pago_{dto.CedulaResponsable}.pdf");
         }
@@ -233,9 +368,12 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
                 dto.FechaVencimiento = VenezuelaTimeHelper.ToVenezuelaTime(dto.FechaCompromiso).Date.AddDays(dto.DiasLiquidar);
             }
 
+            await SincronizarMontosRealesDesdeCuentasAsync(dto);
+
             // [V12.8] Sincronizar monto total desde ítems
             SincronizarMontoGarantiaDesdeItems(dto);
 
+            CompromisoPagoMontosHelper.NormalizarMontos(dto);
             var pdfBytes = _pdfService.GenerarGarantiaPdf(dto, logoBase64);
             return File(pdfBytes, "application/pdf", $"Garantia_{dto.CedulaResponsable}.pdf");
         }
@@ -340,6 +478,9 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
                     PacienteId = c.Cuenta.Paciente.Id,
                     c.MontoTotalBase,
                     c.MontoPagadoBase,
+                    SaldoPendienteBase = c.MontoTotalBase > c.MontoPagadoBase
+                        ? c.MontoTotalBase - c.MontoPagadoBase
+                        : 0m,
                     SeguroNombre = "Convenio #" + c.Cuenta.ConvenioId,
                     c.CompromisoGenerado,
                     c.GarantiaGenerada,
@@ -372,6 +513,8 @@ namespace SistemaSatHospitalario.WebAPI.Controllers.Admision
                     c.PacienteCedula,
                     c.PacienteId,
                     c.MontoTotalBase,
+                    c.MontoPagadoBase,
+                    c.SaldoPendienteBase,
                     c.SeguroNombre,
                     c.CompromisoGenerado,
                     c.GarantiaGenerada,

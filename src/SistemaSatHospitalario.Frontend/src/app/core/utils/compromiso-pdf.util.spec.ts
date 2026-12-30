@@ -61,6 +61,56 @@ describe('compromiso-pdf.util - Formateo de Teléfono Venezolano y DTO', () => {
       expect(dto.nombrePaciente).toBe('ALEXANDRA URBINA');
     });
 
+
+    it('debe calcular el saldo neto al recibir monto abonado explícito', () => {
+      const dto = buildCompromisoDto({
+        patient: { nombre: 'PACIENTE', cedula: '123' },
+        conceptosTexto: 'SERVICIOS MÉDICOS',
+        montoTotal: 198,
+        montoAbonado: 100
+      });
+
+      expect(dto.montoTotal).toBe(198);
+      expect(dto.montoAbonado).toBe(100);
+      expect(dto.saldoPendiente).toBe(98);
+    });
+
+    it('debe inferir el abono cuando solo se recibe el saldo pendiente', () => {
+      const dto = buildCompromisoDto({
+        patient: { nombre: 'PACIENTE', cedula: '123' },
+        conceptosTexto: 'SERVICIOS MÉDICOS',
+        montoTotal: 198,
+        saldoPendiente: 78
+      });
+
+      expect(dto.montoTotal).toBe(198);
+      expect(dto.montoAbonado).toBe(120);
+      expect(dto.saldoPendiente).toBe(78);
+    });
+
+    it('debe conservar la deuda total cuando no existen abonos registrados', () => {
+      const dto = buildCompromisoDto({
+        patient: { nombre: 'PACIENTE', cedula: '123' },
+        conceptosTexto: 'SERVICIOS MÉDICOS',
+        montoTotal: 198
+      });
+
+      expect(dto.montoAbonado).toBe(0);
+      expect(dto.saldoPendiente).toBe(198);
+    });
+
+    it('debe reconocer como totalmente abonada una cuenta completada legacy sin desglose', () => {
+      const dto = buildCompromisoDto({
+        patient: { nombre: 'PACIENTE', cedula: '123' },
+        conceptosTexto: 'SERVICIOS MÉDICOS',
+        montoTotal: 198,
+        esPagoCompletado: true
+      });
+
+      expect(dto.montoAbonado).toBe(198);
+      expect(dto.saldoPendiente).toBe(0);
+    });
+
     it('debe respetar el código 0416 o 0424 si es el seleccionado para el paciente', () => {
       const dto = buildCompromisoDto({
         patient: {
