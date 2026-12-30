@@ -183,7 +183,8 @@ namespace SistemaSatHospitalario.UnitTests.Application
                 It.IsAny<string>(),
                 It.IsAny<CancellationToken>(),
                 true,
-                doctorId
+                doctorId,
+                rxDetail.Id
             ), Times.Once);
         }
 
@@ -256,7 +257,8 @@ namespace SistemaSatHospitalario.UnitTests.Application
                 It.IsAny<string>(),
                 It.IsAny<CancellationToken>(),
                 false,
-                null
+                null,
+                rxDetail.Id
             ), Times.Once);
         }
 
@@ -330,7 +332,8 @@ namespace SistemaSatHospitalario.UnitTests.Application
                 It.IsAny<string>(),
                 It.IsAny<CancellationToken>(),
                 true,
-                doctorId
+                doctorId,
+                rxConInforme.Id
             ), Times.Once);
 
             mockOrdenExterna.Verify(o => o.EnviarOrdenRXAsync(
@@ -340,7 +343,8 @@ namespace SistemaSatHospitalario.UnitTests.Application
                 It.IsAny<string>(),
                 It.IsAny<CancellationToken>(),
                 false,
-                null
+                null,
+                rxSinInforme.Id
             ), Times.Once);
         }
     }
