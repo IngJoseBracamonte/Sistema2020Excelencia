@@ -1078,6 +1078,8 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
 
   public autoSelectAreaClinicaForAccount(account: CuentaAdministrativaDto | null): void {
     if (!account) return;
+    // Evitar heredar la ubicación de la cuenta seleccionada anteriormente.
+    this.selectedAreaClinicaId.set(null);
     const areas = this.areasClinicas();
     if (!areas || areas.length === 0) return;
 
