@@ -391,7 +391,7 @@ namespace SistemaSatHospitalario.UnitTests.Application
 
             Assert.NotNull(result);
             Assert.NotNull(addedDetalle);
-            Assert.Null(addedDetalle!.TipoServicioId);
+            Assert.Equal(TipoServicioConstants.Insumo, addedDetalle!.TipoServicioId);
             Assert.True(servicio.RequiereInventario);
             _mockStrategyFactory.Verify(f => f.GetStrategy(
                 "SERVICIO",
