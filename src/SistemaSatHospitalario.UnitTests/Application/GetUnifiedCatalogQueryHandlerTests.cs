@@ -399,6 +399,8 @@ namespace SistemaSatHospitalario.UnitTests.Application
             var insumo = new Insumo("INS-COMP-001", "COMPONENTE BOM", 10m, Core.Domain.Enums.UnidadMedidaEnum.UNIDAD, 1m);
             insumo.StocksPorSede.Add(new StockSede(insumo.Id, sedeId, 20m));
             var receta = new ServicioInsumoReceta(servicio.Id, insumo.Id, 3m, Core.Domain.Enums.UnidadMedidaEnum.UNIDAD);
+            typeof(ServicioInsumoReceta).GetProperty(nameof(ServicioInsumoReceta.UnidadMedidaNav))!
+                .SetValue(receta, new UnidadMedidaCatalogo(1, "UNIDAD", "Unidad", "UND"));
 
             var servicios = new List<ServicioClinico> { servicio }.BuildMockDbSet();
             var tasas = new List<TasaCambio> { new TasaCambio(36.5m) }.BuildMockDbSet();
