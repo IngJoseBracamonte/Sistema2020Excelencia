@@ -15,6 +15,9 @@ namespace SistemaSatHospitalario.Core.Application.DTOs.Admision
         public string SeguroNombre { get; set; }
         public string MetodoPago { get; set; }
         public decimal MontoUSD { get; set; }
+        public decimal? CuentaMontoTotalUSD { get; set; }
+        public decimal? CuentaMontoAbonadoUSD { get; set; }
+        public decimal? CuentaSaldoPendienteUSD { get; set; }
         public string FacturadoPor { get; set; } // Nombre Real, Rol
         public string Estado { get; set; } // Pendiente / Facturado
         public string TipoServicio { get; set; } // RX, Tomografia, Laboratorio
