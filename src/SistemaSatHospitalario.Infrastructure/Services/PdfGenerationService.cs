@@ -230,6 +230,9 @@ namespace SistemaSatHospitalario.Infrastructure.Services
 
         public byte[] GenerarCompromisoPagoPdf(CompromisoPagoDto data, string? logoBase64)
         {
+            var (montoTotal, montoAbonado, saldoPendiente, esPagoCompletado) =
+                CompromisoPagoMontosHelper.NormalizarMontos(data);
+
             var document = Document.Create(container =>
             {
                 container.Page(page =>
@@ -239,12 +242,13 @@ namespace SistemaSatHospitalario.Infrastructure.Services
 
                     page.Content().PaddingVertical(15).Column(column =>
                     {
-                        var titulo = data.EsPagoCompletado ? "COMPROBANTE DE PAGO" : "COMPROMISO DE PAGO";
+                        var titulo = esPagoCompletado ? "COMPROBANTE DE PAGO" : "COMPROMISO DE PAGO";
                         ComponerTituloDocumento(column, titulo);
 
                         bool esMismoPaciente = (data.NombreResponsable ?? "").Trim().Equals((data.NombrePaciente ?? "").Trim(), StringComparison.OrdinalIgnoreCase);
 
                         ComponerTablaDatosSujetos(column, data, esGarante: false, esMismoPaciente: esMismoPaciente);
+                        ComponerResumenEconomicoCompromiso(column, data, montoTotal, montoAbonado, saldoPendiente);
 
                         column.Item().PaddingBottom(10).DefaultTextStyle(x => x.FontSize(9.5f)).Text(text =>
                         {
@@ -269,25 +273,58 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                         column.Item().PaddingBottom(8).DefaultTextStyle(x => x.FontSize(9.5f)).Text(text =>
                         {
                             text.Justify();
-                            text.Span("PRIMERO (Deuda y Servicio): ").Bold().FontColor(Colors.Blue.Darken4);
-                            text.Span("El Deudor reconoce expresamente al ");
-                            text.Span($"{fechaBase:dd/MM/yyyy}").Bold();
-                            text.Span(" una deuda líquida y exigible con LA CLÍNICA por la cantidad de ");
-                            text.Span($"${data.MontoTotal:N2}").Bold();
-                            text.Span(", originada por el servicio médico/estudio realizado: ");
-                            text.Span($"{data.Conceptos ?? "Servicios Médicos"}").Bold();
-                            
-                            if (!esMismoPaciente)
+                            if (esPagoCompletado)
                             {
-                                text.Span(" realizado al paciente ");
-                                text.Span($"{data.NombrePaciente ?? "El Paciente"}").Bold();
-                                text.Span(", portador de la cédula de identidad ");
-                                text.Span($"{data.CedulaPaciente ?? "N/A"}").Bold();
+                                text.Span("PRIMERO (Reconocimiento de Pago Total): ").Bold().FontColor(Colors.Blue.Darken4);
+                                text.Span("LA CLÍNICA reconoce que el monto total de servicios de ");
+                                text.Span("$" + montoTotal.ToString("N2")).Bold();
+                                text.Span(" ha sido totalmente cancelado a la fecha ");
+                                text.Span($"{fechaBase:dd/MM/yyyy}").Bold();
+                                text.Span(", quedando la cuenta solvente por los servicios: ");
+                                text.Span($"{data.Conceptos ?? "Servicios Médicos"}").Bold();
+                            }
+                            else if (montoAbonado > 0m)
+                            {
+                                text.Span("PRIMERO (Reconocimiento de Cuenta, Abonos y Saldo Pendiente): ").Bold().FontColor(Colors.Blue.Darken4);
+                                text.Span("Por concepto del servicio médico/estudio realizado: ");
+                                text.Span($"{data.Conceptos ?? "Servicios Médicos"}").Bold();
+                                if (!esMismoPaciente)
+                                {
+                                    text.Span(" realizado al paciente ");
+                                    text.Span($"{data.NombrePaciente ?? "El Paciente"}").Bold();
+                                    text.Span(", portador de la cédula de identidad ");
+                                    text.Span($"{data.CedulaPaciente ?? "N/A"}").Bold();
+                                }
+                                text.Span(", se causó un monto total de ");
+                                text.Span("$" + montoTotal.ToString("N2")).Bold();
+                                text.Span(", del cual LA CLÍNICA reconoce haber recibido abonos previos por la cantidad de ");
+                                text.Span("$" + montoAbonado.ToString("N2")).Bold();
+                                text.Span(", reconociendo expresamente EL DEUDOR al ");
+                                text.Span($"{fechaBase:dd/MM/yyyy}").Bold();
+                                text.Span(" una deuda líquida, neta y exigible por el saldo pendiente de ");
+                                text.Span("$" + saldoPendiente.ToString("N2")).Bold();
+                            }
+                            else
+                            {
+                                text.Span("PRIMERO (Reconocimiento de Deuda y Servicio): ").Bold().FontColor(Colors.Blue.Darken4);
+                                text.Span("EL DEUDOR reconoce expresamente al ");
+                                text.Span($"{fechaBase:dd/MM/yyyy}").Bold();
+                                text.Span(" una deuda líquida y exigible por ");
+                                text.Span("$" + saldoPendiente.ToString("N2")).Bold();
+                                text.Span(" (correspondiente al total facturado, sin abonos previos registrados a la fecha) por el servicio médico/estudio realizado: ");
+                                text.Span($"{data.Conceptos ?? "Servicios Médicos"}").Bold();
+                                if (!esMismoPaciente)
+                                {
+                                    text.Span(" al paciente ");
+                                    text.Span($"{data.NombrePaciente ?? "El Paciente"}").Bold();
+                                    text.Span(", titular de la cédula de identidad ");
+                                    text.Span($"{data.CedulaPaciente ?? "N/A"}").Bold();
+                                }
                             }
                             text.Span(".");
                         });
 
-                        if (data.EsPagoCompletado)
+                        if (esPagoCompletado)
                         {
                             column.Item().PaddingBottom(8).DefaultTextStyle(x => x.FontSize(9.5f)).Text(text =>
                             {
@@ -306,7 +343,9 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                             {
                                 text.Justify();
                                 text.Span("SEGUNDO (Plazo de Pago): ").Bold().FontColor(Colors.Blue.Darken4);
-                                text.Span("El Deudor se compromete a cancelar la totalidad del monto, fijando como fecha tope ");
+                                text.Span("El Deudor se compromete a cancelar la totalidad del saldo pendiente de ");
+                                text.Span("$" + saldoPendiente.ToString("N2")).Bold();
+                                text.Span(", fijando como fecha tope ");
                                 text.Span(etiquetaDias).Bold();
                                 if (data.Cuotas > 1)
                                 {
@@ -461,7 +500,7 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                             });
                         }
 
-                        var rolIzquierdo = data.EsPagoCompletado ? "CLIENTE / PAGADOR" : "EL DEUDOR / RESPONSABLE";
+                        var rolIzquierdo = esPagoCompletado ? "CLIENTE / PAGADOR" : "EL DEUDOR / RESPONSABLE";
                         ComponerFirmasYHuellas(column, rolIzquierdo, data.NombreResponsable ?? "", data.CedulaResponsable ?? "", incluirCopiaCedula: true);
                     });
                 });
@@ -669,8 +708,64 @@ namespace SistemaSatHospitalario.Infrastructure.Services
             }
         }
 
+
+        private static void ComponerResumenEconomicoCompromiso(
+            ColumnDescriptor column,
+            CompromisoPagoDto data,
+            decimal montoTotal,
+            decimal montoAbonado,
+            decimal saldoPendiente)
+        {
+            column.Item().PaddingBottom(7).Border(0.6f).BorderColor(Colors.Grey.Lighten2).Row(row =>
+            {
+                row.RelativeItem().BorderRight(0.5f).BorderColor(Colors.Grey.Lighten2).PaddingVertical(5).PaddingHorizontal(6).Column(cell =>
+                {
+                    cell.Item().AlignCenter().DefaultTextStyle(x => x.FontSize(8).Bold().FontColor(Colors.Blue.Darken4))
+                        .Text("MONTO TOTAL SERVICIOS");
+                    cell.Item().PaddingTop(2).AlignCenter().DefaultTextStyle(x => x.FontSize(10.5f).Bold())
+                        .Text("$" + montoTotal.ToString("N2"));
+                });
+                row.RelativeItem().BorderRight(0.5f).BorderColor(Colors.Grey.Lighten2).PaddingVertical(5).PaddingHorizontal(6).Column(cell =>
+                {
+                    cell.Item().AlignCenter().DefaultTextStyle(x => x.FontSize(8).Bold().FontColor(Colors.Blue.Darken4))
+                        .Text("ABONOS RECONOCIDOS");
+                    cell.Item().PaddingTop(2).AlignCenter().DefaultTextStyle(x => x.FontSize(10.5f).Bold()
+                        .FontColor(montoAbonado > 0m ? Colors.Green.Darken3 : Colors.Grey.Darken2))
+                        .Text("$" + montoAbonado.ToString("N2"));
+                });
+                row.RelativeItem().PaddingVertical(5).PaddingHorizontal(6).Column(cell =>
+                {
+                    cell.Item().AlignCenter().DefaultTextStyle(x => x.FontSize(8).Bold().FontColor(Colors.Blue.Darken4))
+                        .Text("SALDO PENDIENTE A PAGAR");
+                    cell.Item().PaddingTop(2).AlignCenter().DefaultTextStyle(x => x.FontSize(10.5f).Bold()
+                        .FontColor(saldoPendiente <= 0m ? Colors.Green.Darken3 : Colors.Blue.Darken4))
+                        .Text("$" + saldoPendiente.ToString("N2"));
+                });
+            });
+
+            if (montoAbonado > 0m && data.AbonosReconocidos != null && data.AbonosReconocidos.Count > 0)
+            {
+                var primerosAbonos = data.AbonosReconocidos
+                    .OrderBy(a => a.FechaPago)
+                    .Take(3)
+                    .Select(a =>
+                    {
+                        var fecha = VenezuelaTimeHelper.ToVenezuelaTime(a.FechaPago);
+                        return $"{fecha:dd/MM/yyyy} - {a.MetodoPago} ($" + a.MontoEquivalenteUSD.ToString("N2") + ")";
+                    })
+                    .ToList();
+                var sufijo = data.AbonosReconocidos.Count > 3 ? ", entre otros" : string.Empty;
+                var resumen = "Abonos reconocidos a la fecha: " + string.Join("; ", primerosAbonos) + sufijo;
+                column.Item().PaddingBottom(7).DefaultTextStyle(x => x.FontSize(8).FontColor(Colors.Grey.Darken2))
+                    .Text(resumen);
+            }
+        }
+
         private static void ConfigurarPaginaGarantia(PageDescriptor page, CompromisoPagoDto data, string? logoBase64)
         {
+            var (montoTotal, montoAbonado, saldoPendiente, esPagoCompletado) =
+                CompromisoPagoMontosHelper.NormalizarMontos(data);
+
             ConfigurarPaginaBase(page);
             page.Header().Row(row => ComponerHeaderClinica(row, logoBase64));
 
@@ -711,12 +806,30 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                 column.Item().PaddingBottom(12).DefaultTextStyle(x => x.FontSize(9.5f)).Text(text =>
                 {
                     text.Justify();
-                    text.Span("Esta garantía respalda la cuenta del paciente por un monto referencial de ");
-                    text.Span($"${data.MontoTotal:N2}").Bold();
-                    text.Span(", comprometiéndome a cubrir cualquier excedente o diferencia no amparada por la empresa aseguradora o convenio en un lapso no mayor a ");
-                    text.Span(etiquetaDias).Bold();
-                    text.Span(", fijando como fecha tope el día ");
-                    text.Span($"{vencimiento:dd/MM/yyyy}").Bold();
+                    if (esPagoCompletado)
+                    {
+                        text.Span("La cuenta del paciente se encuentra solvente; esta garantía no respalda saldo pendiente alguno.");
+                    }
+                    else if (montoAbonado > 0m)
+                    {
+                        text.Span("Esta garantía respalda el saldo pendiente de ");
+                        text.Span("$" + saldoPendiente.ToString("N2")).Bold();
+                        text.Span(" (derivado de un monto total de servicios de $" + montoTotal.ToString("N2") +
+                            " menos abonos reconocidos por $" + montoAbonado.ToString("N2") + ")");
+                    }
+                    else
+                    {
+                        text.Span("Esta garantía respalda el saldo pendiente de ");
+                        text.Span("$" + saldoPendiente.ToString("N2")).Bold();
+                    }
+
+                    if (!esPagoCompletado)
+                    {
+                        text.Span(", comprometiéndome a cubrir cualquier excedente o diferencia no amparada por la empresa aseguradora o convenio en un lapso no mayor a ");
+                        text.Span(etiquetaDias).Bold();
+                        text.Span(", fijando como fecha tope el día ");
+                        text.Span($"{vencimiento:dd/MM/yyyy}").Bold();
+                    }
                     text.Span(".");
                 });
 
