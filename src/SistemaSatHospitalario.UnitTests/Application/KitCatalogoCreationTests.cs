@@ -1,225 +1,192 @@
-using Microsoft.EntityFrameworkCore;
-using SistemaSatHospitalario.Core.Application.Commands.Admision;
-using SistemaSatHospitalario.Core.Application.Common.Interfaces;
-using SistemaSatHospitalario.Core.Domain.Constants;
-using SistemaSatHospitalario.Core.Domain.Entities.Admision;
-using SistemaSatHospitalario.Core.Domain.Enums;
-using SistemaSatHospitalario.Infrastructure.Persistence.Contexts;
-using SistemaSatHospitalario.UnitTests.Common;
-using SistemaSatHospitalario.WebAPI.Controllers.Admin;
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using MockQueryable.Moq;
+using Moq;
+using SistemaSatHospitalario.Core.Application.Commands.Admision;
+using SistemaSatHospitalario.Core.Application.Common.Interfaces;
+using SistemaSatHospitalario.Core.Domain.Entities.Admision;
+using SistemaSatHospitalario.Core.Domain.Enums;
+using SistemaSatHospitalario.UnitTests.Common;
+using SistemaSatHospitalario.WebAPI.Controllers.Admin;
 using Xunit;
 
 namespace SistemaSatHospitalario.UnitTests.Application
 {
+    /// <summary>
+    /// Unit tests for catalog kits and their BOM recipes.
+    /// These tests use mocked DbSets and never connect to a developer or production database.
+    /// </summary>
     public class KitCatalogoCreationTests
     {
-        private static readonly ICurrentUserService _currentUserService = new FakeCurrentUserService(
-            userId: Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"),
-            userName: "test.admin",
-            role: "Administrador"
-        );
-
-        private static SatHospitalarioDbContext GetDbContext()
+        private static (
+            Mock<IApplicationDbContext> Context,
+            Mock<DbSet<ServicioClinico>> Services,
+            Mock<DbSet<ServicioInsumoReceta>> Recipes
+        ) CreateContext()
         {
-            var databasePassword = DatabaseTestConfiguration.GetRequiredDatabasePassword();
-            var systemConn = $"server=localhost;database=SatHospitalario;user=root;password={databasePassword};AllowPublicKeyRetrieval=True;SslMode=None";
-            var options = new DbContextOptionsBuilder<SatHospitalarioDbContext>()
-                .UseMySql(systemConn, new MySqlServerVersion(new Version(8, 0, 21)))
-                .Options;
+            var services = new List<ServicioClinico>().BuildMockDbSet();
+            var recipes = new List<ServicioInsumoReceta>().BuildMockDbSet();
 
-            return new SatHospitalarioDbContext(options);
+            var context = new Mock<IApplicationDbContext>();
+            context.Setup(db => db.ServiciosClinicos).Returns(services.Object);
+            context.Setup(db => db.ServiciosInsumoRecetas).Returns(recipes.Object);
+            context.Setup(db => db.SaveChangesAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync(1);
+
+            return (context, services, recipes);
         }
 
         [Fact]
-        public async Task Test_InspectDatabaseForInsumosAndUnits()
+        public async Task CreateCatalogItemCommandHandler_PersistsBomRecipeFromRecetaInsumos()
         {
-            using var context = GetDbContext();
-            var insumos = await context.Insumos
-                .Include(i => i.UnidadMedidaNav)
-                .Take(10)
-                .ToListAsync();
-
-            Assert.NotNull(insumos);
-            
-            // Check if UnidadesMedida has records
-            var unidades = await context.UnidadesMedida.ToListAsync();
-            Assert.NotEmpty(unidades);
-
-            // Check if CLE insumos exist
-            var cleInsumos = await context.Insumos
-                .Where(i => i.Codigo.StartsWith("CLE"))
-                .ToListAsync();
-        }
-
-        [Fact]
-        public async Task Test_CreateCatalogItemCommand_WithRecetaInsumos_ShouldPersistSuccessfully()
-        {
-            using var context = GetDbContext();
-            
-            // Find or create an insumo to use in the recipe
-            var insumo = await context.Insumos.Include(i => i.UnidadMedidaNav).FirstOrDefaultAsync();
-            if (insumo == null)
-            {
-                insumo = new Insumo("INS-TEST-BOM-01", "INSUMO TEST BOM", 100m, UnidadMedidaEnum.UNIDAD, 1.50m);
-                context.Insumos.Add(insumo);
-                await context.SaveChangesAsync();
-            }
-
-            var uniqueCode = $"KIT-TEST-{Guid.NewGuid():N}"[..12].ToUpper();
-
-            var handler = new CreateCatalogItemCommandHandler(context, _currentUserService);
+            var (context, services, recipes) = CreateContext();
+            var insumoId = Guid.NewGuid();
+            var handler = new CreateCatalogItemCommandHandler(
+                context.Object,
+                new FakeCurrentUserService());
 
             var command = new CreateCatalogItemCommand
             {
-                Codigo = uniqueCode,
-                Descripcion = "KIT DE PRUEBA CATALOGO",
-                PrecioUsd = 25.00m,
-                Tipo = "MEDICAMENTO",
+                Codigo = "KIT-BOM-UNIT-01",
+                Descripcion = "KIT BOM DE PRUEBA",
+                PrecioUsd = 25m,
+                Tipo = "SERVICIO",
                 Activo = true,
-                RequiereInventario = true,
-                RecetaInsumos = new List<ServicioInsumoRecetaInputDto>
+                RecetaInsumos = new()
                 {
-                    new ServicioInsumoRecetaInputDto
+                    new()
                     {
-                        InsumoId = insumo.Id,
-                        Cantidad = 2,
+                        InsumoId = insumoId,
+                        Cantidad = 2m,
+                        UnidadMedidaConsumo = "UND"
+                    }
+                }
+            };
+
+            var serviceId = await handler.Handle(command, CancellationToken.None);
+
+            Assert.NotEqual(Guid.Empty, serviceId);
+            services.Verify(db => db.AddAsync(
+                It.Is<ServicioClinico>(service =>
+                    service.Id == serviceId &&
+                    service.Codigo == "KIT-BOM-UNIT-01" &&
+                    service.RequiereInventario),
+                It.IsAny<CancellationToken>()), Times.Once);
+
+            recipes.Verify(db => db.Add(It.Is<ServicioInsumoReceta>(recipe =>
+                recipe.ServicioClinicoId == serviceId &&
+                recipe.InsumoId == insumoId &&
+                recipe.Cantidad == 2m &&
+                recipe.UnidadMedidaConsumoId == (int)UnidadMedidaEnum.UNIDAD)), Times.Once);
+
+            context.Verify(db => db.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        [Fact]
+        public async Task CreateCatalogItemCommandHandler_PersistsBomRecipeFromLegacyRecetaAlias()
+        {
+            var (context, services, recipes) = CreateContext();
+            var insumoId = Guid.NewGuid();
+            var handler = new CreateCatalogItemCommandHandler(
+                context.Object,
+                new FakeCurrentUserService());
+
+            var command = new CreateCatalogItemCommand
+            {
+                Codigo = "KIT-BOM-UNIT-02",
+                Descripcion = "KIT BOM LEGACY DE PRUEBA",
+                PrecioUsd = 15m,
+                Tipo = "SERVICIO",
+                Activo = true,
+                Receta = new()
+                {
+                    new()
+                    {
+                        InsumoId = insumoId,
+                        Cantidad = 3m,
                         UnidadMedidaConsumo = "Unidad"
                     }
                 }
             };
 
-            var newId = await handler.Handle(command, CancellationToken.None);
-            Assert.NotEqual(Guid.Empty, newId);
+            var serviceId = await handler.Handle(command, CancellationToken.None);
 
-            var createdService = await context.ServiciosClinicos.FirstOrDefaultAsync(s => s.Id == newId);
-            Assert.NotNull(createdService);
-            Assert.Equal(uniqueCode, createdService.Codigo);
+            Assert.NotEqual(Guid.Empty, serviceId);
+            services.Verify(db => db.AddAsync(
+                It.Is<ServicioClinico>(service =>
+                    service.Id == serviceId &&
+                    service.RequiereInventario),
+                It.IsAny<CancellationToken>()), Times.Once);
 
-            var recetas = await context.ServiciosInsumoRecetas
-                .Where(r => r.ServicioClinicoId == newId)
-                .ToListAsync();
-            Assert.Single(recetas);
-            Assert.Equal(insumo.Id, recetas[0].InsumoId);
-            Assert.Equal(2, recetas[0].Cantidad);
-            Assert.Equal((int)UnidadMedidaEnum.UNIDAD, recetas[0].UnidadMedidaConsumoId);
+            recipes.Verify(db => db.Add(It.Is<ServicioInsumoReceta>(recipe =>
+                recipe.ServicioClinicoId == serviceId &&
+                recipe.InsumoId == insumoId &&
+                recipe.Cantidad == 3m &&
+                recipe.UnidadMedidaConsumoId == (int)UnidadMedidaEnum.UNIDAD)), Times.Once);
 
-            // Cleanup
-            context.ServiciosInsumoRecetas.RemoveRange(recetas);
-            context.ServiciosClinicos.Remove(createdService);
-            await context.SaveChangesAsync();
+            context.Verify(db => db.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
         }
 
         [Fact]
-        public async Task Test_CreateReceta_InInventoryController_WithDifferentUnitFormats()
+        public async Task InventoryController_CreateReceta_AcceptsUndWithoutDatabaseConnection()
         {
-            using var context = GetDbContext();
-            var insumo = await context.Insumos.Include(i => i.UnidadMedidaNav).FirstOrDefaultAsync();
-            if (insumo == null)
+            var servicio = new ServicioClinico(
+                "SRV-RECETA-UNIT-01",
+                "SERVICIO PARA RECETA DE PRUEBA",
+                15m,
+                "SERVICIO");
+            var insumo = new Insumo(
+                "INS-RECETA-UNIT-01",
+                "INSUMO PARA RECETA DE PRUEBA",
+                10m,
+                UnidadMedidaEnum.UNIDAD,
+                1.50m);
+
+            var services = new List<ServicioClinico> { servicio }.BuildMockDbSet();
+            var insumos = new List<Insumo> { insumo }.BuildMockDbSet();
+            var recipes = new List<ServicioInsumoReceta>().BuildMockDbSet();
+            var units = new List<UnidadMedidaCatalogo>
             {
-                insumo = new Insumo("INS-TEST-BOM-02", "INSUMO TEST BOM 2", 100m, UnidadMedidaEnum.UNIDAD, 1.50m);
-                context.Insumos.Add(insumo);
-                await context.SaveChangesAsync();
-            }
+                new(1, "UNIDAD", "Unidad", "UND")
+            }.BuildMockDbSet();
 
-            var uniqueCode = $"KIT-CTRL-{Guid.NewGuid():N}"[..12].ToUpper();
-            var servicio = new ServicioClinico(uniqueCode, "KIT TEST CONTROLLER", 15.00m, "MEDICAMENTO");
-            context.ServiciosClinicos.Add(servicio);
-            await context.SaveChangesAsync();
+            var context = new Mock<IApplicationDbContext>();
+            context.Setup(db => db.ServiciosClinicos).Returns(services.Object);
+            context.Setup(db => db.Insumos).Returns(insumos.Object);
+            context.Setup(db => db.ServiciosInsumoRecetas).Returns(recipes.Object);
+            context.Setup(db => db.UnidadesMedida).Returns(units.Object);
+            context.Setup(db => db.SaveChangesAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync(1);
 
-            try
+            var controller = new InventoryController(
+                context.Object,
+                null!,
+                null!,
+                null!,
+                new FakeCurrentUserService(),
+                null!);
+
+            var result = await controller.CreateReceta(new CreateRecetaDto
             {
-                // Testing unit parsing with "UND" (which fails if only Enum.TryParse<UnidadMedidaEnum> is used)
-                var controller = new InventoryController(context, null!, null!, null!, _currentUserService, null!);
+                ServicioClinicoId = servicio.Id,
+                InsumoId = insumo.Id,
+                Cantidad = 1m,
+                UnidadMedidaConsumo = "UND"
+            }, CancellationToken.None);
 
-                var dtoUnd = new CreateRecetaDto
-                {
-                    ServicioClinicoId = servicio.Id,
-                    InsumoId = insumo.Id,
-                    Cantidad = 1,
-                    UnidadMedidaConsumo = "UND" // Notice "UND", common symbol in UI
-                };
+            var response = Assert.IsType<OkObjectResult>(result);
+            Assert.Equal(200, response.StatusCode);
 
-                // Let's see what happens when calling CreateReceta with "UND"
-                var result = await controller.CreateReceta(dtoUnd, CancellationToken.None);
-                
-                // Let's check if the receta was created and what UnidadMedidaConsumoId it has
-                var receta = await context.ServiciosInsumoRecetas
-                    .FirstOrDefaultAsync(r => r.ServicioClinicoId == servicio.Id && r.InsumoId == insumo.Id);
+            recipes.Verify(db => db.Add(It.Is<ServicioInsumoReceta>(recipe =>
+                recipe.ServicioClinicoId == servicio.Id &&
+                recipe.InsumoId == insumo.Id &&
+                recipe.UnidadMedidaConsumoId == (int)UnidadMedidaEnum.UNIDAD)), Times.Once);
 
-                Assert.NotNull(receta);
-                Assert.NotEqual(0, receta.UnidadMedidaConsumoId); // It must NOT be 0!
-            }
-            finally
-            {
-                var recetas = await context.ServiciosInsumoRecetas.Where(r => r.ServicioClinicoId == servicio.Id).ToListAsync();
-                context.ServiciosInsumoRecetas.RemoveRange(recetas);
-                context.ServiciosClinicos.Remove(servicio);
-                await context.SaveChangesAsync();
-            }
-        }
-
-        [Fact]
-        public async Task Test_SearchColecistAndTestCirugiaCreation()
-        {
-            using var context = GetDbContext();
-            
-            // 1. Search for any existing items with COLECIST
-            var existingItems = await context.ServiciosClinicos
-                .Where(s => s.Descripcion.Contains("COLECIST") || s.Codigo.Contains("COLECIST"))
-                .ToListAsync();
-
-            foreach (var item in existingItems)
-            {
-                Console.WriteLine($"EXISTING FULL: Id={item.Id}, Codigo={item.Codigo}, Descripcion={item.Descripcion}, Tipo={item.TipoServicio}, TipoServicioId={item.TipoServicioId}, Category={item.Category}, Activo={item.Activo}, PrecioBase={item.PrecioBase}, HonorarioBase={item.HonorarioBase}");
-                if (item.Codigo == "CIR-PARA-02")
-                {
-                    item.Descripcion = "COLECISTECTOMÍA LAPAROSCÓPICA (COLECISTEPTOMIA PARALOSCOPICA)";
-                }
-            }
-            await context.SaveChangesAsync();
-
-            // 2. Try creating a surgery with auto-generated code
-            var handler = new CreateCatalogItemCommandHandler(context, _currentUserService);
-            var commandAuto = new CreateCatalogItemCommand
-            {
-                Codigo = "", // Auto-generation test
-                Descripcion = "COLECISTECTOMÍA CON EXPLORACIÓN DE VÍAS BILIARES",
-                PrecioUsd = 1800.00m,
-                Tipo = "CIRUGIA",
-                Activo = true,
-                HonorarioBase = 600.00m,
-                RequiereInventario = true
-            };
-
-            var id = await handler.Handle(commandAuto, CancellationToken.None);
-            Assert.NotEqual(Guid.Empty, id);
-
-            var created = await context.ServiciosClinicos.FirstOrDefaultAsync(s => s.Id == id);
-            Assert.NotNull(created);
-            Assert.StartsWith("CIR-", created.Codigo);
-            Assert.Equal("CIRUGIA", created.TipoServicio);
-            Assert.Equal(TipoServicioConstants.Medico, created.TipoServicioId);
-
-            // 3. Test that creating with duplicate code throws InvalidOperationException
-            var commandDup = new CreateCatalogItemCommand
-            {
-                Codigo = created.Codigo,
-                Descripcion = "OTRA CIRUGIA DUPLICADA",
-                PrecioUsd = 1000m,
-                Tipo = "CIRUGIA"
-            };
-
-            await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                handler.Handle(commandDup, CancellationToken.None));
-
-            // Cleanup
-            context.ServiciosClinicos.Remove(created);
-            await context.SaveChangesAsync();
+            context.Verify(db => db.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
         }
     }
 }
