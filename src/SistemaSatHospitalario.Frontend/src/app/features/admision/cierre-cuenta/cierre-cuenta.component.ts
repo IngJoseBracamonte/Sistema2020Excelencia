@@ -1078,35 +1078,57 @@ export class CierreCuentaComponent implements OnInit, OnDestroy {
 
   public autoSelectAreaClinicaForAccount(account: CuentaAdministrativaDto | null): void {
     if (!account) return;
+    // Evitar heredar la ubicación de la cuenta seleccionada anteriormente.
+    this.selectedAreaClinicaId.set(null);
     const areas = this.areasClinicas();
     if (!areas || areas.length === 0) return;
 
-    // Buscar coincidencia basada en la sub-área, tipo de ingreso o el tipo de pantalla actual (type)
-    const subArea = (account.subAreaClinica || '').toLowerCase().trim();
-    const screenType = (this.type() || '').toLowerCase().trim();
-    const accountIngreso = (account.tipoIngreso || '').toLowerCase().trim();
-    const searchTerms = [subArea, accountIngreso, screenType];
+    // La cuenta ya fue admitida: respetar el AreaClinicaId persistido.
+    const areaPersistida = account.areaClinicaId
+      ? areas.find(area => area.id === account.areaClinicaId)
+      : undefined;
 
-    for (const term of searchTerms) {
-      if (!term) continue;
-
-      const matched = areas.find(a => {
-        const nameNorm = (a.nombre || '').toLowerCase().trim();
-        const codeNorm = (a.codigo || '').toLowerCase().trim();
-        return nameNorm.includes(term) || term.includes(nameNorm) || codeNorm === term;
-      });
-
-      if (matched) {
-        this.selectedAreaClinicaId.set(matched.id);
-        this.loadCatalogForSede(matched.sedeId || matched.id, this.soloConStock());
-        return;
-      }
+    if (areaPersistida) {
+      this.selectedAreaClinicaId.set(areaPersistida.id);
+      this.loadCatalogForSede(areaPersistida.sedeId || account.sedeId || areaPersistida.id, this.soloConStock());
+      return;
     }
 
-    // Fallback por defecto si no hay coincidencia
-    if (areas.length > 0) {
-      this.selectedAreaClinicaId.set(areas[0].id);
-      this.loadCatalogForSede(areas[0].sedeId || areas[0].id, this.soloConStock());
+    // Compatibilidad con cuentas antiguas que solo guardaron nombre o subárea.
+    // No usar el tipo de ingreso ni la primera área como fallback.
+    const terms = [account.areaClinicaNombre, account.subAreaClinica]
+      .map(value => (value || '').toLowerCase().trim())
+      .filter(Boolean);
+
+    const normalize = (value: string) =>
+      value.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').trim();
+
+    const normalizedAreas = areas.map(area => ({
+      area,
+      nombre: normalize((area.nombre || '').toLowerCase()),
+      codigo: normalize((area.codigo || '').toLowerCase())
+    }));
+
+    let matchedArea: AreaClinica | undefined;
+    for (const term of terms) {
+      const normalizedTerm = normalize(term);
+      matchedArea = normalizedAreas.find(item =>
+        item.nombre === normalizedTerm || item.codigo === normalizedTerm
+      )?.area;
+
+      if (!matchedArea) {
+        matchedArea = normalizedAreas.find(item =>
+          item.nombre.includes(normalizedTerm) || normalizedTerm.includes(item.nombre)
+        )?.area;
+      }
+
+      if (matchedArea) break;
+    }
+
+    this.selectedAreaClinicaId.set(matchedArea?.id ?? null);
+    const sedeCatalogo = matchedArea?.sedeId || account.sedeId || null;
+    if (sedeCatalogo) {
+      this.loadCatalogForSede(sedeCatalogo, this.soloConStock());
     }
   }
 

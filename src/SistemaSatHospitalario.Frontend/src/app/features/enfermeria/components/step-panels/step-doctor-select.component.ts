@@ -87,6 +87,7 @@ import { AreaClinica } from '../../../../core/services/multi-sede.service';
         </div>
       </div>
 
+      @if (showLocationSelector) {
       <div>
         <label for="selectAreaClinicaFastCharge" class="text-[10px] uppercase font-black tracking-widest text-slate-400 block mb-1">Ubicación / Sede de Atención</label>
         <select 
@@ -102,6 +103,7 @@ import { AreaClinica } from '../../../../core/services/multi-sede.service';
           }
         </select>
       </div>
+      }
 
       @if (showMonetary) {
         <div class="grid grid-cols-2 gap-4 pt-2">
@@ -149,6 +151,7 @@ export class StepDoctorSelectComponent {
   @Input() customHonorario: number | null = null;
   @Input() precioFinalCalculado = 0;
   @Input() isDoctorRequired = true;
+  @Input() showLocationSelector = true;
   @Input() totalLabel = 'Total Estimado de Consulta';
   @Input() showMonetary = true;
 

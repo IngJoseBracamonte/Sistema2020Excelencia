@@ -46,7 +46,23 @@ namespace SistemaSatHospitalario.UnitTests.Application
             );
             detalleConsulta.AsignarMedicoResponsable(medico.Id, 60.00m);
 
-            // Detalle 2: Insumo / Medicamento / Estudio diagnóstico adicional ($70)
+            // Detalle 2: Cirugía asignada al mismo médico ($400 de servicio, $200 de honorario).
+            var detalleCirugia = new DetalleServicioCuenta(
+                cuentaId,
+                Guid.NewGuid(),
+                "CIRUGIA / PROCEDIMIENTO QUIRURGICO",
+                new ServicioItemPrecios(Precio: 400.00m, Honorario: 200.00m, Cantidad: 1.0m),
+                new DetalleServicioConfig(TipoServicioId: TipoServicioConstants.Insumo)
+            );
+            detalleCirugia.AsignarMedicoResponsable(medico.Id, 200.00m);
+            detalleCirugia.AgregarMedicoResponsable(medico.Id, "Cirujano Principal", 200.00m);
+            typeof(DetalleServicioCuenta).GetProperty(nameof(DetalleServicioCuenta.FechaCarga))?.SetValue(
+                detalleCirugia,
+                TimeZoneInfo.ConvertTimeToUtc(
+                    new DateTime(2026, 11, 2, 10, 0, 0, DateTimeKind.Unspecified),
+                    TimeZoneInfo.Local));
+
+            // Detalle 3: Insumo / Medicamento / Estudio diagnóstico adicional ($70).
             var detalleEco = new DetalleServicioCuenta(
                 cuentaId,
                 Guid.NewGuid(),
@@ -57,7 +73,7 @@ namespace SistemaSatHospitalario.UnitTests.Application
 
             var citasDb = new List<CitaMedica> { cita };
             var pacientesDb = new List<PacienteAdmision> { paciente };
-            var detallesDb = new List<DetalleServicioCuenta> { detalleConsulta, detalleEco };
+            var detallesDb = new List<DetalleServicioCuenta> { detalleConsulta, detalleCirugia, detalleEco };
             var conveniosDb = new List<SeguroConvenio>();
 
             var mockContext = new Mock<IApplicationDbContext>();
@@ -87,9 +103,9 @@ namespace SistemaSatHospitalario.UnitTests.Application
             Assert.Equal("Cirugía General", item.Especialidad);
             Assert.Equal(fechaCita, item.Hora);
 
-            // CRÍTICO: Debe arrastrar exclusivamente los $60 de la consulta, NO los $130 acumulados
-            Assert.Equal(60.00m, item.MontoUSD);
-            Assert.Equal(60.00m, item.MontoHonorario);
+            // Consulta + cirugía del mismo médico; excluye el ecocardiograma sin relación.
+            Assert.Equal(460.00m, item.MontoUSD);
+            Assert.Equal(260.00m, item.MontoHonorario);
         }
  
         [Theory]
@@ -165,6 +181,63 @@ namespace SistemaSatHospitalario.UnitTests.Application
             Assert.Equal(formaPagoEsperada, Assert.Single(result).FormaPago);
         }
 
+
+        [Fact]
+        public async Task Handle_Should_ShowAssignedProcedureHonorarium_WhenNoMedicalAppointmentExists()
+        {
+            var especialidad = new Especialidad("Cirugía General");
+            var medico = new Medico("DRA. IVONNE ZEA", especialidad.Id, honorarioBase: 200m);
+            typeof(Medico).GetProperty(nameof(Medico.Especialidad))?.SetValue(medico, especialidad);
+
+            var paciente = new PacienteAdmision("V-12345678", "PACIENTE QUIRURGICO", "04140000000");
+            var cuenta = new CuentaServicios(paciente.Id, "Hospitalización");
+            var fechaLocal = new DateTime(2026, 11, 2, 10, 0, 0, DateTimeKind.Unspecified);
+            var detalle = new DetalleServicioCuenta(
+                cuenta.Id,
+                Guid.NewGuid(),
+                "CIRUGIA GENERAL",
+                new ServicioItemPrecios(Precio: 400m, Honorario: 200m, Cantidad: 1m),
+                new DetalleServicioConfig(TipoServicioId: TipoServicioConstants.Insumo));
+
+            detalle.AsignarMedicoResponsable(medico.Id, 200m);
+            detalle.AgregarMedicoResponsable(medico.Id, "Cirujano Principal", 200m);
+            typeof(DetalleServicioCuenta).GetProperty(nameof(DetalleServicioCuenta.CuentaServicio))?.SetValue(detalle, cuenta);
+            typeof(DetalleServicioCuenta).GetProperty(nameof(DetalleServicioCuenta.FechaCarga))?.SetValue(
+                detalle, TimeZoneInfo.ConvertTimeToUtc(fechaLocal, TimeZoneInfo.Local));
+
+            var tipoIngreso = new TipoIngreso(cuenta.TipoIngresoId, "HOSPITALIZACION", "Hospitalización");
+            typeof(CuentaServicios).GetProperty(nameof(CuentaServicios.TipoIngresoNav))?.SetValue(cuenta, tipoIngreso);
+
+            var mockContext = new Mock<IApplicationDbContext>();
+            mockContext.Setup(c => c.CitasMedicas)
+                .Returns(new List<CitaMedica>().BuildMockDbSet().Object);
+            mockContext.Setup(c => c.PacientesAdmision)
+                .Returns(new List<PacienteAdmision> { paciente }.BuildMockDbSet().Object);
+            mockContext.Setup(c => c.DetallesServicioCuenta)
+                .Returns(new List<DetalleServicioCuenta> { detalle }.BuildMockDbSet().Object);
+            mockContext.Setup(c => c.Medicos)
+                .Returns(new List<Medico> { medico }.BuildMockDbSet().Object);
+            mockContext.Setup(c => c.SegurosConvenios)
+                .Returns(new List<SeguroConvenio>().BuildMockDbSet().Object);
+
+            var serverTimeProvider = new Mock<IServerTimeProvider>();
+            serverTimeProvider
+                .Setup(provider => provider.GetNowAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new DateTime(2026, 11, 2, 8, 0, 0, DateTimeKind.Unspecified));
+
+            var handler = new GetControlCitasQueryHandler(mockContext.Object, serverTimeProvider.Object);
+            var result = await handler.Handle(
+                new GetControlCitasQuery { Date = new DateTime(2026, 11, 2) },
+                CancellationToken.None);
+
+            var row = Assert.Single(result);
+            Assert.True(row.EsServicioAsignado);
+            Assert.Equal("CIRUGIA GENERAL", row.ServicioDescripcion);
+            Assert.Equal("DRA. IVONNE ZEA", row.Medico);
+            Assert.Equal(400m, row.MontoUSD);
+            Assert.Equal(200m, row.MontoHonorario);
+            Assert.Equal("Asignado", row.Estado);
+        }
     }
 }
 

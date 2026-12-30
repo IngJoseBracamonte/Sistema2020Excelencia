@@ -39,6 +39,10 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 : await _serverTimeProvider.GetNowAsync(cancellationToken);
             var date = (request.Date ?? serverNow).Date;
             var today = serverNow.Date;
+            var localStart = DateTime.SpecifyKind(date, DateTimeKind.Unspecified);
+            var localEnd = localStart.AddDays(1);
+            var cargaDesdeUtc = TimeZoneInfo.ConvertTimeToUtc(localStart, TimeZoneInfo.Local);
+            var cargaHastaUtc = TimeZoneInfo.ConvertTimeToUtc(localEnd, TimeZoneInfo.Local);
             
             // 1. Obtener todas las citas del día con sus relaciones base
             var citas = await _context.CitasMedicas
@@ -49,9 +53,28 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 .ThenBy(c => c.FechaRegistro)
                 .ToListAsync(cancellationToken);
 
-            // 2. Obtener IDs de pacientes y cuentas para joins en memoria (más eficiente que joins complejos en DB para este volumen)
-            var pacienteIds = citas.Select(c => c.PacienteId).Distinct().ToList();
-            var cuentaIds = citas.Select(c => c.CuentaServicioId).Distinct().ToList();
+            // Los servicios con médico/honorario asignado también deben reflejarse aunque no creen una CitaMedica.
+            var detallesAsignadosDelDia = await _context.DetallesServicioCuenta
+                .AsNoTracking()
+                .Include(d => d.CuentaServicio)
+                    .ThenInclude(c => c.TipoIngresoNav)
+                .Include(d => d.MedicosResponsables)
+                .Where(d => d.FechaCarga >= cargaDesdeUtc
+                         && d.FechaCarga < cargaHastaUtc
+                         && (d.MedicoResponsableId.HasValue || d.MedicosResponsables.Any()))
+                .ToListAsync(cancellationToken);
+
+            // 2. Obtener IDs de pacientes y cuentas para joins en memoria.
+            var pacienteIds = citas.Select(c => c.PacienteId)
+                .Concat(detallesAsignadosDelDia
+                    .Where(d => d.CuentaServicio != null)
+                    .Select(d => d.CuentaServicio.PacienteId))
+                .Distinct()
+                .ToList();
+            var cuentaIds = citas.Select(c => c.CuentaServicioId)
+                .Concat(detallesAsignadosDelDia.Select(d => d.CuentaServicioId))
+                .Distinct()
+                .ToList();
 
             // Clasificar procedimientos quirúrgicos por cuenta, sin consultas N+1.
             // Solo se consideran órdenes activas; las canceladas/finalizadas no deben aparecer como pendientes.
@@ -71,6 +94,37 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                 .Where(p => pacienteIds.Contains(p.Id))
                 .ToDictionaryAsync(p => p.Id, cancellationToken);
 
+            var medicosAsignadosIds = detallesAsignadosDelDia
+                .SelectMany(d => d.MedicosResponsables.Select(mr => mr.MedicoId)
+                    .Concat(d.MedicoResponsableId.HasValue
+                        ? new[] { d.MedicoResponsableId.Value }
+                        : Array.Empty<Guid>()))
+                .Distinct()
+                .ToList();
+
+            // Reutilizar los médicos ya incluidos en citas; cargar los demás para las asignaciones sin cita.
+            var medicosAsignados = citas
+                .Where(c => medicosAsignadosIds.Contains(c.MedicoId) && c.Medico != null)
+                .Select(c => c.Medico!)
+                .GroupBy(m => m.Id)
+                .ToDictionary(g => g.Key, g => g.First());
+
+            var medicosFaltantesIds = medicosAsignadosIds
+                .Where(id => !medicosAsignados.ContainsKey(id))
+                .ToList();
+
+            if (medicosFaltantesIds.Count > 0 && _context.Medicos != null)
+            {
+                var medicosFaltantes = await _context.Medicos
+                    .AsNoTracking()
+                    .Include(m => m.Especialidad)
+                    .Where(m => medicosFaltantesIds.Contains(m.Id))
+                    .ToListAsync(cancellationToken);
+
+                foreach (var medico in medicosFaltantes)
+                    medicosAsignados[medico.Id] = medico;
+            }
+
             // Obtener los detalles correspondientes a consultas/servicios médicos y sus médicos responsables
             var detallesConsultas = await _context.DetallesServicioCuenta
                 .Include(d => d.MedicosResponsables)
@@ -83,15 +137,10 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
 
             // 3. Mapeo con lógica de Turnos (Agrupado por Medico)
             var result = new List<ControlCitasDto>();
-            var turnosContador = new Dictionary<Guid, int>(); // MedicoId -> UltimoTurno
 
             foreach (var cita in citas)
             {
                 if (!pacientes.TryGetValue(cita.PacienteId, out var paciente)) continue;
-
-                // Incrementar turno para este médico
-                if (!turnosContador.ContainsKey(cita.MedicoId)) turnosContador[cita.MedicoId] = 0;
-                turnosContador[cita.MedicoId]++;
 
                 int? edad = null;
                 if (paciente.FechaNacimiento.HasValue)
@@ -154,20 +203,146 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
                     PacienteEdad = edad,
                     Especialidad = cita.Medico.Especialidad.Nombre,
                     Medico = cita.Medico.Nombre,
+                    MedicoId = cita.MedicoId,
                     MedicoTelefono = cita.Medico.Telefono,
                     FormaPago = formaPago,
                     MontoUSD = montoTotal,
                     MontoHonorario = montoHonorario,
                     Estado = EstadoCitaConstants.ToLegacyString(cita.EstadoId),
                     Observaciones = cita.Comentario ?? "",
-                    Turno = turnosContador[cita.MedicoId],
+                    Turno = 0,
                     CuentaServicioId = cita.CuentaServicioId,
                     TipoIngreso = tipoIngreso,
-                    EsProcedimientoQuirurgico = cuentasConCirugiaActiva.Contains(cita.CuentaServicioId)
+                    EsProcedimientoQuirurgico = cuentasConCirugiaActiva.Contains(cita.CuentaServicioId),
+                    EsServicioAsignado = false
                 });
             }
 
-            return result;
+            // Una relación médico-servicio con cita activa ya está representada por esa cita.
+            // Si no existe cita para la cuenta/médico, añadir una fila informativa no cancelable.
+            var citasActivasPorCuentaMedico = citas
+                .Where(c => c.EstadoId != EstadoCitaConstants.CanceladaId)
+                .Select(c => (c.CuentaServicioId, c.MedicoId))
+                .ToHashSet();
+
+            var serviciosPorCuentaMedico = new Dictionary<
+                (Guid CuentaId, Guid MedicoId),
+                List<(DetalleServicioCuenta Detalle, decimal Honorario, Guid RegistroId)>>();
+
+            foreach (var detalle in detallesAsignadosDelDia)
+            {
+                var responsables = detalle.MedicosResponsables
+                    .GroupBy(mr => mr.MedicoId)
+                    .Select(g => (
+                        MedicoId: g.Key,
+                        Honorario: g.Sum(mr => mr.MontoHonorario),
+                        RegistroId: g.First().Id))
+                    .ToList();
+
+                // Compatibilidad con asignaciones antiguas que solo persistieron MedicoResponsableId.
+                if (detalle.MedicoResponsableId.HasValue
+                    && !responsables.Any(r => r.MedicoId == detalle.MedicoResponsableId.Value))
+                {
+                    responsables.Add((
+                        detalle.MedicoResponsableId.Value,
+                        detalle.Honorario * detalle.Cantidad,
+                        detalle.Id));
+                }
+
+                foreach (var responsable in responsables)
+                {
+                    var key = (detalle.CuentaServicioId, responsable.MedicoId);
+                    if (citasActivasPorCuentaMedico.Contains(key))
+                        continue;
+
+                    if (!serviciosPorCuentaMedico.TryGetValue(key, out var registros))
+                    {
+                        registros = new List<(DetalleServicioCuenta Detalle, decimal Honorario, Guid RegistroId)>();
+                        serviciosPorCuentaMedico[key] = registros;
+                    }
+
+                    registros.Add((detalle, responsable.Honorario, responsable.RegistroId));
+                }
+            }
+
+            foreach (var asignacion in serviciosPorCuentaMedico)
+            {
+                var pacienteId = asignacion.Value[0].Detalle.CuentaServicio?.PacienteId ?? Guid.Empty;
+                if (!pacientes.TryGetValue(pacienteId, out var paciente))
+                    continue;
+                if (!medicosAsignados.TryGetValue(asignacion.Key.MedicoId, out var medico))
+                    continue;
+
+                var registros = asignacion.Value;
+                var primerDetalle = registros.OrderBy(r => r.Detalle.FechaCarga).First();
+                var servicioDescripcion = string.Join(
+                    " / ",
+                    registros.Select(r => r.Detalle.Descripcion)
+                        .Where(d => !string.IsNullOrWhiteSpace(d))
+                        .Distinct(StringComparer.OrdinalIgnoreCase));
+
+                var montoTotal = registros.Sum(r => r.Detalle.Precio * r.Detalle.Cantidad);
+                var montoHonorario = registros.Sum(r => r.Honorario);
+                var tipoIngreso = ObtenerTipoIngresoNombre(primerDetalle.Detalle.CuentaServicio);
+                var formaPago = ObtenerFormaPago(
+                    tipoIngreso,
+                    primerDetalle.Detalle.CuentaServicio?.ConvenioId,
+                    conveniosMap);
+
+                var nombreNormalizado = servicioDescripcion.ToUpperInvariant();
+                var esProcedimiento = nombreNormalizado.Contains("CIRUG")
+                    || nombreNormalizado.Contains("QUIRURG")
+                    || nombreNormalizado.Contains("PROCEDIM");
+
+                result.Add(new ControlCitasDto
+                {
+                    Id = primerDetalle.RegistroId == Guid.Empty ? primerDetalle.Detalle.Id : primerDetalle.RegistroId,
+                    Hora = VenezuelaTimeHelper.ToVenezuelaTime(primerDetalle.Detalle.FechaCarga),
+                    PacienteNombre = paciente.NombreCorto,
+                    PacienteCedula = paciente.CedulaPasaporte,
+                    PacienteTelefono = paciente.TelefonoContact,
+                    PacienteEdad = CalcularEdad(paciente.FechaNacimiento, today),
+                    Especialidad = medico.Especialidad?.Nombre ?? "GENERAL",
+                    Medico = medico.Nombre,
+                    MedicoId = medico.Id,
+                    MedicoTelefono = medico.Telefono,
+                    FormaPago = formaPago,
+                    MontoUSD = montoTotal,
+                    MontoHonorario = montoHonorario,
+                    Estado = "Asignado",
+                    Observaciones = servicioDescripcion,
+                    Turno = 0,
+                    CuentaServicioId = asignacion.Key.CuentaId,
+                    TipoIngreso = tipoIngreso,
+                    EsProcedimientoQuirurgico = esProcedimiento || cuentasConCirugiaActiva.Contains(asignacion.Key.CuentaId),
+                    EsServicioAsignado = true,
+                    ServicioDescripcion = servicioDescripcion
+                });
+            }
+
+            // Turnos consecutivos por médico en orden cronológico.
+            var resultadoOrdenado = result
+                .OrderBy(r => r.Hora)
+                .ThenBy(r => r.Medico)
+                .ToList();
+            var turnosPorMedico = new Dictionary<Guid, int>();
+            foreach (var item in resultadoOrdenado)
+            {
+                if (!item.MedicoId.HasValue) continue;
+                turnosPorMedico.TryGetValue(item.MedicoId.Value, out var turno);
+                item.Turno = turno + 1;
+                turnosPorMedico[item.MedicoId.Value] = item.Turno;
+            }
+
+            return resultadoOrdenado;
+        }
+
+        private static int? CalcularEdad(DateTime? fechaNacimiento, DateTime hoy)
+        {
+            if (!fechaNacimiento.HasValue) return null;
+            var edad = hoy.Year - fechaNacimiento.Value.Year;
+            if (fechaNacimiento.Value.Date > hoy.AddYears(-edad)) edad--;
+            return edad;
         }
 
         private static string ObtenerTipoIngresoNombre(CuentaServicios? cuenta)

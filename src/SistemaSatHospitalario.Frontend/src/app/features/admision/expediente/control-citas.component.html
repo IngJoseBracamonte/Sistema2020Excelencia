@@ -153,7 +153,7 @@
             <thead>
                 <tr class="border-b border-white/5">
                     <th class="px-6 py-4 text-[9px] font-black text-slate-500 uppercase tracking-[0.2em]">Turno</th>
-                    <th class="px-6 py-4 text-[9px] font-black text-slate-500 uppercase tracking-[0.2em]">Llegada</th>
+                    <th class="px-6 py-4 text-[9px] font-black text-slate-500 uppercase tracking-[0.2em]">Hora / Carga</th>
                     <th class="px-6 py-4 text-[9px] font-black text-slate-500 uppercase tracking-[0.2em]">Paciente</th>
                     <th class="px-6 py-4 text-[9px] font-black text-slate-500 uppercase tracking-[0.2em]">Edad</th>
                     <th class="px-6 py-4 text-[9px] font-black text-slate-500 uppercase tracking-[0.2em]">Payer / Convenio</th>
@@ -177,6 +177,9 @@
                                     {{ row.pacienteNombre }}
                                 </h4>
                                 <p class="text-[8px] font-mono text-slate-600 uppercase tracking-widest mt-0.5">{{ row.pacienteCedula }} • {{ row.pacienteTelefono }}</p>
+                                @if (row.esServicioAsignado && row.servicioDescripcion) {
+                                    <p class="text-[8px] font-bold text-indigo-300 uppercase tracking-wide mt-1">{{ row.servicioDescripcion }}</p>
+                                }
                             </div>
                         </td>
                         <td class="px-6 py-4">
@@ -195,14 +198,15 @@
                             <span [ngClass]="{
                                 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20': row.estado === 'Atendida',
                                 'bg-rose-500/10 text-rose-500 border-rose-500/20': row.estado === 'Cancelada' || row.estado === 'Cancelado',
-                                'bg-amber-500/10 text-amber-500 border-amber-500/20': row.estado === 'Pendiente'
+                                'bg-amber-500/10 text-amber-500 border-amber-500/20': row.estado === 'Pendiente',
+                                'bg-indigo-500/10 text-indigo-300 border-indigo-500/20': row.esServicioAsignado
                             }" class="inline-flex items-center px-4 py-1 border rounded-lg text-[8px] font-black uppercase tracking-[0.2em]">
-                                {{ row.estado }}
+                                {{ row.esServicioAsignado ? 'Servicio asignado' : row.estado }}
                             </span>
                         </td>
                         <td class="px-6 py-4 text-center">
                             <div class="flex items-center justify-center gap-2">
-                                @if (row.estado === 'Pendiente') {
+                                @if (!row.esServicioAsignado && row.estado === 'Pendiente') {
                                     <button (click)="markAtendida(row.id, row.pacienteNombre, getHonorario(row))" 
                                         class="p-2 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-500 rounded-lg transition-all" title="Marcar Atendida">
                                         <lucide-icon [name]="icons.Check" class="w-4 h-4"></lucide-icon>

@@ -44,6 +44,7 @@ export interface ControlCitaRow {
   pacienteEdad?: number;
   especialidad: string;
   medico: string;
+  medicoId?: string;
   medicoTelefono?: string;
   formaPago: string;
   montoUSD: number;
@@ -54,6 +55,8 @@ export interface ControlCitaRow {
   cuentaServicioId: string;
   tipoIngreso?: string;
   esProcedimientoQuirurgico?: boolean;
+  esServicioAsignado?: boolean;
+  servicioDescripcion?: string;
 }
 
 @Injectable({
