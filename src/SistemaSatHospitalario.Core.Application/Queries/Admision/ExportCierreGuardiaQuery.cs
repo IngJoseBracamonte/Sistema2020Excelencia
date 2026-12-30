@@ -354,7 +354,7 @@ namespace SistemaSatHospitalario.Core.Application.Queries.Admision
             var compromisos = cuentasPorCobrar
                 .Where(c => c.CompromisoGenerado && c.Cuenta != null && !c.Cuenta.ConvenioId.HasValue)
                 .Sum(c => c.MontoTotalBase);
-            reporte.TotalCompromisoPagoBs = compromisos * tasaActual;
+            reporte.TotalCompromisoPagoUsd = compromisos;
 
             var cxcPersonal = cuentasPorCobrar
                 .Where(c => c.Cuenta != null && CierreGuardiaClassifier.EsConvenioPersonal(c.Cuenta.Convenio?.Nombre))

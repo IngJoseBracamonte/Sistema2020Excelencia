@@ -784,7 +784,7 @@ namespace SistemaSatHospitalario.Infrastructure.Services
                 ("TOTAL DIVISAS", data.TotalDivisasUsd, "USD", "#C6E0B4"),
                 ("TOTAL PUNTO DE VENTA", data.TotalPuntoVentaBs, "VES", "#F4CCCC"),
                 ("TOTAL PAGO MOVIL", data.TotalPagoMovilBs, "VES", "#FFF2CC"),
-                ("TOTAL COMPROMISO DE PAGO", data.TotalCompromisoPagoBs, "VES", "#D9D2E9"),
+                ("TOTAL COMPROMISO DE PAGO", data.TotalCompromisoPagoUsd, "USD", "#D9D2E9"),
                 ("TOTAL CONSUMO PERSONAL CLINICA", data.TotalConsumoPersonalBs, "VES", "#CFE2F3"),
                 ("TOTAL FACTURADO A SEGURO", data.TotalFacturadoSeguroBs, "VES", "#FCE5CD"),
                 ("TRANSFERENCIA", data.TotalTransferenciaBs, "VES", "#31869B"),
