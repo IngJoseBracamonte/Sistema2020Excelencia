@@ -284,7 +284,7 @@ export class ControlCitasComponent implements OnInit {
         .trim()
         .toLowerCase();
       const valHonorario = this.getHonorario(c);
-      const honorario = `${valHonorario.toFixed(2)}`;
+      const honorario = `$${valHonorario.toFixed(2)}`;
 
       if (c.esServicioAsignado) {
         serviciosAsignados.push(`{IDX}. ${c.pacienteNombre} • ${c.servicioDescripcion || 'Servicio asignado'} (${honorario})`);
