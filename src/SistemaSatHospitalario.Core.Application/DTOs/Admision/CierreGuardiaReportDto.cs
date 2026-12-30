@@ -11,7 +11,7 @@ namespace SistemaSatHospitalario.Core.Application.DTOs.Admision
         public decimal TotalDivisasUsd { get; set; }
         public decimal TotalPuntoVentaBs { get; set; }
         public decimal TotalPagoMovilBs { get; set; }
-        public decimal TotalCompromisoPagoBs { get; set; }
+        public decimal TotalCompromisoPagoUsd { get; set; }
         public decimal TotalConsumoPersonalBs { get; set; }
         public decimal TotalFacturadoSeguroBs { get; set; }
         public decimal TotalTransferenciaBs { get; set; }
