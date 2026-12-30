@@ -1418,7 +1418,7 @@
                             *ngIf="currentStep() === 2 && (activeStepperMode() === 'consulta' || activeStepperMode() === 'servicio' || activeStepperMode() === 'procedimiento')"
                             [medicos]="medicosFiltrados()" [allMedicos]="medicos()"
                             [selectedMedicoId]="selectedMedicoId()" [areasClinicas]="areasClinicas()"
-                            [selectedAreaClinicaId]="selectedAreaClinicaId()" [customPrecio]="customPrecio()"
+                            [selectedAreaClinicaId]="selectedAreaClinicaId()" [showLocationSelector]="false" [customPrecio]="customPrecio()"
                             [customHonorario]="customHonorario()" [precioFinalCalculado]="precioFinalCalculado()"
                             [isDoctorRequired]="activeStepperMode() === 'consulta'"
                             [totalLabel]="activeStepperMode() === 'consulta' ? 'Total Estimado de Consulta' : 'Total Estimado de Servicio'"

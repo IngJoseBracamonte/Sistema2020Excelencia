@@ -80,7 +80,8 @@ export class ControlCitasComponent implements OnInit {
       r.pacienteNombre.toLowerCase().includes(term) ||
       r.pacienteCedula.toLowerCase().includes(term) ||
       r.medico.toLowerCase().includes(term) ||
-      r.especialidad.toLowerCase().includes(term)
+      r.especialidad.toLowerCase().includes(term) ||
+      (r.servicioDescripcion || '').toLowerCase().includes(term)
     );
   });
 
@@ -270,6 +271,7 @@ export class ControlCitasComponent implements OnInit {
     let mensaje = `Saludos Cordiales. Constancia de pacientes para el Dr(a). ${modal.doc.name} el día ${formattedDate}:\n\n`;
     
     let globalIdx = 1;
+    const serviciosAsignados: string[] = [];
     const consultas: string[] = [];
     const hospitalizacion: string[] = [];
     const observacion: string[] = [];
@@ -282,8 +284,13 @@ export class ControlCitasComponent implements OnInit {
         .trim()
         .toLowerCase();
       const valHonorario = this.getHonorario(c);
-      const honorario = `$${valHonorario.toFixed(2)}`;
-      
+      const honorario = `${valHonorario.toFixed(2)}`;
+
+      if (c.esServicioAsignado) {
+        serviciosAsignados.push(`{IDX}. ${c.pacienteNombre} • ${c.servicioDescripcion || 'Servicio asignado'} (${honorario})`);
+        return;
+      }
+
       // Determinamos habitación/box de forma consistente y determinista
       const seed = c.pacienteCedula.split('').reduce((sum, char) => sum + (char.codePointAt(0) ?? 0), 0) || 0;
       const roomNum = 100 + (seed % 15);
@@ -299,6 +306,15 @@ export class ControlCitasComponent implements OnInit {
         consultas.push(`{IDX}. ${c.pacienteNombre} (${honorario})`);
       }
     });
+
+    if (serviciosAsignados.length > 0) {
+      mensaje += `*Servicios / Procedimientos Asignados*\n`;
+      serviciosAsignados.forEach(line => {
+        mensaje += `${line.replace('{IDX}', globalIdx.toString())}\n`;
+        globalIdx++;
+      });
+      mensaje += `\n`;
+    }
 
     if (consultas.length > 0) {
       mensaje += `*Área de Consultas Privadas*\n`;
