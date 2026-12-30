@@ -448,6 +448,9 @@ export class SegurosDashboardComponent implements OnInit {
       cedulaPaciente: paciente.pacienteCedula,
       telefonoPaciente: formatTelefonoVenezolano(paciente.codigoCelular, paciente.telefonoContact || paciente.celular || paciente.telefono),
       montoTotal: paciente.montoTotalBase,
+      montoAbonado: Number(paciente.montoPagadoBase || 0),
+      saldoPendiente: Math.max(0, Number(paciente.saldoPendienteBase ?? (paciente.montoTotalBase - (paciente.montoPagadoBase || 0)))),
+      esPagoCompletado: Math.max(0, Number(paciente.saldoPendienteBase ?? (paciente.montoTotalBase - (paciente.montoPagadoBase || 0)))) <= 0.005,
       montoGarantia: 0,
       descripcionGarantia: '',
       diasLiquidar: dias,
@@ -477,6 +480,8 @@ export class SegurosDashboardComponent implements OnInit {
     this.errorMessage.set(null);
     const first = selected[0];
     const totalMonto = selected.reduce((sum, p) => sum + (p.montoTotalBase || 0), 0);
+    const montoAbonado = selected.reduce((sum, p) => sum + (p.montoPagadoBase || 0), 0);
+    const saldoPendiente = Math.max(0, Number((totalMonto - montoAbonado).toFixed(2)));
     const allConceptos = selected.map(p => p.conceptos).filter(Boolean);
     const uniqueConceptos = Array.from(new Set(allConceptos.flatMap(c => c.split(',').map((s: string) => s.trim())))).join(', ');
     const dias = first.diasLiquidar && first.diasLiquidar > 0 ? first.diasLiquidar : 21;
@@ -501,6 +506,9 @@ export class SegurosDashboardComponent implements OnInit {
       cedulaPaciente: first.pacienteCedula,
       telefonoPaciente: formatTelefonoVenezolano(first.codigoCelular, first.telefonoContact || first.celular || first.telefono),
       montoTotal: totalMonto,
+      montoAbonado,
+      saldoPendiente,
+      esPagoCompletado: totalMonto > 0 && saldoPendiente <= 0.005,
       montoGarantia: 0,
       descripcionGarantia: '',
       diasLiquidar: dias,

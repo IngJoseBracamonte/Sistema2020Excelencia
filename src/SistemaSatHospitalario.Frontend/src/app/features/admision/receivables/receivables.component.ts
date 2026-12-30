@@ -761,6 +761,20 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
     const telResp = formatTelefonoVenezolano(undefined, tieneResponsable ? ar.responsableTelefono : ar.telefonoContact);
     const dirResp = tieneResponsable ? (ar.responsableDireccion?.trim() || 'No especificada') : 'No especificada';
 
+    const montoTotal = Number(ar.montoTotal || 0);
+    const saldoPendiente = ar.estado === 'Cobrada'
+      ? 0
+      : Number((ar.saldoPendiente ?? montoTotal).toFixed(2));
+    const montoAbonado = Math.max(0, Number((montoTotal - saldoPendiente).toFixed(2)));
+    const abonosReconocidos = (ar.pagos || [])
+      .filter(p => Number(p.montoBase) > 0)
+      .map(p => ({
+        fechaPago: p.fecha,
+        metodoPago: p.metodo || 'Método no especificado',
+        referencia: p.referencia || undefined,
+        montoEquivalenteUSD: Number(p.montoBase)
+      }));
+
     this.compromisoData = {
       cuentaPorCobrarId: ar.id,
       tipoIngreso: ar.tipoIngreso,
@@ -774,7 +788,10 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
       nombrePaciente: ar.pacienteNombre,
       edadPaciente: this.calcularEdad(ar.fechaNacimiento),
       cedulaPaciente: ar.pacienteCedula,
-      montoTotal: ar.montoTotal,
+      montoTotal,
+      montoAbonado,
+      saldoPendiente,
+      abonosReconocidos,
       diasLiquidar: diasIniciales,
       cuotas: cuotasIniciales,
       quienAutorizo: ar.quienAutorizo || '',
@@ -952,6 +969,20 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
         }
       : undefined;
 
+    const montoTotal = Number(ar.montoTotal || 0);
+    const saldoPendiente = ar.estado === 'Cobrada'
+      ? 0
+      : Number((ar.saldoPendiente ?? montoTotal).toFixed(2));
+    const montoAbonado = Math.max(0, Number((montoTotal - saldoPendiente).toFixed(2)));
+    const abonosReconocidos = (ar.pagos || [])
+      .filter(p => Number(p.montoBase) > 0)
+      .map(p => ({
+        fechaPago: p.fecha,
+        metodoPago: p.metodo || 'Método no especificado',
+        referencia: p.referencia || undefined,
+        montoEquivalenteUSD: Number(p.montoBase)
+      }));
+
     return buildCompromisoDto({
       cuentaPorCobrarId: ar.id,
       patient: {
@@ -962,7 +993,10 @@ export class ReceivablesComponent implements OnInit, OnDestroy {
       },
       responsable,
       conceptosTexto: conceptosStr,
-      montoTotal: ar.montoTotal,
+      montoTotal,
+      montoAbonado,
+      saldoPendiente,
+      abonosReconocidos,
       diasLiquidar: ar.diasLiquidar && ar.diasLiquidar > 0 ? ar.diasLiquidar : 21,
       cuotas: ar.cuotas && ar.cuotas > 0 ? ar.cuotas : 1,
       quienAutorizo: ar.quienAutorizo,

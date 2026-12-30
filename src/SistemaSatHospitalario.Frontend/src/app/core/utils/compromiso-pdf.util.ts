@@ -96,6 +96,9 @@ export function buildCompromisoDto(params: {
   responsable?: ResponsableDocInfo;
   conceptosTexto: string;
   montoTotal: number;
+  montoAbonado?: number;
+  saldoPendiente?: number;
+  abonosReconocidos?: Array<{ fechaPago?: string; metodoPago: string; referencia?: string; montoEquivalenteUSD: number }>;
   diasLiquidar?: number;
   cuotas?: number;
   quienAutorizo?: string | null;
@@ -132,6 +135,17 @@ export function buildCompromisoDto(params: {
   const totalGarantias = validGarantias.reduce((acc, curr) => acc + (curr.valorEstimado || 0), 0);
   const descGarantias = validGarantias.map(g => g.descripcion).join(', ');
 
+  const montoTotal = Math.max(0, Number((params.montoTotal ?? 0).toFixed(2)));
+  const montoAbonadoEntrada = params.montoAbonado !== undefined
+    ? Math.min(montoTotal, Math.max(0, Number(params.montoAbonado.toFixed(2))))
+    : params.saldoPendiente !== undefined
+      ? Math.min(montoTotal, Math.max(0, Number((montoTotal - params.saldoPendiente).toFixed(2))))
+      : 0;
+  const diff = montoTotal - montoAbonadoEntrada;
+  const saldoPendiente = params.esPagoCompletado ? 0 : (diff <= 0.005 ? 0 : Number(diff.toFixed(2)));
+  const montoAbonado = params.esPagoCompletado && diff <= 0.005
+    ? montoTotal
+    : montoAbonadoEntrada;
   const fechaBase = params.fechaCompromiso ? new Date(params.fechaCompromiso) : new Date();
   const parsedVencimiento = params.fechaVencimiento ? new Date(params.fechaVencimiento) : null;
   const fechaVenc = parsedVencimiento && !Number.isNaN(parsedVencimiento.getTime())
@@ -151,7 +165,10 @@ export function buildCompromisoDto(params: {
     cedulaPaciente: p.cedula,
     direccionPaciente: p.direccion || 'No especificada',
     telefonoPaciente: telPaciente,
-    montoTotal: params.montoTotal,
+    montoTotal,
+    montoAbonado,
+    saldoPendiente,
+    abonosReconocidos: params.abonosReconocidos || [],
     diasLiquidar: dias,
     cuotas: cuotas,
     montoGarantia: totalGarantias,
