@@ -18,7 +18,7 @@ namespace SistemaSatHospitalario.Core.Application.Commands.Admision
         public RevertirCheckOutCommand(Guid cuentaId, string usuarioReversion)
         {
             CuentaId = cuentaId;
-            UsuarioReversion = usuarioReversion ?? throw new ArgumentNullException(nameof(usuarioReversion));
+            UsuarioReversion = string.IsNullOrWhiteSpace(usuarioReversion) ? "Sistema" : usuarioReversion.Trim();
         }
     }
 
