@@ -65,8 +65,9 @@ jobs:
 
   build_frontend:
     name: Build Angular Frontend
+    # Build the frontend on main pushes and same-repository PRs.
     # Forked PRs must not run untrusted npm scripts on the self-hosted machine.
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, Windows, X64]
     defaults:
       run:
