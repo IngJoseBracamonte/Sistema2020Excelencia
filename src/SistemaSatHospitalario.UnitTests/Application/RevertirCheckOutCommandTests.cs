@@ -1,3 +1,4 @@
+using System;
 using SistemaSatHospitalario.Core.Application.Commands.Admision;
 using Xunit;
 
