@@ -78,7 +78,7 @@ namespace SistemaSatHospitalario.UnitTests.Application
                 ResponsableGuardia = "CAJERO DE TURNO",
                 TotalDivisasUsd = 80m,
                 TotalPuntoVentaBs = 450m,
-                TotalCompromisoPagoBs = 1200m,
+                TotalCompromisoPagoUsd = 1200m,
                 TotalConsumoPersonalBs = 250m,
                 TotalFacturadoSeguroBs = 4500m,
                 Detalles = new List<CierreGuardiaDetalleDto>
@@ -109,6 +109,9 @@ namespace SistemaSatHospitalario.UnitTests.Application
             Assert.Equal("TOTAL", sheet.Cell("D1").GetString());
             Assert.Equal("TOTAL DIVISAS", sheet.Cell("C2").GetString());
             Assert.Equal(80d, sheet.Cell("D2").GetDouble(), 2);
+            Assert.Equal("TOTAL COMPROMISO DE PAGO", sheet.Cell("C5").GetString());
+            Assert.Equal(1200d, sheet.Cell("D5").GetDouble(), 2);
+            Assert.Equal("$ #,##0.00;[Red]-$ #,##0.00", sheet.Cell("D5").Style.NumberFormat.Format);
             Assert.Equal("RESPONSABLE DE GUARDIA:", sheet.Cell("A13").GetString());
             Assert.Equal("CAJERO DE TURNO", sheet.Cell("B13").GetString());
             Assert.Equal("HORA", sheet.Cell("A15").GetString());
