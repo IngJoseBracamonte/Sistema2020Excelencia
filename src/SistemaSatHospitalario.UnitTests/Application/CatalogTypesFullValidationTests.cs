@@ -333,6 +333,8 @@ namespace SistemaSatHospitalario.UnitTests.Application
             var honorariosList = new List<HonorarioMedicoServicio>().BuildMockDbSet();
             mockContext.Setup(c => c.ServiciosClinicos).Returns(serviciosList.Object);
             mockContext.Setup(c => c.HonorariosMedicosServicios).Returns(honorariosList.Object);
+            mockContext.Setup(c => c.ServiciosSugerencias).Returns(new List<ServicioSugerencia>().BuildMockDbSet().Object);
+            mockContext.Setup(c => c.ServiciosInsumoRecetas).Returns(new List<ServicioInsumoReceta>().BuildMockDbSet().Object);
             mockContext.Setup(c => c.SaveChangesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(1);
 
             var handler = new UpdateCatalogItemCommandHandler(mockContext.Object, mockCurrentUser.Object);
